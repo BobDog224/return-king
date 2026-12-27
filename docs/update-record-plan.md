@@ -648,3 +648,48 @@
 - 用户提供的私服账号已在玩家中心登录成功（`cfdg.ytxzty.cn`，S1 / 领主2098 / 商城可达）；
   但 `aiff.fun` 的 Android/iOS 客户端经核实都是 CFDG 本地单机模式构建，在线游戏客户端/入口待确认。
   详见 `docs/private-server-login-notes.md`。
+
+
+## 34. Round 32（2026-12-27 晚）：官方客户端流量解密 + 世界实体格式/坐标修正
+
+### 34.1 做了什么
+
+- 在模拟器用 `tcpdump` 抓官方腾讯客户端（`com.tencent.tmaoe` 1.28.0.66 / 资源 1.28.0.10131）
+  的 TGCP 流量，写 `analysis/pcap_tgcp_decode.py` 解出：TCP 重组、ACK 取 key（key_mode=2）、
+  AES-128-CBC（IV 00..0f、TSF4G padding）、LZ4 raw block、带 tag 子帧解析。
+- 写 `analysis/proto_decode.py`（用 `analysis/apk_net_pb/*.pb` 做 schema 感知 protobuf 树解码）
+  与 `analysis/official_rootattr_report.py`，解出真实 `RootAttrNtf(552)`、`WorldEntityNtf(994)`、
+  `SubscribeEntity_S2C(937)`、`UpdatePlayerView(116)`、1560/2302 等真实回包。
+- 发现并落地：
+  1. 游戏负载是 `[u8 tag][u8 head_len][head][body]` 子帧序列：tag `0x00` 普通、`0x20`=2302
+     EntityMoveNtf 移动批、`0x40`=994 完整实体快照批；`game_protocol` 增加 tag 支持并兼容旧编码。
+  2. 世界实体完整快照用 `compatibleComponentMap(51)`（字段号=EntityComponentType），
+     RootAttr 的 `sceneUserAttr.castleEntity` 才用 `componentMap(50)`；`world.py` 按两种分别构造。
+  3. 官方 `(375,157)`（`zoneId=1141,x=75100,y=31500`）属更新版世界；本地 s1004 用
+     `MapGridInformation.bin`（2500×2500）选中央陆地格 `(1310,1332)`→`(262100,266500)`。
+  4. 官方 `puffer2`（世界建筑美术）补装到模拟器；`adb push` 后因属主 `system:system`、目录 `771`
+     未被 App 索引，`chown u0_a51` + `chmod a+rX` 后 `DynamicResIndexCache` 收录 427 条。
+- 实机验证：本地 `OutsideScene` 在 `(1310,1332)` 渲染真实 3D 陆地地形 + 城堡/护盾/等级/
+  名字/`免`；`找不到AB文件=0`、`WorldTileTerrainData/StaticMeshData not exists=0`；
+  服务端推送 `WorldEntityNtf(full=5,viewLayer=1)`（tag 0x40）+ `InViewEntityListNtf(5)` +
+  `FogMapGetNtf(fullOpen)`。
+- 测试：`run-tests.cmd` → **68 项全部通过**（新增 `WorldEntityWireTests` 4 项：tag 帧往返、
+  compatibleComponentMap 结构、castleEntity componentMap、s1004 陆地坐标）。
+
+### 34.2 证据与文档
+
+- 新文档：`docs/official-tgcp-decrypt-notes.md`（方法、字段、s1004 坐标坑、puffer2 权限坑；
+  不含账号/密码/官方登录名/服务器 IP/会话密钥/原始 pcap）。
+- 截图：`docs/screenshots/123-world-s1004-land-castle.png`（陆地 3D + 城堡）、
+  `124-world-official-coord-is-sea.png`（官方坐标在 s1004 是海面）。
+- 本机分析产物（未上传）：`analysis/official_capture_*`、`analysis/official_rootattr_*`、
+  `analysis/cap_*.pcap`、`analysis/dev_cfg/`。
+
+### 34.3 未完成/下一步
+
+- 资源地(`WET_Resource`+`ResourceLandAttr`)与怪物(`WET_Monster`+`MonsterAttr`)实体的地图
+  渲染尚未出现：需验证客户端实体层是否消费了 tag 0x40 的 994 完整实体批（可临时去掉
+  `castleEntity` 对照），并确认 `ResLandConfData` 的 conf/sub/level 与 `ResourceLandAttr`
+  字段（id/resourceLandCombineConfId）的对应、s1004 的 `MonsterUnitConf` 有效 confId。
+- 官方 `FogMapGetNtf(695)` 实际字段未抓到；资源地/玩家城/部队的 `fullUpdateEntity` 样本、
+  C2S 加密载荷、1560/935/1565/273/507 等业务含义仍待继续抓包确认。

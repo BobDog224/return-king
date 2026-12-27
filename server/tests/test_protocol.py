@@ -1861,5 +1861,111 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual(store.reload(42).uid, 42)
 
 
+class WorldEntityWireTests(unittest.TestCase):
+    """World entity pushes aligned with the official 1.28 captures.
+
+    Official WorldEntityNtf(994) full snapshots arrive as a 0x40-tagged
+    sub-frame ([u8 tag][u8 head_len][head][body]) with
+    compatibleComponentMap (field 51) instead of componentMap (field 50).
+    """
+
+    def _player(self):
+        return player_data.Player(
+            uid=7116277387,
+            openid="cfdg_test",
+            name="本地领主",
+            castle_level=4,
+            power=166998,
+            civil_age=1,
+            civil_type=1,
+        )
+
+    def test_tagged_full_entity_frame_roundtrip(self):
+        raw = game_protocol.encode_game_frame(
+            994, 0, b"\x1a\x00", tag=0x40, server_ts=123456789
+        )
+        self.assertEqual(raw[0], 0x40)  # official full-entity batch tag
+        self.assertLessEqual(raw[1], 64)
+        decoded = game_protocol.decode_game_frame(raw)
+        self.assertEqual(decoded.tag, 0x40)
+        self.assertEqual(decoded.header_type, 994)
+        self.assertEqual(decoded.body, b"\x1a\x00")
+        # Plain frames keep tag 0 and are byte-compatible with the u16 head_len.
+        plain = game_protocol.encode_game_frame(116, 5, b"", client_ts=1700000000000)
+        self.assertEqual(plain[0], 0x00)
+        self.assertEqual(game_protocol.decode_game_frame(plain).header_type, 116)
+
+    def test_world_entities_use_compatible_component_map(self):
+        import world
+
+        p = self._player()
+        entities = world.build_world_entities(p)
+        self.assertGreaterEqual(len(entities), 1)
+        body = world.build_world_entity_ntf(p, entities)
+        fields = proto.as_dict(body)
+        self.assertEqual(proto.first_varint(fields, 11), 1)  # viewLayer
+        full = fields[3]
+        self.assertIsInstance(full, list)
+        self.assertEqual(len(full), len(entities))
+        city = proto.as_dict(full[0])
+        self.assertEqual(proto.first_varint(city, 1), world.player_city_entity_id(p))
+        self.assertEqual(proto.first_varint(city, 2), world.WET_PLAYER_CITY)
+        self.assertNotIn(50, city)  # componentMap is the RootAttr convention only
+        compat = proto.as_dict(proto.first_bytes(city, 51))
+        self.assertIn(1, compat)  # city component keyed by EntityComponentType
+        position = proto.as_dict(proto.first_bytes(compat, 206))
+        world_pos = proto.as_dict(proto.first_bytes(position, 3))
+        self.assertEqual(proto.first_varint(world_pos, 1), 1141)  # zoneId
+        self.assertEqual(proto.first_varint(world_pos, 2), 1)  # sceneId
+        self.assertEqual(proto.first_varint(world_pos, 3), world.PLAYER_CITY_X)
+        self.assertEqual(proto.first_varint(world_pos, 4), world.PLAYER_CITY_Y)
+        # Every monster snapshot is a WET_Monster with monster+position components.
+        for raw_entity in full[1:]:
+            ent = proto.as_dict(raw_entity)
+            self.assertEqual(proto.first_varint(ent, 2), world.WET_MONSTER)
+            mcompat = proto.as_dict(proto.first_bytes(ent, 51))
+            self.assertIn(3, mcompat)  # monster attrs
+            self.assertIn(206, mcompat)  # position
+
+    def test_scene_castle_entity_uses_component_map(self):
+        import world
+
+        p = self._player()
+        entity = world.build_player_city_entity(p)
+        fields = proto.as_dict(entity)
+        self.assertEqual(proto.first_varint(fields, 2), world.WET_PLAYER_CITY)
+        entries = fields[50]
+        self.assertIsInstance(entries, list)
+        keys = []
+        pos_entry = None
+        for raw_entry in entries:
+            entry = proto.as_dict(raw_entry)
+            key = proto.first_varint(entry, 1)
+            keys.append(key)
+            if key == 206:
+                pos_entry = proto.as_dict(proto.first_bytes(entry, 2))
+        self.assertIn(1, keys)  # ECT_Self_PlayerCity
+        self.assertIn(206, keys)  # ECT_Common_Position
+        union = proto.as_dict(proto.first_bytes(pos_entry, 2))
+        position = proto.as_dict(proto.first_bytes(union, 206))
+        world_pos = proto.as_dict(proto.first_bytes(position, 3))
+        self.assertEqual(proto.first_varint(world_pos, 3), world.PLAYER_CITY_X)
+        self.assertEqual(proto.first_varint(world_pos, 4), world.PLAYER_CITY_Y)
+
+    def test_s1004_city_position_is_land(self):
+        import world
+
+        # The author's s1004 map grid (2500x2500) marks (1310,1332) as region-10
+        # land; world coords are cell*200+100.
+        self.assertEqual(world.PLAYER_CITY_X, 1310 * 200 + 100)
+        self.assertEqual(world.PLAYER_CITY_Y, 1332 * 200 + 100)
+        pos = world.world_position(world.PLAYER_CITY_X, world.PLAYER_CITY_Y)
+        pfields = proto.as_dict(pos)
+        self.assertEqual(proto.first_varint(pfields, 1), 1141)
+        self.assertEqual(proto.first_varint(pfields, 2), 1)
+        self.assertEqual(proto.first_varint(pfields, 3), 262100)
+        self.assertEqual(proto.first_varint(pfields, 4), 266500)
+
+
 if __name__ == "__main__":
     unittest.main()

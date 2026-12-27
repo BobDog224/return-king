@@ -260,6 +260,7 @@ class GameServer:
                     client_ts=None if reply.ntf else msg.client_ts,
                     error_code=reply.error_code,
                     error_msg=reply.error_msg,
+                    tag=reply.tag,
                 )
                 data_frame = gcloud_session.data(frame)
                 writer.write(data_frame)

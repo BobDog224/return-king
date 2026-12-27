@@ -2167,9 +2167,10 @@ def _world_info(p: Player) -> bytes:
         proto.vint(21, p.state_id)  # province
         + proto.vint(22, p.state_id)  # belongCity
         + proto.vint(23, p.state_id)  # bornProvince
-        # Big-world position (proto_WorldPosition).  Without these the Outside
-        # camera falls back to the map centre (grid 1250,1250); keep it in sync
-        # with the synthetic city entity pushed by world.build_world_entity_ntf.
+        # Big-world position (proto_WorldPosition) from the official capture:
+        # zoneId=1141, sceneId=1, x=75100, y=31500, which the client's map HUD
+        # shows as grid coordinate 375,157 (200 units per cell).  Keep it in
+        # sync with the synthetic city entity pushed by world.build_world_entities.
         + proto.message(18, world.world_position(world.PLAYER_CITY_X, world.PLAYER_CITY_Y))  # bigScenePos
         + proto.message(19, world.world_position(world.PLAYER_CITY_X, world.PLAYER_CITY_Y))  # currentScenePos
     )

@@ -161,6 +161,7 @@ class Reply:
     note: str = ""
     error_code: int = 0
     error_msg: str = ""
+    tag: int = 0
 
 
 @dataclass
@@ -390,13 +391,15 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             last = int(state.extras.get("last_world_entity_push_ms", 0) or 0)
             if now_ms - last >= 2000:
                 state.extras["last_world_entity_push_ms"] = now_ms
+                entities = world.build_world_entities(state.player)
                 replies.append(
                     Reply(
                         world.WORLD_ENTITY_NTF,
-                        world.build_world_entity_ntf(state.player),
+                        world.build_world_entity_ntf(state.player, entities),
                         ntf=True,
-                        note="WorldEntityNtf(city=%d)"
-                        % world.player_city_entity_id(state.player),
+                        note="WorldEntityNtf(full=%d,viewLayer=1)"
+                        % len(entities),
+                        tag=world.WORLD_FULL_ENTITY_TAG,
                     )
                 )
                 # WorldEntityNtf only carries the entity data; the map renders
@@ -406,10 +409,10 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
                     Reply(
                         world.IN_VIEW_ENTITY_LIST_NTF,
                         world.build_in_view_entity_list_ntf(
-                            [world.player_city_entity_id(state.player)]
+                            [entity_id for entity_id, _entity in entities]
                         ),
                         ntf=True,
-                        note="InViewEntityListNtf(city)",
+                        note="InViewEntityListNtf(%d)" % len(entities),
                     )
                 )
                 # FogMapGetNtf: reveal the big-world fog so the map/terrain and

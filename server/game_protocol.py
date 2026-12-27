@@ -36,12 +36,23 @@ class GameFrame:
     client_ts: int
     raw_header: dict[int, list[Any]]
     body: bytes
+    tag: int = 0
 
 
 def decode_game_frame(payload: bytes) -> GameFrame:
     if len(payload) < 2:
         raise ValueError("short game packet")
-    head_len = int.from_bytes(payload[:2], "big")
+    # The game payload is a sequence of tagged sub-frames:
+    #   u8 tag | u8 head_len | <head protobuf> | <body>
+    # Official captures use tag 0x00 for normal messages, 0x20 for the
+    # EntityMoveNtf(2302) batch and 0x40 for WorldEntityNtf(994) full-entity
+    # snapshots.  The legacy encoding was a u16 big-endian head_len, which is
+    # byte-identical for tag 0x00 and head_len < 256.
+    tag = payload[0]
+    if tag in (0x00, 0x20, 0x40) and 0 < payload[1] <= 64:
+        head_len = payload[1]
+    else:
+        head_len = int.from_bytes(payload[:2], "big")
     if head_len <= 0 or 2 + head_len > len(payload):
         raise ValueError(f"bad game header length {head_len}")
     head = payload[2 : 2 + head_len]
@@ -55,6 +66,7 @@ def decode_game_frame(payload: bytes) -> GameFrame:
         client_ts=proto.first_varint(fields, 5),
         raw_header=fields,
         body=body,
+        tag=tag,
     )
 
 
@@ -67,6 +79,7 @@ def encode_game_frame(
     error_msg: str = "",
     server_ts: int | None = None,
     client_ts: int | None = None,
+    tag: int = 0,
 ) -> bytes:
     head = bytearray()
     head += proto.vint(1, header_type)
@@ -78,7 +91,9 @@ def encode_game_frame(
     if client_ts is not None:
         head += proto.vint(5, client_ts)
     head += proto.vint(6, int(time.time() * 1000) if server_ts is None else server_ts)
-    return len(head).to_bytes(2, "big") + bytes(head) + body
+    if len(head) > 255:
+        raise ValueError(f"game header too long ({len(head)} bytes)")
+    return bytes([tag & 0xFF, len(head)]) + bytes(head) + body
 
 
 def _stable_game_uid(openid: str) -> int:
