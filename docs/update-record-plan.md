@@ -955,3 +955,32 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 ### 38.4 证据与交付
 - 截图：`139-world-map.png`、`140-hunt-search-panel.png`、`141-march-panel.png`。
 - 测试：100 项通过；文档：本清单 + README §13 + 本节 + blockers 更新；提交并推送。
+
+## 39. Round 41（2026-12-27 深夜）：监督验收反馈处理 + 奖池预览深挖（仍未解）
+
+监督验收基于 `2e7e73f` 指出：①奖池预览未修（用户中途明确追加指令）；②打野仅服务端/单测；
+③英雄升级/技能升级入口未找到；④收尾需稳定态重跑 `run-tests.cmd` 并给最终全绿。要求优先：
+(A) 活动卡池实机验收 → 已在 `4a0c735` 完成（普通池隐藏、17 活动池、默认万里江山、活动池抽卡；
+图 136–138）；(B) 奖池预览；(C) 打野实机；(D) 英雄升级/技能升级入口；(E) 按清单持续推进。
+
+### 39.1 奖池预览 milestoneInfo 调查（本轮未解，已排除多条路径）
+- 实机点击“奖池预览”/“招募豪礼”：`server.log` 无任何新 C2S（仅聊天/心跳/1287 等），属纯客户端本地读表；
+  报错固定为 `Menu_HeroLotteryMain_UGUI.lua.bytes:2679 OnClickRewardBtn nil (field 'milestoneInfo')`。
+- 热更 Lua：从模拟器拉取 `res/main/bundle/lua/mgr__ui.tba`（48KB，10 chunks，含 UI 注册名
+  `Menu_HeroLotteryMain_UGUI`）与 `modbundle_hero__ui.tba`（553KB，132 chunks）；Lua 字符串为混淆
+  编码（样例 `jfplisqhx%hbo`、`ov"feaxgo*enxj"~c*...`，单字节 XOR 尝试无效），全盘 grep
+  `milestoneInfo` 仅在 `attr_combine.pb` 命中。脚本本体所在 bundle 尚未定位/解混淆。
+- 配置描述符：`res/main/protobuf/cfg/pb` 1646 个 .pb 文件均无 `milestoneInfo` 字段名 → 该名字只可能来自
+  网络协议层（`proto_UserAttr` field 62 `proto_MilestoneInfo`）。
+- Frida：`dev.spawn(["com.chongfn.tmaoe"])` 默认入口退出（本地客户端需 `com.localxx.BootActivity`）；
+  按 PID attach 成功（`attached … waiting`），但挂上后客户端进程退出；`frida_lua_dump.py` 未捕获任何
+  chunk（0 chunks）。修改版 `libxlua.so`/反调试使运行时 dump 不可用。
+- 结论：仍需通过官方客户端只读抓包对照或静态解码 `.tba` 字符串/C# 生成类反查来确定
+  `milestoneInfo` 真实来源；本轮未修通，不盲塞候选字段。
+
+### 39.2 更正与状态
+- 更正 §38.2：登录“连接中断(501)”是 `userAttr.monsterInfo(81)` 的 field1 误写 bool（应为 message）
+  导致 RootAttrNtf(552) 解析失败；修复后登录恢复。移除候选字段后 RootAttrNtf 322KB→5.3KB（保留
+  `userAttr.milestoneInfo(62)`、`seasonData(96)`、`recruitPackageInfo(42)`、`lordEnergyInfo(4)`、`monsterInfo(81)`）。
+- 收尾回归：停止编辑后执行 `cmd /c "run-tests.cmd < nul"`（`pause` 由 null 输入跳过）→ **100 项全绿**。
+- 下一轮优先：奖池预览（官方只读抓包/解 tba）、打野搜索/点怪实机、英雄升级/技能升级入口。

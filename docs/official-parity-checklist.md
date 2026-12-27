@@ -147,3 +147,9 @@
 - RootAttr 修复：`lordInfo.lordEnergyInfo(4)`、`userAttr.monsterInfo(81)`（field1 必须为 message，误写 bool 会导致 552 解析失败登录断开）；移除 milestoneInfo 候选字段后 RootAttrNtf 322KB→5.3KB。
 - 当前卡点：搜索面板“当前最高可挑战”为空 → 搜索无 C2S；出征无目标无 C2S；未捕捉 990/1326/982。下一轮优先：定位怪物点击/搜索触发，打通 G3/D14 实机。
 - 测试 100 项通过（新增 `test_user_attr_world_fields`）。
+
+## L. Round 41 实机记录（2026-12-27 深夜）
+- 监督验收（基于 2e7e73f）优先项：活动卡池（已 4a0c735 完成，图 136–138）、奖池预览（未解）、打野实机（未通）、英雄升级/技能升级入口（未定位）。
+- 奖池预览调查：点击预览/招募豪礼均无 C2S；热更 Lua `mgr__ui.tba`/`modbundle_hero__ui.tba` 字符串混淆；配置 pb 1646 个无 milestoneInfo；Frida attach 后客户端退出、0 chunk dump。`milestoneInfo` 来源仍未定位（D8 保持 ❌）。
+- 更正：登录 501 根因=monsterInfo(81) field1 误写 bool；已修复（D14/世界地图仍待实机）。
+- 回归：`run-tests.cmd`（null 跳过 pause）→ 100 项全绿。

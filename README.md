@@ -689,3 +689,14 @@ python -m unittest discover -s server\tests -v
 - 世界地图实机：进入世界地图（图 `139-world-map.png`，坐标 1310,1332）；点左下放大镜打开**打野搜索面板**（图 `140-hunt-search-panel.png`：普通/稀有、剑士/枪兵/骑兵/弓兵、搜索等级滑块、“当前最高可挑战:”、打野托管/搜索、奖励预览、提示“击败蛮族部队可获得英雄经验和随机道具”）；点右上“+”打开**出征面板**（图 `141-march-panel.png`：1 孙武/曹操/腓力四世编队、战斗后自动回城、不消耗体力、出征）。
 - 当前卡点（如实）：搜索面板“当前最高可挑战:”为空、点“搜索”**无 C2S**；“出征”无目标时也不发 C2S；尚未捕捉到 `990/1326/982`。下一步需定位怪物可见/点击入口（镜头位置/怪物坐标/搜索数据源）并打通打野实机（G3/D14）。
 - 测试：**100 项通过**（新增 `test_user_attr_world_fields`：lordEnergy=100、monsterInfo 只含 field2、seasonData、milestoneInfo 19 条、RootAttrNtf < 50KB 防膨胀回归）。
+
+## 14. Round 41（监督验收反馈处理）：奖池预览深挖（仍未解）+ 状态澄清
+- 监督验收（基于 `2e7e73f`）指出的优先项：活动卡池、奖池预览、打野实机、英雄升级/技能升级入口。其中**活动卡池**已在 `4a0c735` 完成并实机验收（普通池隐藏、17 活动池、默认万里江山、活动池抽卡；图 136–138），监督看到的是旧提交。
+- 本轮聚焦**奖池预览 `milestoneInfo`**，按“查真实数据链、不再盲塞”执行：
+  - 实机确认：点“奖池预览”/“招募豪礼”均**无 C2S**（server.log 23:26 前后只有聊天/心跳/1287），属纯客户端数据读取；报错 `Menu_HeroLotteryMain_UGUI.lua:2679 OnClickRewardBtn nil (field 'milestoneInfo')`。
+  - 拉取热更 Lua：`mgr__ui.tba`（10 chunks，含 UI 注册名 `Menu_HeroLotteryMain_UGUI`）、`modbundle_hero__ui.tba`（132 chunks）；脚本字符串为**混淆编码**（非明文），全盘 grep `milestoneInfo` 仅命中 `attr_combine.pb`。
+  - 配置描述符：`res/main/protobuf/cfg/pb` 共 1646 个 .pb，均不含 `milestoneInfo` 字段名；说明该名字只来自网络协议层（`proto_UserAttr` field 62）。
+  - Frida：spawn 无法以 `BootActivity` 启动（默认入口退出）；按 PID attach 成功但客户端进程随即退出（修改版 libxlua/反调试），未能 dump 运行时 Lua。
+  - 结论：`milestoneInfo` 的真实读取层级仍未定位；下一步用官方客户端只读抓包对照（点开奖池预览的官方回包/状态）或静态解码 `.tba` 字符串/从 C# 生成类反查。
+- **更正**：登录“连接中断(501)”根因是 `userAttr.monsterInfo(81)` 的 field1 误写为 bool（实为 message 字段）导致 552 解析失败，已修复；候选字段清理后 RootAttrNtf 5.3KB；保留 `userAttr.milestoneInfo(62)` 等有效字段。
+- 回归：停止编辑后运行 `run-tests.cmd`（重定向 null 以跳过 pause）全绿 **100 项**（`OK`）；结果见本轮提交与日志。
