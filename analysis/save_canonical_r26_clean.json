@@ -1,0 +1,312 @@
+{
+ "uid": 7116277387,
+ "openid": "cfdg_9374ee4799ea0c859206cd06",
+ "name": "本地领主",
+ "created_at_ms": 1798348077748,
+ "last_login_ms": 1798358633193,
+ "state_id": 1,
+ "castle_level": 15,
+ "lord_level": 20,
+ "lord_exp": 0,
+ "power": 835915,
+ "territory_power": 2675,
+ "building_power": 118050,
+ "heroes": [
+  {
+   "id": 14,
+   "level": 20,
+   "star_level": 5,
+   "exp": 0,
+   "march_solider_limit_up": 8000,
+   "attr_point": 20,
+   "attr_add": {},
+   "skills": [
+    200016,
+    200063
+   ]
+  },
+  {
+   "id": 18,
+   "level": 20,
+   "star_level": 4,
+   "exp": 0,
+   "march_solider_limit_up": 8000,
+   "attr_point": 20,
+   "attr_add": {},
+   "skills": [
+    200065,
+    200008
+   ]
+  },
+  {
+   "id": 16,
+   "level": 15,
+   "star_level": 3,
+   "exp": 0,
+   "march_solider_limit_up": 8000,
+   "attr_point": 10,
+   "attr_add": {},
+   "skills": [
+    200064,
+    200060
+   ]
+  },
+  {
+   "id": 4,
+   "level": 10,
+   "star_level": 2,
+   "exp": 0,
+   "march_solider_limit_up": 8000,
+   "attr_point": 10,
+   "attr_add": {},
+   "skills": [
+    200020,
+    200074
+   ]
+  }
+ ],
+ "skill_points": 0,
+ "skills": [
+  {
+   "id": 200016,
+   "level": 1,
+   "stage": 1
+  },
+  {
+   "id": 200063,
+   "level": 1,
+   "stage": 1
+  },
+  {
+   "id": 200065,
+   "level": 1,
+   "stage": 1
+  },
+  {
+   "id": 200008,
+   "level": 1,
+   "stage": 1
+  },
+  {
+   "id": 200064,
+   "level": 1,
+   "stage": 1
+  },
+  {
+   "id": 200060,
+   "level": 1,
+   "stage": 1
+  },
+  {
+   "id": 200020,
+   "level": 1,
+   "stage": 1
+  },
+  {
+   "id": 200074,
+   "level": 1,
+   "stage": 1
+  }
+ ],
+ "teams": [
+  {
+   "id": 1,
+   "name": "主力部队",
+   "heroes": [
+    14,
+    18,
+    16
+   ],
+   "soldier_id": 1,
+   "soldier_num": 1500,
+   "max_soldier_num": 0,
+   "hero_owner_uids": [
+    101001003
+   ],
+   "auto_use_hero_skill": false,
+   "auto_add_soldier_when_return": false
+  }
+ ],
+ "soldier_counts": [
+  {
+   "id": 101001003,
+   "in_city": 1500
+  },
+  {
+   "id": 102001001,
+   "in_city": 800
+  },
+  {
+   "id": 103001001,
+   "in_city": 800
+  },
+  {
+   "id": 104001001,
+   "in_city": 800
+  }
+ ],
+ "last_settle_ms": 1798358672322,
+ "resources": {
+  "1": {
+   "stock": 1218940.97,
+   "rate": 360.0
+  },
+  "2": {
+   "stock": 1518940.97,
+   "rate": 360.0
+  },
+  "3": {
+   "stock": 1218940.97,
+   "rate": 360.0
+  },
+  "4": {
+   "stock": 1218940.97,
+   "rate": 360.0
+  },
+  "7": {
+   "stock": 215269.6306902778,
+   "rate": 0.05
+  }
+ },
+ "coins": {
+  "1": 5000,
+  "2": 215269,
+  "12": 1000,
+  "15": 100440,
+  "26": 100
+ },
+ "items": {
+  "19018": 3,
+  "19016": 2,
+  "19004": 1,
+  "19014": 2,
+  "22065": 2,
+  "22008": 1,
+  "6003": 10,
+  "20000": 10
+ },
+ "main_task_id": 110010,
+ "chapter_id": 1,
+ "last_complete_main_task_id": 0,
+ "chapter_tasks": [
+  110010,
+  111000,
+  112000
+ ],
+ "task_status": {
+  "110010": 3,
+  "111000": 1,
+  "112000": 1
+ },
+ "task_reward_status": {
+  "110010": 0,
+  "111000": 0,
+  "112000": 0
+ },
+ "extra_tasks": [],
+ "buildings": [
+  {
+   "id": 1,
+   "type": 201,
+   "level": 15,
+   "x": 0.0,
+   "y": 0.0,
+   "z": 0.0
+  },
+  {
+   "id": 2,
+   "type": 208,
+   "level": 10,
+   "x": 0.0,
+   "y": 0.0,
+   "z": -22.0
+  },
+  {
+   "id": 3,
+   "type": 202,
+   "level": 10,
+   "x": 20.0,
+   "y": 0.0,
+   "z": 2.0
+  },
+  {
+   "id": 4,
+   "type": 203,
+   "level": 11,
+   "x": -20.0,
+   "y": 0.0,
+   "z": 2.0
+  },
+  {
+   "id": 5,
+   "type": 204,
+   "level": 11,
+   "x": 16.0,
+   "y": 0.0,
+   "z": 18.0
+  },
+  {
+   "id": 6,
+   "type": 205,
+   "level": 10,
+   "x": -16.0,
+   "y": 0.0,
+   "z": 18.0
+  },
+  {
+   "id": 7,
+   "type": 206,
+   "level": 10,
+   "x": 22.0,
+   "y": 0.0,
+   "z": -16.0
+  },
+  {
+   "id": 8,
+   "type": 207,
+   "level": 10,
+   "x": -22.0,
+   "y": 0.0,
+   "z": -16.0
+  },
+  {
+   "id": 9,
+   "type": 400,
+   "level": 10,
+   "x": 0.0,
+   "y": 0.0,
+   "z": 24.0
+  },
+  {
+   "id": 10,
+   "type": 231,
+   "level": 10,
+   "x": 0.0,
+   "y": 0.0,
+   "z": -42.0
+  }
+ ],
+ "build_queue": [],
+ "queue_slots": 2,
+ "next_queue_id": 1,
+ "ready_queue": [],
+ "next_ready_id": 101,
+ "queue_state_idle": 0,
+ "queue_state_busy": 1,
+ "civil_age": 4,
+ "civil_type": 1,
+ "free_tax_today": 1,
+ "paid_tax_today": 0,
+ "next_free_tax_ms": 0,
+ "total_tax_cnt": 1,
+ "total_tax_free_cnt": 1,
+ "trade_used_today": 5,
+ "special_trade_used_today": 0,
+ "daily_reset_date": "2026-12-27",
+ "peasant_bonus": 40,
+ "peasant_train_queue": [],
+ "soldier_train_queue": [],
+ "castle_tech": {},
+ "castle_tech_queue": [],
+ "castle_tech_ready": []
+}

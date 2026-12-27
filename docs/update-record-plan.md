@@ -1,0 +1,604 @@
+# 《重返帝国》更新记录复原计划与对照表
+
+本文把记忆中保存的《重返帝国更新记录》（含 rc44.12、多次更新公告与“野外战斗/战斗规则/英雄技能/名城联盟”等完整公告）作为**玩法规则与验收清单**，逐类映射到自建服务端（CFDG Local Backend）的实现计划与当前状态。
+
+> 说明：更新记录是“原私服在已有完整服务端上做的修复与平衡调整”。我们只有客户端 APK，因此必须**先重建被修复之前的整套玩法与协议**，再按更新记录逐项落实。当前处于重建基础阶段，下表状态会随每次迭代更新。
+>
+> 状态图例：✅ 已验证；🟡 部分/仅数据展示；⬜ 未开始；🔍 需先解密配置或确认协议。
+
+## 0. 总体判断：完整可玩需要重建什么
+
+| 层 | 内容 | 现状 |
+|---|---|---|
+| 传输/账号 | TGCP 握手、盒子 HTTP 账号、CDN 指针、目录服、登录 | ✅ 已打通（2026-12-26） |
+| 玩家状态 | 资源/货币/领主/势力/领地/任务状态/建筑列表/繁荣度 + 存档 + RootAttrNtf 下发 + 调试推送 | 🟡 存档、HUD、资源定时结算、升级扣费、时代/征税/村民/仓库上限 buffer、**繁荣度（powerInfo.modulePower 1003）**已通；缺真实任务条件、英雄/部队状态等 |
+| 内城 | 建筑渲染/交互面板、建筑升级/新建/加速/预约队列、资源产出、上限、村民、征收、时代升级、资源兑换、繁荣度 | 🟡 渲染/面板/`141` 升级（立即 + **普通排队升级实机，含城镇中心** + **预约升级实机：队列满→预约扣款→取消退款→自动晋升**）/`143` 新建/资源结算/`145` 完成（预约幂等应答）/`454` 加速/`929` 取消（预约实机退款）；**建造队列 UI 已对齐（Idle=0/Busy=1、type=1、type=72 预约槽、tmpLevel=待升级层数、显式 0 清除）**；**升级费用/时长由 `CityBuildingLevelUpConfData` base + story-1004 `_merge` 生效表驱动（427 行、覆盖 342 行，`server/building_levelup.json`）并校验 `needBuildingPower` 繁荣度门槛（TC Lv15→16=90万×3/166,815s/220,000）**；征税（含免费）、训练村民、升级时代（**时代 4 全盛时代已达成**）、资源兑换（含每日额度）、资源上限（**第十五轮改为配置驱动 buff 1252**：Lv10=180万、Lv12=250万、Lv14=400万、Lv15=**600万**、Lv16=700万；HUD 实机 `120万/600万`）、**繁荣度（沙盒近似）**已实机验证；**城堡设施预约（`CQT_CastleTechResearchReady`）**、拆除、拍卖、精确繁荣度配置未完成；**第二十三轮（Round 20）建筑移动**：`CityMoveBuilding 149/150` 实机完成（剑士营拖拽确定 `(22,0,-16)→(36,-0.0009,-42)`，重启后持久化，截图 69–71）；**第二十四轮（Round 21）城堡设施研究**：`ResearchTech 202/203` 实机完成（后勤营 0→1→2→4；研究队列/倒计时进度/立刻升级 18 帝国币/计时完成/空闲刷新，截图 72–75；`server/castle_tech.json` 228 行/18 设施）；**第二十五轮（Round 22）城堡设施预约**：5 个 `CQT_CastleTechResearchReady(73)` 槽 + 事件 27 实机完成（预约排队中/取消退款/重启保留/预约中立刻升级/完成后自动晋升，截图 76–81）；**第二十六轮（Round 23）城堡设施效果接入**：英雄三维/编队出征上限/兵种攻防%/战斗引擎（实机+单测，截图 82–86，见 §25） |
+| 任务 | 领奖、章节推进、条件判定、红点 | 🟡 简化为“每章首项任务可领奖”→`204/205`→进入下一章（26 章任务表已导出）；无真实条件判定，`itemArray` 为空；红点未实现 |
+| 英雄/部队 | 英雄获得与养成、技能、编队、士兵训练/治疗、战力 | 🟡 **英雄列表/详情（第八轮）+ 编队保存（第九轮）+ 英雄槽解锁（第十一轮）+ 兵种/士兵编队闭环（第十二轮）+ 英雄属性沙盒下发（第十三轮）+ 英雄技能（第十七轮）**：英雄 `heroInfo(25)`/`sceneUserAttr.heroData(10)` 4 名（14/18/16/4）；`BatchSetPresetTeam 1423/1424` 实机保存；`UNLOCKHEROSLOTLIMIT=8025=3` 解锁三英雄卡；`marchSoliderLimitUp(10)=8000`→带兵上限 24,000；真实兵种 ID（精锐剑士 101001003 等，库存 1500/800/800/800）；`property(19)` 四项属性 + `power(9)` 实机孙武 160/176/144/80；技能面板“已获得 8”。**第二十一轮（Round 18）士兵训练**：`SoldierTraining 155`（`{id=soldierID, number, buildingID}`）入队并扣 100 食物/人、`GatherTrainingSoldier 619/620`、`929` 取消按未训练比例退款、再次 155 追加；`server/soldier_train.json` 62 条可训练兵种（精锐剑士=100 食物/5s/剑士营 Lv10）；`cityEventSoldierTraining(3)` + `cityQueue` `CQT_ShieldTraining(5)` Busy；`BUFFER_ID_ARMY_TRAININGCAPACITY=3012` 等屯兵上限 buffer；tick 每 5s 入账；**实机**：剑士营→训练面板 2100/21万/02:55:00 → 点击后食物 150万→129万、已有数量 1500→1507→…→1530。⚠️ 训练面板进行中状态/取消按钮未切换显示（客户端未识别进行中队列 UI；队列/取消/追加以服务端+单测验证）；士兵治疗、其它兵营实机、英雄升级/升星/天赋仍未实现；真实基础属性/天赋/技能点在 AOEPBIN（`HeroConfigData`/`HeroTalentConfData` 未解密）；**第二十六轮（Round 23）城堡设施效果**：英雄 `property(19)` 叠加设施三维（孙武 160/176/144→163/179/147、曹操 156/171.6/140.4→159/174.6/143.4），`marchSoliderLimitUp(10)` 叠加 6001 部队出征上限（每名英雄 8000→10000，编队上限 24,000→30,000，实机）；**第二十七轮（Round 24）训练面板进行中 UI**：建筑 `occupiedQueueIds(8)` 补发后面板显示“训练中 2100 / 剩余时间 02:54:55 / 进度条 / 已有数量 1500 / ✕取消 / 加速”，实机取消 929 退款与完成入账（见 §26）；**第二十八轮（Round 25）英雄属性点**：`HeroAddAttr 1006` 四维绝对计数加点（孙武 武力+3/守备+2/摧城+1 → 163/178/144/81 实机）、`ResetHeroAttr 1040` 洗点 20 帝国币返还全部点数（恢复 160/176/144/80、币 215269→215249 实机）、`GetHeroProperty 1478→1479` propertyMap（见 §27）；**第二十九轮（Round 26）道具背包+英雄进阶/技能升阶**：`userAttr.itemInfo(67)` 道具背包；`HeroStarUp 246/247` 曹操 4★→5★ 消耗曹操信物×2（四维 156/171.6/140.4/78→160/176/144/80、满阶，实机）；`HeroSkillStageUp 1026/1027` 避芒击惰 1→2→3 阶（消耗信物 22065×2、3 红★，实机）；技能装配 1018/1020/1842 协议已实现（客户端第三槽显示未实机，见 §28）；**第三十轮（Round 27）邮件系统**：`SyncMailListNtf 182`（登录推送 3 封初始邮件 unread=3）、列表 170/1554、已读 137、领奖 510（木材/食物 +3000、训练加速 ×2，实机）、一键读取 508、一键删除 512、删除 172，`SyncMailStatusNtf 1428`/`DeletedMailListNtf 689`；战报邮件 `type=3` 在战争页签显示“胜利 / 与资源地守军·一队”（见 §29）；**第三十一轮（Round 28）战报邮件详情**：`ReadMail_S2C.extraData.continueBattle`（`MailExtraContinueBattle`+`BattleSubReportSummaryInfo`+`BattleReportStatistics`+`BattleReportAnalysis` id=3“大获全胜/横扫敌军”），实机右侧战报卡（领主 vs 资源地守军·一队、总战力 -174/-1600、战损比 1:9.2、精锐剑士 1500 阵亡 61/重伤 56/轻伤 57/剩余 1326、守军 1600 阵亡 560/重伤 520/轻伤 520/剩余 0，截图 113–114）；`BattleSideInfo` 按客户端 `common_battle.pb` 真实结构修正（见 §30）；**第三十二轮（Round 29）邮件收藏**：`CollectMail 514/515`（`{1:opType, 2:type packed, 3:id packed}`）+ 收藏页签（`mails_for_tab(tab=5)` 按 `collected` 过滤、`1428.collectStatus`），实机收藏/取消收藏（截图 115–117）；另完成任务条件/治疗房舍/训练加速三项调研（负结果，见 §31） |
+| 大地图/行军 | 世界场景实体同步、资源地、蛮族、城池、行军、采集、占领、迁城 | ⬜ **第二十轮（Round 17）进展：地图 bytes 已可加载，剩余缺 Android 版世界场景 bundle**。从本机 PC 参考客户端取得 `bytes_story/story_1004` 的 21 个地图字节（`ManorLineEdgeInfo.bin` 3.2MB、`MapGridInformation/MapGridExtraInformation/WildObstacleBytes` 各 6.25MB、`ResLandConfDataBytes.bin` 7.0MB、`ViewTreeInfoBytes.bin` 14.3MB、`TreeGridConfBits.bin` 等）并推入模拟器 IFS（`scripts/stage-world-bytes.ps1`）；重启后 `资源文件不存在 bytes/*` 与 `Cant get story file` 报错全部消失，世界入口不再崩溃，客户端继续请求 `bundle/environment/world/s1004/worldtile/p_world.prefab.k`。PC 端 `main-win-hd-china/bundle/environment/world/s1004`（290 文件/169MB）经临时改写 `AbListFbBin_Split.bin` 大小后仍被 Unity 拒绝：`not built with the right version or build target`（Windows 目标）。**剩余阻塞 = Android 目标 `main-android-hd/bundle/environment/world/s1004/*`（及可能的故事专属 effects/building bundle）**；之后才可继续世界实体同步/行军协议（详见 §19） |
+| 战斗/战报 | 野外/攻城/集结/副本战斗模拟、技能 Buff 引擎、战报生成与推送 | 🟡 **第十六轮（Round 13）战斗引擎核心落地**：`server/battle.py`（纯 Python/确定性随机种子）实现更新记录 R1–R9 规则：同秒同时行动与同秒全灭攻方负；增伤/减伤相加与 80% 上限/20% 保底；指挥技能第 1/2/3 秒、英雄 1/2/3 位轮流行動；准备技能 3 秒可被打断；主动/追击软保底；暴击/DoT 暴击/无视防御；普攻同秒合并；AoE 最多 N 目标与按敌分页（伤害/击杀/技能次数）；护盾先吸收；眩晕/沉默/治疗/Buff 按秒；撤离/回合上限=BATTLE_END；阵亡/重伤/轻伤拆分；经验按击杀比例分配；`BattleReport`+`to_dict()`；`tests/test_battle.py` 20 项（含 1 项沙盒队伍实战模拟）。⬜ 未接：世界/行军/攻城/集结协议、战报 Ntf/合并/分享/邮件、真实英雄技能配置（`HeroConfigData` AOEPBIN 未解；`CombatHeroSkillConf` 可读部分待接入）、技能具体数值/英雄专属机制 |
+| 副本/玩法 | 新手战役、帝国军演、失落遗迹、海岛探索、巴别塔、全境远征、锋线护送、塔防等 | ⬜ 未开始 |
+| 联盟/社交 | 联盟、领地、联盟建筑/科技/仓库、标记/邮件、分组聊天、名城 | ⬜ 未开始 |
+| 商城/抽卡 | 商城、招募/卡池（含神策特选、赛季心愿、女帝卡池等）、活跃/签到 | ⬜ 未开始 |
+| 配置解密 | `encrypt` 645 张、`AOEPBIN` 240 张、其余 1,095 张可读/半可读 | 🟡 `encrypt` 645 张已解（第十二轮，64 字节 XOR 密钥，`analysis/decrypt_pbin.py`→`decrypted_pbin/`）；`AOEPBIN` 240 张已逆向出 64 字节头 + AES-256-GCM + server token（`mgr.tba`）/HKDF 标签，密钥派生待续（内存 dump 未取得明文）；其余可读/半可读；story-1004 `_merge` 覆盖表（如 `CityBuildingLevelUpConfData_merge.pbin`，与 `specialLoad/...0313_merge.pbin`）于第十九轮确认并纳入导出（同为 encrypt/XOR 格式） |
+
+## 1. 分阶段路线（单人可玩优先）
+
+### M1 基础（已完成）
+- 登录、自动跳过新手、出生州、进入内城、稳定心跳。
+- 真实玩家存档与 HUD：资源/货币/势力、主线章节与任务条目、10 座内城建筑（坐标由服务端下发）。
+- 建筑交互面板可打开；`CityUpgradeBuilding` 141/142、`CityCreateBuilding` 143/144 的 schema 已确认。
+- 开发工具：`push_root_attr.flag` 热推送；`analysis/proto_dump.py` 查 1.28 消息；`ResTask.pb` 等配置描述可用于解表。
+
+### M2 内城可玩（进行中，已完成第 1、2（普通队列 + 预约队列，含城镇中心）、3、5、6 部分）
+1. ✅ **已实现并实机验证** `CityUpgradeBuilding_C2S_Msg(141)`：按 `buildingID` 定位；校验资源；扣木材/石料/黄金（自第十九轮起按 base + story-1004 `_merge` 生效表查目标等级行：城镇中心 Lv11=30万×3、Lv13=67万×3、Lv16=90万×3；磨坊 Lv10→11=9,000×3/1,573s；无配置行回退旧公式），并校验 `needBuildingPower`（繁荣度门槛：TC Lv13=67,000、Lv14=100,000、Lv15=150,000、Lv16=220,000，不足返回 `BUILDING_POWER_NOT_ENOUGH`）及“立即升级”的 18 帝国币（`CoinType CT_Silver=15`）；建筑 `level+1`；重算城堡等级/势力/战力；回 `142` 并推送 `RootAttrNtf`。实测：磨坊 Lv10→11、Lv11→12 面板与 HUD 资源同步更新。
+2. ✅ 普通建造队列与**预约队列**均已实机跑通（第四、五、十九轮，含城镇中心）：`build_queue`、`start_building_upgrade`/`finish_due_queues`、`cityQueueInfo`（**2 个 `CQT_Building(1)` 槽，空闲 state=0，忙碌 state=1** + **5 个 `CQT_BuildingReady(72)` 预约槽**）+ `cityEventBuilding` + `cityEventBuildingReady(26)`、`tmpLevel`=**待升级层数**、`occupiedQueueId`、`141` 无立即完成走队列/队列满转入预约、`145` 完成/预约幂等应答、`454` 加速、`929` 取消（预约退款）、tick 到期升级并**自动晋升预约**。实机：伐木场 Lv10→11 与城镇中心 Lv12→13（扣 67万×3，时长 16:52:23）普通入队/完成；**第十九轮预约闭环**（TC 临时 Lv13→14，队列 2/2 满）：面板“预约升级”（75万×3、繁荣度 106,250/100,000、1天03:25:07）→ `141` → 服务端 `CityUpgradeBuilding(ready-queue)` 扣 75万×3 → “排队中”出现“城镇中心13级” → `929` 取消全额退款 → 重新预约 + 繁忙队列到期 → tick 自动晋升 TC 到“升级中”（`from_ready_id=101`、倒计时 1天03:24:23，合并配置时长 98,707s）。关键点：①空闲普通槽 `type` 必须为 1；②`tmpLevel` 是 `+N` 增量 1；③RootAttrNtf 为合并语义，完成后显式下发 0 值；④`cityQueue` 必须含 5 个 type-72 槽，否则 `maxReadyQueueNumber=0`、按钮只弹队列弹窗；⑤占用预约槽需 Busy+occupiedBuildingId 才能显示“排队中”；⑥预约事件 `endMillSec` 取远期（30 天），否则客户端反复发 `145`；⑦TC 升级要求繁荣度门槛（生效值 220,000 等）。**未做**：城堡设施预约（`CQT_CastleTechResearchReady`）、`454` 加速实机点按、普通队列取消实机点按。
+3. ✅ 资源结算与上限：按 `rate×20/小时` 定时累加 `stockAmount`；**第十五轮起仓库上限改为配置驱动**：`CityBuildingLevelUpConfData.array(23)` 的建筑 buff 中 **1252=`BUFFER_ID_WAREHOUSE_LIMIT`** 给出城镇中心各等级上限（Lv10=180万、Lv11=200万、Lv12=250万、Lv13=300万、Lv14=400万、Lv15=**600万**、Lv16=700万…Lv20=1100万），`player_data.building_buff_values(201, level)[1252]` → `resource_cap()`，缺失时回退旧里程碑公式；`clientBufferCacheMap` 继续下发 `WOODSTORAGELIMIT=1276 / GRAINSTORAGELIMIT=1277 / STONESTORAGELIMIT=1278 / GOLDSTORAGELIMIT=1279 / WAREHOUSE_LIMIT=1252` = `resource_cap()`；实机 HUD 显示 `120万/600万`（Lv15）。每 30 秒推送 RootAttrNtf。铜币为 `RT_Copper` 资源 #7（1/小时）。产出速率仍未配置化（沙盒近似）。第十九轮确认建筑 buff 亦来自 base+story-1004 `_merge` 生效表（Lv15/Lv16 仓库上限仍为 600万/700万）。
+4. 🟡 `CityCreateBuilding_C2S_Msg(143/144)` 已实现（新 id、位置、成本按配置 Lv1 行如民居 202=300 木，无配置行回退 50k×3、响应 `buildingID`+`delResourceID` 列表并推送），尚未在真实 UI 中触发验证；拆除/加速未实现；建筑移动 `149/150` 已于第二十三轮实机验证（见 §22）；城堡设施研究 `202/203` 已于第二十四轮实机验证（见 §23）。
+5. 🟡 任务推进：已实现 `taskStatus/taskRewardStatus`、完成/进行中两套 `conditionGroup`、`GetTaskReward 204/205` 发奖（资源+银币/钻石）与章节链（`chapter_tasks.json` 26 章；章首任务默认可领奖，领奖后切下一章）；实机验证第1章→第2章→第3章与银币到账。**尚未**：真实任务条件判定（目前恒真）、奖励 `itemArray`（暂为空，无道具弹窗）、红点、章节标题热刷新、支线/日常/帝国委托。
+6. 🟡 建筑面板其它动作（第三、四轮实机验证）：
+   - ✅ 征税：`GetTaxBonus 1304/1305`（+100% 加成由 buffer 1330 下发）、`TaxCopper 1223/1224`（付费扣 30 帝国币，铜币 +8 入账资源 #7，客户端提示“铜币 x8”一致，`taxInfo.paidTaxCntToday` 递增，3 次/日后面板置灰）。**免费征税已实机验证**：buffer `DAILYFREETAXNUM=1331=3` 在面板打开前生效时显示 `免费征收(3/3)`，点击发 `1223 body 0801`（`isFree=true`）→ 铜币 +8、帝国币不变、次数 3/3→2/3；每日 3 次上限与跨天重置由服务端校验。若面板在补发 buffer 前已打开可能仍显示 0/0，重开面板/重登恢复。
+   - ✅ 训练村民：`TrainingPeasant 448/449` + `cityQueueInfo.cityEventPeasantTraining`；上限 buffer `PEASANT_CAPACITY=1200=40`；实机 20/40 → 训练 20 人扣 200 食物、57 秒倒计时（剩余 20/20）→ 到期服务端 tick 入账 → 40/40。上限固定 40，民居升级提升上限未接入。
+   - 🟡 升级时代：`CityAgeLevelUp 443/444`；时代 2→3 扣 60万木/石；实机触发后客户端播放缺失视频 `FR_Feudal_to_Castle_5500.mp4` 黑屏（重启客户端进入时代 3 新模型）；**时代 3→4 已实机走通**：城镇中心 Lv15 + 资源 270万 → 时代面板显示“全盛时代 IV”（260万木/石/金、TC 15/15 达标）→ `443` → 服务端扣 260万×3、`civil_age 3→4` → 重启客户端进入全盛时代（夜景新建筑、扩展菜单、HUD `/500万` 正常）；时代 3/4 会显示未实现模块占位浮层（城堡名字争夺/观战/托管战斗等）；**时代 5 超出客户端配置**：`civil_age=5` 时城市场景黑屏、时代 4 的下一级面板显示占位乱码，已回退 4；时代 4 下英雄卡槽曾锁，第十一轮已查明由 buffer `8025` 控制并解锁（见 §10）。
+   - ✅ 资源兑换：`ResourceExchange 1229/1230`；`TRADEPROPORTION_PER=1328=1.0`（100%）、`DAILYTRADELIMIT=1329=10000`、`SPECIALDAILYTRADELIMIT=1334=5000`；实机木→石 3497 与 5 两笔按 1:1 成交（`1229 body 18a91b080110032000` / `1805080110032000`），HUD 与面板同步；服务端记录 `trade_used_today` 并下发 `cityInfo.failDailyTradeMargin(6)`，面板 **今日剩余成交量 10000→9995**；超额拒绝、跨天重置已实现并单测。
+   - ✅ 繁荣度与城镇中心升级（第五轮）：`powerInfo(33).modulePower(2)` 下发 `{id:1003 GMI_CityBuildingManager, power:building_prosperity_total}`；面板“繁荣度”从 0 显示为 100,350/67,000（绿色达标）并出现升级按钮；城镇中心 Lv12→13 入队扣 67万×3、时长 16:52:23，完成后 Lv13、繁荣度 106,250、仓库上限 300万→400万、势力 2,625、战力 821,225。繁荣度按 `PROSPERITY_PER_LEVEL` 简化求和（城镇中心 5900/级等），客户端预览“下一级 +N”（TC Lv13→14 +7700）与服务端固定 5900/级存在近似差异，精确 `BuildingPowerConf` 待解包。
+   - ⬜ 帝国报纸、城池增益、市集拍卖/移动、拆除建筑、精确繁荣度配置。
+7. 验收：连续升级 2 座建筑并看到资源扣除与重启后保留 ✅；任务领奖与章节推进 ✅（第1→2→3章，银币 100000→100500）；城镇中心征税（含免费）/训练村民/升级时代/资源兑换实机闭环 ✅（截图 `docs/screenshots/19..29`、`35..37`）；**普通排队升级**实机闭环 ✅（伐木场 Lv10→11，截图 `docs/screenshots/30..34`；城镇中心 Lv12→13，截图 `docs/screenshots/41..44`）；**时代 3→4 全盛时代实机** ✅（截图 `docs/screenshots/49`、`50`）；**预约升级**（排队中列、取消退款、自动晋升）实机闭环 ✅（截图 `62..65`）。
+
+### M3 英雄、技能与部队
+1. 🟡 攻克配置：`HeroConfigData`/`CombatHeroSkillConf`/`SoldierConf` 等仍为 AES PBIN/AOEPBIN 未解密；**已用可读表绕过 ID 依赖**——`HeroFactionRecommend` 的 `RecommendHero.heroId` 给出真实英雄 ID（14/18/16/4/205/33…），`HeroFactionConf`/`HeroRecruitTotalPool`/`HeroShowConf` 等可读表辅助；`ResHero.pb` 给出 `HeroConfig`/`HeroLvConfig` 等字段名，后续解包属性/技能仍需要数据。
+2. ✅🟡 英雄数据下发（第八轮实机）…**第十二轮（Round 9）**：①解密 `encrypt` 配置表（XOR 密钥 `stE87…` 来自 `global-metadata.dat`，`analysis/decrypt_pbin.py` 解出 645 张表），从 `SoldierConf_1.pbin` 得到真实兵种 ID：精锐剑士 `101001003`、见习枪兵 `102001001`、见习骑士 `103001001`、见习弓兵 `104001001`；②`userAttr.soldier(27)`/`sceneUserAttr.soldierData(3)` 使用真实兵种 ID 后编队库存显示正常（2,020 探测值验证 101001003；2031/2046/2061 对应其余三兵种）；③英雄补 `proto_Hero.marchSoliderLimitUp(10)=8000` 后客户端算出上限 **24,000**（3×8000），登录自动补兵并回写 `1423`（`soldierNum=2020`、`heroOwnerUid=101001003`），界面 `2,020/24,000`、负重 20,200；④实测切“见习弓兵”保存（`1423` field6=`104001001`、`soldierNum=800`）→ `800/24,000`、优秀 50%、负重 6400，重开面板保持；`−` 按钮每次减 1（800→798）；干净初始状态“精锐剑士 1,500/24,000、卓越 90%、负重 15,000”已实机。**未完成**：3D 模型占位（扩展资源包缺失）、基础属性 0.00（缺 `property(19)`/`attrPoint`/天赋）、`skillPoints=0`、士兵训练/治疗未实现；**第十七轮（Round 14）**：`userAttr.heroInfo.skill(13)` 与 `proto_Hero.skill(7)` 接入 8 个技能（ID 来自可读 `HeroFactionRecommend`：孙武 200016/200063、曹操 200065/200008、腓力四世 200064/200060、英雄4 200020/200074；经 `CombatHeroSkillConf_14`/`SkillDetail_*` 验证），技能面板实机“已获得 8”；技能升级/装配/天赋协议未实现；`AOEPBIN`（`HeroConfigData` 等）未解密；**第十三轮（Round 10）**：`proto_Hero.property(19)` 下发 武力/守备/谋略/摧城（HeroAttrType 1–4）+ `power(9)`，英雄面板孙武 20 级 5 星显示 160.00/176.00/144.00/80.00（原 0.00），成长值 (+0.97/+1.76/+2.15/+1.33) 由客户端配置显示；数值为沙盒公式 `base=40+5×level+4×star` 与 1.1/0.9/0.5 系数。AOEPBIN 已确认 64 字节头 + AES-256-GCM 与 server token，派生细节待续（见 §12）。
+3. ✅🟡 编队（英雄+兵种+士兵数）已实机并持久化（`BatchSetPresetTeam 1423/1424` + buffer 8025=3 + `marchSoliderLimitUp(10)` + 真实 SoldierConfData 兵种 ID）；**第二十一轮士兵训练**：`SoldierTraining 155` → `soldier_train_queue`（`CQT_ShieldTraining=5`，`cityEventSoldierTraining(3)` + `cityQueue` Busy）→ tick 每 5 秒入账 → `soldier_counts`；`GatherTrainingSoldier 619/620`、`929` 取消按未训练比例退食物、二次 155 追加；`SoldierConfData` 导出 `server/soldier_train.json` 62 条（精锐剑士 100 食物/5s/剑士营 Lv10）；屯兵上限 buffer `3012=6000`（+1253/3013/3014/3015 沙盒值）后面板显示可训练数量 2100；实机面板训练 2100 扣 21 万食物、tick 入账 1507…1530、缩短队列后完成并清空队列（详见 §20）。⬜ 编队出征、英雄升级/升星/技能/属性、士兵治疗、训练加速实机、英雄战力计入总战力。
+4. 招募/卡池（`AdvancedHeroRecruitPool` 等可读表已能给出英雄池与 ID）。
+5. 验收：可编队、可训练士兵、英雄属性面板与战力真实变化。
+
+### M4 大地图、行军与战斗（更新记录核心）
+1. ⬜ 世界场景切换与实体同步（`cs_world.pb`/`new_cs_world.pb`/`cs_march.pb`）；资源地、蛮族、NPC 城、玩家城。**Round 17**：地图 bytes 已可从 PC 参考客户端补齐并成功加载（世界入口不再崩溃）；缺 **Android 版** `bundle/environment/world/s1004/*` 世界场景 bundle（PC 端为 Windows 目标不可用），需完整 Android CDN 镜像或自建 bundle 后才能继续。
+2. 行军、采集、占领、回城、迁城、驻防；`MarchDetail` 与战报协议（`cs_battle.pb`、`common_battle.pb`）。
+3. 🟡 战斗引擎核心：`server/battle.py` 已实现更新记录 R1–R9 规则与 20 项单测（见 §2/§15）；⬜ 接入英雄/技能真实配置、战报协议。
+4. 🟡 战报数据：引擎内已生成多敌军分页（伤害/击杀/技能次数/普攻）、战损/杀敌/治疗/护盾/时间线，`BattleReport.to_dict()` 可序列化；⬜ 战报协议 Ntf、合并战报、分享/邮件。
+5. 验收：出征资源地/蛮族，产生战报；撤回得到“战斗结束”；战报统计与规则测试一致。
+
+### M5 玩法与运营系统
+- 新手战役/帝国军演/失落遗迹/海岛探索/巴别塔/全境远征/锋线护送/名城与联盟建筑（按更新记录逐项）。
+- 帝国委托、日常/周常、挑战任务、成就与红点。
+- 商城、活跃活动、卡池补开（神策特选、赛季心愿、天剑/天枪/天骑礼包、女帝卡池）与开服时间轴（11 月 30 日）。
+- 联盟/分组/标记/邮件/仓库、名城攻防、飞艇等（可先做单机模拟版）。
+
+## 2. 更新记录逐项对照
+
+### A. 战斗表现与结算规则
+
+| 更新记录条目 | 规则要点 | 目标实现 | 状态 |
+|---|---|---|---|
+| 内城资源点/巴别塔/军演战斗状态、主将技显示 | 战斗状态、怒气、技能图标、主将技自动释放均表现正常 | 战斗回放/战报 Ntf；客户端侧已由 APK 自带 1.28 资源 | ⬜（依赖 M4） |
+| 刘彻/折锋护盾显示 | 护盾生效并同步：层数图标、`汉祚无疆 xN`、护盾特效、血条蓝色护盾段 | 战斗引擎护盾 Buff + 回放事件 | ⬜ |
+| SP 吕布/虓虎吕布单挑面板与特效 | 阵前决斗/对决正常显示 | 技能效果与战斗事件 | ⬜ |
+| 虞姬突袭冲锋/孙权绝尘只对玩家部队生效 | 对蛮族 NPC 不冲锋（官服一致） | 目标类型判定 | ⬜ |
+| 两队守军同时集火；支持第 2、3 支部队加入野外战斗 | 多守军/多攻方同一战场 | 战场管理器（多部队加入/脱离） | ⬜ |
+| 受到伤害降低上限 80%；敌方“造成伤害降低”同样有上限；同类增益触发次数限制 | 多减伤不再叠加到 >100%；同阵容正常战损 | 属性引擎：加法区间 + 上限 | ⬜ |
+| 中途撤离/改道/拉开＝“战斗结束”，不算失败；打满回合双方“战斗结束” | 新增结果类型；撤离前伤亡照常结算；多守军领地不误报“大获全胜” | 战斗结果枚举 + 结算 | ⬜ |
+| 范围技能命中最多 N 支正在交战敌军，战报按敌分别显示；单体仍只打主目标 | 约 1/3 群伤主将技与部分群伤被动；甄姬碎寒扩散、兵种技生效 | 目标选择器 + 战报分页 | ⬜ |
+| 军演实时战斗，可切主目标，全波次显示兵力 | 全波次敌人 | 军演战场 | ⬜ |
+| 多守军领地 0 伤害统计错误 | 按目标分别统计、各页相加=总伤害 | 伤害统计 | ⬜ |
+| 双方每秒同时行动；同秒全军覆没判进攻方失败 | 去除先手依赖 | 战斗循环（tick 秒） | ⬜ |
+| 控制/增益/减益持续秒数按描述 | Buff 计时 | Buff 引擎 | ⬜ |
+| “准备”类技能 3 秒后释放，沉默/眩晕/目标被击败打断 | 准备条与打断 | 技能施放状态机 | ⬜ |
+| 指挥技能在第 1/2/3 秒首次释放（三英雄各对应） | 指挥型技能时序 | 技能时序 | ⬜ |
+| 主动/追击技能概率稳定化（连败补偿/刚发动后降低，描述概率不变） | 伪随机/冷却 | 技能发动率模型 | ⬜ |
+| 伤害提升与降低改为相加后结算（30% 增与 30% 减互相抵消） | 原为乘法 91% | 伤害公式 | ⬜ |
+| 无视防御计算修正；普攻同秒合并显示；持续伤害可暴击（催心绝脉等）显示暴击 | 公式与显示 | 伤害公式/战报 | ⬜ |
+| 6 秒内切目标保留状态与冷却；攻击范围内无敌人怒气 -10%/秒；击败最后敌人后新战斗清状态、怒气 -18%/秒、技能间隔继续 | 目标切换/怒气规则 | 战斗状态机 | ⬜ |
+| 范围技能命中待命/行军/占领/交战中的敌军；被波及不反击、各一封战报；行军中被攻击继续行军；战斗后行军速度仅战斗中生效 | 大世界多部队交互 | 世界战斗系统 | ⬜ |
+| 箭塔对未战斗过部队无伤害；新手保护免雷云/弩炮等；占领兵力耗尽立即溃退回城并释放地块；目标丢失提示 | 攻城器械/保护/溃退 | 世界战斗系统 | ⬜ |
+| 野外战斗取消 5 分钟上限，直到一方溃败/主动撤退；蛮族守军追击一段；脱离接触 6 秒结束 | 野外战斗生命周期 | 战场管理器 | ⬜ |
+| 多攻城/集结/驻防/援军/战报合并/逐回合刷新/攻守结算 | 见“第二部分”“野外战斗”公告 | 攻城与集结系统 | ⬜ |
+| 经验按实际击杀比例分配；集结各拿自己一份；经验池校准；50 级封顶不溢出 | 经验结算 | 战报结算 | ⬜ |
+
+### B. 英雄与技能（节选，均需 M3 配置 + M4 技能引擎）
+
+| 更新记录条目 | 状态 |
+|---|---|
+| 小乔恩泽庇护/芈月狂怒血脉/姬发恃武兴邦接入活动与赛季被动，战报中体现 | ⬜ |
+| 陆逊火烧连营补易燃/引燃，周瑜、鲁肃同类；修正“X 伤害提升”识别 | ⬜ |
+| 嬴政焰锁江流/都督类技能连击强袭按官服判定 | ⬜ |
+| 坐骑加成单独显示、战报按英雄分组；臻藏皮肤头像/部队显示；大地图部队位置与行军同步 | ⬜ |
+| 张良/扁鹊主将技群攻；26 名英雄主将技效果修正；张良明哲养气 | ⬜ |
+| 同一技能两个同类数值同时生效（关羽/刘彻/李牧/李靖/卓文君/女帝/甄姬等） | ⬜ |
+| 额外普攻按完整普攻计算并计入战报（吕布/李牧/吕玲绮/碎旌饮沙） | ⬜ |
+| 坐骑技能“普攻伤害/追击触发概率/武力谋略技能伤害/全队减伤”实际生效 | ⬜ |
+| 技能释放设置开关生效（孙权/刘彻/霍去病/虞姬） | ⬜ |
+| 马超锦将天威、马云禄乘云势起、尉迟恭/周瑜/黄月英易伤、姬发、平阳昭公主回怒、花木兰、御阵斗敌、李广/穆罕默德二世/列奥尼达/赵云/查理曼/王翦/狄仁杰/勾践/李靖、钟无艳/夏侯惇/廉颇、夫差/理查一世、项楚/弗德里希、聚势、败逃 等逐条技能修正 | ⬜ |
+| SP 吕布踏霄摧陷/萨拉丁以一退三、霍去病/孙权/虞姬冲锋、虞姬别君吟、花木兰等 | ⬜ |
+| 女帝卡池、神策特选、赛季心愿、天剑/天枪/天骑礼包 | ⬜ |
+
+### C. 建筑与内城
+
+| 更新记录条目 | 规则要点 | 状态 |
+|---|---|---|
+| 征兵/治疗期间可升级建筑；学院研究不可 | 队列互斥规则 | ⬜ |
+| 建筑与城堡设施各可预约 5 个升级 | 预约队列（`CQT_BuildingReady=72`，`cityEventBuildingReady`） | 🟡 **建筑预约已实机**（5 个预约槽 + 事件 26、141 入预约、929 取消退款、tick 自动晋升；Round 16，截图 62–65）；城堡设施预约（`CQT_CastleTechResearchReady`）未做 |
+| 城镇大厅/名城内建造地基、联盟发展类建筑 | 大地图建造 | ⬜ |
+| 蛮兵营寨随主城迁移；已迁城玩家登录自动修正 | 位置同步 | ⬜ |
+| 多支部队采集状态分别显示；终止采集按比例返还资源 | 采集队列 | ⬜ |
+| 有伤兵未治疗时建筑/兵营升级限制（后续已修复为不限制） | 队列校验 | ⬜ |
+| 帝国委托击败普通蛮族进度/额外奖励；日常/挑战/委托/成就红点 | 任务与红点 | ⬜ |
+| 旅店升级仅提高人气上限与恢复量（正常设定） | 数值规则 | ⬜ |
+
+### D. 大地图、行军、名城与联盟
+
+| 更新记录条目 | 状态 |
+|---|---|
+| 缩放可见其他玩家队伍/城池/名城；部队画面卡住与实际位置同步 | ⬜ |
+| 野外战败部队自动回城保护；撤回/改道；战斗后回城开关失效问题修复（默认勾选） | ⬜ |
+| 行军加成显示为“个性装扮”，出征预览包含；坐骑/装备加成分列 | ⬜ |
+| 行军停滞自动检测与纠正；行军时间向下取整；进攻途中目标迁城/侦察返回 | ⬜ |
+| 5 级城墙实体：名城城墙内不刷野怪、必须从城门进入、城门归属判定 | ⬜ |
+| 锋线护送：响马/怪物攻击马车、陆路距离、波次难度、交战响马打完再撤离 | ⬜ |
+| 富矿存续/刷新/产量规则；铜矿富矿产量（按配置）；高级城周边富矿 | ⬜ |
+| 名城攻城：集结车/成员逐回合兵力刷新、分别计算伤害、士气（仅本联盟完好建筑）、城门重建 12 小时、系统建筑燃烧 | ⬜ |
+| 联盟领地/资源田/仓库产出来源、科技缩短、箭塔/投石车/奇迹建造范围、失去名城刷新 | ⬜ |
+| 联盟标记/群组聊天/联盟邮件/主动技能/退出联盟与部队自动回城、战斗中不可退出 | ⬜ |
+| 全境远征首领、联盟艇坞、烽火台预警、观星诸葛亮副将等 | ⬜ |
+
+### E. 副本与其它
+
+| 更新记录条目 | 状态 |
+|---|---|
+| 军演跳过结算、失落遗迹/海岛探索跳过与结算、自动战斗 | ⬜ |
+| 帝国军演第 3/4 编队、预编编队同步 | ⬜ |
+| 活跃活动/卡池时间轴（开服 11 月 30 日）/荣耀之路 | ⬜ |
+| 武将语音资源约 196MB（客户端下载）、红点/界面项 | ⬜（客户端资源/界面为主） |
+
+> 注：表中“⬜”表示尚未实现，不是已修复或已忽略。每完成一项会在本表更新为 ✅ 并补对应自动化测试/实机截图。
+
+## 3. 配置表解密（M3/M4 的前置）
+
+客户端 `assets/res/main/protobuf/cfg/pbin/` 共 1,980 张表：
+
+| 格式 | 数量 | 例子 | 计划 |
+|---|---|---|---|
+| `com.tencent.nk.xlsRes.table_X`（明文 protobuf 行） | 793 | MainTaskConf、MainChapterConf、AdvancedHeroRecruitPool、BigWorldProvinceConfData | ✅ 已有解析方式（`Res*.pb` 描述给出字段名/类型） |
+| `encrypt`（XOR 流） | 645 | SoldierConf 三分片、MiscConf、CityBuildingBasicConfData、CityBuildingLevelUpConfData、TextClientzh_CN 等 | ✅ **第十二轮已攻克**：`b"encrypt"` 魔数 + 64 字节 ASCII 密钥 XOR（密钥 `stE87SXqBEYf2PA4qsvSeKbXuRVuP9qAOXp1SJiCOmGs813LYWz5RHe3uv0AlyZs` 位于 `global-metadata.dat`）；`analysis/decrypt_pbin.py` 一键解密到 `analysis/decrypted_pbin/`（645 张，19.5MB） |
+| `AOEPBIN` | 240 | HeroConfigData、HeroTalentConfData、HeroAddAttrStrategyConf、部分 CombatHeroSkillConf 等 | 🟡 **第十三轮逆向进展**：64 字节头（`AOEPBIN\0`、version/container/flags、headerSize=64、keyId=2、metadataLen、明文长度、密文长度=明文+16 tag、16 字节 FileSalt）+ **AES-256-GCM** 密文；客户端 `mgr.tba` 硬编码 **server token** `2|ealgJkXndd0644pr62YuwHkv0YzD8/Uh66I4HK/XqwU=`（32 字节）；元数据含 `AOE-PBIN-SERVER-ROOT-v1`/`AOE-PBIN-AESGCM-v1`/`AOE-PBIN-AAD-v1`、`PbinKeyDerivation.{DeriveServerBaseKey,DeriveBaseKey,DeriveFileKey,Hkdf}`；常见 HKDF+GCM 组合未命中，待从 IL2CPP 侧确认派生 |
+| 其它/变体（story 覆盖、多文明等） | 302 | `_replace`、`_stream`、`_c1` 等 | 按需解析 |
+
+已确认可直接利用的数据：
+- `MainTaskConf` / `MainChapterConf`（章节与主线 ID/章节映射；序章/第 1 章任务 110010/111000/112000）
+- `MainSubTaskConf`（子任务与条件配置）
+- `BigWorldProvinceConfData`（10 个出生州 ID 1..10 与坐标等）
+- `AdvancedHeroRecruitPool` 等招募池表（英雄池与 ID）
+- `CityElementType` 等枚举（建筑/场景类型）
+- `Res*.pb` 描述文件给出所有配置表字段名与类型（例如 `ResTask.pb` 中 `MainTaskConf{id, taskName, chapterId, common, clientClick, clientType}`），可用于解包后的结构校验。
+
+## 4. 每次迭代的验收方式
+
+1. **协议/规则单元测试**：`python -m unittest discover -s server\tests -v`（当前 64 项，新增规则必须带测试）。
+2. **实机验证**：`start-server-background.cmd` + `scripts\adb-connect.ps1`；客户端日志出现对应 `ORIGINAL_*` 或界面变化，`server\logs\server.log` 出现对应 C2S/S2C。
+3. **热迭代**：修改 `server/data/players/player-<uid>.json` 后写 `server/data/push_root_attr.flag`，无需重启客户端即可观察 HUD/面板变化。
+4. 每个更新记录条目完成后在本文档标记并附证据（日志行/截图路径/测试名）。
+
+## 5. 实机验收证据（2026-12-27 第五轮 / Round 3）
+
+| 动作 | 客户端请求/日志 | 服务端结果 | 截图 |
+|---|---|---|---|
+| 征税加成 | `GetTaxBonus 1304` → `1305` 四项 double | buffer `ADDTAX_PER=1330=1.0`，面板显示 +100.00%、征收可获得 8 | `19-tax-panel-bonus.png` |
+| 征税 | 确认框“是否消耗 30 帝国币？”→ `TaxCopper 1223 body 0800` | 铜币资源 #7 `+8`、`paidTaxCntToday=1`、银币 `100500→100470`；`taxInfo={1:0,2:1,3:0,4:1,5:0}` | `20-tax-copper-reward.png` |
+| 训练村民 | `TrainingPeasant 448 body 0814`（cnt=20） | 食物 `-200`，`cityEventPeasantTraining` `{total:20,finish:0,start,end}`；57 秒后 `peasant_bonus 0→20`（`peasantCnt 20→40`） | `22-peasant-training-countdown.png`、`23-peasant-training-done.png` |
+| 升级时代 | `CityAgeLevelUp 443`（空 body） | 木/石各 `-600000`，`civil_age 2→3`，回 `444 + RootAttrNtf`；日志 `CityAgeLevelUp civil_age 2 -> 3`；重登后时代 3 新模型与新面板 | `24-age-upgrade-panel.png`、`25-age3-next-requirements.png`、`26-age3-city-resource-caps.png` |
+| 仓库上限 | HUD 资源条 | `clientBufferCacheMap` 存储上限 184万；HUD `90.2万/184万`、`150万/184万`、`90.9万/184万`、`150万/184万` | `26-age3-city-resource-caps.png` |
+| 资源兑换 | 滑块 3497 → 确认 → `ResourceExchange 1229 body 18a91b080110032000` | `ResourceExchange 1 -> 3 amount=3497`，木 `905612→902115`、石 `905612→909109`，回 `1230 + RootAttrNtf` | `27-market-exchange.png`、`28-exchange-confirm.png`、`29-exchange-done.png` |
+
+> 失败尝试与修正记录：①最初铜币记在 `money.coin[CT_Copper=2]`，HUD 不显示——改为 `RT_Copper` 资源 #7 后 HUD/征税面板正常；②征税奖励曾按 1200/小时发 9600，与客户端提示 x4 不一致——按面板公式校准为 1/小时×4h×(1+100%)=8，提示 x8 一致；③资源兑换二次确认框“超过仓库上限”会把数量重置为 0 导致 `resourceError`——下发 `*STORAGELIMIT` 后解决；④4 次服务重启后客户端均自动重连并重新拉取 RootAttrNtf。
+
+## 6. 实机验收证据（2026-12-27 第六轮 / Round 4）
+
+| 动作 | 客户端请求/日志 | 服务端结果 | 截图 |
+|---|---|---|---|
+| 队列 UI 对齐 | 伐木场升级面板：提示“建造队列已满”消失，按钮由“预约升级”变为可用的“升级（00:26:13）” | `cityQueue` 空闲槽位 `type=1(CQT_Building), state=0(Idle)`；忙碌 `state=1(Busy)`；`tmpLevel`=待升级层数 | `30-queue-available.png` |
+| 建造菜单 | 建造（Menu_EntityBuild）显示“升级中/排队中”两列，两个槽位均“空闲中”；城市左下角队列计数 `0/2` | `cityQueueInfo.cityQueue` 2 个空闲槽位 + `BUFFER_ID_CITYEXTRABUILDINGQUEUE=10003700=2.0` | `31-queue-build-menu-idle.png` |
+| 普通排队升级 | 点击“升级”→ `CityUpgradeBuilding 141 body 08051000`（buildingID=5，无 isOneClickFinish） | 入队：`queue=[{queue_id:1,building_id:5,target_level:11,end≈now+26:13}]`，扣木/石/金各 9000；回 `142+RootAttrNtf`；面板 `10+1 ▶ 11+1`、队列计数 `1/2` | `32-queue-busy-1of2.png`、`33-queue-in-progress-10plus1.png` |
+| 队列到期完成 | 将 end 缩短至 now+10s 并推送；tick 到期完成并推送 `RootAttrNtf`（显式 `tmpLevel=0/occupiedQueueId=0`） | 伐木场 `level 10→11`、`build_queue=[]`、槽位回到 `state=0`；面板 `11 ▶ 12`、队列计数 `0/2`、势力 2,575→2,600、战力 813,880 | `34-queue-complete-11.png`、`38-city-queue-idle-250w.png`、`39-profile-power.png` |
+| 免费征税 | 打开面板 `免费征收(3/3)` → 点击 → `TaxCopper 1223 body 0801`（`isFree=true`） | 铜币资源 #7 `215259→215267 (+8)`，银币保持 `100440`，`free_tax_today 0→1`、`total_tax_cnt 0→1`；面板 `免费征收(2/3)`、提示“铜币 x8” | `35-free-tax-3of3.png`、`36-free-tax-2of3.png` |
+| 交易每日额度 | `ResourceExchange 1229 body 1805080110032000`（木→石 5） | `ResourceExchange 1 -> 3 amount=5 special=False used_today=5/10000`；`cityInfo.failDailyTradeMargin=5`；面板“今日剩余成交量 10000→9995” | `37-trade-remaining-9995.png` |
+| 仓库上限校准 | 城镇中心升级面板显示“仓库上限 250万→300万”；HUD 资源条 | `resource_cap = 500,000×(城镇中心等级−7)` → Lv12=250万；`*STORAGELIMIT/WAREHOUSE_LIMIT` buffer 更新为 2,500,000；HUD `89.5万/250万` 等 | `38-city-queue-idle-250w.png` |
+| 伐木场扣费对齐 | 伐木场 Lv10→11 面板显示 5340 木 / 1.08万 石 / 1.08万 金 | `upgrade_cost(204, Lv10)` 按客户端显示返回 `{1:5340, 3:10800, 4:10800}`（此前入队的一笔按旧值 9000×3 扣除） | `30-queue-available.png`、`33-queue-in-progress-10plus1.png` |
+
+> 队列对齐的失败尝试与结论：①最初把空闲槽位 `type` 设为 0、`state` 猜为 1/2，客户端始终“建造队列已满”——`RefreshQueueInfo` 只统计 `type==CQT_Building(1)` 的槽位，空闲槽位 type=0 导致 `maxQueueNumber=0`（0>=0 判满）；②`tmpLevel` 先发目标等级 11，面板显示 `10+11 ▶ 11+11`，改为待升级层数 1 后显示 `10+1 ▶ 11+1`；③队列完成后客户端仍残留 `+1`，因 RootAttrNtf 对缺席字段按合并处理，显式下发 `tmpLevel=0/occupiedQueueId=0` 后恢复 `11 ▶ 12`；④队列首次推送后客户端先弹“伐木场升级完成”并显示 `10+1`，实际等级在 tick 到期前仍为 Lv10（服务端 `build_queue` 仍挂起），到期后才变 Lv11。
+>
+> 其它修正：仓库上限此前按 `160万+2万×等级`（Lv12=184万）估算，与客户端城镇中心面板 250万→300万 不符，第四轮改为 `500,000×(等级−7)` 并更新 buffer；`DAILYFREETAXNUM=1331` 在打开征税面板前下发才会显示 3/3（面板先开后热补 buffer 仍显示 0/0，重开/重登恢复）；资源每 30 秒的结算推送会让交易所滑块重置为 0，需设定数量后立刻点“交易”（属客户端 UI 行为）。
+
+## 7. 实机验收证据（2026-12-27 第七轮 / Round 5）
+
+| 动作 | 客户端请求/日志 | 服务端结果 | 截图 |
+|---|---|---|---|
+| 繁荣度定位 | 城镇中心升级面板“繁荣度 0/67,000”，升级按钮缺失 | 先验证 `powerInfo.buildingPower.level=70000` 无效；改为 `powerInfo.modulePower(2)` 条目 `{id:1003(GMI_CityBuildingManager), power:70000}` → 面板显示 **70000/67,000**（绿色）、“繁荣度 70000 +5900”，底部出现“立即升级/升级（16:52:23）” | `40-prosperity-70000.png` |
+| 繁荣度计算 | 面板“繁荣度 100350 +5900”“繁荣度 100,350/67,000” | `building_prosperity_total()` 按建筑求和（TC Lv12 70800 + 城堡 13000 + 磨坊 3520 + 伐木场 1430 + 采石场 3200 + 兵营 3200 + 民居/农田/仓库/市集各 1300 = 100,350） | `41-prosperity-tc-ready.png` |
+| 城镇中心排队 | 点击“升级”→ `CityUpgradeBuilding 141 body 08011000`（buildingID=1，无 isOneClickFinish） | 入队：`queue=[{queue_id:2,building_id:1,target_level:13,start,end=now+60,743s}]`，扣 `{1:670000,3:670000,4:670000}`（HUD 木 89.6万→22.6万、石 90.3万→23.3万、金 149万→82.9万）；回 `142+RootAttrNtf`；面板 `12+1 ▶ 13+1`、仓库上限 `250万+50万 ▶ 300万+50万`、领地/建造上限同步 `+1/+2` | `42-tc-queue-12plus1.png` |
+| 城镇中心到期完成 | 将 end 缩短至 now+8s 并推送；tick 到期完成并推送 `RootAttrNtf`（显式 `tmpLevel=0`） | 城镇中心 `level 12→13`、`castle_level=13`、`build_queue=[]`、`building_power=106250`、`power=821225`、`territory_power=2625`；面板 `13 ▶ 14`、繁荣度 106,250、仓库上限 `300万 ▶ 400万`、资源需求 75万×3（木材不足置灰）；HUD `22.6万/300万`、`150万/300万`、`23.3万/300万`、`83万/300万` | `43-tc-lv13-prosperity.png`、`44-city-lv13-300w.png` |
+| 仓库上限里程碑 | 城镇中心面板显示 Lv12→13 “仓库上限 250万→300万”、Lv13→14 “300万→400万” | `resource_cap` 更新为 Lv12=250万、Lv13=300万、Lv14=400万；Lv13 HUD 上限 `/300万` 与客户端一致 | `43-tc-lv13-prosperity.png`、`44-city-lv13-300w.png` |
+
+> 失败尝试与结论：①最初把繁荣度写到 `powerInfo.buildingPower.level`，面板仍为 0——逆向客户端字符串确认 `GetBuildingTotalPower()` 读的是 `powerInfo.modulePower` 中 `GMI_CityBuildingManager(1003)` 的 `power`，改发 `modulePower` 后即刻生效；②城镇中心升级面板曾因繁荣度 0 不显示按钮，且点击“升级”坐标需落在按钮中心（y≈476）否则只关闭菜单；③城镇中心 `升级` 按钮在队列可用时叫“升级”，在满队列时才变“预约升级”并打开 `PopupBox_EntityLevelupQueue`；预约队列数据结构已确认（`cityEventBuildingReady(26)` / `CQT_BuildingReady=72`），留待第六轮实现；④城镇中心升级后沙盒资源按测试服惯例补回（120万木/石/金、150万食），HUD 与存档一致（`x/300万`）。
+
+## 8. 实机验收证据（2026-12-27 第八轮 / Round 6）
+
+| 动作 | 客户端表现 | 服务端/协议 | 截图 |
+|---|---|---|---|
+| 英雄 ID 探明 | 英雄面板只显示默认预览英雄“安德莉娅 1级 5星”（无可控数据） | 先用 1001 段（实为 `HeroFactionConf`/`HeroFactionRecommend` 的推荐组 ID）下发，客户端忽略；解析 `ResHero.pb` 与可读 `HeroFactionRecommend`：`RecommendHero{1:heroId, 2:skillId[], 3:horseId}` 中 `heroId` 为 14/18/16/4/205/33…，行 ID 1001 只是推荐组 | `46-hero-panel-owned.png` 对比历史 `analysis/r6_h5.png` |
+| 英雄数据下发 | 英雄面板左侧 4 名已拥有英雄（等级 20/20/15/10、星级 5/4/3/2）；首位 **孙武**，20 级 5 星、体力 180/180、领兵 8000，技能“上兵伐谋/兵者诡道”；中央显示“英雄资源还未下载完毕，待扩展包下载完成后即可显示对应的英雄” | `userAttr.heroInfo(25).heroData` 4 条 `proto_Hero{id,level,starLevel,exp}` + `skillPoints=0`；`sceneUserAttr.heroData(10)` 同步 4 条；英雄 ID `[14,18,16,4]` 来自 `HeroFactionRecommend` | `46-hero-panel-owned.png` |
+| 编队数据 | 部队编辑面板“保存”由灰变黄可用，底部两个队伍槽出现红点；三个英雄卡槽仍为锁定（点击提示“该英雄槽位尚未解锁，请前往升级至全盛时代解锁”） | `sceneUserAttr.presetTeam(15)`：`teamCnt=3` + 队伍 id=1“主力部队” heroes `[14,18,16]`，`soldierNum=0/soldierId=0/maxSoliderNum=0`；`soldierData/soldier` 尚未下发 | `47-formation-presetteam.png`、`48-formation-slot-locked.png` |
+| 英雄面板数据来源验证 | 错误 ID（1001 段）时重开面板/重启客户端均仍为预览英雄；改为 14/18/16/4 后重启客户端重新登录，英雄面板即显示已拥有英雄 | `getSortedHeroDataList` 读 `userAttr:query("heroInfo").heroData`；`GetPresetTeamDatas`/`teamCnt` 驱动编队；客户端对英雄数据有登录期缓存，重登最可靠 | — |
+
+> 失败尝试与结论：①误把 `HeroFactionConf.field5`/`HeroFactionRecommend.id`（1001 段）当英雄 ID，下发 4 条后英雄面板毫无变化；通过 `ResHero.pb` 描述符确认 `RecommendHero.heroId` 才是英雄 ID，真实值是小整数 14/18/16/4 等，换用后立即生效。②编队英雄槽位锁定并非 presetTeam 缺失——下发 `teamCnt=3` 后保存可用但槽位仍提示需“全盛时代”（时代 4）；因此编队保存/士兵分配需先把文明时代推进到 4（当前为时代 3，城镇中心 Lv13，尚未达成 TC15 + 260万×3）。③英雄 3D 模型加载失败是 base-only CDN 缺扩展资源包，不是协议问题；列表/星级/技能等 UI 正常。④英雄面板数据在客户端有缓存，修改英雄后需重启客户端重登；`ROOT_ATTR_552` 热推送不足以刷新已打开的英雄详情。
+
+## 9. 实机验收证据（2026-12-27 第十轮 / Round 7）
+
+| 动作 | 客户端请求/日志 | 服务端结果 | 截图 |
+|---|---|---|---|
+| 时代 4 条件 | 城镇中心 Lv15（面板 `15/15`）、资源 270万×3；时代面板“全盛时代 IV”，升级按钮黄色可点 | `AGE_UPGRADE_RULES[3]` = `{cost:{1:2600000,3:2600000,4:2600000}, center_level:15}`；sandbox 先把 TC 调 15、资源 270万（沙盒资源） | `50-age4-upgrade-panel.png` |
+| 时代 3→4 | 点击“升级”→ `CityAgeLevelUp 443`（空 body）→ 过场视频缺失黑屏；强制重启客户端 | 服务端 `CityAgeLevelUp civil_age 3 -> 4 cost={1:2600000,3:2600000,4:2600000}`、回 `444 + RootAttrNtf`；资源余 10万；重启后 `civil_age=4` 城市夜景新建筑、扩展菜单、HUD `10万/500万`（后补回 120万） | `49-age4-city.png`、`50-age4-upgrade-panel.png` |
+| 时代 5 探测 | 把 `civil_age` 设为 5 后重启客户端：城市场景黑屏（仅 UI 浮层）；时代面板显示 `启蒙时代_t/11111/22222/0/0` 占位乱码 | 确认客户端配置只到时代 4；回退 `civil_age=4` 并重启，城市恢复 | — |
+| 编队保存请求 | 部队编辑面板选“见习枪兵”→“保存”→ 客户端发 `BatchSetPresetTeam_C2S 1423 body 0a16 400130e9d2d130 2a030e1210 0801 5000 3800 7800 4801 1000 1000`（`soldierId=1`、packed heroes `[14,18,16]`、`soldierNum=0`、`autoUseHeroSkill=1`、`heroOwnerUid=101001003`） | 服务端 `BatchSetPresetTeam teamType=0 updated=1 teams=[{id:1,name:'主力部队',heroes:[14,18,16],soldier_id:1,soldier_num:0,max_soldier_num:0,hero_owner_uids:[101001003],auto_use_hero_skill:True,auto_add_soldier_when_return:False}]`；回 `1424 + RootAttrNtf`；写档 | `51-formation-saved-45pct.png`、`52-formation-age4-reopen.png` |
+| 编队保存结果 | 保存后界面实力加成由“卓越 90%”变为“优秀 45%”，兵种高亮“见习枪兵”；关闭重开面板兵种高亮回默认“精锐剑士（90%）”，英雄卡槽仍锁 | 存档 `teams[0].soldier_id=1`、`heroes=[14,18,16]`；重开不回显疑客户端本地缓存/兵种 ID 映射；`userAttr.soldier`/`soldierData` 未接入，士兵数 0/0 | `51-formation-saved-45pct.png`、`52-formation-age4-reopen.png` |
+
+> 失败尝试与结论：①误以为进入时代 4 即可解锁编队英雄卡槽——`civil_age=4` 重登后槽位仍显示锁定；再把 `civil_age` 设为 5 时城市直接黑屏（客户端无该时代配置），说明解锁条件不是简单 `civil_age>=4`，更可能由 `GetPresetTeamHeroLimit` / FeatureUnlock / 校场等级等决定，待逆向（修改时必须回退 4）。②首次保存 `BatchSetPresetTeam` 时客户端 payload 里 `heroes` 为空（`2a00`），服务端当时保留旧 heroes `[14,18,16]` 导致客户端认为数据不一致、退出时再次提示“修改尚未保存”；改为按 payload 覆盖后，第二次保存 payload 已含 `2a03 0e1210`（`[14,18,16]`）并成功写档。③编队保存后重开面板兵种高亮回默认“精锐剑士”，服务端存的 `soldierId=1` 未回显；需进一步核对 `soldierId` 与客户端兵种 tab 的映射（保存请求 field8=1 对应见习枪兵 tab；`heroOwnerUid` 字段实测出现 `102001001`/`101001003` 两种值，疑为客户端填充的兵种/模型 ID，暂按原样回传保存）。④英雄槽锁定提示的“全盛时代”文本属静态提示；实际解锁时机未验证。
+
+
+## 10. 实机验收证据（2026-12-27 第十一轮 / Round 8）
+
+| 动作 | 客户端请求/日志 | 服务端结果 | 截图 |
+|---|---|---|---|
+| 英雄槽根因定位 | 逆向客户端字节码字符串（`modbundle_soldier.tba`）：`GetTeamUnlockCnt ... math.min / floor / mgr.playerBaseInfo:GetBufferValueByID(GameBufferId.BUFFER_ID_UNLOCKHEROSLOTLIMIT)` | 解析 `ResKeywords.pb` 的 `GameBufferId` 枚举：`BUFFER_ID_UNLOCKHEROSLOTLIMIT = 8025`、`BUFFER_ID_MARCHINGHERO_NUM = 1251`；此前未下发 8025 ⇒ `GetPresetTeamHeroLimit()` 为 0；`_preset_team` 此前未回传 `heroOwnerUid(6)` 且自动标志写死 | — |
+| 下发缓存 buffer | `clientBufferCacheMap(73)` 增加 `8025=3.0`、`1251=3.0`；停服改档并重启客户端登录（`ORIGINAL_LOGIN109`）；打开编队 `Menu_ArmyMarch` | 三张英雄卡锁图标与“升级至全盛时代”提示消失，显示 **孙武（20级5星）、曹操（20级4星）、腓力四世（15级3星）**，体力 180/180、技能图标/主将标记正常 | `53-formation-hero-slots-unlocked.png` |
+| 点击英雄卡 | 点首张英雄卡 → 客户端 `Open stack UI, UIName: Menu_HeroListN` | 进入英雄列表/详情：孙武 20 级 5 星、体力 180/180、领兵 8000、尚无人赋；中央“英雄资源还未下载完毕”占位（扩展资源包缺失） | `54-hero-list-from-formation.png` |
+| 队伍士兵字段测试 | 下发 `teams[0].soldier_num=800, max_soldier_num=24000`（3 英雄领兵 8000×3）；登录约 2s 后客户端自动发 `1423 body 0a11 0801 4800 4001 2a030e1210 7800 3001 3800`（id=1、soldierNum=0、maxSoliderNum=0、heroOwnerUid=1、autoUseHeroSkill=0、heroes [14,18,16]） | 自动保存把 `soldier_num/max_soldier_num` 归零，说明“编队士兵数量 0/0”由客户端本地计算（依赖未接入的士兵库存/英雄数据），非服务端字段直出 | `analysis/r8_x1.png`（未归档） |
+| 士兵 ID 探测 | `userAttr.soldier(27)` + `sceneUserAttr.soldierData(3)` 下发多组候选：`SoldierResData` 全部 146 个 ID（10101–11408，`in_city=id`）、1..3000、101..104、`SoldierMulCivilData` 101001001–104001001 | 编队右侧“精锐剑士 0”与“编队士兵数量 0/0”均无变化；客户端 `GetSoldiersDict()` 对每个 id 调 `GetSoldierConf_1ById`（表 `SoldierConf_1.pbin` 4.8KB 为 `encrypt` 加密，未解密）；可读本地化仅 `soldier_name_101..104` | `analysis/r8_z2.png`（未归档） |
+
+> 失败尝试与结论：①曾以为英雄槽锁是 `civil_age` 条件（时代 4 仍锁、设 5 会黑屏）；实际由 `GetPresetTeamHeroLimit()` 读取的 buffer **8025** 决定，与时代值无关；下发 8025=3 后三槽解锁。②服务端曾下发 `soldier_num=500/max=8000`、`800/24000` 均被客户端登录后自动回写的 `1423` 覆盖为 0（`heroOwnerUid=1`、`autoUseHeroSkill=0`）；解锁英雄槽后若服务端仍发非默认队伍值，客户端也会先归零再回写，因此不要让服务端单方面“补”士兵数。③`userAttr.soldier` 的真实 id 不属于任何可读表：`GetSoldiersDict` 用 `GetSoldierConf_1ById`（加密 `SoldierConf_1`）解析；`SoldierResData`/`SoldierMulCivilData` 是图标/模型表；101–104 来自本地化 `soldier_name_101..104` 但探测无反应。下一步优先解密 `SoldierConf_1`（或从客户端解密例程取密钥），再接入真实兵种库存、训练与编队兵数。④`_preset_team` 修复后（packed heroes、回传 heroOwnerUid、按存档写自动标志）客户端自动保存的 payload 与服务端一致，避免“修改尚未保存”反复提示；`BatchSetPresetTeam` 处理器继续按 payload 覆盖 `hero_owner_uids`。
+
+## 11. 实机验收证据（2026-12-27 第十二轮 / Round 9）
+
+| 动作 | 客户端请求/日志 | 服务端结果 | 截图 |
+|---|---|---|---|
+| 配置解密 | `encrypt` pbin 前 7 字节为 `b"encrypt"`；用已知明文 `com.tencent.nk.xlsRes.table_` 反推出 64 字节 ASCII XOR 密钥流，在 `global-metadata.dat` 的 `AES PBIN header` 旁找到密钥 `stE87SXqBEYf2PA4qsvSeKbXuRVuP9qAOXp1SJiCOmGs813LYWz5RHe3uv0AlyZs` | `analysis/decrypt_pbin.py` 解密 645 张表中 645 张 → `analysis/decrypted_pbin/`（19.5MB）；`SoldierConf_1.pbin` → `SoldierConfData` 32 行（ID `101001001`–`105003005` 等）；三分片合计 1,429 行 | — |
+| 真实兵种 ID | 以全部 1,429 个 SoldierConfData ID 写 `userAttr.soldier(27)`+`sceneUserAttr.soldierData(3)`（`in_city=2000+索引`） | 编队右侧“精锐剑士 **2,020**”（索引 20 → **101001003**）；切页签“见习枪兵 11 / 见习骑士 26 / 见习弓兵 41”（=2031/2046/2061−已编入 2020）→ **102001001 / 103001001 / 104001001** | `55-formation-soldiers-2020-of-24000.png`、`58-soldier-tabs-counts.png` |
+| 英雄领兵上限 | 4 名英雄加 `marchSoliderLimitUp(10)=8000` 后重启客户端；登录后客户端自动补兵并回 `1423 body 0a17 4800 30abce9430 2a030e1210 0801 7800 5000 38e40f 4001 1000`（heroes [14,18,16]、soldierNum=2020、heroOwnerUid=101001003、soldierId=1） | 编队 `编队士兵数量 **2,020/24,000**`、负重 20,200、卓越 90%；服务端写档 `soldier_num=2020`、`hero_owner_uids=[101001003]` | `55-formation-soldiers-2020-of-24000.png` |
+| 切兵种+保存 | 点“见习弓兵”→ 保存 → `1423 body 0a17 4800 30e9dbcb31 2a030e1210 0801 7800 5000 38a006 4001 1000`（field6=`104001001`、soldierNum=800、soldierId=1） | 服务端写档 `soldier_num=800`、`hero_owner_uids=[104001001]`；界面 `800/24,000`、优秀 50%、负重 6,400；关闭重开面板保持“见习弓兵 800/24,000 优秀 50%” | `56-formation-archer-800-persisted.png` |
+| 滑块 −/+ | 点“−”2 次 → `1423` 中 `soldierNum=798` | 服务端保存 `soldier_num=798`（每次点击 ±1） | `analysis/r9_h1.png`（未归档） |
+| 干净初始状态 | 兵员 精锐剑士 1500 / 见习枪兵 800 / 见习骑士 800 / 见习弓兵 800，队伍选 精锐剑士 1500；客户端登录自动回写 `1423` `soldierNum=1500`（`38dc0b`=1500） | 编队 `1,500/24,000`、卓越 90%、负重 15,000、右侧“精锐剑士 0”（全部已编入） | `57-formation-sword-1500-of-24000.png` |
+
+> 失败尝试与结论：①可读表 `SoldierResData`（10101–11408）与 `SoldierMulCivilData`（101001001 段）都不是库存兵种 ID；解密后 `SoldierConf_1` 分片（`SoldierConfData`）才是 —— ID 如 `101001003`（精锐剑士，field2=101 group、field3=3 tier）、`102001001`、`103001001`、`104001001`。②“精锐剑士 2,020”显示的是城内可用数=库存−已编入士兵总数（4 个页签都减同一 2020，验证了 11/26/41）；③`编队士兵数量 0/0` 根因是英雄 `proto_Hero.marchSoliderLimitUp(10)` 为 0——补 8000/英雄后上限 24,000，客户端登录会自动补兵并回写 `1423`；④`PresetTeamUnit.heroOwnerUid(6)` 实为所选兵种 ID（101001003/104001001…），不是玩家 UID；客户端在默认/重置时写 1；⑤`AOEPBIN`（`HeroConfigData` 等 240 张）与“士兵训练/治疗、英雄属性/天赋/技能”尚未实现；⑥`civil_age=5` 仍不可用（客户端无配置，城市黑屏）。
+
+## 12. 实机验收证据（2026-12-27 第十三轮 / Round 10）
+
+| 动作 | 客户端/协议 | 服务端结果 | 截图 |
+|---|---|---|---|
+| 英雄属性下发 | 英雄面板（`Menu_HeroListN`）此前武力/守备/谋略/摧城均为 `0.00 (+成长)`；服务端在 `proto_Hero` 增加 `property(19)` 4 条（type 1 武力/2 守备/3 谋略/4 摧城，float value）与 `power(9)`；重启服务端+客户端重登 | 孙武（20 级 5 星）：武力 **160.00** (+0.97)、守备 **176.00** (+1.76)、谋略 **144.00** (+2.15)、摧城 **80.00** (+1.33)；沙盒公式 `base=40+5×level+4×star`（160），守备×1.1、谋略×0.9、摧城×0.5；成长值由客户端 `HeroLvConfig` 显示 | `59-hero-attributes-sandbox.png` |
+| 英雄属性单测 | `test_soldier_roster_and_hero_march_limit` 增加断言 | 4 个 hero 均含 `property(19)` type `[1,2,3,4]`、值>0、`power(9)`>0；30 项测试通过 | — |
+| AOEPBIN 格式分析 | 240 张 `AOEPBIN` 表：`AOEPBIN\0` + 64 字节头；`bytes[13]=0x40`(headerSize=64)、`[15]=2`(keyId)、BE u64 `[16:24]=1`、`[24:32]=明文长度`（如 245）、`[32:40]=密文长度`（=明文+16）、`[40:56]`=16 字节 FileSalt、`[56:64]=0`；`d[64:]`=密文+末 16 字节 tag | 元数据错误串给出：`AOE-PBIN-SERVER-ROOT-v1`、`AOE-PBIN-AESGCM-v1`、`AOE-PBIN-AAD-v1`、`AES-256-GCM`、`HKDF`、`PbinKeyDerivation.{DeriveServerBaseKey,DeriveBaseKey,DeriveFileKey,Hkdf}`、`PbinKeyProvider.{InstallServerToken,GetBaseKey,GetKeyMaterial}` | — |
+| AOEPBIN server token | 客户端 `mgr.tba`（Lua 字符串表）在 `PbinKeyProvider | InstallServerToken` 后紧跟 token 字符串 | token `2|ealgJkXndd0644pr62YuwHkv0YzD8/Uh66I4HK/XqwU=` → `keyId=2` + 32 字节 (`79a96026…afd7ab05`，base64 解码)；已枚举 HKDF 根/基/文件密钥与 nonce/AAD 组合做 AES-GCM 解密，未命中 | — |
+
+> 失败尝试与结论：①英雄面板的 `0.00` 是服务端 `property(19)` 缺失导致，补 4 条 `proto_HeroProperty{type,value}` 后即显示；`(+0.97/+1.76/+2.15/+1.33)` 来自客户端 `HeroLvConfig`，与 `marchSoliderLimitUp` 同源；②真实基础属性/天赋在 AOEPBIN 表（`HeroConfigData` 286KB、`HeroTalentConfData` 98KB 等）中；③AOEPBIN 的解密：头 64 字节、payload 明文长度 = `fileLen-64-16`，密文末尾 16 字节为 GCM tag；token 在 `mgr.tba` 硬编码（不是从服务端获取），`PBIN server credential` 可能用于另一层/线上配置；未能在本轮确定 `DeriveServerBaseKey/DeriveBaseKey/DeriveFileKey` 的精确 HKDF salt/info 与 nonce/AAD 构造，下轮可继续（例如定位 `libil2cpp.so` 中 `PbinKeyDerivation` 方法或穷举 AAD 字段）；④`decrypted_pbin/` 现已含 `CityBuildingLevelUpConfData`、`MiscConf` 等 645 张可读表，下轮可将建筑升级成本/时长等从近似公式改为配置驱动。
+
+## 13. 实机/配置验收证据（2026-12-27 第十四轮 / Round 11）
+
+| 动作 | 数据来源/计算 | 服务端结果 | 验证 |
+|---|---|---|---|
+| 建筑升级配置导出 | 解密 `analysis/decrypted_pbin/CityBuildingLevelUpConfData.pbin`（表头 `table_CityBuildingLevelUpConfData`，427 行、33 种建筑；字段名由 `ResCity.pb` 的 `CityBuildingLevelUpConfData` 给出：id/buildingType/level/costSec/costFood/costWood/costStone/costGold/needAge/lordExp/fightPower/needBuildingPower…）。**第十九轮修正**：客户端在 story 1004 下叠加 `pbin_story/data_story_1004/CityBuildingLevelUpConfData_merge.pbin`（368 行，覆盖 342 行）与 `specialLoad/...0313_merge.pbin`；本表下方数字已改为生效值 | `analysis/extract_building_levelup.py` 按 base+merge 重导出 `server/building_levelup.json`（427 行；`_meta` 记录 base=427/merge=368/overridden=342/effective=427）；`player_data.BUILDING_LEVELUP` 加载 | `server/building_levelup.json` |
+| 城镇中心费用/时长 | 生效（base+merge）目标等级行 (201, Lv)：Lv11 300k×3/31,450s；Lv12 440k×3/46,725s；Lv13 **670k×3/60,743s**；Lv14 750k×3/98,707s；Lv15 850k×3/128,319s；Lv16 **900k×3/166,815s**（基础表原为 470k/76,143s、760k/102,792s、1.2M/138,770s、1.8M/187,339s、2.5M/252,908s；客户端实际用 merge 值，与面板 90万×3 一致） | `upgrade_cost`/`upgrade_duration_sec` 实测算例与生效配置一致；Round 16 已改正测试期望 | 单测 `test_prosperity_and_town_center_costs` |
+| 磨坊/伐木场/民居 | 生效值：磨坊(203) Lv10→11=9,000×3、**1,573s**；伐木场(204) Lv10→11=5,340 木+10,800 石/金、**1,573s**；民居(202) Lv10→11=110,000 木+36,000 石/金、6,291s；新建民居(202) Lv1=300 木（旧固定 50k×3） | `test_build_queue_lifecycle` 磨坊 9,000 仍通过；新建成本取 Lv1 行；Round 16 改正磨坊/伐木场时长期望 | 单测 |
+| 繁荣度门槛 | 生效 `needBuildingPower`：TC Lv13=67,000、Lv14=100,000、Lv15=150,000、Lv16=220,000（基础表为 60,000/82,000/110,000/160,000） | 当前存档繁荣度 118,050 → TC Lv15→16 被 `upgrade_block_reason` 返回 `BUILDING_POWER_NOT_ENOUGH`、不扣资源不改等级（与面板 118,050/220,000 一致）；测试默认 Player（TC Lv15、仅 TC 建筑时繁荣度 88,500<220,000）验证被拒 | 单测 |
+| 测试 | Round 11 当时 30 项；Round 16 全套 53 项 | `run-tests.cmd` 通过（53 tests OK） | — |
+
+> 说明与结论：①`CityBuildingLevelUpConfData.level` 是**目标等级**（到达该级所需费用/时长/需求），服务端统一按 `current_level+1` 查表；②**第十九轮更正**：Round 11 当时只读了基础表，误把基础表数值当作生效值；客户端在 story 1004 下用 `_merge` 覆盖，生效值为 TC Lv12→13=67万×3/60,743s、生产建筑 1,573s（与 Round 5 界面观测一致），现导出脚本、`server/building_levelup.json` 与单测均已按 base+merge 生效值修正，详见 §18；③`207/208/231/400` 在配置中没有 Lv>1 行（沙盒建筑类型与真实可升级建筑 ID 不完全对应），仍走旧回退公式，后续可按 `CityBuildingBasicConfData`/可建列表修正类型；④`needAge`/`lordExp`/`fightPower` 已导出备用，`needAge` 因与当前沙盒时代规则（AGE_UPGRADE_RULES）冲突暂未强校验；`needBuildingPower` 已启用；⑤英雄 `property(19)`/AOEPBIN 与上一轮相同，本轮未改。
+
+## 14. 实机/配置验收证据（2026-12-27 第十五轮 / Round 12）
+
+| 动作 | 数据来源/计算 | 服务端/客户端结果 | 截图 |
+|---|---|---|---|
+| 仓库上限配置提取 | `CityBuildingLevelUpConfData.array(23)`：`{1: buffId, 2: double}`；城镇中心 buff **1252 (`BUFFER_ID_WAREHOUSE_LIMIT`)**：Lv1=200k、Lv2=300k、Lv3=400k、Lv4=600k、Lv5=800k、Lv6=1M、Lv7=1.2M、Lv8=1.4M、Lv9=1.6M、Lv10=1.8M、Lv11=2.0M、Lv12=2.5M、Lv13=3.0M、Lv14=4.0M、**Lv15=6.0M**、Lv16=7.0M、Lv17=8M、Lv18=9M、Lv19=10M、Lv20=11M | `extract_building_levelup.py` 追加 `buffs` 并重导出 `server/building_levelup.json`；`player_data.building_buff_values` 读取；`resource_cap()` 改为配置优先（旧实现 Lv15=500万） | `server/building_levelup.json` |
+| HUD 验证 | 重启服务端（回归登录 RootAttrNtf 2063 bytes，buffers 含 6,000,000），启动客户端登录（PID 55199，`ORIGINAL_LOGIN109`） | HUD 显示 **120万/600万（木）、150万/600万（食）、120万/600万（石）、120万/600万（金）**；铜币 21.5万、银币 100440、钻石 5000 正常 | `60-hud-warehouse-cap-600w.png` |
+| 单测 | `test_resource_settlement_and_cap`：默认 Player（TC Lv10）cap=1,800,000；`test_prosperity_and_town_center_costs`：Lv12→2.5M、Lv13→3.0M、Lv14→4.0M、Lv15→6.0M、Lv16→7.0M、`building_buff_values(201,15)[1252]==6000000.0` | 30 项测试全部通过 | — |
+| AOEPBIN 内存探查 | adb root 后扫描 `/proc/<pid>/mem`（2704 个 rw 区、5.6GB）：dumping 1GB 匿名堆区后发现 26 张已解密 XOR 表的明文头（StreamConfig、ActivityNavigateCompositeConfig、InitialProcessConf、ReturningMiscConf、ExplictDressUpConf、AudioRoleEventInfo 等）与运行期表目录（含 `table_HeroConfigData`/`table_HeroAddAttrStrategyConf`/`table_HeroTalentConfData` 名称+指针） | 对全部 rw 区搜索 `com.tencent.nk.xlsRes.table_HeroConfigData` 明文头无命中；目录项后的指针指回索引区而非明文；结论：AOEPBIN 表解密后以结构体/行对象驻留，原始 pbin 文本未保留，内存 dump 法无法直接取出 HeroConfigData（本轮未解，仍需 HKDF/AES-GCM 派生） | — |
+
+> 失败尝试与结论：①初始尝试读取 `/proc/pid/mem` 用 shell 十六进制算术 `$((0x4000.../4096))` 超 32 位导致 dd 读出 0 字节，改为十进制 skip/count 后成功；②扫描匿名区后在 1GB 堆区找到 26 张 XOR 表明文，但 AOEPBIN 三张目标表只有目录名，扩大扫描到全部 rw 区（含 dalvik/scudo/libc）仍无 `com.tencent...table_HeroConfigData` 明文；③因此本轮把可验证收益落在配置驱动仓库上限（HUD `/600万` 实机）并导出其它建筑 buff 备用（8026 资源地上限、1202/1205/1209/1210/1237 建筑容量、1015/1017 磨坊/伐木场速度、1200 村民容量、3000 练兵速度、3013 兵营训练量）。
+
+## 15. 战斗引擎核心验收（2026-12-27 第十六轮 / Round 13）
+
+`server/battle.py` 为纯 Python、确定性随机种子的战斗模拟核心；`server/tests/test_battle.py` 20 项测试全部通过（当时全套 51 项通过；Round 16 全套 53 项）。规则→测试对照：
+
+| 更新记录规则 | 引擎实现 | 单测 |
+|---|---|---|
+| 双方每秒同时行动；同秒全军覆没判进攻方失败 | 计划阶段从同一快照生成双方全部动作，统一结算；`_outcome()` 双灭→DEFENDER_WIN | `test_same_second_wipe_attacker_loses` |
+| 伤害提升/降低相加（30% 增与 30% 减抵消）；减伤上限 80% | `_mitigate`：`1+up-red-outdown`、`red/outdown` 各 cap 0.8、最终乘数下限 0.2 | `test_damage_bonus_and_reduction_are_additive`、`test_damage_reduction_capped_at_80_percent` |
+| 无视防御修正 | `eff_def = defense*(1-ignore)`，`mitigation=1-eff_def/(eff_def+300)` | `test_ignore_defense_improves_against_high_defense` |
+| 指挥技能在英雄行动秒（1/2/3 位→第 1/2/3 秒） | `COMMANDER` 在 `t==slot+1` 自动释放；英雄行动秒 `(t-1)%3==slot` | `test_commander_skills_fire_at_seconds_1_2_3`、`test_heroes_act_on_their_own_second_every_three_seconds` |
+| 准备技能 3 秒后释放，沉默/眩晕/目标丢失打断 | `PREPARED` 记录 `release_at=t+prepare_time`；起始检查 stun/silence/无目标→`interrupt` 事件 | `test_prepared_skill_releases_after_three_seconds`、`test_prepared_skill_interrupted_by_stun` |
+| 主动/追击技能发动更稳定（连败补偿、刚发动后更难） | `effective_proc_chance`：连败≥3 每层 +0.08；发动后 3 秒内 ×0.5；名义概率不变 | `test_proc_pity_formula` |
+| 暴击、DoT 可暴击 | 暴击 `crit_rate/crit_damage`；DoT tick 走同一暴击掷骰并在事件标 `crit` | `test_dot_can_crit` |
+| 同秒普攻合并显示 | `_normal_acc` 按 (side, target) 聚合为单条 `normal` 事件（hits/damage） | `test_normal_attacks_merged_per_second_per_target` |
+| 范围技能命中最多 N 支敌军；战报按敌分别统计、各页相加=总伤害 | `TargetKind.AOE` + `max_targets`；每目标独立 `PageStats`（伤害/击杀/技能次数/普攻） | `test_aoe_hits_multiple_enemies_and_pages_sum` |
+| 护盾生效并显示层数/吸收 | `SHIELD`：护盾先吸收、`shield_layers`、`shield_absorbed` 统计 | `test_shield_absorbs_before_hp` |
+| 中途撤离/回合上限=“战斗结束”，撤离前伤亡照常结算 | `request_retreat` → `BATTLE_END` 且保留已造成伤亡；`max_rounds` → `BATTLE_END` | `test_retreat_is_battle_end_and_keeps_casualties`、`test_round_limit_is_battle_end` |
+| 控制/增益持续秒数按描述 | 眩晕跳过行动；沉默只禁技能不禁普攻；Buff/DoT 按秒过期 | `test_stun_skips_hero_actions`、`test_silence_blocks_skills_but_not_normal_attacks` |
+| 阵亡/重伤/轻伤拆分；经验按实际击杀比例分配（集结各拿一份） | `compute_casualties`（默认 dead 35%、重伤占伤员 50% 沙盒值）；`allocate_experience` 按击杀占比、余数给击杀最高 | `test_casualties_split_dead_heavy_light`、`test_experience_allocated_by_kill_share` |
+
+> 说明与边界：①本轮只实现引擎与单元测试，**未接入协议/UI/世界地图**；世界实体同步、行军、攻城/集结、战报 Ntf 属 M4 下一步；②英雄专属机制（护盾显示/单挑/冲锋/易燃引燃等）为后续在技能配置与事件层扩展；③DoT 持续秒数、技能倍率/冷却/怒气消耗、阵亡/重伤比例目前由调用方/Skill 定义，真实英雄技能表需接入 `CombatHeroSkillConf`（可读/可解密部分）与 `HeroConfigData`（AOEPBIN 未解）；④R9 的“攻击范围内无敌人怒气 -10%/秒、击败最后敌人后新战斗怒气 -18%/秒”需多战场/目标切换场景，在战斗引擎中以单战场为粒度暂未启用（已记录在 §2 待世界层实现）。
+
+## 16. 第十七轮验收（2026-12-27 / Round 14）
+
+| 动作 | 数据来源 | 服务端/客户端结果 | 截图 |
+|---|---|---|---|
+| 技能 ID 映射 | 可读 `HeroFactionRecommend`（`RecommendHero{1:heroId, 2:skillId[]}`）+ `CombatHeroSkillConf_14` 可读数据含 varint 200008、本地化 key `SkillDetail_200016/200020/200060/200063/200064/200065/200074` | 孙武(14)：200016,200063；曹操(18)：200065,200008；腓力四世(16)：200064,200060；英雄4：200020,200074 | — |
+| 技能数据下发 | `player_data.HERO_SKILLS`/`Player.skills`；`_hero_info` 输出 `heroInfo.skill(13)` 8 条 `proto_HeroSkill{1:id,2:level=1,3:stage=1}`；`_hero_entry` 输出 `proto_Hero.skill(7)` 每英雄 2 条 | 重启服务端+客户端（PID 56043）登录后打开技能面板（`Menu_HeroSkillListN`）：**已获得 8**，列表显示 避芒击惰（被动/100%/武力免伤·伤害提升）、毁灭的预示（主动/21%/准备·谋略伤害）、军神赠礼（被动/主动发动概率提升·谋略增伤）、燎天之火（主动/25%/谋略伤害·燃烧）、灵光乍现、胜利的代价…；右侧技能详情正常；技能点 0 | `61-skill-panel-8-skills.png` |
+| 单测 | `test_hero_skills`（`test_protocol.py`） | `heroInfo.skill(13)` 8 个 id 顺序与映射一致、首英雄 `proto_Hero.skill(7)` 2 个、sceneUserAttr.heroData 同步；50 项测试通过 | — |
+| 大地图入口实测 | 点击城市左下角地图按钮 | 客户端日志 `MapVisualMgr.AddAllChild → OnEnteringOutside → SwitchScene 2.Entering end`；随后 Lua 报错于 `Outside/Map/Core/MapVisualMgr.lua:538 InitOutsideBigCityManorLine` 并退出到桌面；服务端仅收到 `NewBieFlow 1445`、`ClientProfilerReport 2131` | `analysis/r14_a2.png`（桌面） |
+
+> 结论与下一步：①技能面板已由空列表变为 8 个已获得技能，验证了 `HeroFactionRecommend` 技能映射与 `heroInfo.skill(13)` 协议；技能升级/装配/重置协议、技能点获取、天赋仍需后续；②世界地图入口会切到 Outside 场景，但需要世界/地图实体数据（`userAttr.worldInfo`、`sceneUserAttr` 场景实体/地块/资源点等）才能不崩溃；下一轮优先分析 `OnEnteringOutside` 所需数据与 `cs_world.pb`/`cs_march.pb` 实体同步，先让世界场景可进入，再接行军/资源地战斗与战报。
+
+## 17. 第十八轮验收（2026-12-27 / Round 15）
+
+| 动作 | 证据/数据 | 结论 |
+|---|---|---|
+| 大地图入口崩溃定位 | logcat：`[m:res] 资源文件不存在…resFileUrl: bytes/ManorLineEdgeInfo.bin` → 在 IFS 放空占位后继续报 `bytes/ResLandConfDataBytes.bin`、`WildObstacleBytes.bytes`、`MapGridInformation.bin`、`MapGridExtraInformation.bin`、`TreeGridConfBits.bin`、`ViewTreeInfoBytes.bin`、`bytes_story/story_1004/ManorLineEdgeInfo.bin` 缺失，并 `OutsideViewBigCityManorLine.ParseBin: Unable to read beyond the end of the stream`（`AOE.Outside.OutsideViewBigCityManorLine:ParseBin`），随后客户端崩溃回桌面（"重返帝国屡次停止运行"）；APK 内仅含 `p_manorlinetemplate.prefab.k`，无任何地图 bytes 数据 | **M4 世界地图被外部资源阻塞**：需作者完整 CDN（4.78GB Puffer 可选资源）或自建世界地图二进制；非服务端协议缺失。已删除占位文件并重启客户端恢复城市场景（PID 57153） |
+| 沙盒队伍实战模拟 | 新增 `server/sim_battle.py`：读取当前存档队伍（英雄 14/18/16，精锐剑士 1500；属性用 `hero_property_values` 沙盒值，技能用按技能面板命名的沙盒系数：上兵伐谋/军神赠礼/胜利的代价/毁灭的预示/避芒击惰/燎天之火）vs 两队资源地守军（900+700，各有主将/主动技能）；seed=20261227 | **attacker_win，7 回合**；攻方 initial 1500 / remaining 1326 / losses 174（dead 61, heavy 56, light 57）/ kills 1600 / dmg 15999；分页：一队 dmg 8999 kills 900（技能 上兵伐谋/军神赠礼/胜利的代价/避芒击惰 各 1，普攻 5 hit）、二队 dmg 7000 kills 700（上兵伐谋/军神赠礼/毁灭的预示）；守方 kills 174 / dmg 2640 / shield 900；两页伤害合计 15999=总伤害，击杀 1600=守方损失，守方击杀 174=攻方损失；样例写入 `analysis/sample_battle_report.json`（含 timeline 16 条事件） |
+| 测试 | 新增 `test_sandbox_team_battle_report`（`test_battle.py` 第 20 项） | 当时全套 **51 项通过**（`test_protocol` 27 + `test_e2e` 4 + `test_battle` 20）；Round 16 现为 53 项（`test_protocol` 29 + `test_e2e` 4 + `test_battle` 20） |
+| 技能面板复验 | 客户端重启后 `heroInfo.skill(13)` 8 条仍生效 | 技能面板“已获得 8”保持（截图 `61-skill-panel-8-skills.png`） |
+
+> 说明与结论：①世界地图不是“服务端回包不对”而是缺地图数据资源；下一步若要推进 M4，需要用户提供完整 CDN/Apache Puffer 镜像（或至少上述 `bytes/*.bin` 世界地图二进制），否则只能做纯服务端的行军/战斗模拟与协议层设计；②`sim_battle.py` 的模拟验证了战斗引擎、分页战报、多守军集火、护盾、AoE、DoT、技能时序等在真实队伍数据上的端到端输出，也为后续资源地战斗协议（战报 Ntf）准备好数据结构；③技能系数目前为沙盒，真实技能表在 `CombatHeroSkillConf.pbin`（AOEPBIN 3MB）中未解密。
+
+## 18. 第十九轮验收（2026-12-27 / Round 16）
+
+| 动作 | 数据来源/协议 | 服务端/客户端结果 | 截图/证据 |
+|---|---|---|---|
+| story-1004 `_merge` 覆盖表发现 | 城镇中心 Lv15→16 面板显示“90万×3、繁荣度 118,050/220,000”，与 base `CityBuildingLevelUpConfData`（250万/160,000）不符；排查 APK：`assets/res/main/protobuf/cfg/pbin_story/data_story_1004/CityBuildingLevelUpConfData_merge.pbin`（encrypt/XOR，368 行）与 `specialLoad/CityBuildingLevelUpConfData0313_merge.pbin`（368 行；仅 212/227 的 buff 不同） | 客户端用 merge 覆盖 base：`TC Lv11=300k×3/31,450s/needPower 35,000`、`Lv12=440k×3/46,725s/47,000`、`Lv13=670k×3/60,743s/67,000`、`Lv14=750k×3/98,707s/100,000`、`Lv15=850k×3/128,319s/150,000`、`Lv16=900k×3/166,815s/220,000`；磨坊/伐木场 Lv11=1,573s；民居 Lv11=110k 木+36k 石/金、6,291s；TC Lv15 buff 1252=6,000,000、Lv16=7,000,000 | `analysis/extract_building_levelup.py`（base+merge 导出，`_meta`：base 427 / merge 368 / overridden 342 / effective 427） |
+| 配置纠错与测试 | `server/building_levelup.json` 重导出；`test_prosperity_and_town_center_costs` 期望更新为生效值：TC Lv12→13=670,000×3/60,743s；磨坊 Lv10→11=9,000×3/1,573s；伐木场 Lv10→11=5,340 木+10,800 石/金/1,573s；TC Lv16 needPower=220,000；仓库上限 Lv12–Lv16 仍为 250万/300万/400万/600万/700万 | 全套 53 项通过；README 与 §13 的 base 表数值已更正 | `test_protocol.py::test_prosperity_and_town_center_costs` |
+| 预约队列协议实现 | `cityQueueInfo.cityQueue` 增加 **5 个 `CQT_BuildingReady(72)` 槽**（id 101–105；占用时 `state=Busy(1)` + `occupiedBuildingId`，空闲 `state=0`）；`cityEventBuildingReady(26)` 事件 `{id, cityEventCommonData{start,end,queueID=id,buildingID,costResource}, updateTime}`；`CityUpgradeBuilding(141)` 队列满时调用 `enqueue_ready_upgrade` 并即时扣款；`CityEventCancel(929)` 支持按预约 id 取消并全额退款；`finish_due_queues` 完成后调用 `promote_ready_queue`，把最早预约移入空闲建造槽（`from_ready_id`）；`CityEventFinish(145)` 对仍在等待的预约幂等应答 `ready-queued`（不改状态、不弹错） | 单测 `test_ready_queue_appointment_and_cancel`：填满 TC+磨坊 → 民居入预约（扣 11万木+3.6万石/金）→ type72 槽位/事件 26 字段 → 上限 5 再预约返回 `READY_QUEUE_FULL` → 929 取消退款 → 繁忙完成后自动晋升并到期升级 Lv11；`test_corrupt_save_is_backed_up_before_fresh_player` 验证坏档备份 | `server/tests/test_protocol.py` |
+| 预约升级实机（面板→排队中） | 为触发预约，将 TC 临时设为 Lv13、`build_queue` 预置 2 条忙碌（磨坊/伐木场 Lv11→12，2 小时），资源 120万/150万/120万/120万；重启服务端+客户端（`ORIGINAL_LOGIN109`）；打开 TC→升级（`Menu_EntityLevelup`） | 面板显示“队列已满”+“立即升级/预约升级”，资源 **75万×3**、繁荣度 **106,250/100,000**（绿色）、仓库上限 300万→400万、时长 **1天03:25:07**（=98,707s，与 merge 一致）→ 点击“预约升级”发 `CityUpgradeBuilding 141 body 10000801` → 服务端日志 `CityUpgradeBuilding(ready-queue) id=1 ready_id=101 target=14 cost={1:750000,3:750000,4:750000}`、扣款后资源 45万/450k/450k、`ready_queue=[{id:101,building_id:1,target_level:14,...}]`；建造菜单（`Menu_EntityBuild`）“排队中”列出现 **城镇中心13级** 卡片（带取消“−”按钮），升级中列仍为伐木场/磨坊倒计时 | `62-tc-panel-appointment-button.png`、`63-build-menu-appointment-queued.png` |
+| 取消预约（929 退款） | 在建造菜单点击“城镇中心13级”卡片上的“−” | 客户端发 `CityEventCancel 929 body 0865`（id=101）；服务端日志 `CityEventCancel(ready) id=101 building=1 refund={1:750000,3:750000,4:750000}`、退款入账；客户端“排队中”列清空 | `64-build-menu-appointment-cancelled.png` |
+| 自动晋升实机 | 重新写入预约（id 101，TC 13→14，事件 `start_ms=now/end_ms=now+30天`）并把两条忙碌队列 `end_ms` 置为已到期，重启服务端+客户端让 tick 处理 | tick 日志 `tick: build queue completed for client #3: [(4, 12), (5, 12)]`；完成后自动晋升：`build_queue=[{queue_id:1,building_id:1,target_level:14,from_ready_id:101,end≈now+98,666s}]`、`ready_queue=[]`；客户端建造菜单“升级中”显示 **城镇中心13级**（倒计时 1天03:24:23），另一空闲槽显示“空闲中”；TC 实际等级在到期前保持 13（预期） | `65-build-menu-appointment-promoted.png` |
+| 存档健壮性 | 发现 `PlayerStore.get_or_create` 在存档反序列化异常时静默回退默认新档并覆盖旧档；改为先写 `player-<uid>.corrupt-<ts>.json` 备份、打印告警、再回退新档 | `server/player_data.py` + 回归测试；本轮实机实验结束后已恢复标准存档：TC Lv15、磨坊/伐木场 Lv11、时代 4、资源 120万/150万/120万/120万+铜币 215,267、银币 100,440、钻石 5,000、势力 2,675、战力 835,915、繁荣度 118,050、英雄 20/20/15/10（星 5/4/3/2）、队伍精锐剑士 1,500/24,000、兵员 1500/800/800/800 | `ORIGINAL_LOGIN109`；HUD 实机 `势力 2,675 / 120万/600万 / 150万/600万 / 100440 / 5000` |
+| 测试与文档 | 新增 `test_ready_queue_appointment_and_cancel`、`test_corrupt_save_is_backed_up_before_fresh_player`；更新 `test_prosperity_and_town_center_costs`、`test_build_queue_lifecycle`/`test_e2e` 适配 type-72 槽 | 全套 **53 项通过**（`test_protocol` 29 + `test_e2e` 4 + `test_battle` 20）；README 与本文档已更新/更正 | `run-tests.cmd` |
+
+> 说明与结论：①**预约队列已从“未实现”变为实机闭环**：普通队列满 → 面板“预约升级” → `141` 进入 `cityEventBuildingReady` 并即时扣款 → 建造菜单“排队中”卡片 → `929` 取消退款 → 繁忙队列完成时 tick 自动晋升为“升级中”。②关键协议点：`cityQueue` 必须带 **5 个 type-72 预约槽**（否则客户端 `maxReadyQueueNumber=0`，点击预约只弹 `PopupBox_EntityLevelupQueue`）；占用预约槽需 **Busy + occupiedBuildingId** 才进“排队中”列表；等待中的预约事件 `endMillSec` 必须设为远期（实现取 30 天），否则客户端会把它当到期队列每 tick 发 `CityEventFinish(145)`，导致 `protoId: 145 errorCode: 1` 弹窗；`145` 对等待中的预约返回成功（`ready-queued`）作为兜底。③**配置纠错**：Round 11 只读基础表得到的 TC Lv13=76万/102,792s、TC Lv16=160,000、磨坊 2,820s 等并非客户端生效值；story-1004 `_merge` 覆盖后才与面板 90万/220,000 及 Round 5 观测的 67万/60,743s、1,573s 一致；导出脚本已按 base+merge 叠加，附录 §13 已同步更正。④**未完成**：城堡设施预约（`CQT_CastleTechResearchReady`/`CQT_ExploreTechResearch`）、`454` 加速实机点按、普通队列取消实机点按、精确繁荣度（`BuildingPowerConf`）、世界地图仍受 Puffer 地图资源阻塞（§17 不变）。⑤下一轮优先：AOEPBIN 密钥派生（HeroConfigData/CombatHeroSkillConf 主表）、技能升级/装配协议、士兵训练/治疗，或在获得完整 CDN 后推进世界场景/行军/资源地战斗与战报协议。
+
+## 19. 第二十轮验收（2026-12-27 / Round 17）
+
+| 动作 | 证据/数据 | 结论 |
+|---|---|---|
+| 地图 bytes 来源发现 | 本机 PC 参考客户端 `D:\AOECloud\hybrid\2\4649\win64\AoE_Data\StreamingAssets\res\main\bytes_story\story_1004` 含完整故事地图数据：`ManorLineEdgeInfo.bin`（3,225,236）、`MapGridInformation.bin`（6,250,000）、`MapGridExtraInformation.bin`（6,250,000）、`WildObstacleBytes.bytes`（6,250,000）、`ResLandConfDataBytes.bin`（7,034,238）、`ResLandConfData.pbin`（7,683,083）、`TreeGridConfBits.bin`（781,250）、`ViewTreeInfoBytes.bin`（14,284,064）、`TreeConnectInfo.bin`（2,306,908）、`BigWorldCityMapInfo.bin`（954,502）、`GridsOfOpenedStateData.bin`（781,250）、`EnvEffectConfClient.pbin`（582,472）等 21 个文件（约 55MB）；模拟器 APK 基础资源只有其中 8 个配置/城市表 | 新增 `scripts/stage-world-bytes.ps1`：把这些文件 `adb push` 到 `/data/data/com.chongfn.tmaoe/files/doc/ifs/res/main/bytes_story/story_1004/` 并 chown/chmod（模拟器 IFS 位于 `files/doc/ifs`） |
+| 补字节后的世界入口实测 | 重启客户端（重新 `IndexResFiles` 扫描 IFS）后点击城市左下角地图按钮（`85,950`），logcat 记录 `SwitchScene 3.loadScene_GroupTask start`；此前反复出现的 `[m:res] 资源文件不存在 resFileUrl: bytes/ManorLineEdgeInfo.bin`、`bytes/ResLandConfDataBytes.bin`、`bytes/WildObstacleBytes.bytes`、`bytes/MapGridInformation.bin`、`bytes/MapGridExtraInformation.bin`、`bytes/TreeGridConfBits.bin`、`bytes/ViewTreeInfoBytes.bin` 与 `[ace] - Cant get story file bytes_story/story_1004/...` **全部消失**；客户端不再在 `InitOutsideBigCityManorLine/ParseBin` 处崩溃（PID 存活） | **地图 bytes 阻塞已解除**；剩余错误变为：`[m:res] 资源文件不存在 ... resFileUrl: bundle/environment/world/s1004/worldtile/p_world.prefab.k` |
+| PC 端 s1004 世界 bundle 试验 | PC 端 `main-win-hd-china/bundle/environment/world/s1004` 含 290 个文件（约 169.4MB；`worldtile/p_world.prefab.k` 37,423、`p_world.prefab.art.k` 1,846,389、`tilepack000..063.t.k/.art.k` 等），其容器头与 Android `.k` 同为 `ce b1 00 00 ...`。把 s1004 推入 IFS `res/main-android-hd/bundle/environment/world/s1004` 后 `MainResIndexCache.txt` 索引到 290 文件；重启进世界时先报 `AB文件大小与清单不一致 ... p_world.prefab.k (37423/28773)`；通过 PC `AbListCustomJson.json`（abUrl→顺序）+ `AbListFbBinHash_Split.bin`（第 idx 条 16 字节哈希）映射，逐一在 Android `AbListFbBin_Split.bin` 中定位哈希并临时把期望大小改为 PC 实际大小（290 项全部命中） | 大小校验绕过成功，但随后 Unity 报 `The AssetBundle 'p_scenestaticeffect.prefab.k' can't be loaded because it was not built with the right version or build target`（`p_world.prefab.art.k`、`p_world.prefab.k` 同样），`MapTerrainMgr.lua:142: attempt to index a boolean value (local 'asset')`；**PC 端 bundle 为 Windows 目标，Android 客户端不可用** |
+| 恢复现场 | 重新推送原始 `AbListFbBin_Split.bin`（本地备份）覆盖临时修改；`rm -rf` IFS `main-android-hd/bundle/environment/world/s1004` 删除 PC bundle；重启客户端登录 `ORIGINAL_LOGIN109` → `ORIGINAL_SCENE_POST_ENTERED CityScene`，城市场景正常；保留已推送的地图 bytes（它们为平台无关数据，不再造成报错） | 不留下修改过的清单/不兼容 bundle；城市玩法不受影响 |
+| 队列动作加固 | `server/game_logic.py`：`929 CityEventCancel` 普通队列取消新增 `_refund_resources(target.cost)` 全额退款（与预约取消一致，受仓库上限钳制），日志增加 `refund=...`；`454 CityEventSpeedUp` 维持 `speed_up_ms += speedUpSec*1000` 后 `finish_due_queues`；`145 CityEventFinish` 将 end 置为 now-1 后完成并推送 `RootAttrNtf`；`make_frame` 补测试 `test_queue_speedup_finish_and_cancel_refund`：磨坊 141→454(2000s)→455+552、磨坊 Lv11；伐木场 141→145→146+552、伐木场 Lv11；民居 141→929→930+552、退款 110k 木/36k 石/金、等级保持 10、预约队列为空 | 这是协议/单测级验证（实机按钮未逐点；预约取消/晋升已在 Round 16 实机） |
+| 测试与运行 | `run-tests.cmd` / `python -m unittest discover -s server\tests` | Round 17 当时 **54 项通过**（`test_protocol` 30 + `test_e2e` 4 + `test_battle` 20；Round 18 为 55 项、Round 20 为 56 项、Round 21 为 57 项、Round 22 为 58 项、Round 23 为 59 项、Round 24 为 60 项、Round 25 为 61 项、Round 26 为 63 项、Round 27 为 64 项、Round 28 仍为 64 项（`test_mail_system` 扩充 extraData 断言）、Round 29 仍为 64 项（`test_mail_system` 增补 514 收藏断言）、Round 30 仍为 64 项（收官回归），见 §20/§22/§23/§24/§25/§26/§27/§28/§29/§30/§31/§32）；服务端 PID 32148、客户端 PID 2310 在线；标准存档 TC Lv15、磨坊/伐木场 Lv11、时代 4、资源 120万/150万/120万/120万、势力 2,675、战力 835,915、繁荣度 118,050、仓库上限 600万 |
+
+> 说明与结论：①**世界地图结论修正**：Round 15/16 的“base-only 缺全部地图数据”只对了一半——**地图字节（bytes_story/story_1004 等）可从本机 PC 参考客户端补齐并在 Android 加载**，补后缺失字节报错与 `InitOutsideBigCityManorLine` 崩溃均消失；真正剩余的是**平台相关的世界场景 bundle**。②PC 端 `main-win-hd-china/bundle/environment/world/s1004` 是 Windows AssetBundle，不能跨平台给 Android 客户端使用（Unity 明确报 build target 不符）；临时改写 `AbListFbBin_Split.bin` 仅用于证实这一点，已恢复。③**下一步解除 M4 阻塞需要**：Android 目标的 `main-android-hd/bundle/environment/world/s1004/*`（290 文件；可能还需 `effects_s4`、故事专属 `building_*` 等，按 logcat 继续补齐）——可从完整 Android CDN 镜像/备份获取，或按 Prefab 结构自建占位 bundle；拿到后可继续世界实体同步（`userAttr.worldInfo`/`sceneUserAttr` 场景实体、资源地、蛮族、行军）与战报协议。④队列的 454/145/929（普通队列退款）本轮为单测级验证；`GatherTrainingSoldier`/`SoldierTraining` 等 M3 士兵训练、英雄升级/升星仍未接入（本轮调研了 `SoldierTrainingConf`/`SoldierConf` 与客户端 `modbundle_soldier` 的请求链路，留下轮实现：`SoldierConfData` 给出 精锐剑士 costfood=100/costtime=5s/needbuildingtype=206/needbuildinglevel=10，`SoldierTraining_C2S(155)` 字段 `{id,number,buildingID,isOneClickFinish,barrackId}`，`cityEventSoldierTraining` 队列类型 `CQT_ShieldTraining=5`）。⑤`scripts/stage-world-bytes.ps1` 已加入项目脚本；`analysis/r17_ab` 为临时分析产物（非运行必需）。
+
+## 20. 第二十一轮验收（2026-12-27 / Round 18）
+
+| 动作 | 数据来源/协议 | 服务端/客户端结果 | 截图/证据 |
+|---|---|---|---|
+| 训练配置导出 | 解密 `analysis/decrypted_pbin/SoldierConf_*.pbin`（`ResBattleCore.pb` → `SoldierConf{1:id,2:type,3:level,5:attack,6:defence,7:hp,8:movespeedinmap,9:collectload,10:fightvalue,13:costfood,14:costwood,15:coststone,16:costgold,17:costtime,23:needbuildingtype,24:needbuildinglevel}`）；仅导出需 206/232/209/224 兵营的兵种 | `analysis/extract_soldier_train.py` → `server/soldier_train.json`（62 行）；精锐剑士 `101001003`：cost `{2:100}`、`cost_sec=5`、need 206/Lv10、queue_type=5；`101001002` 需 Lv5、`101001001` 需 Lv1；枪/骑/弓兵营分别 232/209/224 → queue_type 8/7/6 | `server/soldier_train.json` |
+| 屯兵上限 buffer 定位与补齐 | `SoldierUtil.GetTrainLimitNum` / `GetTrainSolder…` 读取 `BUFFER_ID_ARMY_TRAININGCAPACITY=3012`（以及 1253 `ACCUMULATESOLDIERS_LIMIT`、3013/3014/3015 各兵营训练数量加成）；此前无这些 buffer | 首次打开 `Menu_SoldierTraining`（剑士营 Lv10、已有 精锐剑士 1500）显示“**士兵总数已达当前屯兵上限: 0**”+“提升屯兵上限”，无滑块；在 `clientBufferCacheMap` 增加 3012=6000（并加 1253/3013/3014/3015=6000 沙盒值）后面板出现滑块：**数量 2100、消耗 21万食物、时长 02:55:00**（=2100×5s，验证 `costfood=100`、`costtime=5s`） | `66-train-panel-2100.png` |
+| 训练请求 `155` 实测 | 城市点击剑士营（1000,625）→ 菜单“训练”（1337,551）→ `Menu_SoldierTraining`；点“训练”（1495,1017）→ `SoldierTraining_C2S` body `20 00 08 abce9430 18 07 28 00 10 b410` = `{4:isOneClickFinish=0, 1:id=soldierID=101001003, 3:buildingID=7, 5:barrackId=0, 2:number=2100}` | 服务端日志 `SoldierTraining queued queue=5 building=7 soldier=101001003 number=2100 cost={2:210000} single_ms=5000 oneclick=0 barrack=0`；回 `156 note=training` + `RootAttrNtf`；食物 **150万→129万**（扣 210,000），`soldier_train_queue=[{id:5,queue_type:5,building_id:7,soldier_id:101001003,soldier_num:2100,gather_num:0,single_ms:5000,cost:{'2':210000}}]`；`cityQueueInfo` 下发 `cityQueue` 忙碌项 `{id:5,type:5,state:1,occupiedBuildingId:7}` + `cityEventSoldierTraining(3)`（soldierID/soldierNum/gatherNum/lastGatherMillSec/singleCostMillSec/unTrainedSoldierWhenCancle）+ `cityBuilding(7).occupiedQueueId=5` + `cityInfo.barrackInfo={buidingType:206,soldierId:101001003,presetTeamId:1}` | `analysis/r18_l2.png` 等 |
+| tick 逐兵入账 | `advance_soldier_training` 在 `_tick_once` 中执行（每 5 秒 1 人；存在训练队列时 tick 间隔降到 1 秒） | 日志 `tick: soldier training progressed for client #3: [(5, 101001003, 4, 4, 2100)]`、随后 `[(5, 101001003, 1, 5, 2100)]`、`…(1, 6, 2100)`、`…(1, 7, 2100)`；`soldier_counts[101001003].in_city 1500→1507`，面板“已有数量”同步 **1500→1507**；食物 129万 | `67-training-progress-1507.png` |
+| 训练完成（缩短队列验证） | 将训练队列缩短为 `soldier_num=30,gather_num=29,in_city=1529,last_gather_ms=now-5000` 后重启；tick 收集最后 1 人 | 日志 `tick: soldier training progressed for client #3: [(5, 101001003, 1, 30, 30)]`；`soldier_train_queue=[]`、`soldier_counts[101001003].in_city=1530`；重启客户端打开训练面板“已有数量 **1530**”（训练完成已入账；队列清空） | `68-training-complete-1530.png` |
+| 协议单测 | 新增 `test_soldier_training_queue_and_cancel`（`test_protocol.py`） | 覆盖：155 入队扣 100 食物/人、队列字段、cityEventSoldierTraining(3) 字段、cityQueue type5 Busy/occupiedBuildingId=7、`occupiedQueueId=5`、tick 每 5s 入账 1 人、完成入账 10 人、二次 155 追加（4+2 → soldier_num=6、cost=600）、929 取消退未训练 4 人 400 食物且已训练 2 人保留、错误兵营 `WRONG_BARRACKS`、`GatherTrainingSoldier 619→620 + RootAttrNtf` 收集；全套 **55 项通过**（test_protocol 31 + e2e 4 + battle 20） | `run-tests.cmd` |
+| 标准存档恢复 | 实机验证后恢复 `analysis/save_canonical_r18_clean.json`（=Round 17 标准档） | 服务端 PID 33784、客户端 PID 8183 在线；TC Lv15、时代 4、资源 120万/150万/120万/120万、精锐剑士 **1500**、兵员 1500/800/800/800、`soldier_train_queue=[]` | 城市 HUD 截图 `analysis/r18_final.png` |
+
+> 说明与限制：①**已实现并实机**：剑士营→训练面板→训练 2100 精锐剑士→扣 21 万食物→tick 每 5 秒入账→已有数量实时增长→缩短队列后 tick 完成至 1530、队列清空。②**已知 UI 限制**：训练进行中时 `Menu_SoldierTraining` 仍显示输入区（滑块/数量/训练按钮）而非“训练中进度/取消/加速”状态；排查中尝试过 `cityQueue`/事件 id=5 与 7、`cityBuilding.occupiedQueueId`、`cityInfo.barrackInfo`，仍未使客户端把 `cityEventSoldierTraining` 识别为进行中训练队列（`GetTrainLimitNum` 未扣除在训人数，仍按库存算 2093/2100）。再次点击“训练”客户端未发出 `155`（无报错弹窗），因此“追加训练”UI 未实测；队列进度展示、取消/收集按钮、加速训练待后续定位客户端 `GetTrainingEventByBuildingQueueID`/`GetTrainingQueueID` 的键映射（第二十二轮/ Round 19 继续排查，见 §21）。③**协议侧已具备**：`155` 校验/扣费/入队/追加、tick 入账、`619/620` 收集、`929` 取消退款；其它兵营（枪/骑/弓）配置已导出（62 行）但实机只验证剑士营（206）。④士兵治疗（医院/伤兵）仍未实现；`SoldierTrainingConf` 的 `speedUpSecond`/`roadOfHonor` 尚未接入加速。⑤世界地图仍阻塞于 Android 版 `s1004` 世界 bundle（§19 不变）。⑥**第二十七轮（Round 24）已解决**：根因是训练面板依赖建筑 `occupiedQueueIds(8)`；补发后“训练中/倒计时/进度条/取消/加速”正常显示，取消→929 退款与自然完成气泡消失均实机（见 §26）；同一会话内取消后面板残留旧状态为已知问题（重登恢复）。
+
+## 21. 第二十二轮验收（2026-12-27 / Round 19）
+
+| 动作 | 证据/数据 | 结论 |
+|---|---|---|
+| tick 唤醒延迟问题 | 日志：训练入队 `SoldierTraining queued 14:06:11.651`（2100 精锐剑士），首个士兵入账 `tick: soldier training progressed ... [(5,101001003,4,4,2100)] 14:06:35.735`——延迟约 24 秒；原因：`_tick_loop` 在 30 秒结算周期开始前计算 `wait`，若训练队列在睡眠中段创建，下一次 tick 最迟 30 秒后才执行 | 训练刚开始时面板“已有数量”长时间不动；队列/单兵 5 秒规则本身正确 |
+| tick 唤醒修复（`server/game.py`） | `_tick_loop` 将等待拆为 ≤1 秒切片；每个切片检查所有在线玩家是否有 `peasant_train_queue` 或 `soldier_train_queue`，有则立即结束等待并 `_tick_once()`；无队列时仍按 `interval`（默认 30s）结算，不增加无谓的资源结算日志 | 空闲时保持 30s 节奏；任一训练/村民队列存在时 1 秒节拍，队列创建后 ≤1s 内开始 tick，首个士兵按 5 秒规则准时入账 |
+| 修复后实机复测 | 恢复标准档并重启服务端/客户端；点击剑士营→训练→“训练”发 `155`：`SoldierTraining queued 14:19:43.548` → 日志 `tick: soldier training progressed ... [(5,101001003,1,1,2100)] 14:19:49.196`（+5.65s）→ `[(5,101001003,1,2,2100)] 14:19:54.215`（+5.02s）；存档 `soldier_train_queue=[{id:5,gather_num:2,soldier_num:2100}]`、`in_city 1500→1502`；面板“已有数量”同步 1502、食物余 129万 | 首个士兵延迟由 ~24 秒降到 ~5.7 秒；训练入账节奏正确 |
+| 训练进行中 UI 键映射排查（负结果） | 为在训练进行中让 `Menu_SoldierTraining` 显示进度/取消/加速界面，新增诊断字段并热推送（`push_root_attr.flag`）测试 15 组组合：`queue_id/event_id/commonData.queueID/occupiedQueueId` 取 5、7、101、101001003、1、0 等（含 `(5,5,5,5)`、`(5,7,5,5)`、`(7,5,7,7)`、`(7,7,5,7)`、`(5,5,7,7)`、`(101,101,101,7)`、`(7,101,101,7)`、`(7,101001003,101001003,7)` 等）；另加 `cityInfo.barrackInfo={buidingType:206,soldierId:101001003,presetTeamId:1}`、`cityBuilding(7).occupiedQueueId`、`soldier_train_queue` 的 `single_ms=3600000`（暂停推进以观察 UI） | 所有组合下面板仍显示训练输入区（数量 2100 / 消耗 21万 / 02:55:00 / 训练按钮），“已有数量”只随 tick 入账增长；`GetTrainLimitNum` 未把在训 30 人计入（仍显示 2100 而非 2070/4470）；再次点击“训练”客户端不发 `155`、无报错。判定 `GetTrainingEventByBuildingQueueID`/`GetTrainingQueueID` 依赖的键/字段并非上述简单组合，需进一步反编译客户端 Lua 或抓官方包对照；本轮未解决 |
+| 诊断字段/代码 | `server/player_data.py` 序列化训练 `cityQueue`/事件时支持可选 `queue_id`、`event_id`、`common_queue_id`、`occupied_queue_id`（缺省回退 `id`），便于后续继续试验；`server/game.py` tick 唤醒修复 | 不影响默认行为；全套测试 55 项通过 |
+| 标准存档与运行 | 实验后恢复 `analysis/save_canonical_r19_clean.json`（=Round 18 标准档）；服务端 PID 35280、客户端 PID 10517 在线；TC Lv15、时代 4、资源 120万/150万/120万/120万、精锐剑士 1500、无训练/建造/预约队列 | 城市 HUD 正常（`analysis/r19_final.png`） |
+
+> 说明与下一步：①**已修复并实机验证**：训练入队后 tick 及时唤醒，首个士兵约 5.7 秒入账（此前最坏 ~30 秒）。②**仍未解决**：客户端训练进行中进度/取消/加速 UI；已排除 queue/event/common/occupied 的 15 组 id 组合及 barrackInfo/occupiedQueueId 的影响，下一步应从 `modbundle_soldier.tba`/`city__ctrl.tba` 反编译 `GetTrainingEventByBuildingQueueID`、`GetTrainingQueueID`、`GetTrainQueue` 或对照官方抓包确认键；服务端队列/扣费/入账/追加/取消/收集逻辑已有单测，训练数值与库存实机可见。③其余待办：士兵治疗、英雄升级/升星/天赋、世界地图 Android bundle（§19）、AOEPBIN。
+
+## 22. 第二十三轮验收（2026-12-27 / Round 20）
+
+| 动作 | 证据/数据 | 结论 |
+|---|---|---|
+| 移动协议核对 | 149 `CityMoveBuilding_C2S_Msg`：`{1:buildingID int32, 2:newPos proto_BuildingPos{x,y,z float}, 3:delResourceID, 4:layoutId, 5:subType, 6:angleY}`；150 `CityMoveBuilding_S2C_Msg`：`{1:delResourceID, 2:newPos, 3:buildingID}`；`proto_CityBuilding` 支持 `subType(6)`/`angleY(18)` | 字段明确后实现 |
+| 服务端实现（`server/game_logic.py`） | 新增 `t == 149`：解析 buildingID、newPos float32(x/y/z)、subType、angleY；校验建筑存在（否则 150 `error=1 BUILDING_NOT_FOUND`）、不在 `build_queue`（`BUILDING_IN_QUEUE`）、不在 `soldier_train_queue`（`TRAINING_IN_PROGRESS`）；更新存档 `x,y,z`（有值写 `sub_type/angle_y`）；回 150 `{1:0, 2:newPos, 3:buildingID}` + `RootAttrNtf` | 实机客户端实发 body 仅含 `2:newPos` 与 `1:buildingID`：`12 0f 0d 00001042 15 000069ba 1d 000028c2 08 07`（newPos=(36, -0.0008888, -42), buildingID=7）；`angleY=0, subType=0` |
+| 序列化（`server/player_data.py`） | `cityBuilding` 在 `pos(4)` 后新增可选 `subType(6)`、`angleY(18)`（存档无键则省略，不影响既有 10 座建筑） | 重启后坐标从存档加载 |
+| 协议单测 | 新增 `test_city_move_building`（`test_protocol.py`）：移动 id7 到 (30.5,0,-8.25)、angleY=90；断言 150+552、回复/UA 位置与 angleY(18)、未知建筑 999→`BUILDING_NOT_FOUND`、建造队列中→`BUILDING_IN_QUEUE` | 全套 **56 项通过**（`test_protocol` 32 + `test_e2e` 4 + `test_battle` 20） |
+| 实机步骤 1：进入移动模式 | 恢复 `analysis/save_canonical_r19_clean.json` 并重启（服务端 PID 35108、客户端 PID 11096）；城市点击剑士营（1000,625）→ 菜单“移动”（1337,720）→ 进入移动模式：提示“点击建筑进行拖拽移动”，底部“放弃/确定”（截图 69 为拖拽后画面） | 移动模式 UI 正常；底部“确定”实际坐标约 **(880,1006)**（预览 783,895），此前记录的 (1057,697) 实测无效 |
+| 实机步骤 2：拖拽与确定 | swipe (900,500)→(700,760)；点击“确定”(880,1006)：日志 `14:25:55,170 CSHeader type=149(cmd149) seq=61 err=0 body=19 120f0d0000104215000069ba1d000028c20807` → `14:25:55,172 CityMoveBuilding id=7 old=(22.0, 0.0, -16.0) new=(36.0, -0.000888824462890625, -42.0) angleY=0 subType=0` → `14:25:55,173 sent S2C type=150 note=moved hex=0013089601103d28acb3b5b1ab3430e4b3b5b1ab340800120f0d0000104215000069ba1d000028c21807` | 客户端发送 149 与 150 回复均验证；150 字段 `delResourceID=0`、`newPos`、`buildingID=7` |
+| 实机步骤 3：落位与持久化 | 存档 `building 7: x=36.0, y=-0.000888824462890625, z=-42.0`；客户端建筑落位到新位置、移动按钮消失、无回弹（截图 70）；强制停止客户端并重启（新 PID 11670，`ORIGINAL_SCENE_POST_ENTERED CityScene`）后建筑仍在新位置（截图 71）；客户端仅出现既有的 `CityFlagCtrl`/`TowerOfBabelMgr` 非致命 Lua 报错 | 移动已持久化，重登按存档坐标渲染 |
+| 标准存档与运行 | 实验后恢复 `analysis/save_canonical_r19_clean.json` 为 `server/data/players/player-7116277387.json`（另存 `analysis/save_canonical_r20_clean.json`）；服务端 PID 44924、客户端 PID 12100 在线；TC Lv15、磨坊/伐木场 Lv11、时代 4、资源 120万/150万/120万/120万、精锐剑士 1500、无任何队列、建筑 7 回到 (22,-16) | 标准档 HUD 正常 |
+| 前置排查（负结果） | ① 客户端 `.tba` Lua 包（`modbundle_soldier.tba` 353KB、`city__ctrl.tba` 473KB、`city.tba` 959KB）头部 `4e 61 bc 00` + 字符串混淆（明文 `RequestBuildingMoveA2S` 等可见，但函数体为自定义混淆字节码），本机无 lua/luac/unluac/ghidra/r2，无法反编译 `GetTrainingEventByBuildingQueueID`；② PC 参考客户端与 APK 的 `HeroConfigData.pbin`(286KB)、`CombatHeroSkillConf.pbin`(3.0MB)、`HeroTalentConfData.pbin`(98KB) 为 AOEPBIN/encrypt，可读分片 `CombatHeroSkillConf_14/15/18/20/21/23` 的 ID 区间不含 2000xx（孙武等 8 个技能）；PC `doc/ifs/res` 缓存只含 `cfg`，无解密缓存 | 训练进行中 UI 键映射、真实英雄/技能数据仍待反编译或官方抓包；本轮转向已确认协议的建筑移动并完成 |
+
+> 说明与限制：①**已实现并实机验证**：单座内城建筑（剑士营 id7）从“移动”→拖拽→确定→落位→重启持久化的完整闭环，服务端按存档坐标持久化并回包。②客户端实发包只带 `newPos` 与 `buildingID`（未发 `subType`/`angleY`/`delResourceID`/`layoutId`），故本次实机仅验证位置移动；`angleY`/`subType` 路径为单测覆盖。③未测试：多次移动/多建筑移动、拖拽越界或非法位置的客户端校验、移动资源消耗（`delResourceID` 恒 0，当前无成本）、拆除 `RecycleBuilding`、城堡设施预约。④其余已知限制同 §21（训练进行中 UI、士兵治疗、英雄升级、世界地图 Android bundle、AOEPBIN）。
+
+## 23. 第二十四轮验收（2026-12-27 / Round 21）
+
+| 动作 | 证据/数据 | 结论 |
+|---|---|---|
+| 城堡设施入口 | 城市→城堡（id2，type 208，屏幕约 955,317）→菜单“城堡设施”（1327,348）→`Menu_CastleTech_UGUI`；界面显示设施卡片与页签 1/2/3…（后勤营、英雄训练场/防具所/补给站、兵工坊…）；进入前无任何设施协议请求 | 客户端已有完整 UI，入口可达；数据全部由 `userAttr` 提供 |
+| 配置导出 | story-1004 `pbin_story/data_story_1004/CastleTechConfData_replace.pbin`（`com.tencent...` 可读，228 行；base 298 行不用于 story 1004）→ 新增 `analysis/extract_castle_tech.py` → `server/castle_tech.json`：18 个 tech（101/201/202/203/301/401-404/501-503/601/701-704/801）、8 个页面；费用 field11/12/13→木/石/金，耗时 field9 秒，需求 field7={201 城镇中心, 11..20}，效果 field34{attr,value}（101 Lv1→attr 6001 +2000 出征上限），名称/描述 field19/22/40/23/56；立刻升级固定 18 帝国币 | 与面板逐项一致：101 Lv1 4.1万/4.1万/5.5万/00:16:20；201 Lv1 1.6万/2.5万/4.1万/00:21:50；301 Lv1 10万×3/1天16:00:00 |
+| 协议/校验 | `ResearchTech 202` 实包 `180008651002`（{1:101,2:2,3:0}）与 `086510021801`（{1:101,2:2,3:1}）；服务端校验：行存在/未满级（`TECH_MAX_LEVEL`）、建筑存在且为城堡 208（`WRONG_BUILDING`）、城镇中心等级（`NEED_BUILDING_LEVEL`）、同科技/队列占用（`TECH_RESEARCHING`/`TECH_QUEUE_BUSY`）、资源（`RESOURCE_NOT_ENOUGH`）、帝国币（`COIN_NOT_ENOUGH`）；成功回 `203`+`RootAttrNtf` | 单测与实机一致 |
+| 数据下发 | `userAttr.castleTech(71)`：techInfo(1) `{id, level, occupiedQueueID, isEffet, effectLv}` + totalResearchCnt(2)；`cityQueue` **始终**含 type18 槽（Busy/occupiedBuildingId=2 或 Idle/0）；`cityEventCastleTechResearch(9)`={1:id=18, 2:techID, 3:commonData{start, speedUp, end, queueID=18, buildingID=2, cost}}；`cityBuilding(2).occupiedQueueId=18` 与 `occupiedQueueIds=[18]` | 面板显示“正在升级”、倒计时与进度条；完成后 Idle 槽清除残留忙碌状态 |
+| 实机：队列研究 Lv1 | 后勤营“升级”→ `202 {tech:101, building:2, oneclick:0}` → 日志 `ResearchTech tech=101 building=2 level=1 oneclick=False cost={1:41000,3:41000,4:55000}`；HUD 木 120.8万→116.8万、石同、金 120.8万→115.4万；`castle_tech_queue=[{id:18, tech_id:101, level:1, end-start=980000}]`；面板显示“正在升级”+进度条；缩短到 90s 后打开面板显示 `00:00:12`、进度约 96% | 入队、扣费、倒计时/进度 UI 验证。注：若**在面板已打开的状态下**点击升级，首次倒计时曾显示 `22:00:00`/`1天00:00:01` 静态异常（服务端 end-start 正确为 980000ms）；之后每次“面板打开前研究已进行/重开面板”均显示正确（00:08:44、00:00:12），属客户端面板刷新时序问题，待后续复查 |
+| 实机：研究中“立刻升级” | 点“立刻升级”→ `PopupBox_CommonDiamondConfirm_UGUI`“是否消耗 18 帝国币 立刻完成设施升级?”→确定 → 客户端发 `454 body 0812180010022012` = `{1:18, 2:ESUT_DIAMOND=2, 3:speedUpSec=0, 4:money=18}`（speedUpSec=0，需服务端按 money 立即完成）→ 服务端 `CityEventSpeedUp(castle-tech) queue=18 type=2 sec=0 money=18 completed=[(101,1)]`；帝国币 215268→215250；面板 1/15、等级 1→2、部队出征上限 2000→4000、下一级 5.1万/5.1万/6.8万/00:20:30 | 实机闭环。期间发现并修复两处：①帝国币只扣 `coins[2]` 会被下一 tick 按资源 #7 镜像回滚 → 新增 `_spend_copper` 同步扣资源 #7；②完成 RootAttrNtf 不含 type-18 槽导致“正在升级”残留 → 改为始终下发 Idle 槽 |
+| 实机：计时完成 | 升到 Lv2（`202 level=2 cost={1:51000,3:51000,4:68000}`，1230s）后将存档 end 缩短到 90s 并重启；打开面板显示“正在升级 00:00:12”；到期由客户端发 `145` → `CityEventFinish(castle-tech) queue=18 completed=[(101,2)]`；面板**无需重开**即切回空闲：后勤营 2/15、等级 2→3、上限 4000→6000、需求 6.4万/6.4万/8.5万、升级 00:25:40；存档 `castle_tech={'101':2}`、队列空 | 完成、145 路径与 UI 自动刷新验证 |
+| 实机：空闲态立刻升级 | 空闲点“立刻升级”→确认 → `202 body 086510021801` oneclick=True → `ResearchTech tech=101 building=2 level=4 oneclick=True cost={1:80000,3:80000,4:110000} coin=18` → 后勤营 4/15、等级 4→5、上限 8000→10000、需求 10万/10万/13万/00:40:00；帝国币与资源 #7 均为 215250（同步扣 18）；无错误弹窗 | 202 oneclick 即时完成实机验证；另观察到空闲态偶发先发探测 454，服务端对 `ESUT_DIAMOND + money>0` 且无队列请求回 noop 成功（避免 `protoId: 454 errorCode: 1` 弹窗） |
+| 持久化与重启 | 完成 Lv1 后强制停止客户端/服务端并重启，重新进入城堡设施：后勤营仍 1/15、等级 1→2、上限 2000→4000、升级 00:20:30 | 等级写入存档并随 RootAttrNtf 正确恢复 |
+| 单测 | 新增 `test_castle_tech_research`（`test_protocol.py`）：TC Lv10 拒绝 `NEED_BUILDING_LEVEL`、错误建筑 `WRONG_BUILDING`、Lv1 入队扣 4.1万/4.1万/5.5万、castleTech(71)/occupiedQueueID=18、cityQueue type18 与事件 9 字段、TECH_RESEARCHING/TECH_QUEUE_BUSY、454 加速完成 Lv1、929 取消全额退款、空闲 454 探测 noop、202 oneclick 扣 18 币并完成 201、454 ESUT_DIAMOND 完成 Lv2（币与资源 #7 同步扣）、币不足 `COIN_NOT_ENOUGH`、满级 `TECH_MAX_LEVEL`、资源不足 | 全套 **57 项通过**（`test_protocol` 33 + `test_e2e` 4 + `test_battle` 20） |
+| 标准存档与运行 | 实验后恢复 `analysis/save_canonical_r20_clean.json` 为 `server/data/players/player-7116277387.json`（另存 `analysis/save_canonical_r21_clean.json`）；服务端 PID 36192、客户端 PID 17433 在线；TC Lv15、时代 4、资源 120万/150万/120万/120万、帝国币 215268、精锐剑士 1500、`castle_tech={}`、无队列 | 标准档 HUD 正常 |
+
+> 说明与限制：①**已实机验证**：城堡设施面板、研究入队扣费、研究中进度条/倒计时、立刻升级（454 帝国币立即完成）、计时完成（145）并自动回到空闲、空闲态立刻升级（202 oneclick）、重启后等级持久化。②配置来自 story-1004 `_replace` 表（228 行），未叠加 base 298 行（story 1004 整体替换，无 `_merge`）。③未完成/限制：**城堡设施预约**（`CQT_CastleTechResearchReady=73`、`cityEventCastleTechResearchReady(27)`、5 个预约槽、预约请求与自动晋升）未实现；研究队列固定单槽（id=18）；设施效果（如 6001 出征上限 +2000）已导出并在面板显示（客户端按配置计算），`castle_tech_effects()` 可按属性求和，但尚未接入行军/战斗系统（世界地图仍阻塞）；仅实机操作后勤营（101），其它设施只核对配置与面板数值；454 加速滑块（speedUpSec>0）与 929 取消仅单测。
+
+## 24. 第二十五轮验收（2026-12-27 / Round 22）
+
+| 动作 | 证据/数据 | 结论 |
+|---|---|---|
+| 预约按钮条件 | `Menu_CastleTech_UGUI` 的 `m_BtnReservation` 受 `NFUE_ReservedFeature6(1006)` 与 `CheckHasEmptyReadyCastleQueue` 控制；`cityQueueInfo` 需 5 个 `CQT_CastleTechResearchReady(73)` 槽以计算 `maxReadyCastleNumber=5` | `_feature_unlock()` 增加 feature id 1006 `isUnlock=true`；`cityQueue` 始终下发 5 个 type-73 槽（id 201–205；Busy 时 occupiedBuildingId=2，空闲 Idle/0） |
+| 预约请求抓包 | 研究中选中英雄训练场：底部出现“预约升级 00:21:50”；点击发 `202 body 1002180008c901` = `{1:techID=201, 2:buildingID=2, 3:isOneClickFinish=0}`（与开始研究同结构）；服务端在 `castle_tech_queue` 非空时走预约分支 → `ResearchTech(ready) tech=201 building=2 level=1 ready_id=201 cost={1:16000,3:25000,4:41000}`，回 203 `ready=201` + RootAttrNtf；HUD 木 117万→115万、石 117万→114万、金 115万→111万 | 预约入队/扣款/界面识别验证 |
+| 预约 UI | 英雄训练场卡片显示“预约排队中 1”；底部按钮变为“立刻升级(18)”+“取消预约”；`castleTech(71)` 中 101 occupied=18、201 occupied=201；`cityQueue` 槽 201 Busy/occupiedBuildingId=2，其余 4 槽 Idle；`cityEventTechResearchReady(27)`={id=201, commonData{start,end=+30天,queueID=201,buildingID=2,cost}, updateTime, techID=201} | 客户端全部识别 |
+| 取消预约 | 点击“取消预约”发 `929 body 08c901`（{1:201}）→ `CityEventCancel(castle-ready) id=201 tech=201 level=1 refund={1:16000,3:25000,4:41000}` → 930；预约清空、资源退回、卡片恢复、底部恢复“预约升级 00:21:50” | 退款与槽位释放验证 |
+| 预约持久化 | 重新预约（ready_id=201）后强制停止客户端/服务端并重启：打开城堡设施，后勤营卡片倒计时 `00:13:22`、英雄训练场仍“预约排队中 1” | 预约写入存档并恢复 |
+| 预约中“立刻升级” | 选中预约中的英雄训练场点立刻升级→确认 → 客户端发 `202 body 1002180108c901`（{1:201, 2:2, 3:isOneClickFinish=1}）→ `ResearchTech(ready-instant) tech=201 level=1 ready_id=201 coin=18` → 英雄训练场 1/15、等级 1→2、英雄武力值 3→6、下一级 2.1万/3.1万/5.1万/00:27:20；预约清空；**后勤营研究继续进行**（剩余 777s，卡片倒计时 00:12:58）；帝国币 215268→215250 与资源 #7 同步 | 预约中立即完成实机验证（Round 21 时此路径误回 `TECH_ALREADY_READY`，本轮按客户端语义实现） |
+| 自动晋升 | 再预约英雄防具所 202 Lv1（`ResearchTech(ready) tech=202 ... ready_id=201`）→ 选中后勤营点立刻升级→确认 → `454 body 0812100218002012` → `CityEventSpeedUp(castle-tech) queue=18 type=2 sec=0 money=18 completed=[(101,1)]` → 后勤营 1/15、等级 1→2、上限 2000→4000；预约的英雄防具所自动晋升为研究中（卡片倒计时 `00:21:47`），预约清空，`castle_tech={'201':1,'101':1}`、active=[(202,1,1310s)]、coins 215232 | 完成→自动晋升实机验证；取消当前研究→晋升由单测覆盖 |
+| 单测 | 新增 `test_castle_tech_reservation`：featureUnlock 1006、5 个 type-73 空槽、研究中 202 转预约扣 1.6万/2.5万/4.1万、事件 27 字段（end 远期/queueID=buildingID=2）、castleTech occupied=18/预约槽、同科技可预约下一级、重复预约 `TECH_ALREADY_READY`、错误建筑、满 5 `READY_QUEUE_FULL`、929 取消预约退款、槽位复用、145 预约幂等 `ready-queued-research`（回 146）、145 完成当前研究自动晋升（201，1310s）、929 取消当前研究退款并晋升（101 Lv2，1230s）、454 完成并晋升（203，1310s）、预约中 202 oneclick 立即完成（`instant-ready`，仅扣 18 币、active 不变）、未预约科技 202 oneclick 立即完成（`instant-while-busy`，扣资源+18 币）、币不足 `COIN_NOT_ENOUGH`；并更新 `test_castle_tech_research` 中“研究中再次 202”由拒绝改为预约后取消 | 全套 **58 项通过**（`test_protocol` 34 + `test_e2e` 4 + `test_battle` 20） |
+| Round 21 倒计时异常复查 | 本轮在“始终下发 type-18 槽”后，于面板打开状态下点击升级：倒计时立即显示 `00:16:16` 并随时间递减（`00:16:03`、`00:15:52`…），未再出现 `22:00:00`/`1天00:00:01` | 该异常与本轮修复的槽位合并残留相关，视为已消除 |
+| 标准存档与运行 | 实验后恢复 `analysis/save_canonical_r21_clean.json`（另存 `analysis/save_canonical_r22_clean.json`）；服务端 PID 44516、客户端 PID 19442 在线；TC Lv15、时代 4、资源 120万/150万/120万/120万、帝国币 215268、精锐剑士 1500、`castle_tech={}`、无研究/预约/建造/训练队列 | 标准档 HUD 正常 |
+
+> 说明与限制：①**已实机验证**：预约按钮出现、预约入队扣款与“预约排队中”UI、取消预约退款、重启后预约保留、预约中立刻升级（202 oneclick，不影响进行中研究）、454 完成后预约自动晋升。②未实机：145 计时完成后晋升、取消当前研究后晋升、未预约科技在研究中 oneclick 立即完成（均单测覆盖）；预约上限 5 已单测（未实机排满 5 个）。③研究仍固定单槽（id=18）；设施效果（出征上限等）未接入行军/战斗；预约结束时间取 30 天后（与建筑预约一致，等待晋升时客户端不发 145；145 对预约幂等 ack）。④“学院研究中仍不可升级建筑”的规则属于学院科技（CQT_TechResearch），本服务端未实现学院科技，本轮未覆盖；征兵/城堡设施研究期间升级建筑未加限制。
+
+## 25. 第二十六轮验收（2026-12-27 / Round 23）
+
+| 动作 | 证据/数据 | 结论 |
+|---|---|---|
+| 效果映射 | `CastleTechConfData` field34 的 GameBufferId：30220/30230/30240 全体英雄武力/守备/谋略（英雄训练场/防具所/补给站，+3/级）；30221/30222/30223 勇武型/统率型/智谋型英雄武力+守备+谋略（英勇之剑/统御皇冠/谋略之杖，+1.5/级）；6001 `BUFFER_ID_VN_MARCHSOLDIERLIMIT` 部队出征上限（后勤营，+2000/级）；20001–20004 剑/枪/骑/弓攻击 +1.5%/级（刀剑坊/长枪坊/战马营/弓弩营）；20031–20034 兵种防御 +1.5%/级（盾墙/枪靶/驰道/箭垛）；2917/2918 精英兵种解锁仅导出 | 效果值是该等级的总加成（101 Lv1=2000、Lv2=4000），`castle_tech_effects` 改为按当前等级取值（原逐级累加会得到 6000，已修正并更新测试） |
+| 英雄类型确认 | 实机英雄面板逐个查看：孙武(14)“智谋超群 攻击·准备”、曹操(18)“智谋超群 辅助·被动”、腓力四世(16)“智谋超群 攻击·准备”、艳后(4)“智谋超群 辅助·追击” → 4 名英雄均为智谋型；`HERO_TYPE_BY_ID={14:3,18:3,16:3,4:3}` | 503 谋略之杖对 4 名英雄生效；501/502 对未拥有的勇武/统率型英雄保留映射 |
+| 领兵/出征上限语义确认 | 对照实验：把英雄 14 的 `march_solider_limit_up` 改 0、曹操改 16000、腓力四世改 12000 后热推送：英雄面板“领兵”仍显示 8000（来自 `HeroLvConfigData` 等级值：Lv20=8000、Lv15=6000、Lv10=4000）；编队界面“编队士兵数量”变为 `1,500/28,000`（=0+16000+12000），恢复标准档（各 8000）为 `1,500/24,000` | 编队上限 = 队伍英雄 `marchSoliderLimitUp(10)` 之和；6001 出征上限按每名英雄 +value 计入字段 10 |
+| 实现（英雄/编队） | `server/player_data.py`：`hero_property_values(h, p)` 叠加 `hero_castle_tech_bonus`（30220/30230/30240 + 类型 30221–30223 加到武力/守备/谋略，四舍五入保留 2 位）；`_hero_entry(h, p)` 的 `property(19)` 与 `marchSoliderLimitUp(10)` 同步注入（`userAttr.heroInfo` 与 `sceneUserAttr.heroData` 均用）；新增 `castle_tech_march_limit`、`arm_type_of_soldier`（101/102/103/104→剑/枪/骑/弓；占位 soldier_id=1 按精锐剑士）、`castle_tech_arm_mods` | 单测 `test_castle_tech_effects_on_heroes_and_army` 覆盖 UA/scene 字段与清零恢复 |
+| 实现（战斗引擎） | `server/sim_battle.py`：`_hero_from_save(h, player)` 使用加成后的三维；`build_attacker` 将兵种攻击%→`extra_damage_up`、兵种防御%→`extra_damage_down`；`run_sample_battle(..., castle_tech=...)` 可指定设施等级；`main()` 输出基线 `analysis/sample_battle_report.json` 与加成对照 `analysis/sample_battle_report_tech.json` | 战斗伤害 = 英雄属性 × 技能倍率 × damage_scale × 减伤 × (1+增伤-减伤)；设施加成通过属性与增伤/减伤进入现有规则，不改变原公式 |
+| 实机：英雄三维 | 重新恢复标准档并重启（客户端 PID 20288/服务端 35444）：研究前 孙武 160.00/176.00/144.00/80.00、曹操 156.00/171.60/140.40/78.00；依次“立刻升级”后勤营 Lv1、英雄训练场 Lv1、英雄防具所 Lv1、英雄补给站 Lv1（共 4×18=72 帝国币；资源木 -4.1万-1.6万×3、石 -4.1万-2.5万×3、金 -5.5万-4.1万×3）；`castle_tech={'101':1,'202':1,'201':1,'203':1}`；英雄面板更新为 **孙武 武力 163.00、守备 179.00、谋略 147.00、摧城 80.00**；**曹操 武力 159.00、守备 174.60、谋略 143.40、摧城 78.00**；领兵仍 8000 | 全体英雄三维加成实机验证（截图 82、84、86） |
+| 实机：编队上限 | 研究前编队界面 `1,500/24,000`；后勤营 Lv1 后 `1,500/30,000`（每名英雄 8000+2000=10000，三名英雄合计 30000） | 6001 部队出征上限实机验证（截图 83、85） |
+| 战斗对照 | `python server/sim_battle.py`（seed=20261227，1500 精锐剑士+孙武/曹操/腓力四世 vs 两队守军共 1600）：无设施 `attacker_win` 7 回合、攻方剩余 1326（损 174、死 61）、守军伤害 2640、攻方总伤害 15999；设施 `{101:2,201:1,202:1,203:1,503:1,401:2,701:1}` → `attacker_win` 6 回合、攻方剩余 1359（损 141）、守军伤害 2208、攻方总伤害 16002 | 设施加成（英雄三维 +4.5、剑士攻击 +3%、剑士防御 +1.5%）在战斗引擎中生效：更快获胜、战损更低；单测断言同种子伤害提升且承受伤害/战损不增 |
+| 单测 | 新增 `test_castle_tech_effects_on_heroes_and_army`：基础三维/效果为空、201/202/203+503 后 孙武 164.5/180.5/148.5/80、曹操同步、101 Lv2→出征上限 4000→UA heroInfo/scene heroData `marchSoliderLimitUp`=12000、`arm_type_of_soldier` 四兵种、401 Lv2+701 Lv1→剑士 (0.03,0.015)/枪兵 (0,0)、`build_attacker` 的 force/strategy/defense/extra_damage_up/extra_damage_down、同种子战斗对照（攻方伤害更高、守军伤害与攻方战损不增）、清空科技恢复基线 | 全套 **59 项通过**（`test_protocol` 35 + `test_e2e` 4 + `test_battle` 20） |
+| 标准存档与运行 | 实验后恢复 `analysis/save_canonical_r22_clean.json`（另存 `analysis/save_canonical_r23_clean.json`）；服务端 PID 37876、客户端 PID 21435 在线；TC Lv15、时代 4、资源 120万/150万/120万/120万、帝国币 215268、精锐剑士 1500、`castle_tech={}`、英雄 `march_solider_limit_up=8000`、无队列 | 标准档 HUD 正常 |
+
+> 说明与限制：①**已实机验证**：设施研究后英雄三维在英雄面板即时变化（孙武/曹操）、编队上限由 24,000 提升到 30,000（后勤营 Lv1）。②**已单测/模拟验证**：503 类型加成、兵种攻防%、战斗引擎对照（设施加成使 7→6 回合、剩余 1326→1359、守军伤害 2640→2208）。③沙盒解释：6001 部队出征上限按“每名英雄 +value 计入 `marchSoliderLimitUp`”，3 人队合计 +3×value（官方可能按总上限结算，未能在客户端外验证）；英雄类型映射 14/18/16/4→智谋型依据英雄面板标签“智谋超群”，其它英雄未映射。④设施效果尚未接入行军/大地图系统（世界地图缺 Android 版本 `s1004` 世界 bundle）；战斗目前仍为 `battle.py`/`sim_battle.py` 离线引擎与战报样本，未与城市/世界协议打通。⑤英雄升级/升星/技能升级、士兵治疗、训练进行中 UI、AOEPBIN 未完成。
+
+## 26. 第二十七轮验收（2026-12-27 / Round 24）
+
+| 动作 | 证据/数据 | 结论 |
+|---|---|---|
+| 根因定位（训练面板进行中 UI） | Round 18/19/21 只补了 `cityBuilding.occupiedQueueId(5)` 并试验队列/事件 id 组合，面板始终停在输入区；Round 21 为建筑补发 `occupiedQueueIds(8)`（repeated int32，建造/训练/研究占用）后，点击“训练”即切换为“训练中 2100 / 剩余时间 02:54:55 / 进度条 / ✕取消 / 加速”；`cityQueue` 始终下发训练槽 type 5–8 与 `*_is_cleared` 清除标记后仍正常显示 | 根因 = 缺少 `occupiedQueueIds(8)`；仅 `occupiedQueueId(5)` 不够 |
+| 实机：进入训练中 | 恢复标准档重启（多次验证：服务端 34392/37936、客户端 22174/23480 等）；剑士营→训练→点击“训练” → `CSHeader type=155 body 20001807280010b41008abce9430` → `SoldierTraining queued queue=5 building=7 soldier=101001003 number=2100 cost={2:210000} single_ms=5000`；食物 151万→130万；面板：已有数量 1500、训练中 2100、剩余时间 02:54:55、进度条、底部“加速”、右侧 ✕ | 进行中 UI 实机显示（截图 87） |
+| 实机：实时刷新 | 约 13 秒后同面板（未重开）：已有数量 1506、剩余时间 02:54:25；日志 `tick: soldier training progressed ...` 每 5 秒入账 1 人；存档 in_city 1500→1506 | 倒计时/已有数量/进度随 tick 刷新（截图 88） |
+| 实机：取消训练 | 点 ✕ → 确认框“取消训练后，将根据队列中未完成的士兵数量返还100%未使用训练资源，本次取消资源返还 20.9万” → 确定 → `929 body 0805` = {1:5} → `CityEventCancel(training) id=5 soldier=101001003 gathered=7/2100 refund={2:209300}` → 930；食物 130万→151万（+209300）；已训练 7 人保留（in_city 1507）；队列空 | 取消/退款实机（截图 89）；此前仅单测 |
+| 同一会话残留（已知问题） | 取消后 5–6 秒截图：面板仍显示“训练中 2099 / 剩余时间 02:54:51”（已有数量已更新 1501）；重新打开面板显示“待收取 0/0 / 剩余时间 03:47:15”；服务端队列为空。尝试 `cityEventSoldierTraining_deleted(2003)` 与 `*_is_cleared=true`（4001/4002/4003/4006/4009/4026/4027，开头先清后发）两种全量同步，客户端 `DataMerger` 未清除已打开面板/本地缓存；重新登录（全新 RootAttrNtf）后恢复输入态 | 服务端数据正确；客户端会话内缓存残留待后续处理；截图 92 |
+| 实机：自然完成 | 构造 3 人训练队列（`last_gather_ms=+70s`，完成于 +85s），tick 在 15:33:32/37/42 入账 3 人（`tick: soldier training progressed [(5,101001003,1,1,3)]`…）；完成前城市剑士营上方显示气泡“训练中 00:00:18”，完成后气泡消失；精锐剑士 1500→1503、队列空 | 完成状态与城市气泡实机（截图 90、91） |
+| 训练加速按钮 | 进行中面板底部“加速”点击后无请求、无弹窗（logcat 无新 UI、服务端无 454）——无加速道具（道具系统未实现）；服务端已补 `454` 训练分支（ESUT_ITEM：`speed_up_ms` 累加 + `last_gather_ms` 前移结算）与 `145` 训练完成/幂等 ack，由单测覆盖 | 加速 UI 未实机 |
+| 协议补全与序列化 | `cityQueue` 始终下发训练槽 type 5–8（Idle/Busy，id=队列类型，Busy occupiedBuildingId=兵营 id）；`cityQueueInfo` 开头发送 `cityQueue_is_cleared(4001)`、`cityEventBuilding_is_cleared(4002)`、`cityEventSoldierTraining_is_cleared(4003)`、`cityEventPeasantTraining_is_cleared(4006)`、`cityEventCastleTechResearch_is_cleared(4009)`、`cityEventBuildingReady_is_cleared(4026)`、`cityEventTechResearchReady_is_cleared(4027)`；`cityEventSoldierTraining_deleted(2003)` 不再使用 | 训练中状态仍正常显示；清除标记未破坏进行中合并 |
+| 单测 | 新增 `test_soldier_training_speedup_and_finish`：454 ESUT_ITEM 20s → gather 4 人（in_city 1504, speed_up_ms=20000）；再 100s → 完成余 6 人（1510，队列空）；type-5 槽 Idle（5,0,0）与 4003/4001 清除标记；145 {1:5} → 完成训练入账 4 人（`finished-training`，1514）；再次 145 幂等 ack（`finished-training-idle`）；并在 `test_soldier_training_queue_and_cancel` 增加 4003/4001 断言 | 全套 **60 项通过**（`test_protocol` 36 + `test_e2e` 4 + `test_battle` 20） |
+| 标准存档与运行 | 实验后恢复 `analysis/save_canonical_r23_clean.json`（另存 `analysis/save_canonical_r24_clean.json`）；服务端 PID 38652、客户端 PID 25079 在线；TC Lv15、时代 4、资源 120万/150万/120万/120万、精锐剑士 1500、无训练/建造/预约/研究队列 | 标准档 HUD 正常 |
+
+> 说明与限制：①**已实机验证**：训练进行中面板（训练中 N / 倒计时 / 进度条 / 已有数量 / ✕取消 / 加速按钮）、实时刷新、取消确认框与 929 退款（保留已训练士兵）、自然完成后城市“训练中”气泡消失与入账。②**已知残留**：取消/完成后同一登录会话内已打开（或重开）的训练面板仍显示旧“训练中 N / 待收取 0/0”；服务端状态正确，重新登录即恢复输入态；`_deleted(2003)` 与 `*_is_cleared` 全量同步均未被该 UI 缓存采用，后续可尝试 145/619 收尾刷新或事件 id 轮换。③“加速”按钮因无加速道具（道具系统未实现）实机无响应；454 训练加速（ESUT_ITEM）与 145 训练完成/幂等由单测覆盖。④其它兵营（枪/骑/弓）与其它训练类型未实机；队列追加（二次 155）UI 未再实测。⑤世界地图 Android bundle 仍缺；设施效果尚未接入行军；英雄升级/士兵治疗/邮件战报未做。
+
+## 27. 第二十八轮验收（2026-12-27 / Round 25）
+
+| 动作 | 证据/数据 | 结论 |
+|---|---|---|
+| 协议字段 | `HeroAddAttr_C2S(1006)` `{1:heroId, 2:attrAddCnt{1:type(HeroAttrType),2:cnt} repeated, 3:teamType}`；`ResetHeroAttr_C2S(1040)` `{1:heroId, 2:teamType}`；`GetHeroProperty_C2S(1478)` → `GetHeroProperty_S2C(1479)` `{1:propertyMap repeated PropertyMapEntry{1:key=int64, 2:value=double}}`（`analysis/apk_net_pb/cs_hero.pb` 确认 map entry 线型）；`HeroAttrType`：1 武力 / 2 守备 / 3 谋略 / 4 摧城；`proto_HeroProperty.addPointCnt(3)`、`proto_Hero.attrPoint(22)` | 客户端发**四维绝对计数**（含 0 值项），1479 为 double 值 |
+| 沙盒规则 | 每 10 级获得 10 点：孙武 Lv20→20、曹操 Lv20→20、腓力四世 Lv15→10、Lv10→10；每点 +1 对应四维（加点面板预览 160▶163(+3)/176▶178(+2)/80▶81(+1) 证实）；洗点固定 20 帝国币（面板“洗点 20”与确认框“是否消耗 20帝国币 洗点，返还全部属性点?”一致）并返还全部点数；洗点扣币同步扣 `resources["7"]` 防 tick 回滚 | 规则为反推沙盒值，已单测+实机闭环 |
+| 实现文件 | `server/player_data.py`：`HERO_ATTR_POOL_PER_10_LEVELS=10`、`HERO_ATTR_RESET_COIN=20`、`HERO_ATTR_TYPES=(1,2,3,4)`、`hero_attr_adds`/`hero_attr_pool`/`apply_hero_attr_points`/`reset_hero_attr`/`hero_property_map`；`Player.__post_init__` 初始化 `attr_add`/`attr_point`（旧档按 `level//10*10 - 已分配` 补齐）；`hero_property_values` 叠加每点 +1；`_hero_entry` 写 `property.addPointCnt(3)` 与 `hero.attrPoint(22)`；`server/game_logic.py` 新增 `1006`（失败回 `1007 error_code=1`：`HERO_NOT_FOUND`/`BAD_COUNT`/`ATTR_POINT_NOT_ENOUGH`）、`1040`（`COIN_NOT_ENOUGH`/`HERO_NOT_FOUND`）、`1478→1479` | 加点/洗点均 `state.store.save()` 并回 `RootAttrNtf` |
+| 实机：接口入口 | 重启新代码（服务端 32772、客户端 25858）；点英雄（1236,989）→ 英雄面板属性区“+”出现红点（截图 93）；点“+”(1832,725) → `Menu_HeroPropertyUp_UGUI`；客户端发 `1478 body 3000080e`，服务端回 1479（73 bytes，含 160/176/144/80 double）→ 面板显示“剩余可分配点数 20”、孙武 160/176/144/80（截图 94） | `1478→1479` propertyMap 实机正确 |
+| 实机：分配预览 | 点 +：武力×3、守备×2、摧城×1 → 面板 160▶163(+3)、176▶178(+2)、144▶144(+0)、80▶81(+1)、剩余 14（截图 95） | 每点 +1、剩余点数预览正确 |
+| 实机：保存与生效 | 点“保存”(1641,991) → `CSHeader type=1006 body 120408011003120408021002120408031000120408041001080e` = `{heroId:14, attrAddCnt:[{1,3},{2,2},{3,0},{4,1}]}` → 日志 `HeroAddAttr hero=14 adds={1: 3, 2: 2, 3: 0, 4: 1} total=6 unspent=14` → `1007 note=attr-added`；客户端再发 1478 → 1479 值 163/178/144/81；存档 `hero14 attr_point=14, attr_add={'1':3,'2':2,'4':1}`；关面板回英雄面板：武力 163.00、守备 178.00、谋略 144.00、摧城 81.00（未重复叠加 addPointCnt，截图 97）；重开加点面板显示“剩余可分配点数 14”（截图 96） | 加点保存/属性生效/持久化实机 |
+| 实机：洗点 | 点“洗点”(1292,989) → `PopupBox_CommonDiamondConfirm_UGUI`：“是否消耗 20帝国币 洗点，返还全部属性点?”（截图 98）→ 确定(1140,796) → `CSHeader type=1040 body 080e` → 日志 `ResetHeroAttr hero=14 cost=20 unspent=20` → `1041 note=attr-reset`；1478→1479 恢复 160/176/144/80；存档 `attr_point=20, attr_add={}`；coins 215269→215249、资源 #7 同步 215249；重开加点面板“剩余可分配点数 20”、四维 160/176/144/80(+0)（截图 99） | 洗点 20 帝国币、点数返还、持久化实机 |
+| 已知残留 | 加点/洗点后**同一打开期间**面板“剩余可分配点数”不即时刷新（保存后仍显 20、洗点后仍显 14；数值/预览即时更新）；关闭重开面板或重登后正确。原因：该 UGUI 面板只在打开时按 `attrPoint(22)` 初始化剩余点数，未响应 1007/1041/1479 重新计算 | 如实记录；不影响服务端与英雄面板数值 |
+| 单测 | 新增 `test_hero_attr_points`：默认池 20/20/10/10、1478→1479 propertyMap 160/176/144/80、1006 绝对值加点武力 2 点→162 与 UA hero14 `addPointCnt=2`/`attrPoint=18`、与城堡设施 +4.5 叠加、超额 `ATTR_POINT_NOT_ENOUGH`、未知英雄 `HERO_NOT_FOUND`、全部改点谋略 5 点、1040 洗点扣 20 帝国币与资源 #7、币不足 `COIN_NOT_ENOUGH`、重载存档保持 `attr_add`/`attr_point`/属性值 | 61 项全部通过（`test_protocol` 37 + `test_e2e` 4 + `test_battle` 20） |
+| 标准存档与运行 | 实验后恢复 `analysis/save_canonical_r24_clean.json`（另存 `analysis/save_canonical_r25_clean.json`）；服务端 PID 33800、客户端 PID 26547 在线；TC Lv15、磨坊/伐木场 Lv11、时代 4、资源 120万/150万/120万/120万、coins `{1:5000,2:215269,12:1000,15:100440,26:100}`、`castle_tech={}`、精锐剑士 1500、英雄 `attr_point` 20/20/10/10、`attr_add={}`、无训练/建造/预约/研究队列 | 标准档 HUD 正常 |
+
+> 说明与限制：①**已实机验证**：英雄面板“+”红点、加点面板（剩余 20）、武力+3/守备+2/摧城+1 预览、保存（1006 四维绝对计数）→ 1007 → 英雄面板 163/178/144/81、存档 `attr_point=14/attr_add={1:3,2:2,4:1}`、重开面板剩余 14、洗点确认框 20 帝国币 → 1040 → 恢复 20 点与 160/176/144/80（币 215269→215249）。②**沙盒解释**：每 10 级 10 点、每点 +1、洗点 20 帝国币均为面板/配置反推的沙盒值（真实每级点数成长与四维成长公式在 AOEPBIN `HeroConfigData`/`HeroTalentConfData` 中未解密）；仅孙武（hero 14）实机，曹操/腓力四世/其余英雄由单测覆盖。③**已知残留**：加点/洗点后同一打开期间“剩余可分配点数”不即时刷新，重开面板即正确。④**未完成**：英雄升级/升星/天赋/技能升级与装配、设施效果接入行军/大地图（世界地图缺 Android `s1004` 世界 bundle）、士兵治疗（医院不可建造）、邮件/战报（`SyncMailListNtf` 未在 proto id 表、战报结构复杂）、AOEPBIN 表、训练取消同一会话面板残留、训练“加速”按钮无道具；沙盒队伍模拟与 20 项战斗引擎单测保持通过。
+
+## 28. 第二十九轮验收（2026-12-27 / Round 26）
+
+| 动作 | 证据/数据 | 结论 |
+|---|---|---|
+| 道具背包 `userAttr.itemInfo(67)` | 结构 `proto_ItemInfoDb.item(1)` repeated `proto_Item{1:id, 2:number(int64)}`；道具名从已解密 `analysis/decrypted_pbin/ItemConfData.pbin`（7664 行）+ `TextClientzh_CN.pbin`（44855 条）反查：`19018 曹操信物`、`19016 腓力四世信物`、`19004 艳后信物`、`19014 孙武信物`、`22065 避芒击惰信物`、`22008 毁灭的预示信物`、`6003 训练加速`、`20000 技能点`；标准档沙盒初始 `19018×3 / 19016×2 / 19004×1 / 19014×2 / 22065×2 / 22008×1 / 6003×10 / 20000×10`（`DEFAULT_ITEMS`，旧档 `items=None` 时补发，用尽后不补） | 实机：进阶面板显示“曹操信物 **3/2**”；技能升阶面板显示“避芒击惰信物 **2/1**”，客户端读到的即为服务端 `itemInfo` |
+| 英雄进阶协议/规则 | `HeroStarUp_C2S(246)` `{1:heroId, 2:aimStar}` → `HeroStarUp_S2C(247)` + `RootAttrNtf`；实机抓包 `body 10050812` = `{2:aimStar=5, 1:heroId=18}`。沙盒规则：目标星级 = 当前 +1；5★ 满阶（面板“满阶”）；信物消耗按目标星级 `{2:1, 3:1, 4:2, 5:2}`（进阶面板读数：艳后 2★→3★ 需 1、腓力四世 3★→4★ 需 2、曹操 4★→5★ 需 2）；失败码 `HERO_MAX_STAR`/`BAD_AIM_STAR`/`SACRED_NOT_ENOUGH`/`HERO_NOT_FOUND`/`SACRED_ITEM_NOT_FOUND`；四维按既有公式 `40+5×等级+4×星级` 重算（`hero_property_values`） | 进阶新增 `star_up_hero`；`_hero_entry` 无存储 `power` 时按四维×10 重算战力 |
+| 实机：曹操 4★→5★ | 重启标准档（服务端 44608、客户端 29221）；英雄→曹操→星级“+”(1834,267) → `Menu_HeroUpStarN`：曹操信物 **3/2**（截图 100）→ 点“进阶”(1495,995) → `CSHeader type=246 body=10050812` → 日志 `HeroStarUp hero=18 star=4->5 item=19018 cost=2 left=1` → `247 note=hero-star-up` + RootAttrNtf → 客户端弹“进阶成功 / 曹操属性点 +20 / 战力 +5460”（`PopupBox_HeroStageUpSuccess_UGUI`，截图 101）；存档 `heroes[18].star_level=5`、`items.19018=1`；返回英雄面板：**5 红★ + 满阶**，四维 156.00/171.60/140.40/78.00 → **160.00/176.00/144.00/80.00**（截图 102） | 英雄进阶实机闭环（消耗信物→升星→属性/面板更新→持久化） |
+| 技能升阶协议/规则 | `HeroSkillStageUp_C2S(1026)` `{1:skillId}` → `HeroSkillStageUp_S2C(1027)` + `RootAttrNtf`；实机抓包 `body 08819b0c` = `{1:skillId=200065}`；信物 itemId = `22000 + (skillId % 100000)`（200065→22065 避芒击惰信物；200008→22008、200016→22016、200063→22063、200064→22064、200060→22060）；按目标阶消耗 `{2:1, 3:1, 4:2, 5:2}`（面板读数：1 阶→2 阶 2/1 需 1；3 阶→4 阶 1/2 需 2）；共 5 阶（面板 1 红 4 黄）；失败码 `SKILL_NOT_FOUND`/`SKILL_STAGE_MAX`/`SACRED_NOT_ENOUGH`；`p.skills[].stage` 更新并同步到 UA `heroInfo.skill(13).stage` 与 `hero.skill(7).stage` | 技能升阶新增 `stage_up_skill`/`skill_sacred_item`；`_hero_entry` 技能等级/阶级改为读取 `p.skills` |
+| 实机：避芒击惰 1→3 阶 | 技能列表→避芒击惰→“详情”(1436,995)→`Menu_HeroSkillDetail`→星级“+”(1834,230)→`Popubox_HeroSkillStage`：避芒击惰信物 **2/1**、效果 5.35%→5.75%（截图 103）→ 点“进阶”(1495,995) → `1026 body=08819b0c` → 日志 `HeroSkillStageUp skill=200065 stage=1->2 item=22065 cost=1 left=1` → `1027 note=skill-stage-up` → `Menu_HeroSkillStageSuccess`“进阶成功”2 红★（截图 104）；存档 `skills[200065].stage=2`、`items.22065=1`；再开升阶面板点“进阶” → `stage=2->3 item=22065 cost=1 left=0` → 成功；详情 3 红★ 2 黄★、效果 6.15%→6.55%、下次需求“避芒击惰信物 **1/2**”（截图 105）；再点“进阶”→ 客户端弹“获取更多信物 / 获取更多信物途径”并**未发送 1026**（截图 106） | 技能升阶实机闭环；信物不足由客户端拦截，服务端 `SACRED_NOT_ENOUGH` 由单测覆盖 |
+| 技能装配协议（部分） | `HeroEquipSkill_C2S(1018)` `{1:heroId, 2:skillSlot, 3:skillItemId, 4:skillId, 5:teamType, 6:heroIndex}`（实机抓包 `20819b0c080e1000` = `{4:200065, 1:14, 2:0}`，由技能列表“装配”发送）；`HeroUnloadSkill_C2S(1020)` `{1:skillId, 2:heroId, 3:oneKeyUnload, 4:skills}`；`BatchEquipHeroSkill_C2S(1842)` `{1:equipUnit{1:heroId,2:skillSlot,3:skillId}}`。已实现 `equip_hero_skill`/`unequip_hero_skill`/`hero_equipped_skills`/`hero_skill_equip_map`：基础 2 技能固定，额外槽 1 个（`HERO_EQUIP_SKILL_SLOTS=1`），装配写入 `hero.skills`；1019/1021/1843 应答 + RootAttrNtf；错误码 `SKILL_NOT_FOUND`/`SKILL_SLOT_LOCKED`/`SKILL_ALREADY_EQUIPPED`/`SKILL_CANNOT_UNLOAD`/`SKILL_NOT_EQUIPPED` | ⚠️ **实机未生效**：抓包显示“装配”请求与 1019 应答成功（`HeroEquipSkill hero=14 slot=0 skill=200065`、存档 `skills=[200016,200063,200065]`），但英雄面板第三槽仍为“+”；排查：`equipHero(6)` 字段会被客户端用于技能列表“已装配”（置位后显示“已装配/可装配 0/1”、按钮禁用；“可装配 1/1”为可装配），第三槽占位由未解密的 `CombatHeroSkillConf_14/15/18/20/21/23`（2000xx 技能）与英雄星级/技能槽配置决定；为避免列表态异常，`equipHero` 不再下发，保留协议与存档实现 |
+| 单测 | 新增 `test_hero_items_starup_stageup`：itemInfo(67) 含 19018×3/22065×2/6003×10 等 8 个道具、曹操 4★→5★（19018 3→1、四维上升）、曹操/孙武满阶 `HERO_MAX_STAR`、腓力四世 3★→4★（19016 2→0）后 4★→5★ `SACRED_NOT_ENOUGH`、艳后 2★→3★（19004 1→0）、避芒击惰 1→2→3 阶（22065 2→0、`p.skills`/UA stage=2→3 同步）、3→4 阶 `SACRED_NOT_ENOUGH`、未知技能/英雄拒绝、重载存档保持（星级 5/4/3、stage=3、items 19018=1/6003=10）；新增 `test_hero_equip_skill_protocol`：1018 装配→1019+552、重复 `SKILL_ALREADY_EQUIPPED`、未知 `SKILL_NOT_FOUND`、槽位 `SKILL_SLOT_LOCKED`、1020 卸下→1021+552、基础技能 `SKILL_CANNOT_UNLOAD`、1842 批量装配→1843+552、1020 一键卸下 | 63 项全部通过（`test_protocol` 39 + `test_e2e` 4 + `test_battle` 20） |
+| 标准存档与运行 | 实验后恢复 `analysis/save_canonical_r25_clean.json`（另存 `analysis/save_canonical_r26_clean.json`，含初始道具）；服务端 PID 41920、客户端 PID 30605 在线；TC Lv15、磨坊/伐木场 Lv11、时代 4、资源 120万/150万/120万/120万、coins 215269、`castle_tech={}`、精锐剑士 1500、英雄星级 5/4/3/2、技能阶级全 1、`items` 8 种、无训练/建造/预约/研究队列 | 标准档 HUD 正常 |
+
+> 说明与限制：①**已实机验证**：道具背包 `itemInfo(67)` 在进阶/技能升阶面板显示正确数量；曹操 4★→5★（曹操信物 3/2→消耗 2→满阶，四维 156/171.6/140.4/78→160/176/144/80，进阶成功弹窗）；避芒击惰 1→2→3 阶（信物 2→1→0、2 红★→3 红★ 2 黄★、效果 5.35%→6.15%）；信物不足时面板 1/2 与“获取更多信物”拦截。②**沙盒解释**：信物消耗 1/2/2（进阶目标星 2/3/4/5）与技能升阶 1/1/2/2 为进阶面板读数反推，真实表在 `HeroStarConfigData`/`CombatHeroSkillConf` 未解密分片；信物道具 id 由 `ItemConfData`+`TextClientzh_CN` 反查（曹操信物 19018、避芒击惰信物 22065 等）；“进阶效果 曹操属性点 +20/战力 +5460”为客户端配置表现，服务端仅按既有四维公式重算并重算战力（`_hero_entry`），未把“属性点 +20”计入 `attr_point` 池（加点面板仍为每 10 级 10 点，见 §27）。③**技能装配**：1018/1020/1842 协议、校验、存档与单测已完成，但客户端第三技能槽显示未生效（依赖未解密配置），实机“装配”后英雄面板仍为 2 技能 + “+”；`equipHero(6)` 下发会使 8 个可装配技能在列表显示“已装配/可装配 0/1”，故保持不下发。④**未完成**：英雄升级（经验道具 `248`）与技能升级（技能点 `1024`）实机（背包有 20000 技能点×10、6003 训练加速×10，但技能页“升级”入口/训练“加速”点击仍无弹窗或请求，未定位）；道具使用协议；设施效果接入行军/大地图、士兵治疗、邮件/战报、AOEPBIN 表、训练取消同一会话面板残留。
+
+## 29. 第三十轮验收（2026-12-27 / Round 27）
+
+| 动作 | 证据/数据 | 结论 |
+|---|---|---|
+| 协议 ID 发现 | PC 的 `pc_proto_ids.json` 只有邮件 C2S/S2C，没有推送 ID；客户端 `net.tba` 在名称字符串后跟 `03` + 8 字节小端 ProtoId：`SyncMailListNtf`→`b6 00…`=**182**、`SyncMailStatusNtf`→**1428**、`DeletedMailListNtf`→**689**（`HeartBeat_C2S b7`=183 对照）；C2S/S2C：`GetHistoryMailList 170/171`（body `opLevel{tab}`，S2C 仅回 opLevel）、`GetImportantMailList 1554/1555`、`ReadMail 137/138`、`GetMailReward 510/511`、`DeleteMail 172/173`、`ReadAllMail 508/509`、`DeleteAllMail 512/513`、`MailExist 1357/1358` | 列表本体只走 `SyncMailListNtf(182)`；170/1554 的响应只回 opLevel，需再推 182 |
+| 数据模型与初始邮件 | `Player.mails`（`None` → `default_mails()`）：1001 `Mail_Type_Sys(1)` 欢迎信（`CustomBriefContent` 标题/正文；附件 `ItemArray`：101 木材×3000、102 食物×3000、6003 训练加速×2；important=true）、1002 `Mail_Type_Battle(3)` 战报（`continueBattle` brief）、1003 `Mail_Type_Sys` 维护公告；道具↔资源：101 木材→res1、102 食物→res2、103 石头→res3、104 黄金→res4，其它走背包（`add_item`）；`MailListItem{1:id,2:type,3:configId,4:sendTime,5:status(MailStatus{read,reward,collect,delete}),6:briefData,10:mailRewardInfo,11:important}`；`MailStatus.readStatus 0/1`、`rewardStatus 0/1` | 实机客户端正确显示列表、附件与“已领取”状态 |
+| 登录推送与列表 | 登录返回 `[RootAttrNtf 552, Login_S2C 109, SyncMailListNtf 182(806B, unread=3)]`（`game_logic.LOGIN_C2S`）；实机日志 `sent ? S2C type=182 (806 bytes) note=SyncMailListNtf(unread=3)`；打开邮件面板：首封自动已读 `137 {1:1,2:1001}` → `ReadMail id=1001 type=1` → `138` + `SyncMailStatusNtf 1428` + `182`；随后 `170 opLevel{tab:1}` → `171` + `182`、`1554 opLevel{tab:1}` → `1555` + `182`；切到战争页签 `137 {type:3,id:1002}` + `170 opLevel{tab:2}` → 182 仅含 1002 | 列表按 `opLevel.tab`（MailTab：1 系统/2 战争）过滤；登录红点/未读数来自 182 |
+| 实机：系统邮件与领奖 | 系统页签列表：“欢迎来到…（带附件信封图标）”“维护公告”，页签红点；右侧详情：发送时间 `2026-12-27 16:11:37`、获得奖励 木材 3000 / 食物 3000 / 训练加速（1分钟）×2、按钮“领取”（截图 107）→ 点“领取”(1690,992)：`510 body 080110e907`={1:1,2:1001} → 日志 `GetMailReward id=1001 type=1 rewards=[{'id': 101, 'n': 3000}, {'id': 102, 'n': 3000}, {'id': 6003, 'n': 2}]` → `511(49B) + RootAttrNtf + 1428 + 182`；按钮变“已领取”，HUD 木材 121万→122万、食物 151万→152万；存档 `resources.1/2 +3000`、`items.6003 10→12`、`mails[1001].read=true,rewarded=true`（截图 108） | 领奖实机闭环（附件按 ItemArray 发放、状态与按钮同步） |
+| 实机：一键读取（508，含修复） | 首次点击“一键读取”(146,1012)：客户端发 `508 body 1204e907eb070a020801`（`readMailId` 为 **packed repeated int64** `[1001,1003]` + opLevel{tab:1}），旧实现 `first_varint(fields,2)` 对 bytes 做 `int()` 抛 `ValueError: invalid literal for int() with base 10: b'\xe9\x07\xeb\x07'`，日志 `game client #3 failed` → 连接断开、客户端重连（client #4）。修复：`_packed_ints` 逐 varint 解析，并把“一键读取”实现为“全部已读 + 自动领取未领附件”，`509 {1:opLevel, 3:rewardInfo, 5:readSuccessId}`；复测：`ReadAllMail tab=1 ids=[1001, 1003] claimed=[1001] rewards=[101×3000,102×3000,6003×2]` → `509(51B)` + `RootAttrNtf` + `1428` + `182` → 客户端弹 `PopupBox_GetItem2`“恭喜获得 木材 3000/食物 3000/加速×2”（截图 110）；存档 `1001/1003 read=true`、`6003=12` | 一键读取实机闭环；bug 已修并加单测 |
+| 实机：一键删除（512） | 点击“一键删除”(326,1012) → 确认框“是否删除已读邮件 / 取消 / 确定”（截图 111）→ 确定(1141,791)：`512 body 1204e907eb070a020801`（`deleteMailId` 同为 packed `[1001,1003]`）→ 日志 `DeleteAllMail tab=1 removed=[(1, 1001), (1, 1003)]` → `513` + `DeletedMailListNtf 689`×2 + `182(22B)`；系统页签“当前没有邮件哦”、红点清除，战报邮件仍在战争页签（截图 112）；存档 `mails=[1002]`。实现只删**已读**邮件（与确认框文案一致），未读保留由单测覆盖 | 一键删除实机闭环 |
+| 单封删除/存在性/全部已读 | 单封删除 `172 {1:type,2:id}` → `173` + `689 {1:type,2:mailId}` + `182`；`MailExist 1357 {1:mailId}` → `1358 {1:exist}`；`ReadAllMail` 未列 id 的未读邮件不被一键删除；未知邮件 `MAIL_NOT_FOUND`；重复领奖 `MAIL_ALREADY_REWARDED`；无附件 `MAIL_NO_REWARD`（均单测） | 协议分支与错误码由单测覆盖 |
+| 战报邮件（战争页签） | `Mail_Type_Battle(3)`：`briefData` 不放 custom，而是 `MailBriefData{26: MailBriefContinueBattle{1:enemyProfile, 2:result, 3:enemyTeamCount, 4:selfProfile, 5:isOwner, 6:position, 7:classification}}`；`enemyProfile = ContinueBattleProfile{1:WET_Army(4), 2:player{DisplayProfileInfo{1:uid=900001, 2:PlayerProfileInfo{1:idName=资源地守军·一队, 4:allianceShortName=守军, 5:allianceName=资源地守军}}}, 128:CBPT_Player(1)}`；`result=1(BR_Win)`；`position{zoneId=1,sceneId=1,x=612,y=384}`；`classification{isResourceLand=true}`；实机战争页签列表卡片：**“胜利 / 与资源地守军·一队”**（截图 109）；右侧详情卡仍显示客户端模板占位：“战斗胜利_t / 与[联盟简]玩家名字七个字发生了战斗_t / 2018-12-12|11:11:11 (999,999)”——该面板读取 `ReadMail_S2C.extraData.continueBattle`（`MailExtraContinueBattle`：result、selfSideTotal/oppositeSideTotal `BattleReportStatistics`、subReports、lineCharts、profiles、position）与 `BattleReportDetailNtf(1471)`/`GetBattleReport(428)`，未构造 | 战报“列表卡片”实机；“战报详情页”未完成（如实记录，不声称完整战报） |
+| 单测 | 新增 `test_mail_system`：登录 182 三封邮件 unread=3、170/1554 按 tab 过滤（战争 1002/系统 1001+1003）、战报 continueBattle（result=1、敌方圆桌、坐标 612,384）、137 已读→138+1428+182、510 领奖→511 rewardInfo + 资源/道具到账 + 重复/无附件错误、1357 exist、508 packed [1001,1003,1004] 一键读取自动领 103×500 + readSuccessId=1004 + unread=0、172 删除→173+689+182、512 packed 只删已读（未读 1005 保留）、重载存档保持；`test_login_emits_rootattr_then_login` 与 `test_e2e` 登录序列新增 182 断言 | 64 项全部通过（`test_protocol` 40 + `test_e2e` 4 + `test_battle` 20） |
+| 标准存档与运行 | 实验后恢复 `analysis/save_canonical_r26_clean.json`（另存 `analysis/save_canonical_r27_clean.json`，含 3 封初始邮件）；服务端 PID 24068、客户端 PID 32974 在线；TC Lv15、磨坊/伐木场 Lv11、时代 4、资源约 122万/152万/122万/122万（tick 增长）、coins `{1:5000,2:215269,12:1000,15:100440,26:100}`、`castle_tech={}`、精锐剑士 1500、英雄星级 5/4/3/2、技能阶级全 1、`items` 8 种、`mails` 3 封（1001/1002/1003 均未读）、无训练/建造/预约/研究队列 | 标准档 HUD 与邮件红点正常 |
+
+> 说明与限制：①**已实机验证**：登录推送 182 + 系统页签红点与列表；首封自动已读（137→138+1428+182）；单封领取（510→511+RootAttrNtf+1428+182，资源 101/102 +3000 与道具 6003 +2 到账、按钮“已领取”）；“一键读取”（508 packed→509 rewardInfo + 自动领奖 + “恭喜获得”弹窗）；“一键删除”（512→513+689×2+182，系统页签清空、只删已读）；战报邮件在战争页签的列表卡片“胜利 / 与资源地守军·一队”。②**已知限制**：战报邮件**右侧详情卡**仍为模板占位（`extraData.continueBattle`/`BattleReportDetailNtf` 未构造），点击卡片无响应；侦察/联盟/政令/收藏页签无邮件；`CollectMail 514`（收藏）、邮件过期、`important` 分组、`GetHistoryMailList` 游标分页未实现；附件只支持 101–104 资源与普通背包道具，不支持货币/英雄/技能等复杂 ItemArray。③**修复记录**：`508/512` 的 `readMailId`/`deleteMailId` 是 packed repeated int64（不是单值），此前按单值 `int()` 解析导致 `game client #3 failed` 断线，现已用 `_packed_ints` 解析并补单测。④**沙盒解释**：初始 3 封邮件、附件数值、战报对手“资源地守军·一队/守军”、坐标 (612,384) 均为自建沙盒内容，非官方配置；战报类型邮件仅复用战斗模拟器结论（attacker_win），未接入真实行军战斗。⑤**未完成**：战报详情页与完整 `MailExtraContinueBattle`、设施效果接入行军/大地图、英雄升级/技能升级、士兵治疗、AOEPBIN 表、训练取消同一会话面板残留、训练“加速”按钮（背包已有 6003 但仍无响应）。
+
+## 30. 第三十一轮验收（2026-12-27 / Round 28）
+
+| 动作 | 证据/数据 | 结论 |
+|---|---|---|
+| 战报详情数据链 | 战报邮件 `MailListItem.hasExtraData(7)=1`；客户端选中战报邮件自动发 `137 ReadMail {1:3, 2:1002}` → 服务端 `138 ReadMail_S2C {1:type=3, 2:id=1002, 3:extraData: MailExtraData{18: continueBattle: MailExtraContinueBattle}}`（368B；`extraData` 322B）。`MailExtraContinueBattle{1:zoneId=1, 2:result=1(BR_Win), 4:selfSideTotal, 5:oppositeSideTotal, 8:analysisId=3, 102:subReports, 105:profiles, 106:position, 107:countSubRep=1}`；`BattleReportStatistics{1:losePower, 2:joinNum, 3:dieNum, 4:seriouslyInjured, 5:minorInjured, 6:retreat, 8:leftNum, 13:soldierId, 14:militaryNum}`；`BattleSubReportSummaryInfo{1:id=1, 2:startTimeMs=send-42000, 3:endTimeMs=send, 4:selfSide, 5:oppositeSide, 6:result=1, 7:enemyEntityId=0, 103:position}`；`profiles[0]=我方“领主”(uid 7116277387, 城市 WET_PlayerCity)`, `profiles[1]=敌方“资源地守军·一队”(uid 900001, WET_Army)` | 客户端 `DoMarkReadAndGetExtraInfo` 仅对 `hasExtraData=1` 的邮件取 `138.extraData`；战报详情卡片改读 `extraData.continueBattle`（`GetMailExtraData(id).continueBattle`） |
+| 关键修复：`BattleSideInfo` 结构 | 首版按 `{1:teamCount(vint), 2:leaderProfile(msg)}` 编 `subReports[].selfSide/oppositeSide`，客户端 logcat：`网络协议解包失败 protoId:138 protoName:ReadMail_S2C_Msg`、`Response PacketError protoId:(137)(170)(1554)` → 整封已读响应被丢弃。核对 `analysis/apk_net_pb/common_battle.pb`：`BattleSideInfo` 真实字段为 `{1:reward, 7:teamNum, 16:statistics, 17:mvp, 18:isAttacker, 104:position, 105:entityType, 106:isLeftSide, 107:profileIndex(BattleReportProfileIdx{1:profileIndex, 2:uid})}`（`proto_dump` 短名冲突掩盖了它）；改为 `side_self={16:stats_self, 18:true, 104:pos, 105:1, 106:true, 107:{1:0, 2:7116277387}}`、`side_enemy={16:stats_enemy, 18:false, 104:pos, 105:4, 106:false, 107:{1:1, 2:900001}}` 后 `138` 解码正常（无 PacketError） | 修复后战报详情面板正常渲染；`BattleSideInfo` 字段错误会导致 `138` 解码失败 |
+| 战报数据来源 | 统计取自 `sim_battle` 无设施基线（`analysis/sample_battle_report.json`）：我方 1500 精锐剑士 → 阵亡 61 / 重伤 56 / 轻伤 57 / 剩余 1326、losePower 174；守军 1600 → 阵亡 560 / 重伤 520 / 轻伤 520 / 剩余 0、losePower 1600；7 回合 attacker_win。标题/副标题取自 `BattleReportAnalysis` 配置（PC `res/main/protobuf/cfg/pbin/BattleReportAnalysis.pbin` + `TextClientzh_CN`）：id=3 “大获全胜 / 领主大人用兵如神，横扫敌军。”（id 1/2/11=险胜、3/12=大获全胜、4–7=战斗结束、8/9/17=战败、10/18=惜败）；brief 与 extra 的 `analysisId=3`，`result=1` | 标题/结果/伤亡/战损比均为真实演算与配置映射，非占位文本 |
+| 实机：战报邮件详情 | 重启标准档（服务端 38152、客户端 34684）；打开邮件→战争页签（自动选中 1002）：列表卡 **“大获全胜 / 与资源地守军·一队”**；右侧详情卡：**“大获全胜 / 领主大人用兵如神，横扫敌军。/ 2026-12-27 16:27:24 (3,1)”**（`(3,1)` 为世界坐标 (612,384) 按地图网格换算后的显示）、战报标题 **“与资源地守军·一队的战报”**、**领主 vs 资源地守军·一队**、**总战力 -174 vs -1600**、**战损比 1:9.2**、**精锐剑士 1500：阵亡 61 / 重伤 56 / 轻伤 57 / 剩余 1326**、**士兵总数 1600：阵亡 560 / 重伤 520 / 轻伤 520 / 剩余 0**（截图 113）；向下滚动：城池英雄区域显示“城池英雄未驻防”占位（截图 114） | 战报概览详情实机闭环（Round 27 的“战斗胜利_t / 玩家名字七个字 / (999,999)”占位已消失） |
+| 残留与限制 | ① “详情对比”按钮点击后无新 UI/请求（未实现，可能依赖 `BattleReportDetailNtf(1471)`/`GetBattleReport(428)` 子报告详情与 `BattleReportLineChart`）；② `BattleReportMvp`/`BattleReportHeroInfo`（英雄伤害/技能统计）未填 → 显示“城池英雄未驻防”；③ `selfLine`/`otherLines` 曲线、`BattleReportFocusChart`、`countSubRep` 仅 1 条子报告；④ 战报内容为沙盒演武摘要（`sim_battle` 基线），未接入真实行军战斗；坐标显示由客户端按地图网格换算为 (3,1) | 如实记录，不声称完整战报系统 |
+| 单测 | `test_mail_system` 增补：战报邮件 item `hasExtraData(7)=1`；`137 {type:3,id:1002}` → `[138, 1428, 182]`；`138.extraData.continueBattle`：result=1、selfSideTotal(joinNum 1500, dieNum 61, leftNum 1326)、oppositeSideTotal(1600, 560, 0)、countSubRep=1、profiles×2 且名称“领主”/“资源地守军·一队”、subReports×1 且 `BattleSideInfo` 含 `18:isAttacker`、`16:statistics`、`107:profileIndex{1:0/1, 2:uid}` | 64 项全部通过（`test_protocol` 40 + `test_e2e` 4 + `test_battle` 20） |
+| 标准存档与运行 | 实验后恢复 `analysis/save_canonical_r26_clean.json`（另存 `analysis/save_canonical_r28_clean.json`，含 3 封初始邮件，其中 1002 带 `battle.analysis=3` 与真实统计）；服务端 PID 40720、客户端 PID 35207 在线；TC Lv15、磨坊/伐木场 Lv11、时代 4、资源约 122万/152万/122万/122万、coins `{1:5000,2:215270,12:1000,15:100440,26:100}`、`castle_tech={}`、精锐剑士 1500、英雄星级 5/4/3/2、技能阶级全 1、`items` 8 种、`mails` 3 封均未读、无训练/建造/预约/研究队列 | 标准档 HUD 与邮件红点正常 |
+
+> 说明与限制：①**已实机验证**：战报邮件在战争页签的列表卡（“大获全胜 / 与资源地守军·一队”）与右侧战报概览（标题/副标题来自 `BattleReportAnalysis` id=3、双方名称与位置、总战力、战损比、双方兵种与阵亡/重伤/轻伤/剩余），数值来自 `sim_battle` 基线（7 回合 attacker_win）。②**关键坑**：`BattleSideInfo` 在客户端 `common_battle.pb` 中不是 `{teamCount, leaderProfile}`；`proto_dump.load_all()` 按短名索引会被同名的另一条 `BattleSideInfo`（`common_battle.pb` vs 其它消息）覆盖，引用时需按所在文件/真实结构编码，否则 `138 ReadMail_S2C` 解包失败并连带丢弃 137/170/1554 响应。③**未完成**：战报“详情对比”页面、MVP/英雄伤害（`BattleReportMvp`/`BattleReportHeroInfo`）、兵力曲线（`BattleReportLineChart`）、多子报告与 `BattleReportDetailNtf(1471)`/`GetBattleReport(428)` 详情请求；战报仍为沙盒演武摘要而非真实行军战斗；坐标显示经客户端网格换算为 (3,1)。④**邮件其余限制同 §29**：仅系统/战争页签；收藏/过期/重要分组未做；附件仅 101–104 资源与普通道具。⑤**其它未完成**：设施效果接入行军/大地图、英雄升级/技能升级、士兵治疗、AOEPBIN 表、训练取消同一会话面板残留、训练“加速”按钮（背包已有 6003 仍无响应）。
+
+## 31. 第三十二轮验收（2026-12-27 / Round 29）
+
+| 动作 | 证据/数据 | 结论 |
+|---|---|---|
+| 邮件收藏协议与模型 | `CollectMail_C2S(514)` / `CollectMail_S2C(515)`：`{1:opType(MailOpType: MOT_Collect=1 / MOT_Uncollect=2), 2:type repeated MailType, 3:id repeated int64}`（实机 `514 body 1201011a02e9070801`：field2 packed `[1]`、field3 packed `[1001]`、opType=1）；`Player.mails[].collected`；`MailStatus.collectStatus(3)`=1（`MRS_Collected`）；`mails_for_tab(tab=5 MCT_Collect)` 按 `collected` 跨 `MailType` 过滤（`170 opLevel{tab:5}` 返回收藏邮件）；`collect_mails(p, op_type, types, ids)` 逐个 (type,id) 设置 `collected` | 收藏是 `MailStatus.collectStatus` 维度，不是 `MailType`；收藏页签独立于系统/战争等类型页签 |
+| 实机：点星标收藏 | 重启标准档（服务端 5396、客户端 35974）；打开邮件（系统页签，首封欢迎邮件已自动已读）→ 点详情卡右侧星标（1795,309）：`514 body 1201011a02e9070801` = `{2:[1], 3:[1001], 1:1}` → 日志 `CollectMail op=1 ids=[1001] changed=[(1, 1001)]` → `515(28B, note=mail-collected)` + `SyncMailStatusNtf 1428`（`collectStatus=1`：`...100018012000`）+ `SyncMailListNtf 182`；存档 `mails[1001].collected=true`；系统页签列表只剩“维护公告”（已收藏邮件移入收藏页签，截图 115） | 收藏请求/应答/状态推送/存档实机闭环 |
+| 实机：收藏页签 | 点“收藏”页签（1495,152）：`170 body 0a020805 28e907 1000` = `opLevel{tab:5}` → 日志 `MailList request tab=5 mails=[1001]` → 推送 `182`；收藏页签显示“欢迎来到…（星标高亮、附件 木材 3000/食物 3000/加速×2、领取按钮）”（截图 116）；`1554` 同样以 tab=5 请求 | 收藏页签实机生效（跨类型按 collected 过滤） |
+| 实机：取消收藏 | 再点星标（1800,303）：`514 body 1201011a02e9070802` = `{2:[1], 3:[1001], 1:2}` → 日志 `CollectMail op=2 ids=[1001] changed=[(1, 1001)]` → `515` + `1428` + `182`；存档 `collected=false`；切回收藏页签显示“当前没有邮件哦”（截图 117） | 取消收藏实机生效 |
+| 单测 | `test_mail_system` 增补：514 opType=1 收藏 1003 → `[515, 1428, 182]`；`515` opType=1 且 id=1003；`1428` `collectStatus(3)=1`；`170 opLevel{tab:5}` → 182 只含 `[1003]`；514 opType=2 取消 → `collectStatus=0`、收藏页签 182 为空；重载存档后 `collected` 保持 | 64 项全部通过（`test_protocol` 40 + `test_e2e` 4 + `test_battle` 20） |
+| 调研：任务真实条件（负结果，未落地） | 可从 PC `res/main/protobuf/cfg/pbin/MainSubTaskConf.pbin`（314 行）解析任务名/描述/条件字节，`MainTaskConf`（64 行）/`MainChapterConf`（26 行）给出章节映射；但主线任务大多依赖未实现系统：`211010 在点将台招募获得1个英雄`、`213010 城外搜索任意类型资源点1次`、`213020 攻占1个1级或更高级的资源点`、`612010 建造1个治疗房舍`、`512020 分解信物获得500技能点`、`511010 攻占资源点`…；条件字节为自定义压缩编码（如 110010 `08 04 62 09 08 01 12 05 0a 00 f0 3d 01`；111010 含任务 id 111010 与 183/7920/8002 等嵌套），无 `ResCondition*.pb` 描述可直接映射 | 整链真实条件推进不现实；维持“每章首项任务默认领奖”，如实记录 |
+| 调研：士兵治疗/治疗房舍（负结果，未落地） | `analysis/decrypted_pbin/CityBuildingBasicConfData.pbin`：`222` = 治疗房舍（`TE_10690026` / `TL_104766`），字段 `{2:1203, 5:6, 6:6, 7:4, 8:4}`；`server/building_levelup.json` 有 `222:1..N`（Lv1 成本 `{1:600}`、`cost_sec=1`、`need_age=1`；buff `3102=30000` 伤兵上限、`3100=0.04`、`3311/3312` 治疗相关）；`player_data.create_building` 无类型白名单，服务端可建档；但实机建造菜单（`Menu_EntityBuild`）战斗类仅 精锐营/城堡/剑士营、资源类仅 居民房舍/磨坊/伐木场/石矿场/农田/市集，**无治疗房舍卡片**（滑屏也无） | 无法从客户端发起建造 222；士兵治疗仍缺（且无真实战斗伤亡来源） |
+| 调研：训练“加速”按钮（负结果，未定位） | 在背包已有 `6003 训练加速×10`（tier1）基础上，再注入 `6040/6041/6042/6043/6044/6045` 各 5（tier 2/4/5，`ItemConfData` 字段 17=1/1/2/2/4/4/5、字段 19 同族 6003、`19:18xx` 配置 206003–206045）并 `push_root_attr`；开始训练 2100 精锐剑士（队列 `id=5, speed_up_ms=0`）后面板显示“训练中 2099 / 剩余 02:54:50 / 加速”按钮，点加速（1495,992）仍无弹窗、无 `454` 请求、无 logcat 报错、物品数量不变 | 训练加速按钮无响应原因仍未定位（可能依赖队列事件缺字段或加速配置）；服务端 `454` 训练加速/`145` 完成仍由单测覆盖 |
+| 调研：英雄升级入口（负结果） | 点英雄面板经验条（1371,365）无反应；客户端 Lua 搜索 `HeroLevelUp`：`modbundle_hero.tba` 仅有 `Req_HeroLevelUp_A2S`（行军/战斗内升级），`net.tba` 有 `HeroLevelUp_C2S_Msg` 与 `HeroLevelUpNew_C2S_Msg`，无独立升级面板/按钮 | 英雄升级（经验书）无手动 UI 入口；不做 |
+| 标准存档与运行 | 实验后恢复 `analysis/save_canonical_r28_clean.json`（另存 `analysis/save_canonical_r29_clean.json`）；服务端 PID 38472、客户端 PID 36508 在线；TC Lv15、磨坊/伐木场 Lv11、时代 4、资源约 122万/152万/122万/122万、coins `{1:5000,2:215270,12:1000,15:100440,26:100}`、`castle_tech={}`、精锐剑士 1500、英雄星级 5/4/3/2、`items` 8 种、`mails` 3 封均未读/未收藏、无训练/建造/预约/研究队列 | 标准档 HUD 与邮件红点正常 |
+
+> 说明与限制：①**已实机验证**：邮件详情卡星标 → `514` 收藏（`515+1428+182`、`collectStatus=1`）；收藏页签按 `tab=5` 请求并显示已收藏邮件；再次点星标取消收藏后收藏页签为空；已收藏邮件从系统页签移出。②**已单测**：514 收藏/取消收藏两向、收藏页签 182 过滤、状态推送与重载保持。③**负结果/未完成**：任务真实条件（依赖招募/世界资源点/治疗房舍等未实现系统，维持章首任务默认领奖）；治疗房舍=建筑 222 在客户端建造菜单无卡片，士兵治疗未做；训练“加速”按钮补 6040–6045 后仍无响应；英雄升级无手动入口；战报“详情对比”/MVP/曲线、设施效果接入行军/大地图、技能升级、AOEPBIN 表、训练取消同一会话面板残留仍未完成。④**邮件其余限制同 §29/§30**：侦察/联盟/政令页签为空；邮件过期/重要分组未做；附件仅 101–104 资源与普通道具。
+
+## 32. 第三十三轮收官验收（2026-12-27 / Round 30）与最终结论
+
+| 动作 | 证据/数据 | 结论 |
+|---|---|---|
+| 全量自动化回归 | `cmd /c run-tests.cmd` → **All tests passed / OK，64 项**（`test_protocol` 40 + `test_e2e` 4 + `test_battle` 20）；覆盖登录/目录/根属性、内城经济与队列、任务领奖与章节链、城镇中心动作、英雄属性点、道具背包/进阶/技能升阶、技能装配协议、邮件（列表/已读/领奖/一键读取/一键删除/收藏/战报 continueBattle extraData）、城堡设施研究/预约/效果、训练加速/完成、战斗引擎规则与 `sim_battle` | 全部通过 |
+| 实机冒烟：登录/HUD | 标准档干净重启（服务端 38472、客户端 36508 测试）：`ORIGINAL_LOGIN109 uid=7116277387` → `ORIGINAL_SCENE_POST_ENTERED CityScene`；HUD 势力 2,675、领地 0/0、资源 122万/152万/122万/122万（上限 600万、+7200/小时）、帝国币 21.5万、铜币 100440、5000；任务栏“序章 增援皇城 (1/1)”；邮件红点 **3**（README 截图 118） | 登录进城与 HUD 正常 |
+| 实机冒烟：邮件领奖 | 系统页签列表“欢迎来到…/维护公告”与附件 木材 3000/食物 3000/训练加速×2（截图 119）；点“领取”：`510 body 10e9070801` → `GetMailReward id=1001 type=1 rewards=[101×3000,102×3000,6003×2]` → `511(49B) + 1428 + 182`；HUD 木材 122万、食物 152万；`items.6003 10→12`；按钮“已领取” | 邮件领奖冒烟通过 |
+| 实机冒烟：战报详情 | 战争页签：`137 {1:3,2:1002}` → `ReadMail id=1002 type=3` → `138(368B, extraData) + 182`，无 `解包失败/PacketError`；列表“大获全胜 / 与资源地守军·一队”，右侧“大获全胜 / 领主大人用兵如神，横扫敌军。/ 2026-12-27 16:29:19 (3,1) / 与资源地守军·一队的战报 / 领主 vs 资源地守军·一队 / 总战力 -174 vs -1600 / 战损比 1:9.2 / 精锐剑士 1500（阵亡 61/重伤 56/轻伤 57/剩余 1326）/ 士兵总数 1600（阵亡 560/重伤 520/轻伤 520/剩余 0）”（与截图 113 一致） | 战报概览冒烟通过 |
+| 实机冒烟：训练/取消 | 剑士营→训练→“训练”：`155` 入队 2100 精锐剑士（`id=5, gather=1, end≈02:55:00`）；面板“训练中 2099 / 剩余 02:54:50 / 加速”；✕→确认→`929 body 0805` → `CityEventCancel(training) id=5 soldier=101001003 gathered=1/2100 refund={2: 209900}`；队列 `[]`、食物回到 152.6万、精锐剑士 1500→1501（已训练 1 人保留） | 训练入队/取消退款冒烟通过 |
+| 标准档与最终运行状态 | 实验后恢复 `analysis/save_canonical_r29_clean.json`（另存 `analysis/save_canonical_r30_clean.json`）；最终服务端 PID **44980**（`/healthz` 正常）、客户端 PID **37150** 在线；TC Lv15、磨坊/伐木场 Lv11、时代 4、势力 2,675、战力 835,915、资源约 122万/152万/122万/122万、coins `{1:5000,2:215270,12:1000,15:100440,26:100}`、`castle_tech={}`、精锐剑士 1500、英雄星级 5/4/3/2、技能阶级全 1、`items` 8 种、`mails` 3 封未读/未收藏、无训练/建造/预约/研究队列 | 最终标准档 HUD 正常 |
+
+### 32.1 30 轮累计实现（摘要，逐项证据见 §5–§31 与 README）
+1. **账号/登录/进城/HUD**：盒子目录服、TGCP 握手/加解密、`Login 108/109`、`RootAttrNtf 552`、出生州、心跳、聊天回显、场景 `CityScene`、HUD 资源/货币/势力/战力/繁荣度/任务栏/仓库上限/税收 buffer。
+2. **内城经济与建筑**：升级 `141/142`（资源校验、18 币立即升级、普通排队 2 槽、待升级层数、`145` 完成）、新建 `143/144`、预约升级 `73` 5 槽（预约→取消退款→自动晋升）、取消 `929`、加速 `454`、tick 结算（7200/小时、仓库上限）、资源兑换 `1229`、征税 `1223`、训练村民 `448`、升级时代 `443`、建筑移动 `149/150`。
+3. **城堡设施**：研究 `202/203`、预约 `73/27`、效果接入英雄三维/编队上限/战斗引擎（`sim_battle` 对照）、立即完成/取消退款。
+4. **英雄**：列表/详情、编队保存 `1423`、槽解锁、属性点分配/洗点（`1006/1040/1478→1479`）、进阶升星（`246/247`）、技能升阶（`1026/1027`）、技能装配/卸下协议（`1018/1020/1842`，第三槽显示未生效）。
+5. **部队/训练**：兵种编队与调兵、剑士营训练 `155`/取消 `929`/加速 `454`/完成 `145`/收集 `619`、训练面板进行中 UI（根因 `occupiedQueueIds(8)`）、训练村民 `448/449`。
+6. **道具背包**：`userAttr.itemInfo(67)`（19018/19016/19004/19014/22065/22008/6003/20000 等）。
+7. **邮件/战报**：`SyncMailListNtf=182` 登录推送/列表、已读 `137/138`、领奖 `510/511`、一键读取 `508/509`（packed、自动领奖）、一键删除 `512/513`（只删已读）、删除 `172/173`、`SyncMailStatusNtf=1428`、`DeletedMailListNtf=689`、`MailExist 1357`、收藏 `514/515` + 收藏页签；战报邮件 `type=3`：`continueBattle` brief + `extraData.continueBattle`（`BattleReportAnalysis`、`sim_battle` 统计、`BattleSideInfo` 修正）。
+8. **配置表/协议研究**：645 张 encrypt 表解密；`ItemConfData`/`TextClientzh_CN`/`BattleReportAnalysis`/`MainTaskConf`/`MainSubTaskConf`/`CityBuildingBasicConfData` 等解析；客户端 `net.tba` 名称→ProtoId 表解出邮件推送 ID；`apk_net_pb` 结构化解析。
+
+### 32.2 剩余缺口与阻塞（最终清单）
+1. **世界地图/行军/资源点占领/真实战斗协议**：Android 客户端缺 `s1004` 世界 bundle，无法进入世界地图；战斗引擎与 `sim_battle` 仅沙盒/战报概览；战报为演武摘要而非真实行军战斗结果。
+2. **真实任务条件链**：`MainSubTaskConf` 可解析，但主线任务依赖招募、世界资源点、治疗房舍、联盟、方略、捕鱼等未实现系统，条件字节为自定义压缩编码；维持 26 章“章首任务默认领奖”。
+3. **英雄升级/技能升级**：英雄升级无手动 UI 入口（`HeroLevelUp` 仅行军升级）；技能升级（技能点）入口未定位；技能装配第三槽显示依赖未解密 2000xx 技能/槽位配置。
+4. **士兵治疗/治疗房舍**：治疗房舍=建筑 222（Lv1 木材 600/1s/伤兵上限 30000），但客户端建造菜单无该卡片；无真实战斗伤亡来源。
+5. **训练加速按钮**：背包已有 6003 与 6040–6045 仍无弹窗/454 请求；训练取消后同一会话面板残留旧“训练中”（重登恢复）。
+6. **战报详情**：“详情对比”无响应；`BattleReportMvp`/`BattleReportHeroInfo`（城池英雄未驻防）、兵力曲线、多子报告、`BattleReportDetailNtf(1471)` 未做。
+7. **其它**：联盟、招募/抽卡、商城/支付、副本/军演、世界聊天内容、邮件侦察/联盟/政令页签、过期/重要分组/复杂附件；AOEPBIN 表（`HeroConfigData`/`HeroTalentConfData` 等）未解密，英雄成长/天赋/技能数值为沙盒。
+8. **沙盒说明**：英雄四维公式（`40+5×等级+4×星级`）、属性点/信物消耗、训练速度与消耗、设施效果映射、邮件与战报内容均为自建沙盒值，非官方配置还原。
+
+### 32.3 结论
+- 30 轮内把服务端从“可登录进城”推进为**内城经营 + 设施研究/预约/效果 + 英雄养成（属性点/升星/技能升阶）+ 士兵训练/取消 + 道具背包 + 邮件（系统/战报详情/收藏）+ 沙盒战斗模拟与战报概览**的可玩单机沙盒；**世界地图/行军/真实战斗/真实任务链**等核心“完整可玩”要素因 Android 缺包与范围限制未达成。
+- 因此目标未全部达成：**goal 保持 active，不标记 complete**；已达成部分均有单测与实机日志/截图证据（截图 1–119，本计划 §5–§32；README §2/§9）。
+

@@ -1,0 +1,3012 @@
+"""Persistent player state and RootAttrNtf serialisation.
+
+The stock 1.28 client rebuilds its whole HUD / city / army view from the
+``proto_RootAttr`` pushed by ``RootAttrNtf`` (cmd 552).  Attributes live in two
+sections:
+
+* ``rootAttr.userAttr``    - account-wide data (money, profile, lord, tasks,
+                             power, heroes, items, cities ...)
+* ``rootAttr.sceneUserAttr`` - current scene data (soldiers, resources,
+                             scene armies, scene hero data ...)
+
+This module keeps a small, extensible JSON-backed player model.  Buildings,
+heroes and armies will be added incrementally; every action mutates the model
+and the server re-pushes a complete RootAttrNtf so the client UI stays in sync.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any
+
+import proto
+
+
+# ResourceType: 1 wood, 2 food, 3 stone, 4 gold
+RESOURCE_IDS = (1, 2, 3, 4)
+# ResourceType.RT_Copper: copper is delivered as a normal resource in
+# sceneUserAttr.resourceAttr.resources (the HUD coin slot and tax panel read it).
+COPPER_RESOURCE_ID = 7
+ALL_RESOURCE_IDS = (1, 2, 3, 4, COPPER_RESOURCE_ID)
+COPPER_PRODUCTION_PER_HOUR = 1.0
+TAX_COPPER_BASE_HOURS = 4.0
+TAX_COPPER_BASE_BONUS = 1.0  # 1.0 == +100% tax bonus
+
+# Peasant training (PopupBox_PeasantTraining)
+PEASANT_BASE_COUNT = 20
+PEASANT_CAPACITY = 40          # matches BUFFER_ID_PEASANT_CAPACITY below
+PEASANT_TRAIN_SECONDS_PER = 2.85  # client showed 00:00:57 for 20 peasants
+PEASANT_TRAIN_FOOD_PER_UNIT = 10  # client showed 200 food for 20 peasants
+
+# Civil age upgrade requirements shown by Menu_CivilLevelUp:
+#   age 2 (启蒙时代) -> 3: 60万 wood + 60万 stone
+#   age 3 (全盛时代 IV) -> 4: 260万 wood/stone/gold + town center Lv15
+AGE_UPGRADE_RULES: dict[int, dict[str, Any]] = {
+    2: {"cost": {1: 600_000, 3: 600_000}, "center_level": 0},
+    3: {"cost": {1: 2_600_000, 3: 2_600_000, 4: 2_600_000}, "center_level": 15},
+    4: {"cost": {1: 6_000_000, 3: 6_000_000, 4: 6_000_000}, "center_level": 20},
+}
+
+# Daily action limits (client shows the same numbers via buffers/taxInfo).
+DAILY_FREE_TAX_LIMIT = 3
+DAILY_PAID_TAX_LIMIT = 3
+DAILY_TRADE_LIMIT = 10_000
+DAILY_SPECIAL_TRADE_LIMIT = 5_000
+RESOURCE_NAMES = {1: "木材", 2: "食物", 3: "石料", 4: "黄金", 7: "铜矿"}
+
+# CoinType
+COIN_DIAMOND = 1
+COIN_COPPER = 2
+COIN_CURRENCY = 12
+COIN_SILVER = 15
+COIN_ACTION_ORDER = 26
+
+# GameBufferId extracted from ResKeywords.pb: BUFFER_ID_CITYEXTRABUILDINGQUEUE
+BUFFER_ID_CITY_EXTRA_BUILDING_QUEUE = 10_003_700
+BUFFER_ID_PEASANT_CAPACITY = 1200    # max peasants the city can hold
+# 屯兵上限 (GetTrainLimitNum sums BUFFER_ID_ARMY_TRAININGCAPACITY and the
+# per-barracks training-number increments).  Missing => 0 and Menu_SoldierTraining
+# shows "士兵总数已达当前屯兵上限: 0" instead of the train slider/button.
+# Sandbox value: 6000 covers the starter 3,900 troops (1500/800/800/800) with
+# room to train more sword infantry in the initial 剑士营.
+BUFFER_ID_ARMY_TRAININGCAPACITY = 3012
+ARMY_TRAININGCAPACITY = 6000.0
+# Related cantonment/training caps read by SoldierUtil.GetMaxSoldierLimit /
+# GetTrainLimitNum: accumulated-soldier limit (1253) and per-barracks training
+# number increments (3013 sword, 3014 stable, 3015 archery).  Sandbox values.
+BUFFER_ID_ACCUMULATESOLDIERS_LIMIT = 1253
+BUFFER_ID_SWORDBARRACKS_TRAININGNUMBER_INC = 3013
+BUFFER_ID_STABLES_TRAININGNUMBER_INC = 3014
+BUFFER_ID_RANGE_TRAININGNUMBER_INC = 3015
+ARMY_TRAINING_LIMIT_BONUS = 6000.0
+BUFFER_ID_WOODSTORAGELIMIT = 1276
+BUFFER_ID_GRAINSTORAGELIMIT = 1277
+BUFFER_ID_STONESTORAGELIMIT = 1278
+BUFFER_ID_GOLDSTORAGELIMIT = 1279
+BUFFER_ID_WAREHOUSE_LIMIT = 1252
+# GameBufferId values decoded from ResKeywords.pb (name -> number):
+BUFFER_ID_FARMYIELD_COPPER = 1320   # copper yield bonus
+BUFFER_ID_TRADEPROPORTION_PER = 1328   # market exchange ratio bonus
+BUFFER_ID_DAILYTRADELIMIT = 1329       # daily resource exchange volume
+BUFFER_ID_SPECIALTRADEPROPORTION_PER = 1333
+BUFFER_ID_SPECIALDAILYTRADELIMIT = 1334
+BUFFER_ID_ADDTAX_PER = 1330         # tax bonus (+100% => 1.0)
+BUFFER_ID_DAILYFREETAXNUM = 1331    # free tax attempts per day
+BUFFER_ID_ADDITIONALPAIDTAXATTEMPTS = 8048
+BUFFER_ID_UNLOCKHEROSLOTLIMIT = 8025   # hero slots per preset team (GetPresetTeamHeroLimit)
+BUFFER_ID_MARCHINGHERO_NUM = 1251      # heroes allowed to march together
+
+DEFAULT_MAIN_TASK = 110010  # MainTaskConf / MainChapterConf chapter 1, first task
+
+# chapterId -> main task ids, exported from MainChapterConf.pbin (26 chapters).
+_CHAPTERS_PATH = Path(__file__).with_name("chapter_tasks.json")
+CHAPTER_TASKS: dict[int, list[int]] = {}
+if _CHAPTERS_PATH.is_file():
+    try:
+        CHAPTER_TASKS = {int(k): [int(x) for x in v] for k, v in json.loads(_CHAPTERS_PATH.read_text("utf-8")).items()}
+    except Exception:
+        CHAPTER_TASKS = {}
+
+# Real building upgrade costs/times extracted from the decrypted APK config
+# CityBuildingLevelUpConfData (see analysis/decrypt_pbin.py).  Key = "type:level"
+# for the TARGET level; row values: cost{res:amount}, cost_sec, need_age,
+# need_building_power, fight_power, lord_exp.  Types without a row (e.g. the
+# sandbox-only 207/208/231 buildings, level >1) keep the legacy fallback.
+_BUILDING_LEVELUP_PATH = Path(__file__).with_name("building_levelup.json")
+BUILDING_LEVELUP: dict[str, dict[str, Any]] = {}
+if _BUILDING_LEVELUP_PATH.is_file():
+    try:
+        BUILDING_LEVELUP = dict(json.loads(_BUILDING_LEVELUP_PATH.read_text("utf-8")).get("rows", {}))
+    except Exception:
+        BUILDING_LEVELUP = {}
+
+
+def building_levelup_row(building_type: int, target_level: int) -> dict[str, Any] | None:
+    return BUILDING_LEVELUP.get(f"{int(building_type)}:{int(target_level)}")
+
+
+# Soldier training rows exported from SoldierConf*.pbin (ResBattleCore.pb):
+# key = soldierID; fields: cost{1 wood,2 food,3 stone,4 gold}, cost_sec per
+# soldier, need_building_type/level, queue_type (CQT_*Training 5/8/7/6).
+_SOLDIER_TRAIN_PATH = Path(__file__).with_name("soldier_train.json")
+SOLDIER_TRAIN: dict[str, dict[str, Any]] = {}
+if _SOLDIER_TRAIN_PATH.is_file():
+    try:
+        SOLDIER_TRAIN = dict(json.loads(_SOLDIER_TRAIN_PATH.read_text("utf-8")).get("rows", {}))
+    except Exception:
+        SOLDIER_TRAIN = {}
+
+
+def soldier_train_row(soldier_id: int) -> dict[str, Any] | None:
+    return SOLDIER_TRAIN.get(str(int(soldier_id)))
+
+
+# Castle facilities ("城堡设施") research rows exported from the story-1004
+# _replace table CastleTechConfData_replace.pbin (228 rows, 18 techs).
+# key = "techID:level"; fields: cost{1 wood,3 stone,4 gold}, cost_sec,
+# need_building_type/level (201 = 城镇中心), effect_attr/effect_value,
+# instant_coin (立刻升级 帝国币, fixed 18 in story 1004), name/page/display_*.
+_CASTLE_TECH_PATH = Path(__file__).with_name("castle_tech.json")
+CASTLE_TECH: dict[str, dict[str, Any]] = {}
+CASTLE_TECH_META: dict[str, dict[str, Any]] = {}
+if _CASTLE_TECH_PATH.is_file():
+    try:
+        _castle_cfg = json.loads(_CASTLE_TECH_PATH.read_text("utf-8"))
+        CASTLE_TECH = dict(_castle_cfg.get("rows", {}))
+        CASTLE_TECH_META = dict(_castle_cfg.get("techs", {}))
+    except Exception:
+        CASTLE_TECH = {}
+        CASTLE_TECH_META = {}
+
+
+def castle_tech_row(tech_id: int, level: int) -> dict[str, Any] | None:
+    return CASTLE_TECH.get(f"{int(tech_id)}:{int(level)}")
+
+
+# Owned hero -> skill ids from the readable HeroFactionRecommend table
+# (RecommendHero: {1:heroId, 2:skillId[]}).  Verified against readable
+# CombatHeroSkillConf_14 and TextClientzh_CN keys (TE_10200016 etc.):
+#   孙武(14): 200016 上兵伐谋? + 200063 ; 曹操(18): 200065 + 200008
+#   腓力四世(16): 200064 + 200060        ; 英雄4: 200020 + 200074
+HERO_SKILLS: dict[int, list[int]] = {
+    14: [200016, 200063],
+    18: [200065, 200008],
+    16: [200064, 200060],
+    4: [200020, 200074],
+}
+
+# 英雄可装配技能槽：英雄面板底部为「主将技 + 固有技能 + 可装配槽(+) + 锁定槽」。
+# 实机 Lv20 5★ 孙武与 Lv20 4★ 曹操均显示 1 个“+”可装配槽与 1 个锁定槽，
+# 故沙盒开放 1 个额外装配槽（HeroEquipSkill 1018 的 skillSlot 取 0）。
+HERO_EQUIP_SKILL_SLOTS = 1
+
+# 沙盒初始道具（userAttr.itemInfo(67) = proto_ItemInfoDb.item(1) repeated proto_Item{id,number}）。
+# 道具名来自 ItemConfData + TextClientzh_CN（已解密）：
+#   19018 曹操信物 / 19016 腓力四世信物 / 19004 艳后信物 / 19014 孙武信物
+#   22065 避芒击惰信物 / 22008 毁灭的预示信物 / 6003 训练加速 / 20000 技能点
+# 初始给进阶/技能升阶所需的信物与少量加速道具，便于实机验证英雄养成线。
+DEFAULT_ITEMS: dict[int, int] = {
+    19018: 3,  # 曹操信物（4★→5★ 需 2）
+    19016: 2,  # 腓力四世信物（3★→4★ 需 2）
+    19004: 1,  # 艳后信物（2★→3★ 需 1）
+    19014: 2,  # 孙武信物（已满阶，仅展示）
+    22065: 2,  # 避芒击惰信物（技能升阶 1→2 需 1）
+    22008: 1,  # 毁灭的预示信物
+    6003: 10,  # 训练加速
+    20000: 10,  # 技能点
+}
+
+# 英雄进阶（HeroStarUp 246）信物：进阶面板实机读数 —— 艳后 2★→3★ 需 1 个艳后信物、
+# 腓力四世 3★→4★ 需 2 个、曹操 4★→5★ 需 2 个；五阶为满阶（孙武面板“满阶”）。
+HERO_STAR_MAX = 5
+HERO_STAR_SACRED_COST: dict[int, int] = {2: 1, 3: 1, 4: 2, 5: 2}
+HERO_SACRED_ITEM: dict[int, int] = {
+    14: 19014,  # 孙武信物
+    18: 19018,  # 曹操信物
+    16: 19016,  # 腓力四世信物
+    4: 19004,  # 艳后信物
+}
+
+# 英雄技能升阶（HeroSkillStageUp 1026）：实机读数 —— 避芒击惰 1 阶→2 阶 需 1 个信物（面板 2/1）、
+# 3 阶→4 阶 需 2 个（面板 1/2），故按目标阶取 1/1/2/2；技能信物 itemId = 22000 + (skillId % 100000)
+# （200065 → 22065）。共 5 阶（面板 1 红 4 黄）。
+SKILL_STAGE_MAX = 5
+SKILL_STAGE_SACRED_COST: dict[int, int] = {2: 1, 3: 1, 4: 2, 5: 2}
+
+# 邮件系统（client net.tba 名称→ID 表：SyncMailListNtf=182、SyncMailStatusNtf=1428、
+# DeletedMailListNtf=689；C2S/S2C：GetHistoryMailList 170/171、ReadMail 137/138、
+# GetMailReward 510/511、DeleteMail 172/173、ReadAllMail 508/509、DeleteAllMail 512/513、
+# GetImportantMailList 1554/1555、MailExist 1357/1358）。
+# MailType: 1 Sys / 3 Battle / 4 Scout / 39 Decree；MailTab: 1 Sys / 2 War / 3 Wild /
+# 4 Alliance / 5 Collect / 6 Decree。资源道具：101 木材 / 102 食物 / 103 石头 / 104 黄金。
+MAIL_TYPE_SYS = 1
+MAIL_TYPE_BATTLE = 3
+MAIL_TYPE_DECREE = 39
+MAIL_TAB_SYS = 1
+MAIL_TAB_WAR = 2
+MAIL_TAB_WILD = 3
+MAIL_TAB_ALLIANCE = 4
+MAIL_TAB_COLLECT = 5
+MAIL_TAB_DECREE = 6
+MAIL_RESOURCE_ITEMS: dict[int, str] = {101: "1", 102: "2", 103: "3", 104: "4"}
+
+
+def mail_tab_of(m: dict[str, Any]) -> int:
+    """MailTab a mail belongs to (drives which tab list it is pushed to)."""
+    t = int(m.get("type", MAIL_TYPE_SYS))
+    if t == MAIL_TYPE_BATTLE or t in (17, 18, 19, 42, 43):
+        return MAIL_TAB_WAR
+    if t in (4, 16, 32):
+        return MAIL_TAB_WILD
+    if t in (20, 21, 22, 23, 25, 26, 33, 34, 35, 36, 37, 40, 41, 46):
+        return MAIL_TAB_ALLIANCE
+    if t in (39, 45):
+        return MAIL_TAB_DECREE
+    return MAIL_TAB_SYS
+
+
+def _make_mail(
+    mail_id: int,
+    mail_type: int,
+    title: str,
+    content: str,
+    rewards: list[dict[str, int]] | None = None,
+    send_time: int = 0,
+    read: bool = False,
+    rewarded: bool = False,
+    important: bool = False,
+    battle: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    return {
+        "id": int(mail_id),
+        "type": int(mail_type),
+        "config_id": 0,
+        "send_time": int(send_time),
+        "read": bool(read),
+        "rewarded": bool(rewarded),
+        "deleted": False,
+        "collected": False,
+        "important": bool(important),
+        "title": str(title),
+        "content": str(content),
+        "rewards": list(rewards or []),
+        "battle": dict(battle) if battle else None,
+    }
+
+
+def default_mails(now_ms: int | None = None) -> list[dict[str, Any]]:
+    """Standard save starter mails: 2 system mails + 1 battle-report-style mail.
+
+    Titles/bodies use CustomBriefContent (MDBT_Custom=1) with plain strings, so
+    no config text keys are required; the Battle mail is a sandbox battle-sim
+    summary (real continueBattle battle-report payload is not built yet).
+    """
+    now = int(now_ms if now_ms is not None else time.time() * 1000)
+    return [
+        _make_mail(
+            1001,
+            MAIL_TYPE_SYS,
+            "欢迎来到重返帝国（本地私服）",
+            "领主大人：\n本地自建服务端已就绪。内城建设、任务、英雄养成、士兵训练与城堡设施研究均可体验。\n随信附上物资补给，请查收。",
+            rewards=[{"id": 101, "n": 3000}, {"id": 102, "n": 3000}, {"id": 6003, "n": 2}],
+            send_time=now,
+            important=True,
+        ),
+        _make_mail(
+            1002,
+            MAIL_TYPE_BATTLE,
+            "战报速递：沙盒演武胜利",
+            "沙盒演武结果：我方 1,500 精锐剑士（孙武/曹操/腓力四世）对阵资源地守军，判定 attacker_win。\n说明：真实行军战斗尚未接入大地图，本邮件为战斗模拟器（server/battle.py + sim_battle.py）的摘要。",
+            send_time=now - 60_000,
+            battle={
+                "result": 1,  # BattleResult.BR_Win
+                "enemy_name": "资源地守军·一队",
+                "enemy_alliance_short": "守军",
+                "enemy_alliance_name": "资源地守军",
+                "enemy_uid": 900001,
+                "x": 612,
+                "y": 384,
+                "analysis": 3,  # BattleReportAnalysis id 3 = 大获全胜（守军全灭，战损比 1:9.2）
+                # 战斗模拟器（analysis/sample_battle_report.json）的真实统计：
+                # 我方 1500 精锐剑士 → 剩余 1326（阵亡 61 / 重伤 56 / 轻伤 57）
+                # 守军 1600 → 剩余 0（阵亡 560 / 重伤 520 / 轻伤 520），7 回合 attacker_win
+                "self_total": {
+                    "join": 1500,
+                    "die": 61,
+                    "serious": 56,
+                    "minor": 57,
+                    "retreat": 0,
+                    "left": 1326,
+                    "lose": 174,
+                    "soldier": 101001003,
+                    "military": 1500,
+                },
+                "enemy_total": {
+                    "join": 1600,
+                    "die": 560,
+                    "serious": 520,
+                    "minor": 520,
+                    "retreat": 0,
+                    "left": 0,
+                    "lose": 1600,
+                    "soldier": 0,
+                    "military": 1600,
+                },
+            },
+        ),
+        _make_mail(
+            1003,
+            MAIL_TYPE_SYS,
+            "维护公告",
+            "本地私服已更新至第二十九轮：道具背包、英雄进阶与技能升阶现已开放。\n祝您游戏愉快。",
+            send_time=now - 120_000,
+        ),
+    ]
+
+# 英雄类型 (1 勇武 / 2 统率 / 3 智谋) — observed from the live hero panel tag
+# "智谋超群" for all four starter heroes (孙武14 / 曹操18 / 腓力四世16 / 艳后4).
+# Used only to map the type-specific castle-facility effects (30221 英勇之剑 /
+# 30222 统御皇冠 / 30223 谋略之杖).  Unknown heroes receive no type bonus.
+HERO_TYPE_BY_ID: dict[int, int] = {14: 3, 18: 3, 16: 3, 4: 3}
+HERO_TYPE_BRAVERY = 1
+HERO_TYPE_BALANCE = 2
+HERO_TYPE_STRATEGY = 3
+
+# 英雄属性点（HeroAddAttr 1006 / ResetHeroAttr 1040）沙盒规则：
+#   每 10 级获得 10 点可分配属性点；每点 +1 对应属性（武力/守备/谋略/摧城）；
+#   洗点消耗 20 帝国币并返还全部已分配点数（客户端面板显示 洗点 20）。
+HERO_ATTR_POOL_PER_10_LEVELS = 10
+HERO_ATTR_RESET_COIN = 20
+HERO_ATTR_TYPES = (1, 2, 3, 4)  # HAT_Force / Defence / Strategy / DeCity
+
+
+def building_buff_values(building_type: int, level: int) -> dict[int, float]:
+    """Building-level buffer values from the config row's `buffs` list.
+
+    Example: 城镇中心(Lv15) -> {1252(WAREHOUSE_LIMIT): 6,000,000, 8026(资源地上限): 37, ...}.
+    """
+    row = building_levelup_row(building_type, level)
+    out: dict[int, float] = {}
+    if row:
+        for pair in row.get("buffs", []):
+            if isinstance(pair, (list, tuple)) and len(pair) == 2:
+                out[int(pair[0])] = float(pair[1])
+    return out
+
+
+def default_buildings() -> list[dict[str, float]]:
+    """Starter inner-city layout.  Coordinates are local Unity world units;
+    the offsets can be tuned visually because the client renders from these."""
+    return [
+        {"id": 1, "type": 201, "level": 10, "x": 0.0, "y": 0.0, "z": 0.0},  # 议事厅
+        {"id": 2, "type": 208, "level": 10, "x": 0.0, "y": 0.0, "z": -22.0},  # 城堡
+        {"id": 3, "type": 202, "level": 10, "x": 20.0, "y": 0.0, "z": 2.0},  # 民居
+        {"id": 4, "type": 203, "level": 10, "x": -20.0, "y": 0.0, "z": 2.0},  # 磨坊
+        {"id": 5, "type": 204, "level": 10, "x": 16.0, "y": 0.0, "z": 18.0},  # 伐木场
+        {"id": 6, "type": 205, "level": 10, "x": -16.0, "y": 0.0, "z": 18.0},  # 采石场
+        {"id": 7, "type": 206, "level": 10, "x": 22.0, "y": 0.0, "z": -16.0},  # 兵营
+        {"id": 8, "type": 207, "level": 10, "x": -22.0, "y": 0.0, "z": -16.0},  # 农田
+        {"id": 9, "type": 400, "level": 10, "x": 0.0, "y": 0.0, "z": 24.0},  # 仓库
+        {"id": 10, "type": 231, "level": 10, "x": 0.0, "y": 0.0, "z": -42.0},  # 市场
+    ]
+
+
+@dataclass
+class Player:
+    uid: int
+    openid: str
+    name: str = "本地领主"
+    created_at_ms: int = 0
+    last_login_ms: int = 0
+    state_id: int = 1
+    castle_level: int = 10
+    lord_level: int = 20
+    lord_exp: int = 0
+    power: int = 123456
+    territory_power: int = 2500
+    # 繁荣度 / 建筑繁荣值 (userAttr.powerInfo.buildingPower.level)
+    building_power: int = 0
+    # owned heroes (userAttr.heroInfo.heroData) — IDs from readable HeroFactionConf
+    heroes: list[dict[str, Any]] = field(default_factory=list)
+    skill_points: int = 0
+    # learned hero skills (userAttr.heroInfo.skill(13)): [{id, level, stage}]
+    skills: list[dict[str, Any]] = field(default_factory=list)
+    # preset teams (sceneUserAttr.presetTeam)
+    teams: list[dict[str, Any]] = field(default_factory=list)
+    soldier_counts: list[dict[str, Any]] = field(default_factory=list)
+    last_settle_ms: int = 0
+    # resource id -> {stock, rate}
+    resources: dict[str, dict[str, float]] = field(default_factory=dict)
+    # coin type -> amount
+    coins: dict[str, int] = field(default_factory=dict)
+    # 背包道具 itemId(str) -> 数量（userAttr.itemInfo(67)）；None = 旧档，按 DEFAULT_ITEMS 初始化
+    items: dict[str, int] | None = None
+    # 邮件列表（SyncMailListNtf 182 推送）：None = 旧档/新角色，按 default_mails() 初始化
+    mails: list[dict[str, Any]] | None = None
+    main_task_id: int = DEFAULT_MAIN_TASK
+    chapter_id: int = 1
+    last_complete_main_task_id: int = 0
+    # chapter tasks derived from MainChapterConf: chapter 1 -> 110010/111000/112000
+    chapter_tasks: list[int] = field(default_factory=lambda: [110010, 111000, 112000])
+    # task id -> status (TaskStatus enum), reward status
+    task_status: dict[str, int] = field(default_factory=dict)
+    # task id -> TaskRewardStatus (0 init, 1 CanReward, 2 Rewarded)
+    task_reward_status: dict[str, int] = field(default_factory=dict)
+    # additional runtime tasks, e.g. subtasks: {id, type, status, rewardStatus, doing, finish}
+    extra_tasks: list[dict[str, int]] = field(default_factory=list)
+    # buildings: list of {id, type, level, x, y, z}
+    buildings: list[dict[str, float]] = field(default_factory=list)
+    # build queue: list of {queue_id, building_id, start_ms, end_ms, speed_up_ms, target_level}
+    build_queue: list[dict[str, Any]] = field(default_factory=list)
+    queue_slots: int = 2
+    next_queue_id: int = 1
+    # appointment ("预约升级") queue: list of {id, building_id, target_level, cost, update_time_ms}
+    ready_queue: list[dict[str, Any]] = field(default_factory=list)
+    next_ready_id: int = 101
+    # CityQueueState enum values used by the client (tunable for protocol tests)
+    queue_state_idle: int = 0
+    queue_state_busy: int = 1
+    # civilization / age
+    civil_age: int = 2  # CivilAgesEnum: 1 DARK, 2 FEUDAL, 3 CASTLE, 4 EMPEROR, 5 POSTEMPEROR
+    civil_type: int = 1  # CivilTypeEnum: 1 Frank
+    # tax state
+    free_tax_today: int = 0
+    paid_tax_today: int = 0
+    next_free_tax_ms: int = 0
+    total_tax_cnt: int = 0
+    total_tax_free_cnt: int = 0
+    # daily market exchange usage (sent as cityInfo.failDailyTradeMargin)
+    trade_used_today: int = 0
+    special_trade_used_today: int = 0
+    daily_reset_date: str = ""
+    # extra peasants trained beyond the base 20
+    peasant_bonus: int = 0
+    # active peasant training events: {id, start_ms, total, finish, single_ms}
+    peasant_train_queue: list[dict[str, Any]] = field(default_factory=list)
+    # active soldier training queues: {id (queue type 5..8), queue_type,
+    # building_id, soldier_id, soldier_num, gather_num, start_ms,
+    # last_gather_ms, end_ms, single_ms, speed_up_ms, cost}
+    soldier_train_queue: list[dict[str, Any]] = field(default_factory=list)
+    # castle facilities ("城堡设施"): techID(str) -> researched level.  Only one
+    # research runs at a time: castle_tech_queue entries {id=18, queue_type=18
+    # (CQT_CastleTechResearch), tech_id, building_id (castle id), level (target),
+    # start_ms, end_ms, speed_up_ms, cost}.
+    castle_tech: dict[str, int] = field(default_factory=dict)
+    castle_tech_queue: list[dict[str, Any]] = field(default_factory=list)
+    # castle facility reservations ("预约升级"): up to 5 entries
+    # {id (slot 201..205), tech_id, building_id, level (target), cost, start_ms,
+    #  update_time_ms, end_ms (far future, like building ready queue)}
+    castle_tech_ready: list[dict[str, Any]] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        now = int(time.time() * 1000)
+        if not self.created_at_ms:
+            self.created_at_ms = now
+        if not self.last_login_ms:
+            self.last_login_ms = now
+        if not self.resources:
+            self.resources = {
+                str(rid): {"stock": 1_500_000.0, "rate": 360.0} for rid in RESOURCE_IDS
+            }
+        else:
+            self.resources = {str(k): v for k, v in self.resources.items()}
+        if not self.coins:
+            self.coins = {
+                str(COIN_DIAMOND): 5000,
+                str(COIN_COPPER): 200000,
+                str(COIN_SILVER): 100000,
+                str(COIN_CURRENCY): 1000,
+                str(COIN_ACTION_ORDER): 100,
+            }
+        else:
+            self.coins = {str(k): int(v) for k, v in self.coins.items()}
+        # Migrate legacy copper coin balance to RT_Copper resource #7.
+        if str(COPPER_RESOURCE_ID) not in self.resources:
+            self.resources[str(COPPER_RESOURCE_ID)] = {
+                "stock": float(self.coins.get(str(COIN_COPPER), 0)),
+                "rate": COPPER_PRODUCTION_PER_HOUR / 20.0,
+            }
+        # Server accrual must match the client's displayed "铜币产量 1/小时".
+        self.resources[str(COPPER_RESOURCE_ID)]["rate"] = COPPER_PRODUCTION_PER_HOUR / 20.0
+        # Keep the legacy CT_Copper money entry mirrored to resource #7 so any
+        # UI that still reads CoinType 2 sees the same balance as the HUD.
+        self.coins[str(COIN_COPPER)] = int(float(self.resources[str(COPPER_RESOURCE_ID)].get("stock", 0.0)))
+        # 背包道具：None（旧档/新角色）按 DEFAULT_ITEMS 初始化；已有字典则保留（即使为空，
+        # 表示玩家已用完，不再补发）。
+        if self.items is None:
+            self.items = {str(k): int(v) for k, v in DEFAULT_ITEMS.items()}
+        else:
+            self.items = {
+                str(int(k)): int(v) for k, v in self.items.items() if int(v) > 0
+            }
+        # 邮件：None（旧档/新角色）按标准初始邮件初始化；已有列表则保留（即使为空）。
+        if self.mails is None:
+            self.mails = default_mails()
+        else:
+            self.mails = [m for m in self.mails if isinstance(m, dict) and not m.get("deleted")]
+        if not self.buildings:
+            self.buildings = default_buildings()
+        if not self.last_settle_ms:
+            self.last_settle_ms = now
+        if not self.daily_reset_date:
+            self.daily_reset_date = time.strftime("%Y-%m-%d", time.localtime(now / 1000))
+        if not self.heroes or all(int(h.get("id", 0)) >= 1000 for h in self.heroes):
+            # Sandbox starter heroes: heroIds from readable HeroFactionRecommend
+            # (recommended lineup for faction 1001: 14, 18, 16, 4).
+            self.heroes = [
+                {"id": 14, "level": 20, "star_level": 5, "exp": 0},
+                {"id": 18, "level": 20, "star_level": 4, "exp": 0},
+                {"id": 16, "level": 15, "star_level": 3, "exp": 0},
+                {"id": 4, "level": 10, "star_level": 2, "exp": 0},
+            ]
+        # proto_Hero.marchSoliderLimitUp(10): the client sums the team heroes'
+        # values (plus HeroLvConfig) to compute the formation soldier cap,
+        # e.g. 8000 x 3 = 24,000.  Without it the slider max is 0.
+        for h in self.heroes:
+            h.setdefault("march_solider_limit_up", 8000)
+        # 英雄属性点：attr_add = {属性类型: 已分配点数}, attr_point = 未分配点数。
+        # 旧档没有这些字段时按“每 10 级 10 点”补满未分配点数。
+        for h in self.heroes:
+            adds = h.get("attr_add")
+            if not isinstance(adds, dict):
+                adds = {}
+            adds = {
+                str(int(k)): int(v)
+                for k, v in adds.items()
+                if str(int(k)) in {str(t) for t in HERO_ATTR_TYPES} and int(v) > 0
+            }
+            pool = (int(h.get("level", 1)) // 10) * HERO_ATTR_POOL_PER_10_LEVELS
+            total = sum(adds.values())
+            if total > pool:
+                pool = total  # keep already-allocated points on legacy saves
+            if h.get("attr_point") is None:
+                h["attr_point"] = max(0, pool - total)
+            else:
+                h["attr_point"] = max(0, int(h["attr_point"]))
+            h["attr_add"] = adds
+        # 英雄技能装配：hero["skills"] = [主将技, 固有技能, 额外装配槽...]（按槽位顺序）。
+        # 前两个为 HeroFactionRecommend 的固定技能；额外槽由 HeroEquipSkill 1018 追加。
+        for h in self.heroes:
+            base = [int(s) for s in HERO_SKILLS.get(int(h.get("id", 0)), [])]
+            cur = h.get("skills")
+            if not isinstance(cur, list) or not cur:
+                cur = list(base)
+            cur = [int(s) for s in cur if int(s) > 0]
+            extras: list[int] = []
+            for s in cur:
+                if s not in base and s not in extras:
+                    extras.append(s)
+            h["skills"] = base + extras[:HERO_EQUIP_SKILL_SLOTS]
+        if not self.skills:
+            # Learned skills derived from HeroFactionRecommend (hero -> skill ids).
+            self.skills = [
+                {"id": int(sid), "level": 1, "stage": 1}
+                for h in self.heroes
+                for sid in HERO_SKILLS.get(int(h.get("id", 0)), [])
+            ]
+        # Starter roster with real SoldierConfData ids (decrypted SoldierConf_1
+        # shard): 101001003 精锐剑士, 102001001 见习枪兵, 103001001 见习骑士,
+        # 104001001 见习弓兵.  The client auto-assigns the selected type on login.
+        if not self.soldier_counts:
+            self.soldier_counts = [
+                {"id": 101001003, "in_city": 1500},  # 精锐剑士
+                {"id": 102001001, "in_city": 800},   # 见习枪兵
+                {"id": 103001001, "in_city": 800},   # 见习骑士
+                {"id": 104001001, "in_city": 800},   # 见习弓兵
+            ]
+        if not self.teams:
+            self.teams = [
+                {
+                    "id": 1,
+                    "name": "主力部队",
+                    "heroes": [14, 18, 16],
+                    "soldier_id": 1,
+                    "soldier_num": 1500,
+                    "max_soldier_num": 0,
+                    "hero_owner_uids": [101001003],
+                    "auto_use_hero_skill": True,
+                    "auto_add_soldier_when_return": False,
+                }
+            ]
+        if not self.task_status:
+            tasks = CHAPTER_TASKS.get(int(self.chapter_id), list(self.chapter_tasks))
+            if tasks:
+                self.chapter_tasks = list(tasks)
+                if int(self.main_task_id) not in tasks:
+                    self.main_task_id = int(tasks[0])
+            # Sandbox default: the first task of the current chapter is ready to claim.
+            self.task_status = {
+                str(t): (3 if int(t) == int(self.main_task_id) else 1) for t in self.chapter_tasks
+            }
+            self.task_reward_status = {
+                str(t): (1 if int(t) == int(self.main_task_id) else 0) for t in self.chapter_tasks
+            }
+        # Upgrade saves created before task conditions existed: the current
+        # main task must be Accepted (2), following chapter tasks at least Show (1).
+        for t in self.chapter_tasks:
+            key = str(t)
+            status = int(self.task_status.get(key, 0))
+            if t == self.main_task_id and status < 2:
+                status = 2
+            elif t != self.main_task_id and status < 1:
+                status = 1
+            self.task_status[key] = status
+            self.task_reward_status.setdefault(key, 0)
+
+
+class PlayerStore:
+    """JSON file per account under data/players (simple, inspectable saves)."""
+
+    def __init__(self, data_dir: str | Path) -> None:
+        self.dir = Path(data_dir) / "players"
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self._cache: dict[int, Player] = {}
+
+    def _path(self, uid: int) -> Path:
+        return self.dir / f"player-{uid}.json"
+
+    def get_or_create(self, uid: int, openid: str, name: str = "本地领主") -> Player:
+        player = self._cache.get(uid)
+        if player is not None:
+            return player
+        path = self._path(uid)
+        if path.is_file():
+            try:
+                data = json.loads(path.read_text("utf-8"))
+                player = Player(**data)
+            except Exception as exc:
+                # Never silently discard an unreadable save (e.g. an unknown
+                # field written by a manual edit): keep a timestamped backup
+                # next to it before falling back to a fresh player.
+                backup = path.with_name(f"{path.stem}.corrupt-{int(time.time())}.json")
+                try:
+                    backup.write_bytes(path.read_bytes())
+                    print(
+                        f"[player_store] failed to load {path.name} ({exc}); "
+                        f"backup saved to {backup.name}; creating a fresh player",
+                        flush=True,
+                    )
+                except OSError:
+                    print(
+                        f"[player_store] failed to load {path.name} ({exc}); backup failed",
+                        flush=True,
+                    )
+                player = Player(uid=uid, openid=openid, name=name)
+        else:
+            player = Player(uid=uid, openid=openid, name=name)
+        player.uid = uid
+        player.openid = openid
+        player.last_login_ms = int(time.time() * 1000)
+        self._cache[uid] = player
+        self.save(player)
+        return player
+
+    def save(self, player: Player) -> None:
+        path = self._path(player.uid)
+        tmp = path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(asdict(player), ensure_ascii=False, indent=1), "utf-8")
+        tmp.replace(path)
+
+    def reload(self, uid: int) -> Player | None:
+        """Drop the cached object and re-read the save file from disk."""
+        self._cache.pop(uid, None)
+        path = self._path(uid)
+        if not path.is_file():
+            return None
+        try:
+            player = Player(**json.loads(path.read_text("utf-8")))
+        except Exception:
+            return None
+        self._cache[uid] = player
+        return player
+
+
+# ---------------------------------------------------------------------------
+# Economy / building rules (server-side; client config is encrypted so these
+# starter values are intentionally simple and tuned for a single-player game).
+# ---------------------------------------------------------------------------
+def _center_building(p: Player) -> dict[str, Any] | None:
+    for b in p.buildings:
+        if int(b.get("type", 0)) == 201:
+            return b
+    return None
+
+
+def resource_cap(p: Player) -> int:
+    center = _center_building(p)
+    level = int(center.get("level", 1)) if center else int(p.castle_level or 1)
+    # Real warehouse cap = 城镇中心 buff 1252 (BUFFER_ID_WAREHOUSE_LIMIT) from
+    # CityBuildingLevelUpConfData: Lv10=180万, Lv11=200万, Lv12=250万, Lv13=300万,
+    # Lv14=400万, Lv15=600万, Lv16=700万 ... Lv20=1100万.
+    cap = building_buff_values(201, level).get(BUFFER_ID_WAREHOUSE_LIMIT)
+    if cap and cap > 0:
+        return int(round(cap))
+    # Fallback for saves without config rows.
+    if level <= 12:
+        return max(1_500_000, 2_500_000 - 500_000 * (12 - level))
+    if level == 13:
+        return 3_000_000
+    return 4_000_000 + 1_000_000 * (level - 14)
+
+
+def copper_per_hour(p: Player) -> float:
+    info = p.resources.get(str(COPPER_RESOURCE_ID), {})
+    return float(info.get("rate", 0.0)) * 20.0
+
+
+def tax_copper_amount(p: Player) -> int:
+    """Single paid tax collection: 4h of copper output x (1 + tax bonus)."""
+    return int(round(TAX_COPPER_BASE_HOURS * copper_per_hour(p) * (1.0 + TAX_COPPER_BASE_BONUS)))
+
+
+def recalc_derived(p: Player) -> None:
+    center = _center_building(p)
+    if center is not None:
+        p.castle_level = int(center.get("level", 1))
+    p.territory_power = sum(int(b.get("level", 0)) * 25 for b in p.buildings)
+    p.power = 50_000 + sum(int(b.get("level", 0)) * 7345 for b in p.buildings)
+    p.building_power = building_prosperity_total(p)
+
+
+# 繁荣度: client reads powerInfo.modulePower[GMI_CityBuildingManager=1003].power.
+# Per-level values are sandbox approximations anchored to observed client deltas
+# (城镇中心 Lv12->13 +5900, 伐木场 Lv10->11 +130, 大使馆/金矿场 +180/+20).
+PROSPERITY_PER_LEVEL: dict[int, int] = {
+    201: 5900,  # 城镇中心
+    208: 1300,  # 城堡
+    203: 320,   # 磨坊
+    204: 130,   # 伐木场
+    205: 320,   # 采石场
+    207: 130,   # 农田
+    202: 130,   # 民居
+    206: 320,   # 兵营
+    400: 130,   # 仓库
+    231: 130,   # 市集
+}
+
+
+def building_prosperity_total(p: Player) -> int:
+    return sum(
+        int(b.get("level", 1)) * PROSPERITY_PER_LEVEL.get(int(b.get("type", 0)), 100)
+        for b in p.buildings
+    )
+
+
+def upgrade_duration_sec(building: dict[str, Any]) -> int:
+    """Real build time from CityBuildingLevelUpConfData (row of the target level)."""
+    level = max(1, int(building.get("level", 1)))
+    btype = int(building.get("type", 0))
+    row = building_levelup_row(btype, level + 1)
+    if row and int(row.get("cost_sec", 0) or 0) > 0:
+        return int(row["cost_sec"])
+    # Fallback for sandbox building types without config rows (207/208/231/400).
+    if btype == 201:
+        return {10: 14_400, 11: 56_402}.get(level, 56_402 + max(0, level - 11) * 24_000)
+    return 1573 + max(0, level - 10) * 763
+
+
+def upgrade_block_reason(p: Player, building: dict[str, Any]) -> str:
+    """Requirement gate from config: 繁荣度 (needBuildingPower) before upgrading."""
+    row = building_levelup_row(int(building.get("type", 0)), int(building.get("level", 1)) + 1)
+    if not row:
+        return ""
+    need_power = int(row.get("need_building_power", 0) or 0)
+    if need_power > 0 and building_prosperity_total(p) < need_power:
+        return "BUILDING_POWER_NOT_ENOUGH"
+    return ""
+
+
+def _queue_event(p: Player, building_id: int) -> dict[str, Any] | None:
+    for e in p.build_queue:
+        if int(e.get("building_id", 0)) == int(building_id):
+            return e
+    return None
+
+
+def start_building_upgrade(p: Player, building_id: int, now_ms: int | None = None) -> tuple[bool, str, dict[int, int], dict[str, Any] | None]:
+    """Schedule a normal (timed) upgrade on a free build queue slot."""
+    if _queue_event(p, building_id) is not None:
+        return False, "BUILDING_IN_QUEUE", {}, None
+    if len(p.build_queue) >= int(p.queue_slots):
+        return False, "BUILD_QUEUE_FULL", {}, None
+    building = next((b for b in p.buildings if int(b.get("id", 0)) == building_id), None)
+    if building is None:
+        return False, "BUILDING_NOT_FOUND", {}, None
+    reason = upgrade_block_reason(p, building)
+    if reason:
+        return False, reason, {}, None
+    cost = upgrade_cost(building)
+    if not _has_resources(p, cost):
+        return False, "RESOURCE_NOT_ENOUGH", cost, None
+    _consume_resources(p, cost)
+    now = int(time.time() * 1000) if now_ms is None else now_ms
+    used_slots = {int(e.get("queue_id", 0)) for e in p.build_queue}
+    slot = next((i for i in range(1, int(p.queue_slots) + 1) if i not in used_slots), None)
+    if slot is None:
+        return False, "BUILD_QUEUE_FULL", {}, None
+    event = {
+        "queue_id": int(slot),
+        "building_id": int(building_id),
+        "start_ms": now,
+        "end_ms": now + upgrade_duration_sec(building) * 1000,
+        "speed_up_ms": 0,
+        "target_level": int(building.get("level", 1)) + 1,
+        "cost": {str(k): int(v) for k, v in cost.items()},
+    }
+    p.next_queue_id = max(int(p.next_queue_id), int(slot) + 1)
+    p.build_queue.append(event)
+    return True, "", cost, event
+
+
+def finish_due_queues(p: Player, now_ms: int | None = None) -> list[dict[str, Any]]:
+    """Complete all queue events whose end time has been reached."""
+    now = int(time.time() * 1000) if now_ms is None else now_ms
+    done: list[dict[str, Any]] = []
+    remaining: list[dict[str, Any]] = []
+    for e in p.build_queue:
+        ready_at = int(e.get("end_ms", 0)) - int(e.get("speed_up_ms", 0))
+        if ready_at <= now:
+            building = next(
+                (b for b in p.buildings if int(b.get("id", 0)) == int(e.get("building_id", 0))), None
+            )
+            if building is not None:
+                building["level"] = int(e.get("target_level", int(building.get("level", 1)) + 1))
+                done.append(e)
+            else:
+                done.append(e)
+        else:
+            remaining.append(e)
+    if done:
+        p.build_queue = remaining
+        promote_ready_queue(p, now)
+        recalc_derived(p)
+    return done
+
+
+READY_QUEUE_LIMIT = 5  # 更新记录：建筑与城堡设施各可预约 5 个（沙盒取 5）
+READY_QUEUE_BASE_ID = 101  # ready queue slot/event ids: 101..105 (no clash with build slots 1..N)
+READY_QUEUE_TYPE = 72  # CityQueueType.CQT_BuildingReady
+# The client treats a Busy CQT_BuildingReady slot as a finishable queue and sends
+# CityEventFinish(145) once its event end time is due.  An appointment waits for
+# a free build slot (hours to days), so keep start/end well in the future; the
+# server promotes it on its own tick when a build queue completes.  The ready
+# card in Menu_EntityBuild does not display this countdown.
+READY_QUEUE_HOLD_MS = 30 * 24 * 3600 * 1000
+
+
+def _refund_resources(p: Player, cost: dict[int, int]) -> None:
+    for rid, amount in cost.items():
+        info = p.resources.get(str(rid))
+        if info is not None:
+            info["stock"] = min(float(resource_cap(p)), float(info.get("stock", 0.0)) + int(amount))
+
+
+def _spend_copper(p: Player, amount: int) -> bool:
+    """Spend 帝国币 (CT_Copper=2), keeping RT_Copper resource #7 in sync.
+
+    settle_resources() mirrors resource #7 stock back into coins[2] on every
+    tick, so deducting only the coin entry would be refunded on the next tick.
+    """
+    amount = int(amount)
+    if amount <= 0:
+        return True
+    coin_key = str(COIN_COPPER)
+    res = p.resources.get(str(COPPER_RESOURCE_ID))
+    if int(p.coins.get(coin_key, 0)) < amount:
+        return False
+    if res is not None and float(res.get("stock", 0.0)) < amount:
+        return False
+    p.coins[coin_key] = int(p.coins.get(coin_key, 0)) - amount
+    if res is not None:
+        res["stock"] = float(res.get("stock", 0.0)) - amount
+    return True
+
+
+def enqueue_ready_upgrade(
+    p: Player, building_id: int, now_ms: int | None = None
+) -> tuple[bool, str, dict[int, int], dict[str, Any] | None]:
+    """预约升级：队列已满时把建筑放入 ready queue（cityEventBuildingReady）。
+
+    资源在预约时扣除；取消预约（CityEventCancel 929）退款，资源不足时拒绝。
+    """
+    if _queue_event(p, building_id) is not None:
+        return False, "BUILDING_IN_QUEUE", {}, None
+    if any(int(e.get("building_id", 0)) == int(building_id) for e in p.ready_queue):
+        return False, "BUILDING_IN_QUEUE", {}, None
+    if len(p.ready_queue) >= READY_QUEUE_LIMIT:
+        return False, "READY_QUEUE_FULL", {}, None
+    building = next((b for b in p.buildings if int(b.get("id", 0)) == int(building_id)), None)
+    if building is None:
+        return False, "BUILDING_NOT_FOUND", {}, None
+    reason = upgrade_block_reason(p, building)
+    if reason:
+        return False, reason, {}, None
+    cost = upgrade_cost(building)
+    if not _has_resources(p, cost):
+        return False, "RESOURCE_NOT_ENOUGH", cost, None
+    _consume_resources(p, cost)
+    now = int(time.time() * 1000) if now_ms is None else now_ms
+    used_ids = {int(e.get("id", 0)) for e in p.ready_queue}
+    slot_id = next(
+        (i for i in range(READY_QUEUE_BASE_ID, READY_QUEUE_BASE_ID + READY_QUEUE_LIMIT) if i not in used_ids),
+        None,
+    )
+    if slot_id is None:
+        return False, "READY_QUEUE_FULL", {}, None
+    entry = {
+        "id": int(slot_id),
+        "building_id": int(building_id),
+        "target_level": int(building.get("level", 1)) + 1,
+        "cost": {str(k): int(v) for k, v in cost.items()},
+        "update_time_ms": now,
+        "start_ms": now,
+        "end_ms": now + READY_QUEUE_HOLD_MS,
+    }
+    p.next_ready_id = max(int(p.next_ready_id), int(slot_id) + 1)
+    p.ready_queue.append(entry)
+    return True, "", cost, entry
+
+
+def promote_ready_queue(p: Player, now_ms: int | None = None) -> list[dict[str, Any]]:
+    """Move earliest ready-queue entries into free busy slots and start them."""
+    now = int(time.time() * 1000) if now_ms is None else now_ms
+    promoted: list[dict[str, Any]] = []
+    while p.ready_queue:
+        used_slots = {int(e.get("queue_id", 0)) for e in p.build_queue}
+        slot = next((i for i in range(1, int(p.queue_slots) + 1) if i not in used_slots), None)
+        if slot is None:
+            break
+        entry = p.ready_queue.pop(0)
+        building = next(
+            (b for b in p.buildings if int(b.get("id", 0)) == int(entry.get("building_id", 0))), None
+        )
+        if building is None:
+            continue
+        event = {
+            "queue_id": int(slot),
+            "building_id": int(entry["building_id"]),
+            "start_ms": now,
+            "end_ms": now + upgrade_duration_sec(building) * 1000,
+            "speed_up_ms": 0,
+            "target_level": int(building.get("level", 1)) + 1,
+            "cost": {str(k): int(v) for k, v in (entry.get("cost") or {}).items()},
+            "from_ready_id": int(entry.get("id", 0)),
+        }
+        p.build_queue.append(event)
+        p.next_queue_id = max(int(p.next_queue_id), int(slot) + 1)
+        promoted.append(event)
+    return promoted
+
+
+def settle_resources(p: Player, now_ms: int | None = None) -> bool:
+    """Accrue resource stock from each resource's rate (per hour, x20 to match
+    the client's displayed +N/h).  Returns True when any stock changed."""
+    now = int(time.time() * 1000) if now_ms is None else now_ms
+    if ensure_daily_reset(p, now):
+        return True
+    if not p.last_settle_ms:
+        p.last_settle_ms = now
+        return False
+    dt_hours = max(0, now - p.last_settle_ms) / 3_600_000.0
+    if dt_hours <= 0:
+        return False
+    p.last_settle_ms = now
+    cap = resource_cap(p)
+    changed = False
+    for rid in ALL_RESOURCE_IDS:
+        info = p.resources.get(str(rid))
+        if not info:
+            continue
+        rate = float(info.get("rate", 0.0))
+        old = float(info.get("stock", 0.0))
+        new = old + rate * 20.0 * dt_hours
+        if rid != COPPER_RESOURCE_ID:
+            new = min(float(cap), new)
+        if new > old + 1e-9:
+            info["stock"] = new
+            if rid == COPPER_RESOURCE_ID:
+                p.coins[str(COIN_COPPER)] = int(new)
+            changed = True
+    return changed
+
+
+def ensure_daily_reset(p: Player, now_ms: int | None = None) -> bool:
+    """Reset daily tax/trade counters when the local calendar day changes."""
+    now = int(time.time() * 1000) if now_ms is None else now_ms
+    key = time.strftime("%Y-%m-%d", time.localtime(now / 1000))
+    if p.daily_reset_date == key:
+        return False
+    p.daily_reset_date = key
+    p.free_tax_today = 0
+    p.paid_tax_today = 0
+    p.trade_used_today = 0
+    p.special_trade_used_today = 0
+    return True
+
+
+def peasant_count(p: Player) -> int:
+    return PEASANT_BASE_COUNT + int(p.peasant_bonus)
+
+
+def start_peasant_training(p: Player, cnt: int, now_ms: int | None = None) -> tuple[bool, str, dict[str, Any] | None]:
+    """Start a timed peasant-training event (client shows countdown + remaining)."""
+    now = int(time.time() * 1000) if now_ms is None else now_ms
+    if cnt <= 0:
+        return False, "BAD_COUNT", None
+    if p.peasant_train_queue:
+        return False, "PEASANT_TRAINING_BUSY", None
+    current = peasant_count(p)
+    if current + cnt > PEASANT_CAPACITY:
+        return False, "PEASANT_FULL", None
+    cost = cnt * PEASANT_TRAIN_FOOD_PER_UNIT
+    food = p.resources.get("2")
+    if food is None or float(food.get("stock", 0.0)) < cost:
+        return False, "FOOD_NOT_ENOUGH", None
+    food["stock"] = float(food["stock"]) - cost
+    event = {
+        "id": 1,
+        "start_ms": now,
+        "total": int(cnt),
+        "finish": 0,
+        "single_ms": int(round(PEASANT_TRAIN_SECONDS_PER * 1000)),
+    }
+    p.peasant_train_queue = [event]
+    return True, "", event
+
+
+def advance_peasant_training(p: Player, now_ms: int | None = None) -> list[dict[str, Any]]:
+    """Update training progress; move finished peasants into peasant_bonus.
+    Returns the events that completed this call."""
+    now = int(time.time() * 1000) if now_ms is None else now_ms
+    if not p.peasant_train_queue:
+        return []
+    done: list[dict[str, Any]] = []
+    remaining: list[dict[str, Any]] = []
+    for e in p.peasant_train_queue:
+        total = int(e.get("total", 0))
+        single = max(1, int(e.get("single_ms", 1)))
+        elapsed = max(0, now - int(e.get("start_ms", now)))
+        finish = min(total, elapsed // single)
+        e["finish"] = int(finish)
+        if elapsed >= total * single:
+            p.peasant_bonus = int(p.peasant_bonus) + total
+            done.append(e)
+        else:
+            remaining.append(e)
+    p.peasant_train_queue = remaining
+    return done
+
+
+def total_soldiers(p: Player) -> int:
+    """All soldiers currently in the city (inventory), across all types."""
+    return sum(int(s.get("in_city", 0)) for s in p.soldier_counts)
+
+
+def _training_remaining(p: Player) -> int:
+    return sum(max(0, int(e.get("soldier_num", 0)) - int(e.get("gather_num", 0))) for e in p.soldier_train_queue)
+
+
+def _add_soldiers(p: Player, soldier_id: int, count: int) -> None:
+    if count <= 0:
+        return
+    for s in p.soldier_counts:
+        if int(s.get("id", 0)) == int(soldier_id):
+            s["in_city"] = int(s.get("in_city", 0)) + int(count)
+            return
+    p.soldier_counts.append({"id": int(soldier_id), "in_city": int(count)})
+
+
+def start_soldier_training(
+    p: Player, building_id: int, soldier_id: int, number: int, now_ms: int | None = None
+) -> tuple[bool, str, dict[int, int], dict[str, Any] | None]:
+    """Start training `number` soldiers of `soldier_id` in the matching barracks.
+
+    Costs/time come from SoldierConfData (server/soldier_train.json); training
+    consumes resources up front and produces one soldier every `cost_sec`
+    seconds.  Only one training queue per barracks type (CQT_ShieldTraining=5,
+    CQT_SpearTraining=8, CQT_StableTraining=7, CQT_ArcheryTraining=6) runs at a
+    time; its queueID equals the queue type.
+    """
+    number = int(number)
+    row = soldier_train_row(soldier_id)
+    if row is None:
+        return False, "SOLDIER_NOT_TRAINABLE", {}, None
+    if number <= 0:
+        return False, "BAD_COUNT", {}, None
+    building = next((b for b in p.buildings if int(b.get("id", 0)) == int(building_id)), None)
+    if building is None:
+        return False, "BUILDING_NOT_FOUND", {}, None
+    if int(building.get("type", 0)) != int(row.get("need_building_type", 0)):
+        return False, "WRONG_BARRACKS", {}, None
+    if int(building.get("level", 0)) < int(row.get("need_building_level", 0)):
+        return False, "BARRACK_LEVEL_NOT_ENOUGH", {}, None
+    queue_type = int(row.get("queue_type", 0))
+    existing = next((e for e in p.soldier_train_queue if int(e.get("queue_type", 0)) == queue_type), None)
+    if existing is not None and (
+        int(existing.get("building_id", 0)) != int(building_id)
+        or int(existing.get("soldier_id", 0)) != int(soldier_id)
+    ):
+        return False, "TRAINING_IN_PROGRESS", {}, None
+    # 屯兵上限: total soldiers in city + already queued (not yet gathered) + new.
+    if total_soldiers(p) + _training_remaining(p) + number > int(ARMY_TRAININGCAPACITY):
+        return False, "SOLDIER_LIMIT_REACHED", {}, None
+    cost = {int(k): int(v) * number for k, v in (row.get("cost") or {}).items() if int(v) > 0}
+    if not _has_resources(p, cost):
+        return False, "RESOURCE_NOT_ENOUGH", cost, None
+    _consume_resources(p, cost)
+    now = int(time.time() * 1000) if now_ms is None else int(now_ms)
+    single_ms = max(1, int(round(float(row.get("cost_sec", 1)) * 1000)))
+    if existing is not None:
+        # Another train request while this queue is active extends it (adds
+        # soldiers and appends time/cost) instead of failing the click.
+        existing["soldier_num"] = int(existing.get("soldier_num", 0)) + number
+        existing["end_ms"] = int(existing.get("end_ms", now)) + number * single_ms
+        old_cost = existing.get("cost") or {}
+        for k, v in cost.items():
+            old_cost[str(k)] = int(old_cost.get(str(k), 0)) + int(v)
+        existing["cost"] = old_cost
+        return True, "", cost, existing
+    event = {
+        "id": queue_type,
+        "queue_type": queue_type,
+        "building_id": int(building_id),
+        "soldier_id": int(soldier_id),
+        "soldier_num": number,
+        "gather_num": 0,
+        "start_ms": now,
+        "last_gather_ms": now,
+        "end_ms": now + number * single_ms,
+        "single_ms": single_ms,
+        "speed_up_ms": 0,
+        "cost": {str(k): int(v) for k, v in cost.items()},
+    }
+    p.soldier_train_queue.append(event)
+    return True, "", cost, event
+
+
+def advance_soldier_training(p: Player, now_ms: int | None = None) -> list[dict[str, Any]]:
+    """Gather finished soldiers from active training queues (called by tick and
+    GatherTrainingSoldier 619).  Returns the list of queues that progressed."""
+    now = int(time.time() * 1000) if now_ms is None else int(now_ms)
+    if not p.soldier_train_queue:
+        return []
+    progressed: list[dict[str, Any]] = []
+    remaining_queues: list[dict[str, Any]] = []
+    for e in p.soldier_train_queue:
+        total = int(e.get("soldier_num", 0))
+        gathered = int(e.get("gather_num", 0))
+        single = max(1, int(e.get("single_ms", 1)))
+        last = int(e.get("last_gather_ms", e.get("start_ms", now)))
+        done = min(max(0, total - gathered), max(0, now - last) // single)
+        if done > 0:
+            gathered += done
+            e["gather_num"] = gathered
+            e["last_gather_ms"] = last + done * single
+            _add_soldiers(p, int(e.get("soldier_id", 0)), done)
+            progressed.append({"id": int(e.get("id", 0)), "soldier_id": int(e.get("soldier_id", 0)), "trained": done, "gather_num": gathered, "soldier_num": total})
+        if gathered >= total:
+            e["completed"] = True
+        else:
+            remaining_queues.append(e)
+    p.soldier_train_queue = remaining_queues
+    return progressed
+
+
+def cancel_soldier_training(p: Player, queue_id: int) -> tuple[dict[str, Any] | None, dict[int, int]]:
+    """Cancel a training queue: refund the untrained share of the cost and keep
+    already-gathered soldiers."""
+    entry = next((e for e in p.soldier_train_queue if int(e.get("id", 0)) == int(queue_id)), None)
+    if entry is None:
+        return None, {}
+    total = max(1, int(entry.get("soldier_num", 0)))
+    untrained = max(0, total - int(entry.get("gather_num", 0)))
+    refund: dict[int, int] = {}
+    for k, v in (entry.get("cost") or {}).items():
+        amount = int(v) * untrained // total
+        if amount > 0:
+            refund[int(k)] = amount
+    _refund_resources(p, refund)
+    p.soldier_train_queue = [e for e in p.soldier_train_queue if e is not entry]
+    return entry, refund
+
+
+# ---- castle facilities research (城堡设施, M2) ------------------------------
+CASTLE_TECH_QUEUE_TYPE = 18  # CityQueueType.CQT_CastleTechResearch
+CASTLE_TECH_READY_TYPE = 73  # CityQueueType.CQT_CastleTechResearchReady
+CASTLE_TECH_BUILDING_TYPE = 208  # CityElementType.CET_CASTLE (the 城堡 building)
+CASTLE_TECH_INSTANT_COIN = 18  # 立刻升级: 帝国币(CT_Copper=2), fixed in story 1004
+CASTLE_TECH_READY_LIMIT = 5  # 更新记录：建筑与城堡设施各可预约 5 个
+CASTLE_TECH_READY_BASE_ID = 201  # ready slot / event ids 201..205 (no clash with building 101..105)
+CASTLE_TECH_READY_HOLD_MS = 30 * 24 * 3600 * 1000  # far-future end like the building ready queue
+
+
+def castle_tech_level(p: Player, tech_id: int) -> int:
+    return int(p.castle_tech.get(str(int(tech_id)), 0))
+
+
+def castle_tech_max_level(tech_id: int) -> int:
+    return int((CASTLE_TECH_META.get(str(int(tech_id))) or {}).get("max_level", 0))
+
+
+def castle_tech_researching(p: Player, tech_id: int | None = None) -> dict[str, Any] | None:
+    for e in p.castle_tech_queue:
+        if tech_id is None or int(e.get("tech_id", 0)) == int(tech_id):
+            return e
+    return None
+
+
+def castle_tech_effects(p: Player) -> dict[int, float]:
+    """Active facility effects: attr_id -> total value at the researched level.
+
+    CastleTechConfData effect values are CUMULATIVE for the level (101 Lv1
+    +2000 出征上限, Lv2 +4000, ... Lv15 +40000 — the panel shows 0→2000 then
+    2000→4000), so take the row of the current researched level per tech rather
+    than summing all levels.  Different techs contributing to the same attr are
+    added together.
+    """
+    out: dict[int, float] = {}
+    for tech_id, level in p.castle_tech.items():
+        lv = int(level)
+        if lv <= 0:
+            continue
+        row = castle_tech_row(int(tech_id), lv)
+        if not row or row.get("effect_attr") is None:
+            continue
+        attr = int(row["effect_attr"])
+        out[attr] = out.get(attr, 0.0) + float(row.get("effect_value") or 0.0)
+    return out
+
+
+def castle_tech_march_limit(p: Player) -> int:
+    """6001 BUFFER_ID_VN_MARCHSOLDIERLIMIT (部队出征上限), sum of researched levels."""
+    return int(round(castle_tech_effects(p).get(6001, 0.0)))
+
+
+def hero_castle_tech_bonus(p: Player, hero_id: int) -> dict[int, float]:
+    """Castle-facility bonuses for one hero: {hero attr type -> flat value}.
+
+    Attr types follow proto_HeroProperty: 1 武力, 2 守备, 3 谋略, 4 摧城.
+    GameBufferId mapping from CastleTechConfData field 34:
+      30220 ALLHERO_FORCE / 30230 ALLHERO_DEFENCE / 30240 ALLHERO_STRATEGY
+      30221 BRAVERYHERO_FORCE / 30222 CONTROLHERO_FORCE / 30223 STRATEGYHERO_FORCE
+      (the BRAVERY/CONTROL/STRATEGY hero bonuses add to 武力+守备+谋略, per the
+       in-game text "勇武型英雄武力、守备和谋略").
+    """
+    eff = castle_tech_effects(p)
+    bonus = {
+        1: eff.get(30220, 0.0),
+        2: eff.get(30230, 0.0),
+        3: eff.get(30240, 0.0),
+        4: 0.0,
+    }
+    htype = HERO_TYPE_BY_ID.get(int(hero_id))
+    type_key = {HERO_TYPE_BRAVERY: 30221, HERO_TYPE_BALANCE: 30222, HERO_TYPE_STRATEGY: 30223}.get(htype)
+    if type_key:
+        tv = eff.get(type_key, 0.0)
+        for a in (1, 2, 3):
+            bonus[a] += tv
+    return bonus
+
+
+def arm_type_of_soldier(soldier_id: int) -> int:
+    """SoldierConfData id -> arm type 1 剑士 / 2 枪兵 / 3 骑士 / 4 弓兵 (0 unknown).
+
+    101001003 精锐剑士, 102001001 见习枪兵, 103001001 见习骑士, 104001001 见习弓兵.
+    The starter preset-team stores soldier_id=1; treat that legacy placeholder as
+    剑士 (the starter team is 精锐剑士), as do the empty/unknown ids.
+    """
+    sid = int(soldier_id or 0)
+    prefix = sid // 1_000_000 if sid >= 1_000_000 else 0
+    mapping = {101: 1, 102: 2, 103: 3, 104: 4}
+    if prefix in mapping:
+        return mapping[prefix]
+    return 1 if sid in (0, 1) else 0
+
+
+def castle_tech_arm_mods(p: Player, soldier_id: int) -> tuple[float, float]:
+    """(attack_percent, defense_percent) for an army of this soldier type.
+
+    401-404 兵种攻击 +1.5%/级 (20001..20004), 701-704 兵种防御 +1.5%/级
+    (20031..20034).  Returned as fractions (0.03 == +3%).
+    """
+    arm = arm_type_of_soldier(soldier_id)
+    if arm == 0:
+        return 0.0, 0.0
+    eff = castle_tech_effects(p)
+    attack = eff.get(20000 + arm, 0.0)      # 20001 sword / 20002 spear / 20003 knight / 20004 bow
+    defense = eff.get(20030 + arm, 0.0)     # 20031 sword / 20032 spear / 20033 knight / 20034 bow
+    return float(attack), float(defense)
+
+
+def start_castle_tech_research(
+    p: Player,
+    tech_id: int,
+    building_id: int,
+    is_one_click: bool = False,
+    now_ms: int | None = None,
+    allow_while_busy: bool = False,
+) -> tuple[bool, str, dict[int, int], dict[str, Any] | None]:
+    """Research the next level of a castle facility (ResearchTech 202).
+
+    Cost/time come from the story-1004 CastleTechConfData replace table.  The
+    requirement row (field 7) is the town center (201) level.  Only one research
+    runs at a time (queue 18, CQT_CastleTechResearch); `is_one_click` finishes
+    immediately for a fixed 18 帝国币 (CT_Copper) on top of the resources.
+    """
+    tech_id = int(tech_id)
+    building_id = int(building_id)
+    current = castle_tech_level(p, tech_id)
+    row = castle_tech_row(tech_id, current + 1)
+    if row is None:
+        if castle_tech_row(tech_id, 1) is None:
+            return False, "TECH_NOT_FOUND", {}, None
+        return False, "TECH_MAX_LEVEL", {}, None
+    building = next((b for b in p.buildings if int(b.get("id", 0)) == building_id), None)
+    if building is None:
+        return False, "BUILDING_NOT_FOUND", {}, None
+    if int(building.get("type", 0)) != CASTLE_TECH_BUILDING_TYPE:
+        return False, "WRONG_BUILDING", {}, None
+    need_type = int(row.get("need_building_type") or 0)
+    need_level = int(row.get("need_building_level") or 0)
+    if need_type and need_level:
+        req = next((b for b in p.buildings if int(b.get("type", 0)) == need_type), None)
+        if req is None or int(req.get("level", 0)) < need_level:
+            return False, "NEED_BUILDING_LEVEL", {}, None
+    if castle_tech_researching(p, tech_id) is not None:
+        return False, "TECH_RESEARCHING", {}, None
+    if p.castle_tech_queue and not (is_one_click and allow_while_busy):
+        return False, "TECH_QUEUE_BUSY", {}, None
+    cost = {int(k): int(v) for k, v in (row.get("cost") or {}).items() if int(v) > 0}
+    if not _has_resources(p, cost):
+        return False, "RESOURCE_NOT_ENOUGH", cost, None
+    now = int(time.time() * 1000) if now_ms is None else int(now_ms)
+    cost_json = {str(k): int(v) for k, v in cost.items()}
+    if is_one_click:
+        coin_cost = int(row.get("instant_coin", CASTLE_TECH_INSTANT_COIN) or CASTLE_TECH_INSTANT_COIN)
+        if not _spend_copper(p, coin_cost):
+            return False, "COIN_NOT_ENOUGH", cost, None
+        _consume_resources(p, cost)
+        p.castle_tech[str(tech_id)] = current + 1
+        event = {
+            "id": CASTLE_TECH_QUEUE_TYPE,
+            "queue_type": CASTLE_TECH_QUEUE_TYPE,
+            "tech_id": tech_id,
+            "building_id": building_id,
+            "level": current + 1,
+            "start_ms": now,
+            "end_ms": now,
+            "speed_up_ms": 0,
+            "cost": cost_json,
+            "coin_cost": coin_cost,
+            "completed": True,
+            "instant": True,
+        }
+        return True, "", cost, event
+    _consume_resources(p, cost)
+    duration_ms = max(1, int(row.get("cost_sec", 1))) * 1000
+    event = {
+        "id": CASTLE_TECH_QUEUE_TYPE,
+        "queue_type": CASTLE_TECH_QUEUE_TYPE,
+        "tech_id": tech_id,
+        "building_id": building_id,
+        "level": current + 1,
+        "start_ms": now,
+        "end_ms": now + duration_ms,
+        "speed_up_ms": 0,
+        "cost": cost_json,
+    }
+    p.castle_tech_queue.append(event)
+    return True, "", cost, event
+
+
+def advance_castle_tech(p: Player, now_ms: int | None = None) -> list[dict[str, Any]]:
+    """Complete castle facility research whose end time (minus speed-up) passed."""
+    now = int(time.time() * 1000) if now_ms is None else int(now_ms)
+    if not p.castle_tech_queue:
+        return []
+    done: list[dict[str, Any]] = []
+    remaining: list[dict[str, Any]] = []
+    for e in p.castle_tech_queue:
+        ready_at = int(e.get("end_ms", 0)) - int(e.get("speed_up_ms", 0))
+        if ready_at <= now:
+            tid = str(int(e.get("tech_id", 0)))
+            p.castle_tech[tid] = max(int(p.castle_tech.get(tid, 0)), int(e.get("level", 0)))
+            done.append(e)
+        else:
+            remaining.append(e)
+    if done:
+        p.castle_tech_queue = remaining
+        if not p.castle_tech_queue and p.castle_tech_ready:
+            promote_castle_tech_ready(p, now)
+    return done
+
+
+def cancel_castle_tech(p: Player, queue_id: int) -> tuple[dict[str, Any] | None, dict[int, int]]:
+    """Cancel an active research and refund its resources."""
+    entry = next((e for e in p.castle_tech_queue if int(e.get("id", 0)) == int(queue_id)), None)
+    if entry is None:
+        return None, {}
+    refund = {int(k): int(v) for k, v in (entry.get("cost") or {}).items()}
+    _refund_resources(p, refund)
+    p.castle_tech_queue = [e for e in p.castle_tech_queue if e is not entry]
+    return entry, refund
+
+
+def reserve_castle_tech(
+    p: Player, tech_id: int, building_id: int, now_ms: int | None = None
+) -> tuple[bool, str, dict[int, int], dict[str, Any] | None]:
+    """预约研究：已有一个设施在研究中时，把下一个设施放进 5 个预约槽
+    (CQT_CastleTechResearchReady=73, cityEventTechResearchReady 27)。资源在预约时
+    扣除；取消预约退款；当前研究结束后由 promote_castle_tech_ready 自动晋升。
+    """
+    tech_id = int(tech_id)
+    building_id = int(building_id)
+    active = castle_tech_researching(p)
+    if active is None:
+        return False, "TECH_QUEUE_FREE", {}, None
+    building = next((b for b in p.buildings if int(b.get("id", 0)) == building_id), None)
+    if building is None:
+        return False, "BUILDING_NOT_FOUND", {}, None
+    if int(building.get("type", 0)) != CASTLE_TECH_BUILDING_TYPE:
+        return False, "WRONG_BUILDING", {}, None
+    if any(int(e.get("tech_id", 0)) == tech_id for e in p.castle_tech_ready):
+        return False, "TECH_ALREADY_READY", {}, None
+    if len(p.castle_tech_ready) >= CASTLE_TECH_READY_LIMIT:
+        return False, "READY_QUEUE_FULL", {}, None
+    base = castle_tech_level(p, tech_id)
+    if int(active.get("tech_id", 0)) == tech_id and int(active.get("level", 0)) > base:
+        base = int(active.get("level", 0))
+    row = castle_tech_row(tech_id, base + 1)
+    if row is None:
+        if castle_tech_row(tech_id, 1) is None:
+            return False, "TECH_NOT_FOUND", {}, None
+        return False, "TECH_MAX_LEVEL", {}, None
+    need_type = int(row.get("need_building_type") or 0)
+    need_level = int(row.get("need_building_level") or 0)
+    if need_type and need_level:
+        req = next((b for b in p.buildings if int(b.get("type", 0)) == need_type), None)
+        if req is None or int(req.get("level", 0)) < need_level:
+            return False, "NEED_BUILDING_LEVEL", {}, None
+    cost = {int(k): int(v) for k, v in (row.get("cost") or {}).items() if int(v) > 0}
+    if not _has_resources(p, cost):
+        return False, "RESOURCE_NOT_ENOUGH", cost, None
+    used_ids = {int(e.get("id", 0)) for e in p.castle_tech_ready}
+    slot_id = next(
+        (i for i in range(CASTLE_TECH_READY_BASE_ID, CASTLE_TECH_READY_BASE_ID + CASTLE_TECH_READY_LIMIT) if i not in used_ids),
+        None,
+    )
+    if slot_id is None:
+        return False, "READY_QUEUE_FULL", {}, None
+    _consume_resources(p, cost)
+    now = int(time.time() * 1000) if now_ms is None else int(now_ms)
+    entry = {
+        "id": int(slot_id),
+        "tech_id": tech_id,
+        "building_id": building_id,
+        "level": base + 1,
+        "cost": {str(k): int(v) for k, v in cost.items()},
+        "start_ms": now,
+        "update_time_ms": now,
+        "end_ms": now + CASTLE_TECH_READY_HOLD_MS,
+    }
+    p.castle_tech_ready.append(entry)
+    return True, "", cost, entry
+
+
+def promote_castle_tech_ready(p: Player, now_ms: int | None = None) -> list[dict[str, Any]]:
+    """晋升最早的一条预约研究为进行中（当前研究结束/取消后调用）。"""
+    now = int(time.time() * 1000) if now_ms is None else int(now_ms)
+    promoted: list[dict[str, Any]] = []
+    while p.castle_tech_ready and not p.castle_tech_queue:
+        entry = p.castle_tech_ready.pop(0)
+        row = castle_tech_row(int(entry.get("tech_id", 0)), int(entry.get("level", 0)))
+        if row is None:
+            continue
+        duration_ms = max(1, int(row.get("cost_sec", 1))) * 1000
+        event = {
+            "id": CASTLE_TECH_QUEUE_TYPE,
+            "queue_type": CASTLE_TECH_QUEUE_TYPE,
+            "tech_id": int(entry["tech_id"]),
+            "building_id": int(entry.get("building_id", 0)),
+            "level": int(entry.get("level", 0)),
+            "start_ms": now,
+            "end_ms": now + duration_ms,
+            "speed_up_ms": 0,
+            "cost": {str(k): int(v) for k, v in (entry.get("cost") or {}).items()},
+            "from_ready_id": int(entry.get("id", 0)),
+        }
+        p.castle_tech_queue.append(event)
+        promoted.append(event)
+    return promoted
+
+
+def cancel_castle_tech_ready(p: Player, ready_id: int) -> tuple[dict[str, Any] | None, dict[int, int]]:
+    """取消预约研究：全额退还预约时扣除的资源，不改变已研究等级。"""
+    entry = next((e for e in p.castle_tech_ready if int(e.get("id", 0)) == int(ready_id)), None)
+    if entry is None:
+        return None, {}
+    refund = {int(k): int(v) for k, v in (entry.get("cost") or {}).items()}
+    _refund_resources(p, refund)
+    p.castle_tech_ready = [e for e in p.castle_tech_ready if e is not entry]
+    return entry, refund
+
+
+def upgrade_cost(building: dict[str, Any]) -> dict[int, int]:
+    """Upgrade cost: real CityBuildingLevelUpConfData row for the target level,
+    falling back to the legacy 900×level / 30,000×level heuristics for sandbox
+    types without config rows.
+
+    Examples from the effective config (base + story-1004 _merge):
+    TC(201) Lv11: 300,000 wood/stone/gold; Lv12: 440,000; Lv13: 670,000;
+    Lv14: 750,000; Lv15: 850,000; Lv16: 900,000.
+    伐木场(204) Lv11: 5,340 wood + 10,800 stone/gold; 磨坊(203) Lv11: 9,000 each.
+    """
+    level = max(1, int(building.get("level", 1)))
+    btype = int(building.get("type", 0))
+    row = building_levelup_row(btype, level + 1)
+    if row and row.get("cost"):
+        return {int(k): int(v) for k, v in row["cost"].items() if int(v) > 0}
+    unit = 30_000 if btype == 201 else 900
+    amount = unit * level
+    return {1: amount, 3: amount, 4: amount}  # wood, stone, gold
+
+
+def _has_resources(p: Player, cost: dict[int, int]) -> bool:
+    for rid, amount in cost.items():
+        if float(p.resources.get(str(rid), {}).get("stock", 0.0)) < amount:
+            return False
+    return True
+
+
+def _consume_resources(p: Player, cost: dict[int, int]) -> None:
+    for rid, amount in cost.items():
+        info = p.resources.get(str(rid))
+        if info is not None:
+            info["stock"] = max(0.0, float(info.get("stock", 0.0)) - amount)
+
+
+def upgrade_building(p: Player, building_id: int) -> tuple[bool, str, dict[int, int]]:
+    building = next((b for b in p.buildings if int(b.get("id", 0)) == building_id), None)
+    if building is None:
+        return False, "BUILDING_NOT_FOUND", {}
+    reason = upgrade_block_reason(p, building)
+    if reason:
+        return False, reason, {}
+    cost = upgrade_cost(building)
+    if not _has_resources(p, cost):
+        return False, "RESOURCE_NOT_ENOUGH", cost
+    _consume_resources(p, cost)
+    building["level"] = int(building.get("level", 1)) + 1
+    recalc_derived(p)
+    return True, "", cost
+
+
+def create_building(
+    p: Player, building_type: int, pos: dict[str, float], sub_type: int = 0
+) -> tuple[bool, str, int, dict[int, int]]:
+    if building_type <= 0:
+        return False, "BAD_BUILDING_TYPE", 0, {}
+    max_id = max((int(b.get("id", 0)) for b in p.buildings), default=0)
+    new_id = max_id + 1
+    # New building = target level 1 row from CityBuildingLevelUpConfData when available.
+    row1 = building_levelup_row(int(building_type), 1)
+    if row1 and row1.get("cost"):
+        cost = {int(k): int(v) for k, v in row1["cost"].items() if int(v) > 0}
+    else:
+        cost = {1: 50_000, 3: 50_000, 4: 50_000}
+    if not _has_resources(p, cost):
+        return False, "RESOURCE_NOT_ENOUGH", 0, cost
+    _consume_resources(p, cost)
+    entry: dict[str, Any] = {
+        "id": new_id,
+        "type": int(building_type),
+        "level": 1,
+        "x": float(pos.get("x", 0.0)),
+        "y": float(pos.get("y", 0.0)),
+        "z": float(pos.get("z", 0.0)),
+    }
+    if sub_type:
+        entry["subType"] = int(sub_type)
+    p.buildings.append(entry)
+    recalc_derived(p)
+    return True, "", new_id, cost
+
+
+# ---------------------------------------------------------------------------
+# protobuf builders
+# ---------------------------------------------------------------------------
+def _money(p: Player) -> bytes:
+    out = bytearray()
+    for coin_type, amount in sorted(p.coins.items(), key=lambda kv: int(kv[0])):
+        info = proto.vint(1, int(coin_type)) + proto.vint(2, int(amount))
+        out += proto.message(10, info)
+    return bytes(out)
+
+
+def _lord_info(p: Player) -> bytes:
+    return (
+        proto.vint(1, p.lord_level)
+        + proto.vint(2, p.lord_exp)
+        + proto.vint(14, p.territory_power)
+    )
+
+
+def _profile(p: Player) -> bytes:
+    return (
+        proto.string(1, p.name)
+        + proto.vint(3, 1)  # gender
+        + proto.vint(8, 0)  # portraitType
+        + proto.vint(9, 0)  # portraitSubType
+        + proto.string(10, "")
+        + proto.vint(11, 1)  # avatar
+        + proto.vint(18, p.lord_level)  # lordLevel
+        + proto.vint(19, 0)  # portraitFrame
+    )
+
+
+def _task_info(p: Player) -> bytes:
+    out = bytearray()
+    # Always-true condition (ConditionType_AlwaysTrue=1) so that TaskMenuData
+    # can iterate conditionGroup.conditions without nil errors while the real
+    # task progression is still being implemented.
+    cond = (
+        proto.vint(1, 1)  # condition id
+        + proto.vint(2, 1)  # ConditionType_AlwaysTrue
+        + proto.vint(4, 1)  # ConditionStatus_Complete
+        + proto.vint(5, 1)  # finishCount
+        + proto.vint(6, 1)  # canFinishCount
+        + proto.vint(10, 1)  # value
+        + proto.vint(12, 1)  # confValue
+    )
+    cond_group = (
+        proto.vint(1, 1)  # ConditionRelation_And
+        + proto.message(2, cond)
+        + proto.vint(5, 1)  # ConditionGroupStatus_Completed
+        + proto.vint(6, 1)  # completeNum
+        + proto.vint(7, 1)  # confNum
+    )
+    # In-progress tasks must report an *incomplete* condition group, otherwise
+    # the HUD treats the chapter as finished and shows the reward chest again.
+    doing_cond = (
+        proto.vint(1, 1)  # condition id
+        + proto.vint(2, 1)  # AlwaysTrue
+        + proto.vint(4, 0)  # Uncomplete
+        + proto.vint(5, 0)  # finishCount
+        + proto.vint(6, 0)  # canFinishCount
+        + proto.vint(10, 0)  # value
+        + proto.vint(12, 1)  # confValue
+    )
+    doing_group = (
+        proto.vint(1, 1)
+        + proto.message(2, doing_cond)
+        + proto.vint(5, 0)  # ConditionGroupStatus_UnCompleted
+        + proto.vint(6, 0)
+        + proto.vint(7, 1)
+    )
+    for task_id in p.chapter_tasks:
+        status = p.task_status.get(str(task_id), 0)
+        doing = status == 2
+        reward_status = int(p.task_reward_status.get(str(task_id), 0))
+        group = cond_group if status == 3 else doing_group
+        task = (
+            proto.vint(1, task_id)
+            + proto.vint(2, 1)  # TaskType_Main
+            + proto.vint(3, status)
+            + proto.vint(4, reward_status)  # TaskRewardStatus
+            + proto.message(11, group)  # conditionGroup
+            + proto.message(12, group)  # doingConditionGroup
+            + proto.boolean(13, doing)  # doing
+            + proto.vint(18, 1 if doing else 0)  # finishCount
+        )
+        out += proto.message(1, task)
+    for extra in p.extra_tasks:
+        status = int(extra.get("status", 1))
+        doing = bool(extra.get("doing", False))
+        task = (
+            proto.vint(1, int(extra["id"]))
+            + proto.vint(2, int(extra.get("type", 1)))
+            + proto.vint(3, status)
+            + proto.vint(4, int(extra.get("rewardStatus", 0)))
+            + proto.message(11, cond_group)
+            + proto.message(12, cond_group)
+            + proto.boolean(13, doing)
+            + proto.vint(18, int(extra.get("finish", 1 if doing else 0)))
+        )
+        out += proto.message(1, task)
+    out += proto.vint(5, p.main_task_id)  # nowMainTaskId
+    if p.last_complete_main_task_id:
+        out += proto.vint(7, p.last_complete_main_task_id)
+    # taskExtraInfo.mainTaskExtra.nowChatper: server-side current chapter
+    main_extra = (
+        proto.vint(1, 1)  # level
+        + proto.vint(2, 0)  # exp
+        + proto.vint(7, p.chapter_id)  # nowChatper (sic)
+    )
+    out += proto.message(3, proto.message(27, main_extra))
+    return bytes(out)
+
+
+def _basic_info(p: Player) -> bytes:
+    now = int(time.time() * 1000)
+    return (
+        proto.vint(1, now)  # loginTimeMs
+        + proto.vint(3, p.created_at_ms)  # registerTimeMs
+        + proto.vint(10, p.castle_level)  # castleLevel
+        + proto.vint(35, p.last_login_ms)  # lastLoginTimeMs
+        + proto.vint(41, p.created_at_ms)  # bornCityTimeMs
+    )
+
+
+def _power_info(p: Player) -> bytes:
+    # 繁荣度 = powerInfo.modulePower[GMI_CityBuildingManager(1003)].power;
+    # the client's GetBuildingTotalPower() reads exactly this entry.
+    prosperity = building_prosperity_total(p)
+    module = proto.vint(1, 1003) + proto.vint(2, int(prosperity))
+    return proto.vint(1, p.power) + proto.message(2, module)
+
+
+def hero_attr_adds(h: dict[str, Any]) -> dict[int, int]:
+    """Allocated attribute points of one hero: {attr type 1..4 -> points}."""
+    adds = h.get("attr_add") or {}
+    out: dict[int, int] = {}
+    for t in HERO_ATTR_TYPES:
+        v = int(adds.get(str(t), 0) or 0)
+        if v > 0:
+            out[t] = v
+    return out
+
+
+def hero_attr_pool(h: dict[str, Any]) -> int:
+    """Total attribute points the hero owns (unspent + allocated)."""
+    return max(0, int(h.get("attr_point", 0) or 0)) + sum(hero_attr_adds(h).values())
+
+
+def apply_hero_attr_points(
+    p: Player, hero_id: int, adds: dict[int, int]
+) -> tuple[bool, str, int]:
+    """HeroAddAttr 1006: set the allocated points per attribute (absolute counts).
+
+    The client's 加点 panel sends attrAddCnt for all four attributes (e.g.
+    [{1,3},{2,2},{3,0},{4,1}]) on 保存; each point gives +1 to that attribute.
+    Points can be moved between attributes as long as the total does not exceed
+    the hero's pool (unspent + allocated).  Returns (ok, err, total_allocated).
+    """
+    hero = next((h for h in p.heroes if int(h.get("id", 0)) == int(hero_id)), None)
+    if hero is None:
+        return False, "HERO_NOT_FOUND", 0
+    clean: dict[int, int] = {}
+    for k, v in (adds or {}).items():
+        t = int(k)
+        cnt = int(v or 0)
+        if t not in HERO_ATTR_TYPES:
+            continue
+        if cnt < 0:
+            return False, "BAD_COUNT", 0
+        if cnt > 0:
+            clean[t] = cnt
+    pool = hero_attr_pool(hero)
+    total = sum(clean.values())
+    if total > pool:
+        return False, "ATTR_POINT_NOT_ENOUGH", total
+    hero["attr_add"] = {str(t): int(v) for t, v in clean.items()}
+    hero["attr_point"] = pool - total
+    return True, "", total
+
+
+def reset_hero_attr(p: Player, hero_id: int) -> tuple[bool, str, int]:
+    """ResetHeroAttr 1040: 洗点 — spend 20 帝国币 and refund every allocated point."""
+    hero = next((h for h in p.heroes if int(h.get("id", 0)) == int(hero_id)), None)
+    if hero is None:
+        return False, "HERO_NOT_FOUND", 0
+    if not _spend_copper(p, HERO_ATTR_RESET_COIN):
+        return False, "COIN_NOT_ENOUGH", 0
+    pool = hero_attr_pool(hero)
+    hero["attr_add"] = {}
+    hero["attr_point"] = pool
+    return True, "", HERO_ATTR_RESET_COIN
+
+
+def hero_property_map(p: Player, hero_id: int) -> dict[int, float]:
+    """GetHeroProperty 1478/1479 propertyMap: attr type -> current value."""
+    hero = next((h for h in p.heroes if int(h.get("id", 0)) == int(hero_id)), None)
+    if hero is None:
+        return {}
+    return hero_property_values(hero, p)
+
+
+def hero_equipped_skills(h: dict[str, Any]) -> list[int]:
+    """Equipped skill ids of one hero in slot order: [主将技, 固有技能, 装配槽...]."""
+    cur = h.get("skills")
+    if not isinstance(cur, list) or not cur:
+        cur = HERO_SKILLS.get(int(h.get("id", 0)), [])
+    return [int(s) for s in cur if int(s) > 0]
+
+
+def learned_skill_ids(p: Player) -> set[int]:
+    """All skill ids the player owns (learned list + every hero's base skills)."""
+    out = {int(sk.get("id", 0)) for sk in p.skills if int(sk.get("id", 0)) > 0}
+    for h in p.heroes:
+        out.update(int(s) for s in HERO_SKILLS.get(int(h.get("id", 0)), []))
+    return out
+
+
+def equip_hero_skill(
+    p: Player, hero_id: int, skill_slot: int, skill_id: int
+) -> tuple[bool, str]:
+    """HeroEquipSkill 1018: put a learned skill into an extra equip slot.
+
+    Client body (observed): {4:skillId, 1:heroId, 2:skillSlot=0}.  The two base
+    skills (主将技/固有技能) stay fixed; slot 0 is the first extra “+” circle.
+    A skill can be equipped by only one hero at a time (list column 可装配 1/1):
+    equipping a skill that another hero owns as an extra moves it; base skills
+    of other heroes stay in place and can additionally be equipped (sandbox).
+    """
+    hero = next((h for h in p.heroes if int(h.get("id", 0)) == int(hero_id)), None)
+    if hero is None:
+        return False, "HERO_NOT_FOUND"
+    skill_id = int(skill_id)
+    if skill_id <= 0 or skill_id not in learned_skill_ids(p):
+        return False, "SKILL_NOT_FOUND"
+    slot = int(skill_slot)
+    if slot < 0 or slot >= HERO_EQUIP_SKILL_SLOTS:
+        return False, "SKILL_SLOT_LOCKED"
+    base = [int(s) for s in HERO_SKILLS.get(int(hero_id), [])]
+    skills = hero_equipped_skills(hero)
+    if skill_id in skills:
+        return False, "SKILL_ALREADY_EQUIPPED"
+    extras = [s for s in skills if s not in base]
+    while len(extras) <= slot:
+        extras.append(0)
+    extras[slot] = skill_id
+    # The same skill cannot sit in two heroes' extra slots; remove it from the
+    # other heroes' extras first (base inherent skills are left untouched).
+    if skill_id not in base:
+        for other in p.heroes:
+            if other is hero:
+                continue
+            obase = [int(s) for s in HERO_SKILLS.get(int(other.get("id", 0)), [])]
+            oskills = hero_equipped_skills(other)
+            oextras = [s for s in oskills if s not in obase and s != skill_id]
+            other["skills"] = obase + oextras[:HERO_EQUIP_SKILL_SLOTS]
+    hero["skills"] = base + [s for s in extras[:HERO_EQUIP_SKILL_SLOTS] if s > 0]
+    return True, ""
+
+
+def unequip_hero_skill(
+    p: Player, hero_id: int, skill_id: int = 0, one_key: bool = False
+) -> tuple[bool, str, list[int]]:
+    """HeroUnloadSkill 1020: clear one extra slot (or every extra slot)."""
+    hero = next((h for h in p.heroes if int(h.get("id", 0)) == int(hero_id)), None)
+    if hero is None:
+        return False, "HERO_NOT_FOUND", []
+    base = [int(s) for s in HERO_SKILLS.get(int(hero_id), [])]
+    skills = hero_equipped_skills(hero)
+    extras = [s for s in skills if s not in base]
+    if one_key:
+        removed = list(extras)
+        hero["skills"] = base
+        return True, "", removed
+    sid = int(skill_id)
+    if sid in base and sid not in extras:
+        return False, "SKILL_CANNOT_UNLOAD", []
+    if sid not in extras:
+        return False, "SKILL_NOT_EQUIPPED", []
+    removed = [sid]
+    hero["skills"] = base + [s for s in extras if s != sid]
+    return True, "", removed
+
+
+def hero_skill_equip_map(p: Player) -> dict[int, int]:
+    """skill id -> equipHero (which hero equips it).
+
+    heroInfo.skill(13).equipHero(6) is what the client uses to place a skill in
+    a hero's extra “+” circle (GetHeroSkillNetDataBySlotId) and to show 已装配
+    in the skill list, so an extra-slot equip takes precedence over the base
+    owner of another hero.
+    """
+    out: dict[int, int] = {}
+    for h in p.heroes:
+        hid = int(h.get("id", 0))
+        for sid in HERO_SKILLS.get(hid, []):
+            out.setdefault(int(sid), hid)
+    for h in p.heroes:
+        hid = int(h.get("id", 0))
+        base = [int(s) for s in HERO_SKILLS.get(hid, [])]
+        for sid in hero_equipped_skills(h):
+            if sid not in base:
+                out[int(sid)] = hid
+    return out
+
+
+def item_count(p: Player, item_id: int) -> int:
+    """Bag count of one item (userAttr.itemInfo(67))."""
+    return max(0, int((p.items or {}).get(str(int(item_id)), 0) or 0))
+
+
+def add_item(p: Player, item_id: int, delta: int) -> int:
+    """Add (or consume, delta<0) an item; returns the new count (>=0)."""
+    cur = item_count(p, item_id)
+    new = max(0, cur + int(delta))
+    if p.items is None:
+        p.items = {}
+    if new <= 0:
+        p.items.pop(str(int(item_id)), None)
+    else:
+        p.items[str(int(item_id))] = new
+    return new
+
+
+def star_up_hero(
+    p: Player, hero_id: int, aim_star: int = 0
+) -> tuple[bool, str, dict[str, int]]:
+    """HeroStarUp 246: 英雄进阶（升星）— consume hero 信物, star_level +1.
+
+    Panel readings (before our itemInfo existed): 艳后 2★→3★ 需 艳后信物 ×1,
+    腓力四世 3★→4★ 需 腓力四世信物 ×2, 曹操 4★→5★ 需 曹操信物 ×2; 5★ = 满阶.
+    The client's 进阶 screen shows the required count from HeroStarConfig and the
+    owned count from the bag; the same cost table is mirrored here.
+    """
+    hero = next((h for h in p.heroes if int(h.get("id", 0)) == int(hero_id)), None)
+    if hero is None:
+        return False, "HERO_NOT_FOUND", {}
+    cur = int(hero.get("star_level", hero.get("star", 1)) or 1)
+    if cur >= HERO_STAR_MAX:
+        return False, "HERO_MAX_STAR", {}
+    aim = int(aim_star or 0) or (cur + 1)
+    if aim != cur + 1 or aim > HERO_STAR_MAX:
+        return False, "BAD_AIM_STAR", {}
+    item_id = HERO_SACRED_ITEM.get(int(hero_id))
+    if item_id is None:
+        return False, "SACRED_ITEM_NOT_FOUND", {}
+    need = HERO_STAR_SACRED_COST.get(aim, 2)
+    have = item_count(p, item_id)
+    if have < need:
+        return False, "SACRED_NOT_ENOUGH", {}
+    add_item(p, item_id, -need)
+    hero["star_level"] = aim
+    hero.pop("star", None)
+    info = {"from": cur, "to": aim, "item": item_id, "need": need, "left": item_count(p, item_id)}
+    return True, "", info
+
+
+def skill_stage(p: Player, skill_id: int) -> int:
+    sk = next((s for s in p.skills if int(s.get("id", 0)) == int(skill_id)), None)
+    return int((sk or {}).get("stage", 1) or 1)
+
+
+def skill_sacred_item(skill_id: int) -> int:
+    """技能信物 itemId：配置技能 id 200065 ↔ 同名道具 20065(20000+65) ↔ 信物 22065."""
+    return 22000 + (int(skill_id) % 100000)
+
+
+def stage_up_skill(p: Player, skill_id: int) -> tuple[bool, str, dict[str, int]]:
+    """HeroSkillStageUp 1026: 技能升阶 — consume 技能信物 (2000+skillId), stage +1.
+
+    实机 避芒击惰（20065）1 阶→2 阶：升级需求 “避芒击惰信物 0/1”，
+    信物 itemId = 2000 + skillId（20065 → 22065），共 5 阶（1 红 4 黄）。
+    """
+    skill_id = int(skill_id)
+    sk = next((s for s in p.skills if int(s.get("id", 0)) == skill_id), None)
+    if sk is None:
+        return False, "SKILL_NOT_FOUND", {}
+    cur = int(sk.get("stage", 1) or 1)
+    if cur >= SKILL_STAGE_MAX:
+        return False, "SKILL_STAGE_MAX", {}
+    item_id = skill_sacred_item(skill_id)
+    need = SKILL_STAGE_SACRED_COST.get(cur + 1, 1)
+    have = item_count(p, item_id)
+    if have < need:
+        return False, "SACRED_NOT_ENOUGH", {}
+    add_item(p, item_id, -need)
+    sk["stage"] = cur + 1
+    info = {"from": cur, "to": cur + 1, "item": item_id, "need": need, "left": item_count(p, item_id)}
+    return True, "", info
+
+
+def hero_property_values(h: dict[str, Any], p: Player | None = None) -> dict[int, float]:
+    """Sandbox hero attributes until HeroConfigData (AOEPBIN) is decrypted.
+
+    HeroAttrType: 1 武力(HAT_Force), 2 守备(HAT_Defence), 3 谋略(HAT_Strategy),
+    4 摧城(HAT_DeCity).  The client shows the server value plus the config growth
+    (e.g. "68.40 (+0.97)"); with no properties it showed "0.00".  These values
+    are a transparent self-built formula keyed on level/star, not game data.
+    """
+    lv = max(1, int(h.get("level", 1)))
+    star = max(1, int(h.get("star_level", h.get("star", 1))))
+    base = 40 + 5 * lv + 4 * star
+    props = {
+        1: float(base),                    # 武力
+        2: round(base * 1.1, 1),           # 守备
+        3: round(base * 0.9, 1),           # 谋略
+        4: round(base * 0.5, 1),           # 摧城
+    }
+    if p is not None:
+        # 城堡设施加成：201/202/203 全体英雄武力/守备/谋略 (+3/级)，501-503 按英雄
+        # 类型 (智谋型：谋略之杖 503) 追加武力/守备/谋略。
+        bonus = hero_castle_tech_bonus(p, int(h.get("id", 0)))
+        for attr_type in (1, 2, 3):
+            props[attr_type] = round(props[attr_type] + bonus.get(attr_type, 0.0), 2)
+    # 英雄属性点：每点 +1（HeroAddAttr 1006 / ResetHeroAttr 1040）
+    for attr_type, cnt in hero_attr_adds(h).items():
+        props[attr_type] = round(props[attr_type] + float(cnt), 2)
+    return props
+
+
+def _hero_entry(h: dict[str, Any], p: Player | None = None) -> bytes:
+    """proto_Hero (userAttr.heroInfo.heroData / sceneUserAttr.heroData)."""
+    lv = int(h.get("level", 1))
+    star = int(h.get("star_level", h.get("star", 1)))
+    props = hero_property_values(h, p)
+    power = int(h.get("power") or round(sum(props.values()) * 10))
+    # 领兵/出征上限：编队上限 = 队伍英雄 marchSoliderLimitUp 之和；城堡设施 101
+    # 后勤营 (6001 部队出征上限) 按每名英雄 +value 计入。
+    limit_up = int(h.get("march_solider_limit_up", 0))
+    if p is not None:
+        limit_up += castle_tech_march_limit(p)
+    out = bytearray()
+    out += proto.vint(1, int(h.get("id", 0)))
+    out += proto.vint(4, lv)  # level
+    out += proto.vint(9, power)  # power
+    out += proto.vint(10, limit_up)  # marchSoliderLimitUp (编队士兵上限)
+    out += proto.vint(16, star)
+    out += proto.vint(20, int(h.get("exp", 0)))
+    out += proto.vint(22, int(h.get("attr_point", 0) or 0))  # attrPoint (unspent)
+    # property(19) repeated proto_HeroProperty{1:type, 2:value(float), 3:addPointCnt}
+    adds = hero_attr_adds(h)
+    for attr_type in (1, 2, 3, 4):
+        out += proto.message(
+            19,
+            proto.vint(1, attr_type)
+            + proto.float32(2, props[attr_type])
+            + proto.vint(3, int(adds.get(attr_type, 0))),  # addPointCnt
+        )
+    # hero-owned skills: proto_Hero.skill(7) repeated proto_HeroSkill
+    sids = h.get("skills") or HERO_SKILLS.get(int(h.get("id", 0)), [])
+    for sid in sids:
+        level, stage = 1, 1
+        if p is not None:
+            sk = next((s for s in p.skills if int(s.get("id", 0)) == int(sid)), None)
+            if sk is not None:
+                level, stage = int(sk.get("level", 1)), int(sk.get("stage", 1))
+        out += proto.message(7, proto.vint(1, int(sid)) + proto.vint(2, level) + proto.vint(3, stage))
+    return bytes(out)
+
+
+def _hero_info(p: Player) -> bytes:
+    """proto_HeroInfo (userAttr field 25): owned heroes in heroData(1)."""
+    out = bytearray()
+    for h in p.heroes:
+        out += proto.message(1, _hero_entry(h, p))
+    # learned skills: proto_HeroInfo.skill(13) repeated proto_HeroSkill
+    for sk in p.skills:
+        out += proto.message(
+            13,
+            proto.vint(1, int(sk.get("id", 0)))
+            + proto.vint(2, int(sk.get("level", 1)))
+            + proto.vint(3, int(sk.get("stage", 1))),
+        )
+    out += proto.vint(8, int(p.skill_points))
+    return bytes(out)
+
+
+def _preset_team(p: Player) -> bytes:
+    """proto_PresetTeam (sceneUserAttr field 15)."""
+    out = bytearray()
+    out += proto.vint(1, max(3, len(p.teams)))  # teamCnt
+    for t in p.teams:
+        unit = proto.vint(1, int(t.get("id", 1))) + proto.string(2, str(t.get("name", "")))
+        heroes = [int(h) for h in t.get("heroes", []) if int(h) > 0]
+        if heroes:
+            # Client encodes hero as packed repeated int32 (field 5).
+            unit += proto.packed_varints(5, heroes)
+        for owner in t.get("hero_owner_uids", []):
+            if int(owner):
+                unit += proto.vint(6, int(owner))
+        unit += proto.vint(7, int(t.get("soldier_num", 0)))  # soldierNum
+        unit += proto.vint(8, int(t.get("soldier_id", 0)))  # soldierId
+        unit += proto.boolean(9, bool(t.get("auto_use_hero_skill", True)))  # autoUseHeroSkill
+        unit += proto.boolean(10, bool(t.get("auto_add_soldier_when_return", False)))  # autoAddSoldierWhenReturn
+        unit += proto.vint(13, int(t.get("max_soldier_num", 0)))  # maxSoliderNum
+        out += proto.message(2, unit)
+    return bytes(out)
+
+
+def _soldier_entry(s: dict[str, Any]) -> bytes:
+    """proto_Soldier (userAttr.soldier repeated field 27)."""
+    return (
+        proto.vint(1, int(s.get("id", 0)))
+        + proto.vint(2, int(s.get("in_city", 0)))
+        + proto.vint(3, int(s.get("out_city", 0)))
+        + proto.vint(4, int(s.get("wounded", 0)))
+    )
+
+
+def _feature_unlock() -> bytes:
+    key = "SplashVideoExpireTime"
+    client_feature = proto.string(1, key) + proto.string(2, "0")
+    entry = proto.string(1, key) + proto.message(2, client_feature)
+    out = bytearray()
+    # NFUE_ReservedFeature6(1006): gates the castle-facility "预约" button
+    # (Menu_CastleTech_UGUI: m_BtnReservation = ... IsUnlock(NFUE_ReservedFeature6)).
+    out += proto.message(1, proto.vint(1, 1006) + proto.boolean(2, True))
+    out += proto.message(5, entry)
+    return bytes(out)
+
+
+def _newbie_instance() -> bytes:
+    return proto.boolean(3, True) + proto.boolean(4, True)
+
+
+def _civil_age_info(p: Player) -> bytes:
+    return (
+        proto.vint(1, p.civil_age)  # ageLevel
+        + proto.vint(2, p.civil_type)  # civilType
+        + proto.vint(4, 0)  # changeCivilCnt
+        + proto.vint(5, 0)  # nextSwitchCivilTime
+    )
+
+
+def _tax_info(p: Player) -> bytes:
+    return (
+        proto.vint(1, p.free_tax_today)
+        + proto.vint(2, p.paid_tax_today)
+        + proto.vint(3, p.next_free_tax_ms)
+        + proto.vint(4, p.total_tax_cnt)
+        + proto.vint(5, p.total_tax_free_cnt)
+    )
+
+
+def _world_info(p: Player) -> bytes:
+    # province / belongCity / bornProvince.  The client only needs bornProvince
+    # to know that the birth-state selection screen can be skipped.
+    return (
+        proto.vint(21, p.state_id)  # province
+        + proto.vint(22, p.state_id)  # belongCity
+        + proto.vint(23, p.state_id)  # bornProvince
+    )
+
+
+def _city_info(p: Player) -> bytes:
+    out = bytearray()
+    for entry in p.buildings:
+        item = (
+            proto.vint(1, int(entry.get("id", 0)))
+            + proto.vint(2, int(entry.get("type", 0)))
+            + proto.vint(3, int(entry.get("level", 1)))
+        )
+        queued = _queue_event(p, int(entry.get("id", 0)))
+        if queued is not None:
+            item += proto.vint(5, int(queued.get("queue_id", 0)))  # occupiedQueueId
+            # Client displays tmpLevel as the "+N" pending-level suffix (e.g. 10+1),
+            # so send the number of queued levels, not the absolute target level.
+            pending_levels = max(1, int(queued.get("target_level", 1)) - int(entry.get("level", 1)))
+            item += proto.vint(9, pending_levels)  # tmpLevel
+            item += proto.packed_varints(8, [int(queued.get("queue_id", 0))])  # occupiedQueueIds
+        else:
+            # RootAttrNtf is merged into client state, so stale tmpLevel/queue
+            # fields must be cleared explicitly once a queue finishes.
+            # An active training queue is exposed on its barracks building via
+            # occupiedQueueId too (building:GetTrainingQueueID reads it).
+            training = next(
+                (t for t in p.soldier_train_queue if int(t.get("building_id", 0)) == int(entry.get("id", 0))),
+                None,
+            )
+            research = next(
+                (t for t in p.castle_tech_queue if int(t.get("building_id", 0)) == int(entry.get("id", 0))),
+                None,
+            )
+            if training is not None:
+                occupied_queue = int(
+                    training.get("occupied_queue_id", training.get("queue_id", training.get("id", 0)))
+                )
+            elif research is not None:
+                occupied_queue = int(research.get("id", CASTLE_TECH_QUEUE_TYPE))
+            else:
+                occupied_queue = 0
+            item += proto.vint(
+                5,
+                occupied_queue,
+            )  # occupiedQueueId
+            item += proto.vint(9, 0)  # tmpLevel = no pending levels
+            if occupied_queue:
+                item += proto.packed_varints(8, [occupied_queue])  # occupiedQueueIds
+        if any(k in entry for k in ("x", "y", "z")):
+            pos = (
+                proto.float32(1, float(entry.get("x", 0.0)))
+                + proto.float32(2, float(entry.get("y", 0.0)))
+                + proto.float32(3, float(entry.get("z", 0.0)))
+            )
+            item += proto.message(4, pos)
+        if "sub_type" in entry:
+            item += proto.vint(6, int(entry.get("sub_type", 0)))  # subType
+        if "angle_y" in entry:
+            item += proto.vint(18, int(entry.get("angle_y", 0)))  # angleY
+        out += proto.message(2, item)
+    # proto_PeasantInfo (cityInfo field 3): workers in the city.  The client's
+    # CityLogicPeasantCtrl reads peasantInfo.peasantCnt/peasantInMarch during
+    # scene init; a missing cityInfo breaks the whole city render.
+    work_types = {202, 203, 204, 205, 207, 231, 234}
+    workers = [b for b in p.buildings if int(b.get("type", 0)) in work_types]
+    peasant_info = proto.vint(1, peasant_count(p))  # peasantCnt
+    for b in workers:
+        work_info = proto.vint(1, int(b.get("id", 0))) + proto.vint(2, 2)
+        peasant_info += proto.message(2, work_info)
+    peasant_info += proto.message(3, proto.vint(1, 0) + proto.vint(2, 0))  # peasantInMarch{number,dead}
+    peasant_info += proto.vint(4, 1)  # arrangeType = PAT_Average
+    peasant_info += proto.vint(7, 2 * len(workers))  # deployedFarmerCnt
+    out += proto.message(3, peasant_info)
+    # proto_CityInfo.failDailyTradeMargin / specialFailDailyTradeMargin:
+    # client shows 今日剩余成交量 = BUFFER_ID_DAILYTRADELIMIT - failDailyTradeMargin.
+    out += proto.vint(6, int(p.trade_used_today))
+    out += proto.vint(7, int(p.special_trade_used_today))
+    # proto_CityBarrackInfo (cityInfo field 18) repeated: the barracks building
+    # type and the soldier it trains.  Needed so the soldier-training UI can map
+    # a barrack building to its active training queue / soldier.
+    barrack_default = {206: 101001003, 232: 102001003, 209: 103001003, 224: 104001003}
+    for b in p.buildings:
+        btype = int(b.get("type", 0))
+        if btype in barrack_default:
+            info = (
+                proto.vint(1, btype)  # buidingType
+                + proto.vint(2, barrack_default[btype])  # soldierId
+                + proto.vint(3, 1)  # presetTeamId
+            )
+            out += proto.message(18, info)
+    return bytes(out)
+
+
+def _city_queue_info(p: Player) -> bytes:
+    """proto_CityQueueInfo: idle/busy slots + cityEventBuilding entries."""
+    out = bytearray()
+    # Full-state sync: the client's UserAttrMerger (DataMerger) merges repeated
+    # message arrays by id and keeps stale entries; *_is_cleared=true clears the
+    # cached list first, then the current entries below are appended.  Without
+    # this a cancelled/completed soldier-training event stayed in the client and
+    # Menu_SoldierTraining kept showing "训练中 N / 剩余时间" (a plain repeated
+    # _deleted field 2003 had no effect).
+    for clear_field in (4001, 4002, 4003, 4006, 4009, 4026, 4027):
+        out += proto.boolean(clear_field, True)
+    busy = {int(e.get("queue_id", 0)): e for e in p.build_queue}
+    for slot in range(1, int(p.queue_slots) + 1):
+        e = busy.get(slot)
+        if e is not None:
+            q = (
+                proto.vint(1, slot)  # id
+                + proto.vint(2, 1)  # type = CQT_Building
+                + proto.vint(3, int(p.queue_state_busy))  # state = Busy
+                + proto.vint(4, int(e.get("building_id", 0)))  # occupiedBuildingId
+                + proto.vint(5, 0)  # helpID
+            )
+        else:
+            q = (
+                proto.vint(1, slot)  # id
+                + proto.vint(2, 1)  # type = CQT_Building (slots are always building queues)
+                + proto.vint(3, int(p.queue_state_idle))  # state = Idle
+                + proto.vint(4, 0)  # occupiedBuildingId
+                + proto.vint(5, 0)  # helpID
+            )
+        out += proto.message(1, q)
+    for e in p.build_queue:
+        common = (
+            proto.vint(1, int(e.get("start_ms", 0)))
+            + proto.vint(2, int(e.get("speed_up_ms", 0)))
+            + proto.vint(3, int(e.get("end_ms", 0)))
+            + proto.vint(4, int(e.get("queue_id", 0)))
+            + proto.vint(5, int(e.get("building_id", 0)))
+        )
+        for rid, amount in (e.get("cost") or {}).items():
+            common += proto.message(
+                6,
+                proto.vint(1, int(rid)) + proto.vint(2, int(amount)) + proto.vint(3, 0),
+            )
+        common += proto.vint(8, 0)  # overMillSec
+        out += proto.message(2, proto.vint(1, int(e.get("queue_id", 0))) + proto.message(2, common))
+    # ready queue capacity: 5 CQT_BuildingReady(72) slots in cityQueue so the
+    # client computes maxReadyQueueNumber=5 (CheckHasEmptyReadyQueue passes and
+    # the panel sends CityUpgradeBuilding 141 instead of the "queue full" popup).
+    # A slot occupied by an appointment is Busy with occupiedBuildingId, which
+    # is what QueueCtrl.GetReadyBusyBuildQueueInfo() lists/sorts by updateTime.
+    ready_by_id = {int(e.get("id", 0)): e for e in p.ready_queue}
+    for slot in range(READY_QUEUE_BASE_ID, READY_QUEUE_BASE_ID + READY_QUEUE_LIMIT):
+        e = ready_by_id.get(slot)
+        if e is not None:
+            q = (
+                proto.vint(1, slot)  # id == cityEventBuildingReady.id
+                + proto.vint(2, READY_QUEUE_TYPE)  # CQT_BuildingReady(72)
+                + proto.vint(3, int(p.queue_state_busy))  # Busy
+                + proto.vint(4, int(e.get("building_id", 0)))  # occupiedBuildingId
+                + proto.vint(5, 0)
+            )
+        else:
+            q = (
+                proto.vint(1, slot)
+                + proto.vint(2, READY_QUEUE_TYPE)
+                + proto.vint(3, int(p.queue_state_idle))
+                + proto.vint(4, 0)
+                + proto.vint(5, 0)
+            )
+        out += proto.message(1, q)
+    # training queues: CQT_ShieldTraining(5) / ArcheryTraining(6) /
+    # StableTraining(7) / SpearTraining(8), id == queue type, Busy, with the
+    # barracks building id as occupiedBuildingId.  All four slots are ALWAYS
+    # present (Idle when no training runs): RootAttrNtf merges cityQueue entries
+    # by id, so omitting the slot after a cancel/completion left the client's
+    # Menu_SoldierTraining stuck on "训练中 N / 剩余时间".  With the explicit
+    # Idle slot + building.occupiedQueueIds the panel now shows the in-progress
+    # view correctly.
+    train_by_type = {int(e.get("queue_type", 0)): e for e in p.soldier_train_queue}
+    for qtype in (5, 6, 7, 8):
+        e = train_by_type.get(qtype)
+        if e is not None:
+            q = (
+                proto.vint(1, int(e.get("queue_id", e.get("id", qtype))))  # cityQueue slot id
+                + proto.vint(2, qtype)  # CQT_*Training
+                + proto.vint(3, int(p.queue_state_busy))  # Busy
+                + proto.vint(4, int(e.get("building_id", 0)))  # occupiedBuildingId
+                + proto.vint(5, 0)  # helpID
+            )
+        else:
+            q = (
+                proto.vint(1, qtype)  # cityQueue slot id
+                + proto.vint(2, qtype)  # CQT_*Training (idle)
+                + proto.vint(3, int(p.queue_state_idle))  # Idle
+                + proto.vint(4, 0)  # occupiedBuildingId
+                + proto.vint(5, 0)  # helpID
+            )
+        out += proto.message(1, q)
+    # castle facility research: CQT_CastleTechResearch(18), id == queue type,
+    # occupiedBuildingId = the 城堡 building (id 2 in the starter city).  The
+    # slot is ALWAYS present: RootAttrNtf merges repeated cityQueue entries by
+    # id, so omitting the slot after completion leaves the client stuck in the
+    # "正在升级" state — send Idle(0) to overwrite it.
+    research = p.castle_tech_queue[0] if p.castle_tech_queue else None
+    q = (
+        proto.vint(1, CASTLE_TECH_QUEUE_TYPE)  # cityQueue slot id (== queue type)
+        + proto.vint(2, CASTLE_TECH_QUEUE_TYPE)  # CQT_CastleTechResearch(18)
+        + proto.vint(3, int(p.queue_state_busy if research is not None else p.queue_state_idle))
+        + proto.vint(4, int(research.get("building_id", 0)) if research is not None else 0)  # occupiedBuildingId
+        + proto.vint(5, 0)  # helpID
+    )
+    out += proto.message(1, q)
+    # castle facility reservation slots: 5 CQT_CastleTechResearchReady(73) slots
+    # so the client computes maxReadyCastleNumber=5 and offers "预约".  Busy
+    # slots carry occupiedBuildingId=2 (城堡); idle slots must also be sent so a
+    # completed/cancelled reservation clears the merged busy state.
+    reserve_by_id = {int(e.get("id", 0)): e for e in p.castle_tech_ready}
+    for slot in range(CASTLE_TECH_READY_BASE_ID, CASTLE_TECH_READY_BASE_ID + CASTLE_TECH_READY_LIMIT):
+        e = reserve_by_id.get(slot)
+        if e is not None:
+            rq = (
+                proto.vint(1, slot)  # id == cityEventTechResearchReady.id
+                + proto.vint(2, CASTLE_TECH_READY_TYPE)  # CQT_CastleTechResearchReady(73)
+                + proto.vint(3, int(p.queue_state_busy))  # Busy
+                + proto.vint(4, int(e.get("building_id", 0)))  # occupiedBuildingId
+                + proto.vint(5, 0)
+            )
+        else:
+            rq = (
+                proto.vint(1, slot)
+                + proto.vint(2, CASTLE_TECH_READY_TYPE)
+                + proto.vint(3, int(p.queue_state_idle))  # Idle
+                + proto.vint(4, 0)
+                + proto.vint(5, 0)
+            )
+        out += proto.message(1, rq)
+    # field 6: cityEventPeasantTraining (timed peasant training list)
+    for e in p.peasant_train_queue:
+        total = int(e.get("total", 0))
+        single = max(1, int(e.get("single_ms", 1)))
+        start = int(e.get("start_ms", 0))
+        finish = int(e.get("finish", 0))
+        common = (
+            proto.vint(1, start)
+            + proto.vint(3, start + total * single)
+            + proto.vint(4, 0)
+            + proto.vint(5, 1)  # town center building id
+        )
+        ev = (
+            proto.vint(1, int(e.get("id", 1)))
+            + proto.message(2, common)
+            + proto.vint(3, total)
+            + proto.vint(4, finish)
+            + proto.vint(5, start + finish * single)  # lastFinishMillSec
+        )
+        out += proto.message(6, ev)
+    # field 3: cityEventSoldierTraining (active soldier training queues)
+    for e in p.soldier_train_queue:
+        total = int(e.get("soldier_num", 0))
+        gathered = int(e.get("gather_num", 0))
+        remaining = max(0, total - gathered)
+        speed_up = int(e.get("speed_up_ms", 0))
+        event_id = int(e.get("event_id", e.get("id", 0)))
+        common_queue_id = int(e.get("common_queue_id", event_id))
+        common = (
+            proto.vint(1, int(e.get("start_ms", 0)))  # startMillSec
+            + proto.vint(2, speed_up)  # speedUpMillSec
+            + proto.vint(3, int(e.get("end_ms", 0)))  # endMillSec
+            + proto.vint(4, common_queue_id)  # queueID
+            + proto.vint(5, int(e.get("building_id", 0)))  # buildingID
+        )
+        for rid, amount in (e.get("cost") or {}).items():
+            common += proto.message(
+                6,
+                proto.vint(1, int(rid)) + proto.vint(2, int(amount)) + proto.vint(3, 0),
+            )
+        common += proto.vint(8, 0)  # overMillSec
+        ev = (
+            proto.vint(1, event_id)
+            + proto.message(2, common)
+            + proto.vint(3, int(e.get("soldier_id", 0)))  # soldierID
+            + proto.vint(4, total)  # soldierNum (target total)
+            + proto.vint(5, gathered)  # gatherNum (trained so far)
+            + proto.vint(6, int(e.get("last_gather_ms", 0)))  # lastGatherMillSec
+            + proto.vint(7, int(e.get("single_ms", 0)))  # singleCostMillSec
+            + proto.vint(8, speed_up)  # speedUpMillSecSinceLastGather
+            + proto.vint(9, remaining)  # unTrainedSoldierWhenCancle
+            + proto.vint(10, 0)  # cocFlag
+        )
+        out += proto.message(3, ev)
+    # field 9: cityEventCastleTechResearch (active castle facility research)
+    for e in p.castle_tech_queue:
+        speed_up = int(e.get("speed_up_ms", 0))
+        common = (
+            proto.vint(1, int(e.get("start_ms", 0)))  # startMillSec
+            + proto.vint(2, speed_up)  # speedUpMillSec
+            + proto.vint(3, int(e.get("end_ms", 0)))  # endMillSec
+            + proto.vint(4, int(e.get("id", CASTLE_TECH_QUEUE_TYPE)))  # queueID
+            + proto.vint(5, int(e.get("building_id", 0)))  # buildingID
+        )
+        for rid, amount in (e.get("cost") or {}).items():
+            common += proto.message(
+                6,
+                proto.vint(1, int(rid)) + proto.vint(2, int(amount)) + proto.vint(3, 0),
+            )
+        common += proto.vint(8, 0)  # overMillSec
+        ev = (
+            proto.vint(1, int(e.get("id", CASTLE_TECH_QUEUE_TYPE)))  # id
+            + proto.vint(2, int(e.get("tech_id", 0)))  # techID
+            + proto.message(3, common)  # cityEventCommonData
+        )
+        out += proto.message(9, ev)
+    # field 27: cityEventTechResearchReady (城堡设施预约研究, CQT_CastleTechResearchReady)
+    for e in p.castle_tech_ready:
+        common = (
+            proto.vint(1, int(e.get("start_ms", 0)))  # startMillSec
+            + proto.vint(2, 0)  # speedUpMillSec
+            + proto.vint(3, int(e.get("end_ms", 0)))  # endMillSec (far future, waits for promotion)
+            + proto.vint(4, int(e.get("id", 0)))  # queueID == ready slot id
+            + proto.vint(5, int(e.get("building_id", 0)))  # buildingID
+        )
+        for rid, amount in (e.get("cost") or {}).items():
+            common += proto.message(
+                6,
+                proto.vint(1, int(rid)) + proto.vint(2, int(amount)) + proto.vint(3, 0),
+            )
+        common += proto.vint(8, 0)  # overMillSec
+        ready_ev = (
+            proto.vint(1, int(e.get("id", 0)))  # id
+            + proto.message(2, common)  # cityEventCommonData
+            + proto.vint(3, int(e.get("update_time_ms", 0)))  # updateTime
+            + proto.vint(4, int(e.get("tech_id", 0)))  # techID
+        )
+        out += proto.message(27, ready_ev)
+    # field 26: cityEventBuildingReady (预约升级队列)
+    for e in p.ready_queue:
+        common = (
+            proto.vint(1, int(e.get("start_ms", 0)))  # startMillSec
+            + proto.vint(2, 0)  # speedUpMillSec
+            + proto.vint(3, int(e.get("end_ms", 0)))  # endMillSec
+            + proto.vint(4, int(e.get("id", 0)))  # queueID
+            + proto.vint(5, int(e.get("building_id", 0)))  # buildingID
+        )
+        for rid, amount in (e.get("cost") or {}).items():
+            common += proto.message(
+                6,
+                proto.vint(1, int(rid)) + proto.vint(2, int(amount)) + proto.vint(3, 0),
+            )
+        common += proto.vint(8, 0)  # overMillSec
+        ready_ev = (
+            proto.vint(1, int(e.get("id", 0)))
+            + proto.message(2, common)
+            + proto.vint(3, int(e.get("update_time_ms", 0)))  # updateTime
+        )
+        out += proto.message(26, ready_ev)
+    return bytes(out)
+
+
+def _client_buffer_cache(p: Player) -> bytes:
+    """proto_ClientBufferCacheMap (userAttr field 73).
+
+    The client computes maxQueueNumber from the extra build-queue buffer; with
+    no buffer item the build queue appears full ("建造队列已满")."""
+    out = bytearray()
+    storage_cap = float(resource_cap(p))
+    entries = [
+        (BUFFER_ID_CITY_EXTRA_BUILDING_QUEUE, 2.0),
+        (BUFFER_ID_PEASANT_CAPACITY, 40.0),
+        (BUFFER_ID_WOODSTORAGELIMIT, storage_cap),
+        (BUFFER_ID_GRAINSTORAGELIMIT, storage_cap),
+        (BUFFER_ID_STONESTORAGELIMIT, storage_cap),
+        (BUFFER_ID_GOLDSTORAGELIMIT, storage_cap),
+        (BUFFER_ID_WAREHOUSE_LIMIT, storage_cap),
+        (BUFFER_ID_ADDTAX_PER, float(TAX_COPPER_BASE_BONUS)),
+        (BUFFER_ID_DAILYFREETAXNUM, 3.0),
+        (BUFFER_ID_TRADEPROPORTION_PER, 1.0),
+        (BUFFER_ID_DAILYTRADELIMIT, float(DAILY_TRADE_LIMIT)),
+        (BUFFER_ID_SPECIALDAILYTRADELIMIT, float(DAILY_SPECIAL_TRADE_LIMIT)),
+        # Without this buffer GetPresetTeamHeroLimit() is 0 and every hero card
+        # in the formation editor shows a lock (clicking opens the age panel).
+        (BUFFER_ID_UNLOCKHEROSLOTLIMIT, 3.0),
+        (BUFFER_ID_MARCHINGHERO_NUM, 3.0),
+        (BUFFER_ID_ARMY_TRAININGCAPACITY, ARMY_TRAININGCAPACITY),
+        (BUFFER_ID_ACCUMULATESOLDIERS_LIMIT, ARMY_TRAINING_LIMIT_BONUS),
+        (BUFFER_ID_SWORDBARRACKS_TRAININGNUMBER_INC, ARMY_TRAINING_LIMIT_BONUS),
+        (BUFFER_ID_STABLES_TRAININGNUMBER_INC, ARMY_TRAINING_LIMIT_BONUS),
+        (BUFFER_ID_RANGE_TRAININGNUMBER_INC, ARMY_TRAINING_LIMIT_BONUS),
+    ]
+    for buffer_id, value in entries:
+        out += proto.message(1, proto.vint(1, buffer_id) + proto.double(2, value))
+    return bytes(out)
+
+
+def _item_info(p: Player) -> bytes:
+    """proto_ItemInfoDb (userAttr field 67): item(1) repeated proto_Item{1:id, 2:number(int64)}."""
+    out = bytearray()
+    for k, v in sorted((p.items or {}).items(), key=lambda kv: int(kv[0])):
+        if int(v) > 0:
+            out += proto.message(1, proto.vint(1, int(k)) + proto.vint(2, int(v)))
+    return bytes(out)
+
+
+# ---- mail system (SyncMailListNtf 182 / SyncMailStatusNtf 1428 / DeletedMailListNtf 689) ----
+def _mail_status(m: dict[str, Any]) -> bytes:
+    """proto_MailStatus: 1 readStatus(MRS_Unread=0/MRS_Read=1), 2 rewardStatus, 3 collect, 4 delete."""
+    return (
+        proto.vint(1, 1 if m.get("read") else 0)
+        + proto.vint(2, 1 if m.get("rewarded") else 0)
+        + proto.vint(3, 1 if m.get("collected") else 0)  # collectStatus (MRS_Collected=1)
+        + proto.vint(4, 0)
+    )
+
+
+def _mail_reward_info(rewards: list[dict[str, int]] | None) -> bytes:
+    """proto_ItemArray {1:items repeated proto_ItemInfo{1:itemId, 2:itemNum}, 2:time}."""
+    out = bytearray()
+    for r in rewards or []:
+        out += proto.message(
+            1, proto.vint(1, int(r.get("id", 0))) + proto.vint(2, int(r.get("n", 0)))
+        )
+    return bytes(out)
+
+
+def _battle_profile(
+    uid: int, name: str, alliance_short: str, alliance_name: str, entity_type: int
+) -> bytes:
+    """ContinueBattleProfile{1:entityType, 2:player{DisplayProfileInfo}, 128:CBPT_Player}."""
+    profile = (
+        proto.string(1, name)
+        + proto.vint(3, 0)
+        + proto.string(4, alliance_short)
+        + proto.string(5, alliance_name)
+    )
+    player = proto.vint(1, int(uid)) + proto.message(2, profile)
+    return proto.vint(1, int(entity_type)) + proto.message(2, player) + proto.vint(128, 1)
+
+
+def _battle_brief(m: dict[str, Any]) -> bytes:
+    """MailBriefData{26: MailBriefContinueBattle} for Mail_Type_Battle.
+
+    The war-tab mail card renders 战斗胜利/失败 + “与<联盟简><玩家名>发生了战斗”
+    + sendTime + (x,y) from continueBattle.result/enemyProfile/position; without
+    it the client showed the placeholder “战斗胜利_t / 玩家名字七个字 / (999,999)”.
+    """
+    b = m.get("battle") or {}
+    enemy = _battle_profile(
+        int(b.get("enemy_uid", 900001)),
+        str(b.get("enemy_name", "资源地守军")),
+        str(b.get("enemy_alliance_short", "")),
+        str(b.get("enemy_alliance_name", "")),
+        4,  # WET_Army
+    )
+    own = _battle_profile(7116277387, "领主", "", "", 1)  # WET_PlayerCity
+    pos = (
+        proto.vint(1, 1)
+        + proto.vint(2, 1)
+        + proto.vint(3, int(b.get("x", 0)))
+        + proto.vint(4, int(b.get("y", 0)))
+    )
+    cb = (
+        proto.message(1, enemy)
+        + proto.vint(2, int(b.get("result", 1)))  # BattleResult: 1=Win, 2=Lose
+        + proto.vint(3, 1)  # enemyTeamCount
+        + proto.message(4, own)
+        + proto.boolean(5, True)  # isOwner
+        + proto.message(6, pos)
+        + proto.message(7, proto.boolean(1, True))  # classification.isResourceLand
+        + proto.vint(8, int(b.get("analysis", 0)))  # analysisId (BattleReportAnalysis)
+    )
+    return proto.message(26, cb)
+
+
+def _mail_item(m: dict[str, Any]) -> bytes:
+    """proto_MailListItem (custom brief title/content + optional ItemArray rewards)."""
+    is_battle = int(m.get("type", MAIL_TYPE_SYS)) == MAIL_TYPE_BATTLE and bool(m.get("battle"))
+    if is_battle:
+        brief = _battle_brief(m)
+    else:
+        content = proto.string(1, str(m.get("title", ""))) + proto.string(
+            2, str(m.get("content", ""))
+        )
+        brief = proto.vint(2, 1) + proto.message(19, content)  # mailBriefDataType=MDBT_Custom
+    out = bytearray()
+    out += proto.vint(1, int(m.get("id", 0)))
+    out += proto.vint(2, int(m.get("type", MAIL_TYPE_SYS)))
+    out += proto.vint(3, int(m.get("config_id", 0) or 0))
+    out += proto.vint(4, int(m.get("send_time", 0)))
+    out += proto.message(5, _mail_status(m))
+    out += proto.message(6, brief)
+    if is_battle:
+        out += proto.vint(7, 1)  # hasExtraData: ReadMail 138 returns extraData.continueBattle
+    rewards = m.get("rewards") or []
+    if rewards:
+        out += proto.message(10, _mail_reward_info(rewards))
+    if m.get("important"):
+        out += proto.boolean(11, True)
+    return bytes(out)
+
+
+def _battle_stats(st: dict[str, Any] | None) -> bytes:
+    """BattleReportStatistics: 1 losePower, 2 joinNum, 3 dieNum, 4 seriouslyInjured,
+    5 minorInjured, 6 retreatNum, 8 leftNum, 13 soldierId, 14 militaryNum."""
+    s = st or {}
+    return (
+        proto.vint(1, int(s.get("lose", 0)))
+        + proto.vint(2, int(s.get("join", 0)))
+        + proto.vint(3, int(s.get("die", 0)))
+        + proto.vint(4, int(s.get("serious", 0)))
+        + proto.vint(5, int(s.get("minor", 0)))
+        + proto.vint(6, int(s.get("retreat", 0)))
+        + proto.vint(8, int(s.get("left", 0)))
+        + proto.vint(13, int(s.get("soldier", 0)))
+        + proto.vint(14, int(s.get("military", 0)))
+    )
+
+
+def _battle_extra(m: dict[str, Any]) -> bytes:
+    """MailExtraContinueBattle (MailExtraData field 18) — 战报详情页数据.
+
+    战报邮件在战争页签的右侧详情卡读取 `ReadMail_S2C.extraData.continueBattle`
+    （`GetMailExtraData(id)` → `.continueBattle`）：result + 双方 BattleReportStatistics
+    + subReports（BattleSubReportSummaryInfo，selfSide/oppositeSide 的 BattleSideInfo
+    指出 leaderProfile）+ profiles（[我方, 敌方]）+ position。缺它时卡片只显示客户端
+    模板占位（“战斗胜利_t / 玩家名字七个字 / (999,999)”）。
+    """
+    b = m.get("battle") or {}
+    enemy = _battle_profile(
+        int(b.get("enemy_uid", 900001)),
+        str(b.get("enemy_name", "资源地守军")),
+        str(b.get("enemy_alliance_short", "")),
+        str(b.get("enemy_alliance_name", "")),
+        4,  # WET_Army
+    )
+    own = _battle_profile(7116277387, "领主", "", "", 1)  # WET_PlayerCity
+    pos = (
+        proto.vint(1, 1)
+        + proto.vint(2, 1)
+        + proto.vint(3, int(b.get("x", 0)))
+        + proto.vint(4, int(b.get("y", 0)))
+    )
+    send = int(m.get("send_time", 0))
+    # BattleSideInfo (common_battle.pb): NOT teamCount/leaderProfile — the client
+    # schema is {16:statistics, 18:isAttacker, 104:position, 105:entityType,
+    # 106:isLeftSide, 107:profileIndex{1:profileIndex, 2:uid}}.  Sending {1:varint,
+    # 2:message} made the client fail to unpack ReadMail_S2C ("网络协议解包失败").
+    idx_self = proto.vint(1, 0) + proto.vint(2, 7116277387)
+    idx_enemy = proto.vint(1, 1) + proto.vint(2, int(b.get("enemy_uid", 900001)))
+    side_self = (
+        proto.message(16, _battle_stats(b.get("self_total")))
+        + proto.boolean(18, True)  # isAttacker
+        + proto.message(104, pos)
+        + proto.vint(105, 1)  # WET_PlayerCity
+        + proto.boolean(106, True)  # isLeftSide
+        + proto.message(107, idx_self)
+    )
+    side_enemy = (
+        proto.message(16, _battle_stats(b.get("enemy_total")))
+        + proto.boolean(18, False)
+        + proto.message(104, pos)
+        + proto.vint(105, 4)  # WET_Army
+        + proto.boolean(106, False)
+        + proto.message(107, idx_enemy)
+    )
+    sub = (
+        proto.vint(1, 1)  # id
+        + proto.vint(2, send - 42_000)  # startTimeMs (7 回合 × ~6s)
+        + proto.vint(3, send)  # endTimeMs
+        + proto.message(4, side_self)
+        + proto.message(5, side_enemy)
+        + proto.vint(6, int(b.get("result", 1)))  # result
+        + proto.vint(7, 0)  # enemyEntityId
+        + proto.message(103, pos)  # position
+    )
+    out = bytearray()
+    out += proto.vint(1, 1)  # zoneId
+    out += proto.vint(2, int(b.get("result", 1)))  # result
+    out += proto.message(4, _battle_stats(b.get("self_total")))
+    out += proto.message(5, _battle_stats(b.get("enemy_total")))
+    out += proto.vint(8, int(b.get("analysis", 0)))  # analysisId (BattleReportAnalysis)
+    out += proto.message(102, sub)  # subReports
+    out += proto.message(105, own)  # profiles[0] = self
+    out += proto.message(105, enemy)  # profiles[1] = enemy
+    out += proto.message(106, pos)  # position
+    out += proto.vint(107, 1)  # countSubRep
+    return bytes(out)
+
+
+def _mail_extra_data(m: dict[str, Any]) -> bytes:
+    """proto_MailExtraData for ReadMail_S2C field 3 (battle mails → field 18 continueBattle)."""
+    if int(m.get("type", MAIL_TYPE_SYS)) == MAIL_TYPE_BATTLE and m.get("battle"):
+        return proto.message(18, _battle_extra(m))
+    return b""
+
+
+def mail_tab_from_op_level(op_level: bytes) -> int:
+    if not op_level:
+        return 0
+    try:
+        return proto.first_varint(proto.as_dict(op_level), 1, 0)
+    except Exception:
+        return 0
+
+
+def mails_for_tab(p: Player, tab: int = 0) -> list[dict[str, Any]]:
+    out = [m for m in (p.mails or []) if not m.get("deleted")]
+    if int(tab) == MAIL_TAB_COLLECT:
+        # 收藏页签：按 collectStatus 取邮件（跨 MailType），不是按 MailType 分组
+        out = [m for m in out if m.get("collected")]
+        return sorted(out, key=lambda m: (-int(m.get("send_time", 0)), -int(m.get("id", 0))))
+    if tab:
+        out = [m for m in out if mail_tab_of(m) == int(tab)]
+    return sorted(out, key=lambda m: (-int(m.get("send_time", 0)), -int(m.get("id", 0))))
+
+
+def collect_mails(
+    p: Player, op_type: int, types: list[int] | None = None, ids: list[int] | None = None
+) -> list[tuple[int, int]]:
+    """CollectMail 514: MOT_Collect(1) / MOT_Uncollect(2) on the listed (type,id) mails.
+
+    `type` and `id` are parallel repeated arrays (packed int64 on the wire); when
+    type is absent the id alone is matched.  Returns the changed [(type,id)].
+    """
+    collect = int(op_type) == 1
+    tlist = [int(t) for t in (types or [])]
+    changed: list[tuple[int, int]] = []
+    for idx, mid in enumerate(int(i) for i in (ids or [])):
+        mtype = tlist[idx] if idx < len(tlist) else 0
+        m = find_mail(p, mid, mtype)
+        if m is None:
+            continue
+        m["collected"] = collect
+        changed.append((int(m.get("type", 1)), int(m.get("id", 0))))
+    return changed
+
+
+def build_sync_mail_list(p: Player, op_level: bytes = b"", tab: int | None = None) -> bytes:
+    """SyncMailListNtf(182) {1:opLevel, 2:unreadCnt, 3:hasMoreId, 4:mailList repeated MailListItem}."""
+    if tab is None:
+        tab = mail_tab_from_op_level(op_level)
+    mails = mails_for_tab(p, tab)
+    unread = sum(1 for m in mails if not m.get("read"))
+    out = bytearray()
+    out += proto.message(1, op_level or proto.vint(1, int(tab or 0)))
+    out += proto.vint(2, unread)
+    out += proto.vint(3, 0)  # hasMoreId
+    for m in mails:
+        out += proto.message(4, _mail_item(m))
+    return bytes(out)
+
+
+def build_mail_status_ntf(p: Player, mail_ids: list[int]) -> bytes:
+    """SyncMailStatusNtf(1428) {1:mailList repeated MailStatusListItem{1:id, 5:status}}."""
+    ids = {int(i) for i in mail_ids}
+    out = bytearray()
+    for m in p.mails or []:
+        if int(m.get("id", 0)) in ids:
+            out += proto.message(
+                1, proto.vint(1, int(m["id"])) + proto.message(5, _mail_status(m))
+            )
+    return bytes(out)
+
+
+def build_deleted_mail_ntf(mail_type: int, mail_id: int) -> bytes:
+    """DeletedMailListNtf(689) {1:type, 2:mailId}."""
+    return proto.vint(1, int(mail_type)) + proto.vint(2, int(mail_id))
+
+
+def find_mail(p: Player, mail_id: int, mail_type: int = 0) -> dict[str, Any] | None:
+    for m in p.mails or []:
+        if int(m.get("id", 0)) != int(mail_id):
+            continue
+        if int(mail_type) > 0 and int(m.get("type", 0)) != int(mail_type):
+            continue
+        return m
+    return None
+
+
+def mail_exists(p: Player, mail_id: int) -> bool:
+    return find_mail(p, mail_id, 0) is not None
+
+
+def mark_mail_read(p: Player, mail_id: int, mail_type: int = 0) -> dict[str, Any] | None:
+    m = find_mail(p, mail_id, mail_type)
+    if m is None:
+        return None
+    m["read"] = True
+    return m
+
+
+def _grant_mail_rewards(p: Player, rewards: list[dict[str, int]]) -> None:
+    """Apply mail ItemArray rewards: 101/102/103/104 → resources 1..4, others → bag items."""
+    for r in rewards or []:
+        iid = int(r.get("id", 0))
+        n = int(r.get("n", 0))
+        if iid <= 0 or n <= 0:
+            continue
+        rid = MAIL_RESOURCE_ITEMS.get(iid)
+        if rid is not None:
+            res = p.resources.setdefault(rid, {"stock": 0.0, "rate": 0.0})
+            res["stock"] = float(res.get("stock", 0.0)) + n
+        else:
+            add_item(p, iid, n)
+
+
+def claim_mail_reward(
+    p: Player, mail_id: int, mail_type: int = 0
+) -> tuple[bool, str, list[dict[str, int]], dict[str, Any] | None]:
+    """GetMailReward 510: claim one mail's attachment (once) and add it to the player."""
+    m = find_mail(p, mail_id, mail_type)
+    if m is None:
+        return False, "MAIL_NOT_FOUND", [], None
+    if m.get("rewarded"):
+        return False, "MAIL_ALREADY_REWARDED", [], m
+    rewards = list(m.get("rewards") or [])
+    if not rewards:
+        return False, "MAIL_NO_REWARD", [], m
+    _grant_mail_rewards(p, rewards)
+    m["rewarded"] = True
+    m["read"] = True
+    return True, "", rewards, m
+
+
+def delete_mail(p: Player, mail_id: int, mail_type: int = 0) -> dict[str, Any] | None:
+    m = find_mail(p, mail_id, mail_type)
+    if m is None:
+        return None
+    p.mails = [x for x in (p.mails or []) if x is not m]
+    return m
+
+
+def read_all_mails(p: Player, tab: int = 0) -> list[int]:
+    """ReadAllMail 508: mark every mail (in tab) read; returns ids to push status for."""
+    ids: list[int] = []
+    for m in p.mails or []:
+        if tab and mail_tab_of(m) != int(tab):
+            continue
+        m["read"] = True
+        ids.append(int(m.get("id", 0)))
+    return ids
+
+
+def delete_all_mails(p: Player, tab: int = 0) -> list[dict[str, Any]]:
+    removed = [
+        m for m in (p.mails or []) if not tab or mail_tab_of(m) == int(tab)
+    ]
+    p.mails = [m for m in (p.mails or []) if m not in removed]
+    return removed
+
+
+def build_user_attr(p: Player) -> bytes:
+    out = bytearray()
+    out += proto.vint(1, p.uid)
+    out += proto.message(3, _money(p))
+    out += proto.message(5, _city_info(p))
+    out += proto.message(6, _world_info(p))
+    out += proto.message(18, _lord_info(p))
+    out += proto.message(19, _profile(p))
+    out += proto.message(25, _hero_info(p))
+    for s in p.soldier_counts:
+        out += proto.message(27, _soldier_entry(s))
+    out += proto.message(24, _task_info(p))
+    # Empty queue container first: the client's QueueCtrl treats a missing
+    # cityQueueInfo as "queue full" (no data).  Real queue entries are added
+    # by the queue subsystem once an upgrade is scheduled.
+    out += proto.message(28, _city_queue_info(p))
+    out += proto.message(29, _civil_age_info(p))
+    out += proto.message(30, _basic_info(p))
+    out += proto.message(33, _power_info(p))
+    out += proto.message(71, _castle_tech_info(p))
+    out += proto.message(67, _item_info(p))
+    out += proto.message(37, _feature_unlock())
+    out += proto.message(38, _newbie_instance())
+    out += proto.message(72, _tax_info(p))
+    out += proto.message(73, _client_buffer_cache(p))
+    return bytes(out)
+
+
+def _castle_tech_info(p: Player) -> bytes:
+    """proto_CastleTech (userAttr.castleTech, field 71).
+
+    techInfo(1) repeated proto_TechSkill {id=techID, level, occupiedQueueID,
+    isEffet, effectLv}; totalResearchCnt(2) = sum of researched levels.  Only
+    researched or currently-researching techs are listed; the client's
+    Menu_CastleTech_UGUI shows 0/15 for anything absent.
+    """
+    out = bytearray()
+    active = {int(e.get("tech_id", 0)): e for e in p.castle_tech_queue}
+    ready = {int(e.get("tech_id", 0)): e for e in p.castle_tech_ready}
+    tech_ids = sorted({int(k) for k in p.castle_tech} | set(active) | set(ready))
+    total = 0
+    for tid in tech_ids:
+        level = int(p.castle_tech.get(str(tid), 0))
+        total += level
+        ev = active.get(tid)
+        if ev is not None:
+            occupied = int(ev.get("id", CASTLE_TECH_QUEUE_TYPE))
+        elif tid in ready:
+            occupied = int(ready[tid].get("id", 0))
+        else:
+            occupied = 0
+        entry = (
+            proto.vint(1, tid)  # id = techID
+            + proto.vint(2, level)  # level
+            + proto.vint(3, occupied)  # occupiedQueueID
+            + proto.boolean(4, level > 0)  # isEffet
+            + proto.vint(5, level)  # effectLv
+        )
+        out += proto.message(1, entry)
+    out += proto.vint(2, total)  # totalResearchCnt
+    return bytes(out)
+
+
+def build_resource_attr(p: Player) -> bytes:
+    out = bytearray()
+    out += proto.vint(2, p.territory_power)  # totalTerritoryPower
+    now = int(time.time() * 1000)
+    for rid in ALL_RESOURCE_IDS:
+        info = p.resources.get(str(rid), {})
+        stock = int(info.get("stock", 0))
+        rate = float(info.get("rate", 0.0))
+        res = (
+            proto.vint(1, rid)
+            + proto.double(3, rate)  # efficiencyPerSec
+            + proto.vint(4, now)  # lastSettleMillSec
+            + proto.double(6, 1.0)  # upRate
+            + proto.double(9, 1.0)  # buildingEfficiency
+            + proto.double(10, 1.0)  # commonEfficiency
+            + proto.vint(11, stock)  # stockAmount
+        )
+        out += proto.message(3, res)
+    return bytes(out)
+
+
+def build_scene_user_attr(p: Player) -> bytes:
+    out = bytearray()
+    out += proto.vint(1, p.uid)  # id
+    out += proto.vint(2, 1)  # sceneId (inner city)
+    out += proto.message(6, build_resource_attr(p))  # resourceAttr
+    for h in p.heroes:
+        out += proto.message(10, _hero_entry(h, p))  # heroData (scene)
+    if p.soldier_counts:
+        soldier_data = b"".join(proto.message(1, _soldier_entry(s)) for s in p.soldier_counts)
+        out += proto.message(3, soldier_data)  # soldierData
+    out += proto.message(15, _preset_team(p))  # presetTeam
+    return bytes(out)
+
+
+def build_root_attr_ntf(p: Player) -> bytes:
+    """Full RootAttrNtf payload (rootAttr.userAttr + rootAttr.sceneUserAttr)."""
+    root_attr = proto.message(1, build_user_attr(p)) + proto.message(9, build_scene_user_attr(p))
+    return proto.message(1, root_attr)

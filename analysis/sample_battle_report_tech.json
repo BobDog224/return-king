@@ -1,0 +1,345 @@
+{
+ "outcome": "attacker_win",
+ "rounds": 6,
+ "retreat_side": "",
+ "attacker": {
+  "side": "attacker",
+  "initial_troops": 1500,
+  "remaining_troops": 1359,
+  "losses": 141,
+  "dead": 49,
+  "heavy_wounded": 46,
+  "light_wounded": 46,
+  "total_damage": 16002,
+  "total_kills": 1600,
+  "shield_absorbed": 0,
+  "healed": 0,
+  "hero_damage": {
+   "英雄14": 6309,
+   "英雄18": 5566,
+   "英雄16": 4127
+  },
+  "pages": [
+   {
+    "enemy_army_id": "defender_guard1",
+    "enemy_name": "资源地守军·一队",
+    "damage": 9001,
+    "kills": 900,
+    "normal_hits": 5,
+    "normal_damage": 6038,
+    "skill_casts": {
+     "上兵伐谋(沙盒)": 1,
+     "军神赠礼(沙盒)": 1,
+     "胜利的代价(沙盒)": 1,
+     "避芒击惰(沙盒)": 1
+    }
+   },
+   {
+    "enemy_army_id": "defender_guard2",
+    "enemy_name": "资源地守军·二队",
+    "damage": 7001,
+    "kills": 700,
+    "normal_hits": 1,
+    "normal_damage": 1069,
+    "skill_casts": {
+     "上兵伐谋(沙盒)": 1,
+     "军神赠礼(沙盒)": 1,
+     "毁灭的预示(沙盒)": 1
+    }
+   }
+  ]
+ },
+ "defender": {
+  "side": "defender",
+  "initial_troops": 1600,
+  "remaining_troops": 0,
+  "losses": 1600,
+  "dead": 560,
+  "heavy_wounded": 520,
+  "light_wounded": 520,
+  "total_damage": 2208,
+  "total_kills": 141,
+  "shield_absorbed": 794,
+  "healed": 0,
+  "hero_damage": {
+   "蛮族首领": 1506,
+   "守军百夫长": 702
+  },
+  "pages": [
+   {
+    "enemy_army_id": "attacker_team1",
+    "enemy_name": "主力部队",
+    "damage": 2208,
+    "kills": 141,
+    "normal_hits": 4,
+    "normal_damage": 1588,
+    "skill_casts": {
+     "蛮族突击": 1
+    }
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "t": 1,
+   "side": "attacker",
+   "hero": "英雄14",
+   "kind": "commander",
+   "skill": "上兵伐谋(沙盒)",
+   "damage": 3767,
+   "crit": false,
+   "targets": [
+    {
+     "army": "defender_guard1",
+     "damage": 1835,
+     "crit": false,
+     "shielded": 0,
+     "kills": 183
+    },
+    {
+     "army": "defender_guard2",
+     "damage": 1932,
+     "crit": false,
+     "shielded": 0,
+     "kills": 193
+    }
+   ],
+   "note": ""
+  },
+  {
+   "t": 1,
+   "side": "defender",
+   "hero": "蛮族首领",
+   "kind": "commander",
+   "skill": "蛮族突击",
+   "damage": 620,
+   "crit": false,
+   "targets": [
+    {
+     "army": "attacker_team1",
+     "damage": 620,
+     "crit": false,
+     "shielded": 0,
+     "kills": 62
+    }
+   ],
+   "note": ""
+  },
+  {
+   "t": 1,
+   "side": "attacker",
+   "hero": "英雄14",
+   "kind": "normal",
+   "skill": "",
+   "damage": 1271,
+   "crit": false,
+   "targets": [
+    {
+     "army": "defender_guard1",
+     "damage": 1271,
+     "hits": 1
+    }
+   ],
+   "note": "hits=1"
+  },
+  {
+   "t": 1,
+   "side": "defender",
+   "hero": "蛮族首领、守军百夫长",
+   "kind": "normal",
+   "skill": "",
+   "damage": 794,
+   "crit": false,
+   "targets": [
+    {
+     "army": "attacker_team1",
+     "damage": 794,
+     "hits": 2
+    }
+   ],
+   "note": "hits=2"
+  },
+  {
+   "t": 2,
+   "side": "attacker",
+   "hero": "英雄18",
+   "kind": "commander",
+   "skill": "军神赠礼(沙盒)",
+   "damage": 3818,
+   "crit": false,
+   "targets": [
+    {
+     "army": "defender_guard1",
+     "damage": 1860,
+     "crit": false,
+     "shielded": 0,
+     "kills": 186
+    },
+    {
+     "army": "defender_guard2",
+     "damage": 1958,
+     "crit": false,
+     "shielded": 0,
+     "kills": 195
+    }
+   ],
+   "note": ""
+  },
+  {
+   "t": 2,
+   "side": "attacker",
+   "hero": "英雄18",
+   "kind": "normal",
+   "skill": "",
+   "damage": 1240,
+   "crit": false,
+   "targets": [
+    {
+     "army": "defender_guard1",
+     "damage": 1240,
+     "hits": 1
+    }
+   ],
+   "note": "hits=1"
+  },
+  {
+   "t": 3,
+   "side": "attacker",
+   "hero": "英雄16",
+   "kind": "shield",
+   "skill": "胜利的代价(沙盒)",
+   "damage": 0,
+   "crit": false,
+   "targets": [
+    {
+     "army": "attacker_team1",
+     "value": 900
+    }
+   ],
+   "note": ""
+  },
+  {
+   "t": 3,
+   "side": "attacker",
+   "hero": "英雄16",
+   "kind": "normal",
+   "skill": "",
+   "damage": 1016,
+   "crit": false,
+   "targets": [
+    {
+     "army": "defender_guard1",
+     "damage": 1016,
+     "hits": 1
+    }
+   ],
+   "note": "hits=1"
+  },
+  {
+   "t": 4,
+   "side": "attacker",
+   "hero": "英雄14",
+   "kind": "normal",
+   "skill": "",
+   "damage": 1271,
+   "crit": false,
+   "targets": [
+    {
+     "army": "defender_guard1",
+     "damage": 1271,
+     "hits": 1
+    }
+   ],
+   "note": "hits=1"
+  },
+  {
+   "t": 4,
+   "side": "defender",
+   "hero": "蛮族首领、守军百夫长",
+   "kind": "normal",
+   "skill": "",
+   "damage": 794,
+   "crit": false,
+   "targets": [
+    {
+     "army": "attacker_team1",
+     "damage": 794,
+     "hits": 2
+    }
+   ],
+   "note": "hits=2"
+  },
+  {
+   "t": 5,
+   "side": "attacker",
+   "hero": "英雄18",
+   "kind": "skill",
+   "skill": "避芒击惰(沙盒)",
+   "damage": 0,
+   "crit": false,
+   "targets": [
+    {
+     "army": "defender_guard1",
+     "damage": 0,
+     "crit": false,
+     "shielded": 0,
+     "kills": 0
+    }
+   ],
+   "note": ""
+  },
+  {
+   "t": 5,
+   "side": "attacker",
+   "hero": "英雄18",
+   "kind": "normal",
+   "skill": "",
+   "damage": 1240,
+   "crit": false,
+   "targets": [
+    {
+     "army": "defender_guard1",
+     "damage": 1240,
+     "hits": 1
+    }
+   ],
+   "note": "hits=1"
+  },
+  {
+   "t": 6,
+   "side": "attacker",
+   "hero": "英雄16",
+   "kind": "prepared",
+   "skill": "毁灭的预示(沙盒)",
+   "damage": 2139,
+   "crit": false,
+   "targets": [
+    {
+     "army": "defender_guard2",
+     "damage": 2139,
+     "crit": false,
+     "shielded": 0,
+     "kills": 214
+    }
+   ],
+   "note": ""
+  },
+  {
+   "t": 6,
+   "side": "attacker",
+   "hero": "英雄16",
+   "kind": "normal",
+   "skill": "",
+   "damage": 1069,
+   "crit": false,
+   "targets": [
+    {
+     "army": "defender_guard2",
+     "damage": 1069,
+     "hits": 1
+    }
+   ],
+   "note": "hits=1"
+  }
+ ]
+}

@@ -1,0 +1,8912 @@
+{
+"_meta": {
+"source": "analysis/decrypted_pbin/CityBuildingLevelUpConfData.pbin",
+"merge_source": "assets/res/main/protobuf/cfg/pbin_story/data_story_1004/CityBuildingLevelUpConfData_merge.pbin",
+"merge_special_load": "assets/res/main/protobuf/cfg/pbin_story/data_story_1004/specialLoad/CityBuildingLevelUpConfData0313_merge.pbin",
+"base_rows": 427,
+"merge_rows": 368,
+"merge_overridden_rows": 342,
+"special_load_diff_rows": 11,
+"effective_rows": 427,
+"fields": "cost{1 wood,2 food,3 stone,4 gold}; cost_sec; need_age; need_building_power; fight_power; lord_exp; buffs[[buffId,value]]",
+"note": "Base table overlaid with the story-1004 _merge table (the client applies the merge rows; base-only types 238-240/331-334 are kept). specialLoad 0313_merge only differs for castle facility types 212/227 (buffs). Row (buildingType, level) is the cost/time to reach that level; missing rows use the legacy fallback."
+},
+"rows": {
+"201:1": {
+"cost": {
+"1": 1500
+},
+"cost_sec": 1,
+"need_age": 0,
+"need_building_power": 0,
+"fight_power": 300,
+"lord_exp": 0,
+"buffs": [
+[
+8026,
+3.0
+],
+[
+1252,
+200000.0
+],
+[
+1202,
+0.0
+],
+[
+1205,
+1.0
+],
+[
+1209,
+1.0
+],
+[
+1210,
+0.0
+],
+[
+1237,
+0.0
+]
+]
+},
+"201:2": {
+"cost": {
+"1": 3000
+},
+"cost_sec": 9,
+"need_age": 1,
+"need_building_power": 480,
+"fight_power": 660,
+"lord_exp": 0,
+"buffs": [
+[
+8026,
+6.0
+],
+[
+1252,
+300000.0
+],
+[
+1202,
+1.0
+],
+[
+1205,
+1.0
+],
+[
+1209,
+1.0
+],
+[
+1210,
+0.0
+],
+[
+1237,
+0.0
+]
+]
+},
+"201:3": {
+"cost": {
+"1": 6000
+},
+"cost_sec": 29,
+"need_age": 1,
+"need_building_power": 2000,
+"fight_power": 1090,
+"lord_exp": 0,
+"buffs": [
+[
+8026,
+9.0
+],
+[
+1252,
+400000.0
+],
+[
+1202,
+1.0
+],
+[
+1205,
+2.0
+],
+[
+1209,
+1.0
+],
+[
+1210,
+0.0
+],
+[
+1237,
+0.0
+]
+]
+},
+"201:4": {
+"cost": {
+"1": 12000
+},
+"cost_sec": 288,
+"need_age": 1,
+"need_building_power": 3300,
+"fight_power": 1610,
+"lord_exp": 0,
+"buffs": [
+[
+8026,
+12.0
+],
+[
+1252,
+600000.0
+],
+[
+1202,
+1.0
+],
+[
+1205,
+2.0
+],
+[
+1209,
+2.0
+],
+[
+1210,
+0.0
+],
+[
+1237,
+0.0
+]
+]
+},
+"201:5": {
+"cost": {
+"1": 24000
+},
+"cost_sec": 1037,
+"need_age": 1,
+"need_building_power": 6000,
+"fight_power": 2230,
+"lord_exp": 0,
+"buffs": [
+[
+8026,
+15.0
+],
+[
+1252,
+800000.0
+],
+[
+1202,
+2.0
+],
+[
+1205,
+2.0
+],
+[
+1209,
+2.0
+],
+[
+1210,
+2.0
+],
+[
+1237,
+0.0
+]
+]
+},
+"201:6": {
+"cost": {
+"1": 24000,
+"3": 24000
+},
+"cost_sec": 2304,
+"need_age": 2,
+"need_building_power": 9000,
+"fight_power": 2970,
+"lord_exp": 0,
+"buffs": [
+[
+8026,
+18.0
+],
+[
+1252,
+1000000.0
+],
+[
+1202,
+2.0
+],
+[
+1205,
+2.0
+],
+[
+1209,
+2.0
+],
+[
+1210,
+2.0
+],
+[
+1237,
+0.0
+]
+]
+},
+"201:7": {
+"cost": {
+"1": 48000,
+"3": 48000
+},
+"cost_sec": 4608,
+"need_age": 2,
+"need_building_power": 12000,
+"fight_power": 3860,
+"lord_exp": 0,
+"buffs": [
+[
+8026,
+21.0
+],
+[
+1252,
+1200000.0
+],
+[
+1202,
+2.0
+],
+[
+1205,
+2.0
+],
+[
+1209,
+2.0
+],
+[
+1210,
+2.0
+],
+[
+1237,
+0.0
+]
+]
+},
+"201:8": {
+"cost": {
+"1": 96000,
+"3": 96000
+},
+"cost_sec": 9216,
+"need_age": 2,
+"need_building_power": 15000,
+"fight_power": 4960,
+"lord_exp": 0,
+"buffs": [
+[
+8026,
+23.0
+],
+[
+1252,
+1400000.0
+],
+[
+1202,
+2.0
+],
+[
+1205,
+2.0
+],
+[
+1209,
+2.0
+],
+[
+1210,
+2.0
+],
+[
+1237,
+0.0
+]
+]
+},
+"201:9": {
+"cost": {
+"1": 160000,
+"3": 160000
+},
+"cost_sec": 13824,
+"need_age": 2,
+"need_building_power": 20000,
+"fight_power": 6260,
+"lord_exp": 0,
+"buffs": [
+[
+8026,
+25.0
+],
+[
+1252,
+1600000.0
+],
+[
+1202,
+2.0
+],
+[
+1205,
+2.0
+],
+[
+1209,
+2.0
+],
+[
+1210,
+2.0
+],
+[
+1237,
+0.0
+]
+]
+},
+"201:10": {
+"cost": {
+"1": 280000,
+"3": 280000
+},
+"cost_sec": 24192,
+"need_age": 2,
+"need_building_power": 27000,
+"fight_power": 7860,
+"lord_exp": 0,
+"buffs": [
+[
+8026,
+27.0
+],
+[
+1252,
+1800000.0
+],
+[
+1202,
+2.0
+],
+[
+1205,
+3.0
+],
+[
+1209,
+2.0
+],
+[
+1210,
+2.0
+],
+[
+1237,
+2.0
+]
+]
+},
+"201:11": {
+"cost": {
+"1": 300000,
+"3": 300000,
+"4": 300000
+},
+"cost_sec": 31450,
+"need_age": 3,
+"need_building_power": 35000,
+"fight_power": 10460,
+"lord_exp": 0,
+"buffs": [
+[
+8026,
+29.0
+],
+[
+1252,
+2000000.0
+],
+[
+1202,
+2.0
+],
+[
+1205,
+3.0
+],
+[
+1209,
+3.0
+],
+[
+1210,
+2.0
+],
+[
+1237,
+2.0
+]
+]
+},
+"201:12": {
+"cost": {
+"1": 440000,
+"3": 440000,
+"4": 440000
+},
+"cost_sec": 46725,
+"need_age": 3,
+"need_building_power": 47000,
+"fight_power": 14360,
+"lord_exp": 0,
+"buffs": [
+[
+8026,
+31.0
+],
+[
+1252,
+2500000.0
+],
+[
+1202,
+2.0
+],
+[
+1205,
+3.0
+],
+[
+1209,
+3.0
+],
+[
+1210,
+2.0
+],
+[
+1237,
+2.0
+]
+]
+},
+"201:13": {
+"cost": {
+"1": 670000,
+"3": 670000,
+"4": 670000
+},
+"cost_sec": 60743,
+"need_age": 3,
+"need_building_power": 67000,
+"fight_power": 20260,
+"lord_exp": 0,
+"buffs": [
+[
+8026,
+33.0
+],
+[
+1252,
+3000000.0
+],
+[
+1202,
+3.0
+],
+[
+1205,
+3.0
+],
+[
+1209,
+3.0
+],
+[
+1210,
+2.0
+],
+[
+1237,
+2.0
+]
+]
+},
+"201:14": {
+"cost": {
+"1": 750000,
+"3": 750000,
+"4": 750000
+},
+"cost_sec": 98707,
+"need_age": 3,
+"need_building_power": 100000,
+"fight_power": 27960,
+"lord_exp": 0,
+"buffs": [
+[
+8026,
+35.0
+],
+[
+1252,
+4000000.0
+],
+[
+1202,
+3.0
+],
+[
+1205,
+4.0
+],
+[
+1209,
+3.0
+],
+[
+1210,
+2.0
+],
+[
+1237,
+2.0
+]
+]
+},
+"201:15": {
+"cost": {
+"1": 850000,
+"3": 850000,
+"4": 850000
+},
+"cost_sec": 128319,
+"need_age": 3,
+"need_building_power": 150000,
+"fight_power": 37160,
+"lord_exp": 0,
+"buffs": [
+[
+8026,
+37.0
+],
+[
+1252,
+6000000.0
+],
+[
+1202,
+3.0
+],
+[
+1205,
+4.0
+],
+[
+1209,
+4.0
+],
+[
+1210,
+2.0
+],
+[
+1237,
+2.0
+]
+]
+},
+"201:16": {
+"cost": {
+"1": 900000,
+"3": 900000,
+"4": 900000
+},
+"cost_sec": 166815,
+"need_age": 4,
+"need_building_power": 220000,
+"fight_power": 48160,
+"lord_exp": 0,
+"buffs": [
+[
+8026,
+40.0
+],
+[
+1252,
+7000000.0
+],
+[
+1202,
+4.0
+],
+[
+1205,
+4.0
+],
+[
+1209,
+4.0
+],
+[
+1210,
+2.0
+],
+[
+1237,
+2.0
+]
+]
+},
+"201:17": {
+"cost": {
+"1": 1000000,
+"3": 1000000,
+"4": 1000000
+},
+"cost_sec": 216859,
+"need_age": 4,
+"need_building_power": 310000,
+"fight_power": 61160,
+"lord_exp": 0,
+"buffs": [
+[
+8026,
+43.0
+],
+[
+1252,
+8000000.0
+],
+[
+1202,
+4.0
+],
+[
+1205,
+4.0
+],
+[
+1209,
+4.0
+],
+[
+1210,
+2.0
+],
+[
+1237,
+2.0
+]
+]
+},
+"201:18": {
+"cost": {
+"1": 1200000,
+"3": 1200000,
+"4": 1200000
+},
+"cost_sec": 281917,
+"need_age": 4,
+"need_building_power": 430000,
+"fight_power": 76160,
+"lord_exp": 0,
+"buffs": [
+[
+8026,
+46.0
+],
+[
+1252,
+9000000.0
+],
+[
+1202,
+4.0
+],
+[
+1205,
+4.0
+],
+[
+1209,
+4.0
+],
+[
+1210,
+2.0
+],
+[
+1237,
+2.0
+]
+]
+},
+"201:19": {
+"cost": {
+"1": 1350000,
+"3": 1350000,
+"4": 1350000
+},
+"cost_sec": 366491,
+"need_age": 4,
+"need_building_power": 580000,
+"fight_power": 93160,
+"lord_exp": 0,
+"buffs": [
+[
+8026,
+49.0
+],
+[
+1252,
+10000000.0
+],
+[
+1202,
+4.0
+],
+[
+1205,
+4.0
+],
+[
+1209,
+4.0
+],
+[
+1210,
+2.0
+],
+[
+1237,
+2.0
+]
+]
+},
+"201:20": {
+"cost": {
+"1": 1500000,
+"3": 1500000,
+"4": 1500000
+},
+"cost_sec": 476439,
+"need_age": 4,
+"need_building_power": 760000,
+"fight_power": 113160,
+"lord_exp": 0,
+"buffs": [
+[
+8026,
+52.0
+],
+[
+1252,
+11000000.0
+],
+[
+1202,
+4.0
+],
+[
+1205,
+4.0
+],
+[
+1209,
+4.0
+],
+[
+1210,
+2.0
+],
+[
+1237,
+2.0
+]
+]
+},
+"202:1": {
+"cost": {
+"1": 300
+},
+"cost_sec": 1,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 60,
+"lord_exp": 0,
+"buffs": [
+[
+1255,
+40.0
+],
+[
+1200,
+1.0
+]
+]
+},
+"202:2": {
+"cost": {
+"1": 600
+},
+"cost_sec": 2,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 130,
+"lord_exp": 0,
+"buffs": [
+[
+1255,
+80.0
+],
+[
+1200,
+2.0
+]
+]
+},
+"202:3": {
+"cost": {
+"1": 1200
+},
+"cost_sec": 6,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 220,
+"lord_exp": 0,
+"buffs": [
+[
+1255,
+120.0
+],
+[
+1200,
+3.0
+]
+]
+},
+"202:4": {
+"cost": {
+"1": 2400
+},
+"cost_sec": 58,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 320,
+"lord_exp": 0,
+"buffs": [
+[
+1255,
+160.0
+],
+[
+1200,
+4.0
+]
+]
+},
+"202:5": {
+"cost": {
+"1": 4800
+},
+"cost_sec": 208,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 440,
+"lord_exp": 0,
+"buffs": [
+[
+1255,
+200.0
+],
+[
+1200,
+5.0
+]
+]
+},
+"202:6": {
+"cost": {
+"1": 7200,
+"3": 2400
+},
+"cost_sec": 461,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 590,
+"lord_exp": 0,
+"buffs": [
+[
+1255,
+260.0
+],
+[
+1200,
+6.0
+]
+]
+},
+"202:7": {
+"cost": {
+"1": 14000,
+"3": 4800
+},
+"cost_sec": 922,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 770,
+"lord_exp": 0,
+"buffs": [
+[
+1255,
+320.0
+],
+[
+1200,
+7.0
+]
+]
+},
+"202:8": {
+"cost": {
+"1": 29000,
+"3": 9600
+},
+"cost_sec": 1844,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 990,
+"lord_exp": 0,
+"buffs": [
+[
+1255,
+380.0
+],
+[
+1200,
+8.0
+]
+]
+},
+"202:9": {
+"cost": {
+"1": 49000,
+"3": 16000
+},
+"cost_sec": 2765,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 1250,
+"lord_exp": 0,
+"buffs": [
+[
+1255,
+440.0
+],
+[
+1200,
+9.0
+]
+]
+},
+"202:10": {
+"cost": {
+"1": 83000,
+"3": 28000
+},
+"cost_sec": 4839,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 1570,
+"lord_exp": 0,
+"buffs": [
+[
+1255,
+500.0
+],
+[
+1200,
+10.0
+]
+]
+},
+"202:11": {
+"cost": {
+"1": 110000,
+"3": 36000,
+"4": 36000
+},
+"cost_sec": 6291,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 2090,
+"lord_exp": 0,
+"buffs": [
+[
+1255,
+580.0
+],
+[
+1200,
+11.0
+]
+]
+},
+"202:12": {
+"cost": {
+"1": 160000,
+"3": 53000,
+"4": 53000
+},
+"cost_sec": 9345,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 2870,
+"lord_exp": 0,
+"buffs": [
+[
+1255,
+660.0
+],
+[
+1200,
+12.0
+]
+]
+},
+"202:13": {
+"cost": {
+"1": 192000,
+"3": 64000,
+"4": 64000
+},
+"cost_sec": 12149,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 4050,
+"lord_exp": 0,
+"buffs": [
+[
+1255,
+740.0
+],
+[
+1200,
+13.0
+]
+]
+},
+"202:14": {
+"cost": {
+"1": 248000,
+"3": 80000,
+"4": 80000
+},
+"cost_sec": 19741,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 5590,
+"lord_exp": 0,
+"buffs": [
+[
+1255,
+820.0
+],
+[
+1200,
+14.0
+]
+]
+},
+"202:15": {
+"cost": {
+"1": 296000,
+"3": 96000,
+"4": 96000
+},
+"cost_sec": 25664,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 7430,
+"lord_exp": 0,
+"buffs": [
+[
+1255,
+900.0
+],
+[
+1200,
+15.0
+]
+]
+},
+"202:16": {
+"cost": {
+"1": 320000,
+"3": 120000,
+"4": 120000
+},
+"cost_sec": 33363,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 9630,
+"lord_exp": 0,
+"buffs": [
+[
+1255,
+1000.0
+],
+[
+1200,
+16.0
+]
+]
+},
+"202:17": {
+"cost": {
+"1": 360000,
+"3": 144000,
+"4": 144000
+},
+"cost_sec": 43372,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 12230,
+"lord_exp": 0,
+"buffs": [
+[
+1255,
+1100.0
+],
+[
+1200,
+17.0
+]
+]
+},
+"202:18": {
+"cost": {
+"1": 400000,
+"3": 168000,
+"4": 168000
+},
+"cost_sec": 56383,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 15230,
+"lord_exp": 0,
+"buffs": [
+[
+1255,
+1200.0
+],
+[
+1200,
+18.0
+]
+]
+},
+"202:19": {
+"cost": {
+"1": 440000,
+"3": 192000,
+"4": 192000
+},
+"cost_sec": 73298,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 18630,
+"lord_exp": 0,
+"buffs": [
+[
+1255,
+1300.0
+],
+[
+1200,
+19.0
+]
+]
+},
+"202:20": {
+"cost": {
+"1": 480000,
+"3": 216000,
+"4": 216000
+},
+"cost_sec": 95288,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 22630,
+"lord_exp": 0,
+"buffs": [
+[
+1255,
+1400.0
+],
+[
+1200,
+20.0
+]
+]
+},
+"203:1": {
+"cost": {
+"1": 75
+},
+"cost_sec": 1,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 20,
+"lord_exp": 0,
+"buffs": [
+[
+1015,
+200.0
+],
+[
+1206,
+2.0
+]
+]
+},
+"203:2": {
+"cost": {
+"1": 150
+},
+"cost_sec": 1,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 40,
+"lord_exp": 0,
+"buffs": [
+[
+1015,
+400.0
+],
+[
+1206,
+2.0
+]
+]
+},
+"203:3": {
+"cost": {
+"1": 300
+},
+"cost_sec": 2,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 60,
+"lord_exp": 0,
+"buffs": [
+[
+1015,
+600.0
+],
+[
+1206,
+2.0
+]
+]
+},
+"203:4": {
+"cost": {
+"1": 600
+},
+"cost_sec": 15,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 90,
+"lord_exp": 0,
+"buffs": [
+[
+1015,
+800.0
+],
+[
+1206,
+2.0
+]
+]
+},
+"203:5": {
+"cost": {
+"1": 1200
+},
+"cost_sec": 52,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 120,
+"lord_exp": 0,
+"buffs": [
+[
+1015,
+1000.0
+],
+[
+1206,
+2.0
+]
+]
+},
+"203:6": {
+"cost": {
+"1": 1080,
+"3": 1080
+},
+"cost_sec": 116,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 160,
+"lord_exp": 0,
+"buffs": [
+[
+1015,
+1300.0
+],
+[
+1206,
+2.0
+]
+]
+},
+"203:7": {
+"cost": {
+"1": 1920,
+"3": 1920
+},
+"cost_sec": 231,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 200,
+"lord_exp": 0,
+"buffs": [
+[
+1015,
+1600.0
+],
+[
+1206,
+2.0
+]
+]
+},
+"203:8": {
+"cost": {
+"1": 3600,
+"3": 3600
+},
+"cost_sec": 461,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 260,
+"lord_exp": 0,
+"buffs": [
+[
+1015,
+1900.0
+],
+[
+1206,
+2.0
+]
+]
+},
+"203:9": {
+"cost": {
+"1": 5740,
+"3": 5740
+},
+"cost_sec": 692,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 330,
+"lord_exp": 0,
+"buffs": [
+[
+1015,
+2200.0
+],
+[
+1206,
+3.0
+]
+]
+},
+"203:10": {
+"cost": {
+"1": 9100,
+"3": 9100
+},
+"cost_sec": 1210,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 410,
+"lord_exp": 0,
+"buffs": [
+[
+1015,
+2500.0
+],
+[
+1206,
+3.0
+]
+]
+},
+"203:11": {
+"cost": {
+"1": 9000,
+"3": 9000,
+"4": 9000
+},
+"cost_sec": 1573,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 540,
+"lord_exp": 0,
+"buffs": [
+[
+1015,
+3000.0
+],
+[
+1206,
+3.0
+]
+]
+},
+"203:12": {
+"cost": {
+"1": 12100,
+"3": 12100,
+"4": 12100
+},
+"cost_sec": 2336,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 740,
+"lord_exp": 0,
+"buffs": [
+[
+1015,
+3500.0
+],
+[
+1206,
+3.0
+]
+]
+},
+"203:13": {
+"cost": {
+"1": 16500,
+"3": 16500,
+"4": 16500
+},
+"cost_sec": 3037,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 1040,
+"lord_exp": 0,
+"buffs": [
+[
+1015,
+4000.0
+],
+[
+1206,
+3.0
+]
+]
+},
+"203:14": {
+"cost": {
+"1": 19350,
+"3": 19350,
+"4": 19350
+},
+"cost_sec": 4935,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 1430,
+"lord_exp": 0,
+"buffs": [
+[
+1015,
+4500.0
+],
+[
+1206,
+3.0
+]
+]
+},
+"203:15": {
+"cost": {
+"1": 20800,
+"3": 20800,
+"4": 20800
+},
+"cost_sec": 6416,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 1890,
+"lord_exp": 0,
+"buffs": [
+[
+1015,
+5000.0
+],
+[
+1206,
+3.0
+]
+]
+},
+"203:16": {
+"cost": {
+"1": 21700,
+"3": 21700,
+"4": 21700
+},
+"cost_sec": 8341,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 2440,
+"lord_exp": 0,
+"buffs": [
+[
+1015,
+5600.0
+],
+[
+1206,
+3.0
+]
+]
+},
+"203:17": {
+"cost": {
+"1": 22500,
+"3": 22500,
+"4": 22500
+},
+"cost_sec": 10843,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 3090,
+"lord_exp": 0,
+"buffs": [
+[
+1015,
+6200.0
+],
+[
+1206,
+4.0
+]
+]
+},
+"203:18": {
+"cost": {
+"1": 21500,
+"3": 21500,
+"4": 21500
+},
+"cost_sec": 14096,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 3840,
+"lord_exp": 0,
+"buffs": [
+[
+1015,
+6800.0
+],
+[
+1206,
+4.0
+]
+]
+},
+"203:19": {
+"cost": {
+"1": 19800,
+"3": 19800,
+"4": 19800
+},
+"cost_sec": 18325,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 4690,
+"lord_exp": 0,
+"buffs": [
+[
+1015,
+7400.0
+],
+[
+1206,
+4.0
+]
+]
+},
+"203:20": {
+"cost": {
+"1": 17600,
+"3": 17600,
+"4": 17600
+},
+"cost_sec": 23822,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 5690,
+"lord_exp": 0,
+"buffs": [
+[
+1015,
+8000.0
+],
+[
+1206,
+4.0
+]
+]
+},
+"204:1": {
+"cost": {
+"1": 75
+},
+"cost_sec": 1,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 20,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+200.0
+]
+]
+},
+"204:2": {
+"cost": {
+"1": 150
+},
+"cost_sec": 1,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 40,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+400.0
+]
+]
+},
+"204:3": {
+"cost": {
+"1": 300
+},
+"cost_sec": 2,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 60,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+600.0
+]
+]
+},
+"204:4": {
+"cost": {
+"1": 600
+},
+"cost_sec": 15,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 90,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+800.0
+]
+]
+},
+"204:5": {
+"cost": {
+"1": 1200
+},
+"cost_sec": 52,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 120,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+1000.0
+]
+]
+},
+"204:6": {
+"cost": {
+"1": 720,
+"3": 1440
+},
+"cost_sec": 116,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 160,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+1300.0
+]
+]
+},
+"204:7": {
+"cost": {
+"1": 1280,
+"3": 2560
+},
+"cost_sec": 231,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 200,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+1600.0
+]
+]
+},
+"204:8": {
+"cost": {
+"1": 2400,
+"3": 4800
+},
+"cost_sec": 461,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 260,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+1900.0
+]
+]
+},
+"204:9": {
+"cost": {
+"1": 3780,
+"3": 7700
+},
+"cost_sec": 692,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 330,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+2200.0
+]
+]
+},
+"204:10": {
+"cost": {
+"1": 5980,
+"3": 11700
+},
+"cost_sec": 1210,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 410,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+2500.0
+]
+]
+},
+"204:11": {
+"cost": {
+"1": 5340,
+"3": 10800,
+"4": 10800
+},
+"cost_sec": 1573,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 540,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+3000.0
+]
+]
+},
+"204:12": {
+"cost": {
+"1": 7150,
+"3": 14850,
+"4": 14850
+},
+"cost_sec": 2336,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 740,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+3500.0
+]
+]
+},
+"204:13": {
+"cost": {
+"1": 10000,
+"3": 20000,
+"4": 20000
+},
+"cost_sec": 3037,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 1040,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+4000.0
+]
+]
+},
+"204:14": {
+"cost": {
+"1": 11700,
+"3": 23400,
+"4": 23400
+},
+"cost_sec": 4935,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 1430,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+4500.0
+]
+]
+},
+"204:15": {
+"cost": {
+"1": 12400,
+"3": 24800,
+"4": 24800
+},
+"cost_sec": 6416,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 1890,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+5000.0
+]
+]
+},
+"204:16": {
+"cost": {
+"1": 12950,
+"3": 26250,
+"4": 26250
+},
+"cost_sec": 8341,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 2440,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+5600.0
+]
+]
+},
+"204:17": {
+"cost": {
+"1": 13500,
+"3": 27000,
+"4": 27000
+},
+"cost_sec": 10843,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 3090,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+6200.0
+]
+]
+},
+"204:18": {
+"cost": {
+"1": 13000,
+"3": 25000,
+"4": 25000
+},
+"cost_sec": 14096,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 3840,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+6800.0
+]
+]
+},
+"204:19": {
+"cost": {
+"1": 11800,
+"3": 24000,
+"4": 24000
+},
+"cost_sec": 18325,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 4690,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+7400.0
+]
+]
+},
+"204:20": {
+"cost": {
+"1": 10880,
+"3": 22400,
+"4": 22400
+},
+"cost_sec": 23822,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 5690,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+8000.0
+]
+]
+},
+"205:1": {
+"cost": {
+"1": 75
+},
+"cost_sec": 1,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 20,
+"lord_exp": 0,
+"buffs": [
+[
+1018,
+200.0
+]
+]
+},
+"205:2": {
+"cost": {
+"1": 150
+},
+"cost_sec": 1,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 40,
+"lord_exp": 0,
+"buffs": [
+[
+1018,
+400.0
+]
+]
+},
+"205:3": {
+"cost": {
+"1": 300
+},
+"cost_sec": 2,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 60,
+"lord_exp": 0,
+"buffs": [
+[
+1018,
+600.0
+]
+]
+},
+"205:4": {
+"cost": {
+"1": 600
+},
+"cost_sec": 15,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 90,
+"lord_exp": 0,
+"buffs": [
+[
+1018,
+800.0
+]
+]
+},
+"205:5": {
+"cost": {
+"1": 1200
+},
+"cost_sec": 52,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 120,
+"lord_exp": 0,
+"buffs": [
+[
+1018,
+1000.0
+]
+]
+},
+"205:6": {
+"cost": {
+"1": 1440,
+"3": 720
+},
+"cost_sec": 116,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 160,
+"lord_exp": 0,
+"buffs": [
+[
+1018,
+1300.0
+]
+]
+},
+"205:7": {
+"cost": {
+"1": 2560,
+"3": 1280
+},
+"cost_sec": 231,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 200,
+"lord_exp": 0,
+"buffs": [
+[
+1018,
+1600.0
+]
+]
+},
+"205:8": {
+"cost": {
+"1": 4800,
+"3": 2400
+},
+"cost_sec": 461,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 260,
+"lord_exp": 0,
+"buffs": [
+[
+1018,
+1900.0
+]
+]
+},
+"205:9": {
+"cost": {
+"1": 7700,
+"3": 3780
+},
+"cost_sec": 692,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 330,
+"lord_exp": 0,
+"buffs": [
+[
+1018,
+2200.0
+]
+]
+},
+"205:10": {
+"cost": {
+"1": 11700,
+"3": 5980
+},
+"cost_sec": 1210,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 410,
+"lord_exp": 0,
+"buffs": [
+[
+1018,
+2500.0
+]
+]
+},
+"205:11": {
+"cost": {
+"1": 10800,
+"3": 5340,
+"4": 10800
+},
+"cost_sec": 1573,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 540,
+"lord_exp": 0,
+"buffs": [
+[
+1018,
+3000.0
+]
+]
+},
+"205:12": {
+"cost": {
+"1": 14850,
+"3": 7150,
+"4": 14850
+},
+"cost_sec": 2336,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 740,
+"lord_exp": 0,
+"buffs": [
+[
+1018,
+3500.0
+]
+]
+},
+"205:13": {
+"cost": {
+"1": 20000,
+"3": 10000,
+"4": 20000
+},
+"cost_sec": 3037,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 1040,
+"lord_exp": 0,
+"buffs": [
+[
+1018,
+4000.0
+]
+]
+},
+"205:14": {
+"cost": {
+"1": 23400,
+"3": 11700,
+"4": 23400
+},
+"cost_sec": 4935,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 1430,
+"lord_exp": 0,
+"buffs": [
+[
+1018,
+4500.0
+]
+]
+},
+"205:15": {
+"cost": {
+"1": 24800,
+"3": 12400,
+"4": 24800
+},
+"cost_sec": 6416,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 1890,
+"lord_exp": 0,
+"buffs": [
+[
+1018,
+5000.0
+]
+]
+},
+"205:16": {
+"cost": {
+"1": 26250,
+"3": 12950,
+"4": 26250
+},
+"cost_sec": 8341,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 2440,
+"lord_exp": 0,
+"buffs": [
+[
+1018,
+5600.0
+]
+]
+},
+"205:17": {
+"cost": {
+"1": 27000,
+"3": 13500,
+"4": 27000
+},
+"cost_sec": 10843,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 3090,
+"lord_exp": 0,
+"buffs": [
+[
+1018,
+6200.0
+]
+]
+},
+"205:18": {
+"cost": {
+"1": 25000,
+"3": 13000,
+"4": 25000
+},
+"cost_sec": 14096,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 3840,
+"lord_exp": 0,
+"buffs": [
+[
+1018,
+6800.0
+]
+]
+},
+"205:19": {
+"cost": {
+"1": 24000,
+"3": 11800,
+"4": 24000
+},
+"cost_sec": 18325,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 4690,
+"lord_exp": 0,
+"buffs": [
+[
+1018,
+7400.0
+]
+]
+},
+"205:20": {
+"cost": {
+"1": 22400,
+"3": 10880,
+"4": 22400
+},
+"cost_sec": 23822,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 5690,
+"lord_exp": 0,
+"buffs": [
+[
+1018,
+8000.0
+]
+]
+},
+"206:1": {
+"cost": {
+"1": 1400
+},
+"cost_sec": 1,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 270,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.01
+],
+[
+3013,
+100.0
+]
+]
+},
+"206:2": {
+"cost": {
+"1": 2700
+},
+"cost_sec": 8,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 590,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.02
+],
+[
+3013,
+200.0
+]
+]
+},
+"206:3": {
+"cost": {
+"1": 5400
+},
+"cost_sec": 26,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 980,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.03
+],
+[
+3013,
+400.0
+]
+]
+},
+"206:4": {
+"cost": {
+"1": 11000
+},
+"cost_sec": 104,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 1450,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.04
+],
+[
+3013,
+700.0
+]
+]
+},
+"206:5": {
+"cost": {
+"1": 22000
+},
+"cost_sec": 208,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 2010,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.05
+],
+[
+3013,
+1100.0
+]
+]
+},
+"206:6": {
+"cost": {
+"1": 22000,
+"3": 22000
+},
+"cost_sec": 1037,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 2680,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.06
+],
+[
+3013,
+1700.0
+]
+]
+},
+"206:7": {
+"cost": {
+"1": 43000,
+"3": 43000
+},
+"cost_sec": 3318,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 3480,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.07
+],
+[
+3013,
+2300.0
+]
+]
+},
+"206:8": {
+"cost": {
+"1": 86000,
+"3": 86000
+},
+"cost_sec": 8295,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 4470,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.08
+],
+[
+3013,
+2900.0
+]
+]
+},
+"206:9": {
+"cost": {
+"1": 150000,
+"3": 150000
+},
+"cost_sec": 12442,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 5640,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.09
+],
+[
+3013,
+3500.0
+]
+]
+},
+"206:10": {
+"cost": {
+"1": 250000,
+"3": 250000
+},
+"cost_sec": 21773,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 7080,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.1
+],
+[
+3013,
+4100.0
+]
+]
+},
+"206:11": {
+"cost": {
+"1": 216000,
+"3": 216000,
+"4": 216000
+},
+"cost_sec": 28305,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 9420,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.11
+],
+[
+3013,
+5000.0
+]
+]
+},
+"206:12": {
+"cost": {
+"1": 256000,
+"3": 256000,
+"4": 256000
+},
+"cost_sec": 42053,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 12930,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.12
+],
+[
+3013,
+5900.0
+]
+]
+},
+"206:13": {
+"cost": {
+"1": 384000,
+"3": 384000,
+"4": 384000
+},
+"cost_sec": 54668,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 18240,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.13
+],
+[
+3013,
+6800.0
+]
+]
+},
+"206:14": {
+"cost": {
+"1": 448000,
+"3": 448000,
+"4": 448000
+},
+"cost_sec": 88836,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 25170,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.14
+],
+[
+3013,
+7700.0
+]
+]
+},
+"206:15": {
+"cost": {
+"1": 512000,
+"3": 512000,
+"4": 512000
+},
+"cost_sec": 115487,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 33450,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.15
+],
+[
+3013,
+8600.0
+]
+]
+},
+"206:16": {
+"cost": {
+"1": 576000,
+"3": 576000,
+"4": 576000
+},
+"cost_sec": 150133,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 43350,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.16
+],
+[
+3013,
+9800.0
+],
+[
+6031,
+0.06
+]
+]
+},
+"206:17": {
+"cost": {
+"1": 640000,
+"3": 640000,
+"4": 640000
+},
+"cost_sec": 195173,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 55050,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.17
+],
+[
+3013,
+11000.0
+],
+[
+6031,
+0.15
+]
+]
+},
+"206:18": {
+"cost": {
+"1": 704000,
+"3": 704000,
+"4": 704000
+},
+"cost_sec": 253725,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 68550,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.18
+],
+[
+3013,
+12200.0
+],
+[
+6031,
+0.24
+]
+]
+},
+"206:19": {
+"cost": {
+"1": 768000,
+"3": 768000,
+"4": 768000
+},
+"cost_sec": 329842,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 83850,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.19
+],
+[
+3013,
+13400.0
+],
+[
+6031,
+0.42
+]
+]
+},
+"206:20": {
+"cost": {
+"1": 832000,
+"3": 832000,
+"4": 832000
+},
+"cost_sec": 428795,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 101850,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.2
+],
+[
+3013,
+14600.0
+],
+[
+6031,
+0.6
+]
+]
+},
+"208:1": {
+"cost": {},
+"cost_sec": 1,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": []
+},
+"209:1": {
+"cost": {
+"1": 1400
+},
+"cost_sec": 1,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 270,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.01
+],
+[
+3014,
+100.0
+]
+]
+},
+"209:2": {
+"cost": {
+"1": 2700
+},
+"cost_sec": 8,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 590,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.02
+],
+[
+3014,
+200.0
+]
+]
+},
+"209:3": {
+"cost": {
+"1": 5400
+},
+"cost_sec": 26,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 980,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.03
+],
+[
+3014,
+400.0
+]
+]
+},
+"209:4": {
+"cost": {
+"1": 11000
+},
+"cost_sec": 104,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 1450,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.04
+],
+[
+3014,
+700.0
+]
+]
+},
+"209:5": {
+"cost": {
+"1": 22000
+},
+"cost_sec": 208,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 2010,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.05
+],
+[
+3014,
+1100.0
+]
+]
+},
+"209:6": {
+"cost": {
+"1": 22000,
+"3": 22000
+},
+"cost_sec": 1037,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 2680,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.06
+],
+[
+3014,
+1700.0
+]
+]
+},
+"209:7": {
+"cost": {
+"1": 43000,
+"3": 43000
+},
+"cost_sec": 3318,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 3480,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.07
+],
+[
+3014,
+2300.0
+]
+]
+},
+"209:8": {
+"cost": {
+"1": 86000,
+"3": 86000
+},
+"cost_sec": 8295,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 4470,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.08
+],
+[
+3014,
+2900.0
+]
+]
+},
+"209:9": {
+"cost": {
+"1": 150000,
+"3": 150000
+},
+"cost_sec": 12442,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 5640,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.09
+],
+[
+3014,
+3500.0
+]
+]
+},
+"209:10": {
+"cost": {
+"1": 250000,
+"3": 250000
+},
+"cost_sec": 21773,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 7080,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.1
+],
+[
+3014,
+4100.0
+]
+]
+},
+"209:11": {
+"cost": {
+"1": 216000,
+"3": 216000,
+"4": 216000
+},
+"cost_sec": 28305,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 9420,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.11
+],
+[
+3014,
+5000.0
+]
+]
+},
+"209:12": {
+"cost": {
+"1": 256000,
+"3": 256000,
+"4": 256000
+},
+"cost_sec": 42053,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 12930,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.12
+],
+[
+3014,
+5900.0
+]
+]
+},
+"209:13": {
+"cost": {
+"1": 384000,
+"3": 384000,
+"4": 384000
+},
+"cost_sec": 54668,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 18240,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.13
+],
+[
+3014,
+6800.0
+]
+]
+},
+"209:14": {
+"cost": {
+"1": 448000,
+"3": 448000,
+"4": 448000
+},
+"cost_sec": 88836,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 25170,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.14
+],
+[
+3014,
+7700.0
+]
+]
+},
+"209:15": {
+"cost": {
+"1": 512000,
+"3": 512000,
+"4": 512000
+},
+"cost_sec": 115487,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 33450,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.15
+],
+[
+3014,
+8600.0
+]
+]
+},
+"209:16": {
+"cost": {
+"1": 576000,
+"3": 576000,
+"4": 576000
+},
+"cost_sec": 150133,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 43350,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.16
+],
+[
+3014,
+9800.0
+],
+[
+6033,
+0.06
+]
+]
+},
+"209:17": {
+"cost": {
+"1": 640000,
+"3": 640000,
+"4": 640000
+},
+"cost_sec": 195173,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 55050,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.17
+],
+[
+3014,
+11000.0
+],
+[
+6033,
+0.15
+]
+]
+},
+"209:18": {
+"cost": {
+"1": 704000,
+"3": 704000,
+"4": 704000
+},
+"cost_sec": 253725,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 68550,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.18
+],
+[
+3014,
+12200.0
+],
+[
+6033,
+0.24
+]
+]
+},
+"209:19": {
+"cost": {
+"1": 768000,
+"3": 768000,
+"4": 768000
+},
+"cost_sec": 329842,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 83850,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.19
+],
+[
+3014,
+13400.0
+],
+[
+6033,
+0.42
+]
+]
+},
+"209:20": {
+"cost": {
+"1": 832000,
+"3": 832000,
+"4": 832000
+},
+"cost_sec": 428795,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 101850,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.2
+],
+[
+3014,
+14600.0
+],
+[
+6033,
+0.6
+]
+]
+},
+"212:1": {
+"cost": {
+"1": 900
+},
+"cost_sec": 1,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 180,
+"lord_exp": 0,
+"buffs": [
+[
+1253,
+30000.0
+],
+[
+2555,
+1.0
+]
+]
+},
+"212:2": {
+"cost": {
+"1": 1800
+},
+"cost_sec": 6,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 400,
+"lord_exp": 0,
+"buffs": [
+[
+1253,
+45000.0
+],
+[
+2555,
+1.0
+]
+]
+},
+"212:3": {
+"cost": {
+"1": 3600
+},
+"cost_sec": 18,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 660,
+"lord_exp": 0,
+"buffs": [
+[
+1253,
+60000.0
+],
+[
+2555,
+1.0
+]
+]
+},
+"212:4": {
+"cost": {
+"1": 7200
+},
+"cost_sec": 173,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 970,
+"lord_exp": 0,
+"buffs": [
+[
+1253,
+75000.0
+],
+[
+2555,
+2.0
+]
+]
+},
+"212:5": {
+"cost": {
+"1": 14000
+},
+"cost_sec": 623,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 1340,
+"lord_exp": 0,
+"buffs": [
+[
+1253,
+90000.0
+],
+[
+2555,
+2.0
+]
+]
+},
+"212:6": {
+"cost": {
+"1": 16000,
+"3": 12000
+},
+"cost_sec": 1383,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 1780,
+"lord_exp": 0,
+"buffs": [
+[
+1253,
+105000.0
+],
+[
+2555,
+2.0
+]
+]
+},
+"212:7": {
+"cost": {
+"1": 33000,
+"3": 25000
+},
+"cost_sec": 2765,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 2310,
+"lord_exp": 0,
+"buffs": [
+[
+1253,
+120000.0
+],
+[
+2555,
+2.0
+]
+]
+},
+"212:8": {
+"cost": {
+"1": 66000,
+"3": 49000
+},
+"cost_sec": 5530,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 2970,
+"lord_exp": 0,
+"buffs": [
+[
+1253,
+135000.0
+],
+[
+2555,
+3.0
+]
+]
+},
+"212:9": {
+"cost": {
+"1": 110000,
+"3": 84000
+},
+"cost_sec": 8295,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 3750,
+"lord_exp": 0,
+"buffs": [
+[
+1253,
+150000.0
+],
+[
+2555,
+3.0
+]
+]
+},
+"212:10": {
+"cost": {
+"1": 190000,
+"3": 140000
+},
+"cost_sec": 14516,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 4710,
+"lord_exp": 0,
+"buffs": [
+[
+1253,
+165000.0
+],
+[
+2555,
+3.0
+]
+]
+},
+"212:11": {
+"cost": {
+"1": 210000,
+"3": 160000,
+"4": 160000
+},
+"cost_sec": 18870,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 6270,
+"lord_exp": 0,
+"buffs": [
+[
+1253,
+180000.0
+],
+[
+2555,
+4.0
+]
+]
+},
+"212:12": {
+"cost": {
+"1": 320000,
+"3": 240000,
+"4": 240000
+},
+"cost_sec": 28036,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 8610,
+"lord_exp": 0,
+"buffs": [
+[
+1253,
+195000.0
+],
+[
+2555,
+4.0
+]
+]
+},
+"212:13": {
+"cost": {
+"1": 384000,
+"3": 288000,
+"4": 288000
+},
+"cost_sec": 36446,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 12150,
+"lord_exp": 0,
+"buffs": [
+[
+1253,
+210000.0
+],
+[
+2555,
+4.0
+]
+]
+},
+"212:14": {
+"cost": {
+"1": 496000,
+"3": 376000,
+"4": 376000
+},
+"cost_sec": 59224,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 16770,
+"lord_exp": 0,
+"buffs": [
+[
+1253,
+225000.0
+],
+[
+2555,
+4.0
+]
+]
+},
+"212:15": {
+"cost": {
+"1": 600000,
+"3": 448000,
+"4": 448000
+},
+"cost_sec": 76991,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 22290,
+"lord_exp": 0,
+"buffs": [
+[
+1253,
+240000.0
+],
+[
+2555,
+4.0
+]
+]
+},
+"212:16": {
+"cost": {
+"1": 720000,
+"3": 536000,
+"4": 536000
+},
+"cost_sec": 100089,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 28890,
+"lord_exp": 0,
+"buffs": [
+[
+1253,
+255000.0
+],
+[
+2555,
+5.0
+],
+[
+10003701,
+10000.0
+]
+]
+},
+"212:17": {
+"cost": {
+"1": 800000,
+"3": 600000,
+"4": 600000
+},
+"cost_sec": 130115,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 36690,
+"lord_exp": 0,
+"buffs": [
+[
+1253,
+270000.0
+],
+[
+2555,
+5.0
+],
+[
+10003701,
+20000.0
+]
+]
+},
+"212:18": {
+"cost": {
+"1": 880000,
+"3": 664000,
+"4": 664000
+},
+"cost_sec": 169150,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 45690,
+"lord_exp": 0,
+"buffs": [
+[
+1253,
+285000.0
+],
+[
+2555,
+5.0
+],
+[
+10003701,
+30000.0
+]
+]
+},
+"212:19": {
+"cost": {
+"1": 960000,
+"3": 728000,
+"4": 728000
+},
+"cost_sec": 219895,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 55890,
+"lord_exp": 0,
+"buffs": [
+[
+1253,
+300000.0
+],
+[
+2555,
+5.0
+],
+[
+10003701,
+30000.0
+]
+]
+},
+"212:20": {
+"cost": {
+"1": 1040000,
+"3": 792000,
+"4": 792000
+},
+"cost_sec": 285863,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 67890,
+"lord_exp": 0,
+"buffs": [
+[
+1253,
+315000.0
+],
+[
+2555,
+5.0
+],
+[
+10003701,
+30000.0
+]
+]
+},
+"215:1": {
+"cost": {
+"1": 750
+},
+"cost_sec": 1,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 150,
+"lord_exp": 0,
+"buffs": [
+[
+4004,
+150000.0
+],
+[
+1261,
+10000.0
+]
+]
+},
+"215:2": {
+"cost": {
+"1": 1500
+},
+"cost_sec": 5,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 330,
+"lord_exp": 0,
+"buffs": [
+[
+4004,
+170000.0
+],
+[
+1261,
+20000.0
+]
+]
+},
+"215:3": {
+"cost": {
+"1": 3000
+},
+"cost_sec": 15,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 550,
+"lord_exp": 0,
+"buffs": [
+[
+4004,
+190000.0
+],
+[
+1261,
+30000.0
+]
+]
+},
+"215:4": {
+"cost": {
+"1": 6000
+},
+"cost_sec": 144,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 810,
+"lord_exp": 0,
+"buffs": [
+[
+4004,
+220000.0
+],
+[
+1261,
+40000.0
+]
+]
+},
+"215:5": {
+"cost": {
+"1": 12000
+},
+"cost_sec": 519,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 1120,
+"lord_exp": 0,
+"buffs": [
+[
+4004,
+250000.0
+],
+[
+1261,
+50000.0
+]
+]
+},
+"215:6": {
+"cost": {
+"1": 12000,
+"3": 12000
+},
+"cost_sec": 1152,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 1490,
+"lord_exp": 0,
+"buffs": [
+[
+4004,
+280000.0
+],
+[
+1261,
+60000.0
+]
+]
+},
+"215:7": {
+"cost": {
+"1": 24000,
+"3": 24000
+},
+"cost_sec": 2304,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 1940,
+"lord_exp": 0,
+"buffs": [
+[
+4004,
+320000.0
+],
+[
+1261,
+80000.0
+]
+]
+},
+"215:8": {
+"cost": {
+"1": 48000,
+"3": 48000
+},
+"cost_sec": 4608,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 2490,
+"lord_exp": 0,
+"buffs": [
+[
+4004,
+360000.0
+],
+[
+1261,
+100000.0
+]
+]
+},
+"215:9": {
+"cost": {
+"1": 82000,
+"3": 82000
+},
+"cost_sec": 6912,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 3140,
+"lord_exp": 0,
+"buffs": [
+[
+4004,
+400000.0
+],
+[
+1261,
+130000.0
+]
+]
+},
+"215:10": {
+"cost": {
+"1": 140000,
+"3": 140000
+},
+"cost_sec": 12096,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 3940,
+"lord_exp": 0,
+"buffs": [
+[
+4004,
+440000.0
+],
+[
+1261,
+170000.0
+]
+]
+},
+"215:11": {
+"cost": {
+"1": 89000,
+"3": 89000,
+"4": 270000
+},
+"cost_sec": 15725,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 5240,
+"lord_exp": 0,
+"buffs": [
+[
+4004,
+490000.0
+],
+[
+1261,
+230000.0
+]
+]
+},
+"215:12": {
+"cost": {
+"1": 104000,
+"3": 104000,
+"4": 320000
+},
+"cost_sec": 23363,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 7190,
+"lord_exp": 0,
+"buffs": [
+[
+4004,
+540000.0
+],
+[
+1261,
+290000.0
+]
+]
+},
+"215:13": {
+"cost": {
+"1": 160000,
+"3": 160000,
+"4": 480000
+},
+"cost_sec": 30372,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 10140,
+"lord_exp": 0,
+"buffs": [
+[
+4004,
+590000.0
+],
+[
+1261,
+360000.0
+]
+]
+},
+"215:14": {
+"cost": {
+"1": 208000,
+"3": 208000,
+"4": 624000
+},
+"cost_sec": 49353,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 13990,
+"lord_exp": 0,
+"buffs": [
+[
+4004,
+640000.0
+],
+[
+1261,
+430000.0
+]
+]
+},
+"215:15": {
+"cost": {
+"1": 248000,
+"3": 248000,
+"4": 744000
+},
+"cost_sec": 64159,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 18590,
+"lord_exp": 0,
+"buffs": [
+[
+4004,
+690000.0
+],
+[
+1261,
+500000.0
+]
+]
+},
+"215:16": {
+"cost": {
+"1": 296000,
+"3": 296000,
+"4": 880000
+},
+"cost_sec": 83407,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 24090,
+"lord_exp": 0,
+"buffs": [
+[
+4004,
+750000.0
+],
+[
+1261,
+600000.0
+]
+]
+},
+"215:17": {
+"cost": {
+"1": 360000,
+"3": 360000,
+"4": 1040000
+},
+"cost_sec": 108429,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 30590,
+"lord_exp": 0,
+"buffs": [
+[
+4004,
+810000.0
+],
+[
+1261,
+700000.0
+]
+]
+},
+"215:18": {
+"cost": {
+"1": 416000,
+"3": 416000,
+"4": 1200000
+},
+"cost_sec": 140958,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 38090,
+"lord_exp": 0,
+"buffs": [
+[
+4004,
+870000.0
+],
+[
+1261,
+800000.0
+]
+]
+},
+"215:19": {
+"cost": {
+"1": 472000,
+"3": 472000,
+"4": 1440000
+},
+"cost_sec": 183246,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 46590,
+"lord_exp": 0,
+"buffs": [
+[
+4004,
+930000.0
+],
+[
+1261,
+900000.0
+]
+]
+},
+"215:20": {
+"cost": {
+"1": 544000,
+"3": 544000,
+"4": 1600000
+},
+"cost_sec": 238219,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 56590,
+"lord_exp": 0,
+"buffs": [
+[
+4004,
+1000000.0
+],
+[
+1261,
+1000000.0
+]
+]
+},
+"222:1": {
+"cost": {
+"1": 600
+},
+"cost_sec": 1,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 120,
+"lord_exp": 0,
+"buffs": [
+[
+3102,
+30000.0
+],
+[
+3100,
+0.04
+],
+[
+3311,
+0.0146
+],
+[
+3312,
+1800.0
+]
+]
+},
+"222:2": {
+"cost": {
+"1": 1200
+},
+"cost_sec": 4,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 260,
+"lord_exp": 0,
+"buffs": [
+[
+3102,
+36000.0
+],
+[
+3100,
+0.08
+],
+[
+3311,
+0.0153
+],
+[
+3312,
+1860.0
+]
+]
+},
+"222:3": {
+"cost": {
+"1": 2400
+},
+"cost_sec": 12,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 430,
+"lord_exp": 0,
+"buffs": [
+[
+3102,
+42000.0
+],
+[
+3100,
+0.12
+],
+[
+3311,
+0.016
+],
+[
+3312,
+1920.0
+]
+]
+},
+"222:4": {
+"cost": {
+"1": 4800
+},
+"cost_sec": 116,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 640,
+"lord_exp": 0,
+"buffs": [
+[
+3102,
+48000.0
+],
+[
+3100,
+0.16
+],
+[
+3311,
+0.0167
+],
+[
+3312,
+1980.0
+]
+]
+},
+"222:5": {
+"cost": {
+"1": 9600
+},
+"cost_sec": 415,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 890,
+"lord_exp": 0,
+"buffs": [
+[
+3102,
+54000.0
+],
+[
+3100,
+0.2
+],
+[
+3311,
+0.0174
+],
+[
+3312,
+2040.0
+]
+]
+},
+"222:6": {
+"cost": {
+"1": 9600,
+"3": 9600
+},
+"cost_sec": 922,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 1190,
+"lord_exp": 0,
+"buffs": [
+[
+3102,
+60000.0
+],
+[
+3100,
+0.24
+],
+[
+3311,
+0.0181
+],
+[
+3312,
+2100.0
+]
+]
+},
+"222:7": {
+"cost": {
+"1": 19000,
+"3": 19000
+},
+"cost_sec": 1844,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 1550,
+"lord_exp": 0,
+"buffs": [
+[
+3102,
+66000.0
+],
+[
+3100,
+0.28
+],
+[
+3311,
+0.0187
+],
+[
+3312,
+2160.0
+]
+]
+},
+"222:8": {
+"cost": {
+"1": 38000,
+"3": 38000
+},
+"cost_sec": 3687,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 1990,
+"lord_exp": 0,
+"buffs": [
+[
+3102,
+72000.0
+],
+[
+3100,
+0.32
+],
+[
+3311,
+0.0194
+],
+[
+3312,
+2220.0
+]
+]
+},
+"222:9": {
+"cost": {
+"1": 65000,
+"3": 65000
+},
+"cost_sec": 5530,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 2510,
+"lord_exp": 0,
+"buffs": [
+[
+3102,
+78000.0
+],
+[
+3100,
+0.36
+],
+[
+3311,
+0.0201
+],
+[
+3312,
+2280.0
+]
+]
+},
+"222:10": {
+"cost": {
+"1": 110000,
+"3": 110000
+},
+"cost_sec": 9677,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 3150,
+"lord_exp": 0,
+"buffs": [
+[
+3102,
+84000.0
+],
+[
+3100,
+0.4
+],
+[
+3311,
+0.0208
+],
+[
+3312,
+2400.0
+]
+]
+},
+"222:11": {
+"cost": {
+"1": 71000,
+"3": 71000,
+"4": 210000
+},
+"cost_sec": 12580,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 4190,
+"lord_exp": 0,
+"buffs": [
+[
+3102,
+90000.0
+],
+[
+3100,
+0.44
+],
+[
+3311,
+0.0215
+],
+[
+3312,
+2520.0
+]
+]
+},
+"222:12": {
+"cost": {
+"1": 110000,
+"3": 110000,
+"4": 320000
+},
+"cost_sec": 18691,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 5750,
+"lord_exp": 0,
+"buffs": [
+[
+3102,
+96000.0
+],
+[
+3100,
+0.48
+],
+[
+3311,
+0.0222
+],
+[
+3312,
+2640.0
+]
+]
+},
+"222:13": {
+"cost": {
+"1": 160000,
+"3": 160000,
+"4": 480000
+},
+"cost_sec": 24297,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 8110,
+"lord_exp": 0,
+"buffs": [
+[
+3102,
+102000.0
+],
+[
+3100,
+0.52
+],
+[
+3311,
+0.0229
+],
+[
+3312,
+2760.0
+]
+]
+},
+"222:14": {
+"cost": {
+"1": 210000,
+"3": 210000,
+"4": 620000
+},
+"cost_sec": 39483,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 11190,
+"lord_exp": 0,
+"buffs": [
+[
+3102,
+108000.0
+],
+[
+3100,
+0.56
+],
+[
+3311,
+0.0236
+],
+[
+3312,
+2880.0
+]
+]
+},
+"222:15": {
+"cost": {
+"1": 250000,
+"3": 250000,
+"4": 750000
+},
+"cost_sec": 51328,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 14870,
+"lord_exp": 0,
+"buffs": [
+[
+3102,
+114000.0
+],
+[
+3100,
+0.6
+],
+[
+3311,
+0.0243
+],
+[
+3312,
+3000.0
+]
+]
+},
+"222:16": {
+"cost": {
+"1": 300000,
+"3": 300000,
+"4": 850000
+},
+"cost_sec": 66726,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 19270,
+"lord_exp": 0,
+"buffs": [
+[
+3102,
+120000.0
+],
+[
+3100,
+0.64
+],
+[
+3311,
+0.025
+],
+[
+3312,
+3120.0
+]
+]
+},
+"222:17": {
+"cost": {
+"1": 350000,
+"3": 350000,
+"4": 950000
+},
+"cost_sec": 86744,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 24470,
+"lord_exp": 0,
+"buffs": [
+[
+3102,
+126000.0
+],
+[
+3100,
+0.68
+],
+[
+3311,
+0.0257
+],
+[
+3312,
+3240.0
+]
+]
+},
+"222:18": {
+"cost": {
+"1": 400000,
+"3": 400000,
+"4": 1050000
+},
+"cost_sec": 112767,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 30470,
+"lord_exp": 0,
+"buffs": [
+[
+3102,
+132000.0
+],
+[
+3100,
+0.72
+],
+[
+3311,
+0.0264
+],
+[
+3312,
+3360.0
+]
+]
+},
+"222:19": {
+"cost": {
+"1": 450000,
+"3": 450000,
+"4": 1150000
+},
+"cost_sec": 146597,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 37270,
+"lord_exp": 0,
+"buffs": [
+[
+3102,
+138000.0
+],
+[
+3100,
+0.76
+],
+[
+3311,
+0.0271
+],
+[
+3312,
+3480.0
+]
+]
+},
+"222:20": {
+"cost": {
+"1": 500000,
+"3": 500000,
+"4": 1300000
+},
+"cost_sec": 190576,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 45270,
+"lord_exp": 0,
+"buffs": [
+[
+3102,
+144000.0
+],
+[
+3100,
+0.8
+],
+[
+3311,
+0.0278
+],
+[
+3312,
+3600.0
+]
+]
+},
+"224:1": {
+"cost": {
+"1": 1400
+},
+"cost_sec": 1,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 270,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.01
+],
+[
+3015,
+100.0
+]
+]
+},
+"224:2": {
+"cost": {
+"1": 2700
+},
+"cost_sec": 8,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 590,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.02
+],
+[
+3015,
+200.0
+]
+]
+},
+"224:3": {
+"cost": {
+"1": 5400
+},
+"cost_sec": 26,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 980,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.03
+],
+[
+3015,
+400.0
+]
+]
+},
+"224:4": {
+"cost": {
+"1": 11000
+},
+"cost_sec": 104,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 1450,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.04
+],
+[
+3015,
+700.0
+]
+]
+},
+"224:5": {
+"cost": {
+"1": 22000
+},
+"cost_sec": 208,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 2010,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.05
+],
+[
+3015,
+1100.0
+]
+]
+},
+"224:6": {
+"cost": {
+"1": 22000,
+"3": 22000
+},
+"cost_sec": 1037,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 2680,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.06
+],
+[
+3015,
+1700.0
+]
+]
+},
+"224:7": {
+"cost": {
+"1": 43000,
+"3": 43000
+},
+"cost_sec": 3318,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 3480,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.07
+],
+[
+3015,
+2300.0
+]
+]
+},
+"224:8": {
+"cost": {
+"1": 86000,
+"3": 86000
+},
+"cost_sec": 8295,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 4470,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.08
+],
+[
+3015,
+2900.0
+]
+]
+},
+"224:9": {
+"cost": {
+"1": 150000,
+"3": 150000
+},
+"cost_sec": 12442,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 5640,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.09
+],
+[
+3015,
+3500.0
+]
+]
+},
+"224:10": {
+"cost": {
+"1": 250000,
+"3": 250000
+},
+"cost_sec": 21773,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 7080,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.1
+],
+[
+3015,
+4100.0
+]
+]
+},
+"224:11": {
+"cost": {
+"1": 216000,
+"3": 216000,
+"4": 216000
+},
+"cost_sec": 28305,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 9420,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.11
+],
+[
+3015,
+5000.0
+]
+]
+},
+"224:12": {
+"cost": {
+"1": 256000,
+"3": 256000,
+"4": 256000
+},
+"cost_sec": 42053,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 12930,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.12
+],
+[
+3015,
+5900.0
+]
+]
+},
+"224:13": {
+"cost": {
+"1": 384000,
+"3": 384000,
+"4": 384000
+},
+"cost_sec": 54668,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 18240,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.13
+],
+[
+3015,
+6800.0
+]
+]
+},
+"224:14": {
+"cost": {
+"1": 448000,
+"3": 448000,
+"4": 448000
+},
+"cost_sec": 88836,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 25170,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.14
+],
+[
+3015,
+7700.0
+]
+]
+},
+"224:15": {
+"cost": {
+"1": 512000,
+"3": 512000,
+"4": 512000
+},
+"cost_sec": 115487,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 33450,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.15
+],
+[
+3015,
+8600.0
+]
+]
+},
+"224:16": {
+"cost": {
+"1": 576000,
+"3": 576000,
+"4": 576000
+},
+"cost_sec": 150133,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 43350,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.16
+],
+[
+3015,
+9800.0
+],
+[
+6034,
+0.06
+]
+]
+},
+"224:17": {
+"cost": {
+"1": 640000,
+"3": 640000,
+"4": 640000
+},
+"cost_sec": 195173,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 55050,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.17
+],
+[
+3015,
+11000.0
+],
+[
+6034,
+0.15
+]
+]
+},
+"224:18": {
+"cost": {
+"1": 704000,
+"3": 704000,
+"4": 704000
+},
+"cost_sec": 253725,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 68550,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.18
+],
+[
+3015,
+12200.0
+],
+[
+6034,
+0.24
+]
+]
+},
+"224:19": {
+"cost": {
+"1": 768000,
+"3": 768000,
+"4": 768000
+},
+"cost_sec": 329842,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 83850,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.19
+],
+[
+3015,
+13400.0
+],
+[
+6034,
+0.42
+]
+]
+},
+"224:20": {
+"cost": {
+"1": 832000,
+"3": 832000,
+"4": 832000
+},
+"cost_sec": 428795,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 101850,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.2
+],
+[
+3015,
+14600.0
+],
+[
+6034,
+0.6
+]
+]
+},
+"226:1": {
+"cost": {
+"1": 600
+},
+"cost_sec": 1,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 120,
+"lord_exp": 0,
+"buffs": [
+[
+2553,
+0.02
+],
+[
+2570,
+1.0
+]
+]
+},
+"226:2": {
+"cost": {
+"1": 1200
+},
+"cost_sec": 4,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 260,
+"lord_exp": 0,
+"buffs": [
+[
+2553,
+0.03
+],
+[
+2570,
+1.0
+]
+]
+},
+"226:3": {
+"cost": {
+"1": 2400
+},
+"cost_sec": 12,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 430,
+"lord_exp": 0,
+"buffs": [
+[
+2553,
+0.04
+],
+[
+2570,
+1.0
+]
+]
+},
+"226:4": {
+"cost": {
+"1": 4800
+},
+"cost_sec": 116,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 640,
+"lord_exp": 0,
+"buffs": [
+[
+2553,
+0.05
+],
+[
+2570,
+1.0
+]
+]
+},
+"226:5": {
+"cost": {
+"1": 9600
+},
+"cost_sec": 415,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 890,
+"lord_exp": 0,
+"buffs": [
+[
+2553,
+0.06
+],
+[
+2570,
+1.0
+]
+]
+},
+"226:6": {
+"cost": {
+"1": 7700,
+"3": 12000
+},
+"cost_sec": 922,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 1190,
+"lord_exp": 0,
+"buffs": [
+[
+2553,
+0.07
+],
+[
+2570,
+1.0
+]
+]
+},
+"226:7": {
+"cost": {
+"1": 15000,
+"3": 23000
+},
+"cost_sec": 1844,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 1550,
+"lord_exp": 0,
+"buffs": [
+[
+2553,
+0.08
+],
+[
+2570,
+2.0
+]
+]
+},
+"226:8": {
+"cost": {
+"1": 31000,
+"3": 46000
+},
+"cost_sec": 3687,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 1990,
+"lord_exp": 0,
+"buffs": [
+[
+2553,
+0.09
+],
+[
+2570,
+2.0
+]
+]
+},
+"226:9": {
+"cost": {
+"1": 52000,
+"3": 78000
+},
+"cost_sec": 5530,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 2510,
+"lord_exp": 0,
+"buffs": [
+[
+2553,
+0.1
+],
+[
+2570,
+2.0
+]
+]
+},
+"226:10": {
+"cost": {
+"1": 89000,
+"3": 130000
+},
+"cost_sec": 9677,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 3150,
+"lord_exp": 0,
+"buffs": [
+[
+2553,
+0.11
+],
+[
+2570,
+2.0
+]
+]
+},
+"226:11": {
+"cost": {
+"1": 100000,
+"3": 150000,
+"4": 100000
+},
+"cost_sec": 12580,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 4190,
+"lord_exp": 0,
+"buffs": [
+[
+2553,
+0.12
+],
+[
+2570,
+2.0
+]
+]
+},
+"226:12": {
+"cost": {
+"1": 120000,
+"3": 184000,
+"4": 120000
+},
+"cost_sec": 18691,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 5750,
+"lord_exp": 0,
+"buffs": [
+[
+2553,
+0.13
+],
+[
+2570,
+2.0
+]
+]
+},
+"226:13": {
+"cost": {
+"1": 138000,
+"3": 204000,
+"4": 138000
+},
+"cost_sec": 24297,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 8110,
+"lord_exp": 0,
+"buffs": [
+[
+2553,
+0.14
+],
+[
+2570,
+2.0
+]
+]
+},
+"226:14": {
+"cost": {
+"1": 180000,
+"3": 270000,
+"4": 180000
+},
+"cost_sec": 39483,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 11190,
+"lord_exp": 0,
+"buffs": [
+[
+2553,
+0.15
+],
+[
+2570,
+2.0
+]
+]
+},
+"226:15": {
+"cost": {
+"1": 216000,
+"3": 318000,
+"4": 216000
+},
+"cost_sec": 51328,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 14870,
+"lord_exp": 0,
+"buffs": [
+[
+2553,
+0.16
+],
+[
+2570,
+3.0
+]
+]
+},
+"226:16": {
+"cost": {
+"1": 258000,
+"3": 384000,
+"4": 258000
+},
+"cost_sec": 66726,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 19270,
+"lord_exp": 0,
+"buffs": [
+[
+2553,
+0.17
+],
+[
+2570,
+3.0
+]
+]
+},
+"226:17": {
+"cost": {
+"1": 306000,
+"3": 462000,
+"4": 306000
+},
+"cost_sec": 86744,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 24470,
+"lord_exp": 0,
+"buffs": [
+[
+2553,
+0.18
+],
+[
+2570,
+3.0
+]
+]
+},
+"226:18": {
+"cost": {
+"1": 354000,
+"3": 528000,
+"4": 354000
+},
+"cost_sec": 112767,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 30470,
+"lord_exp": 0,
+"buffs": [
+[
+2553,
+0.19
+],
+[
+2570,
+3.0
+]
+]
+},
+"226:19": {
+"cost": {
+"1": 408000,
+"3": 600000,
+"4": 408000
+},
+"cost_sec": 146597,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 37270,
+"lord_exp": 0,
+"buffs": [
+[
+2553,
+0.2
+],
+[
+2570,
+3.0
+]
+]
+},
+"226:20": {
+"cost": {
+"1": 468000,
+"3": 720000,
+"4": 468000
+},
+"cost_sec": 190576,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 45270,
+"lord_exp": 0,
+"buffs": [
+[
+2553,
+0.21
+],
+[
+2570,
+3.0
+]
+]
+},
+"227:1": {
+"cost": {
+"1": 600
+},
+"cost_sec": 1,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 120,
+"lord_exp": 0,
+"buffs": [
+[
+4207,
+60.0
+]
+]
+},
+"227:2": {
+"cost": {
+"1": 1200
+},
+"cost_sec": 4,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 260,
+"lord_exp": 0,
+"buffs": [
+[
+4207,
+120.0
+]
+]
+},
+"227:3": {
+"cost": {
+"1": 2400
+},
+"cost_sec": 12,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 430,
+"lord_exp": 0,
+"buffs": [
+[
+4207,
+180.0
+]
+]
+},
+"227:4": {
+"cost": {
+"1": 4800
+},
+"cost_sec": 116,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 640,
+"lord_exp": 0,
+"buffs": [
+[
+4207,
+240.0
+]
+]
+},
+"227:5": {
+"cost": {
+"1": 9600
+},
+"cost_sec": 415,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 890,
+"lord_exp": 0,
+"buffs": [
+[
+4207,
+300.0
+]
+]
+},
+"227:6": {
+"cost": {
+"1": 7700,
+"3": 12000
+},
+"cost_sec": 922,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 1190,
+"lord_exp": 0,
+"buffs": [
+[
+4207,
+390.0
+]
+]
+},
+"227:7": {
+"cost": {
+"1": 15000,
+"3": 23000
+},
+"cost_sec": 1844,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 1550,
+"lord_exp": 0,
+"buffs": [
+[
+4207,
+480.0
+]
+]
+},
+"227:8": {
+"cost": {
+"1": 31000,
+"3": 46000
+},
+"cost_sec": 3687,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 1990,
+"lord_exp": 0,
+"buffs": [
+[
+4207,
+570.0
+]
+]
+},
+"227:9": {
+"cost": {
+"1": 52000,
+"3": 78000
+},
+"cost_sec": 5530,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 2510,
+"lord_exp": 0,
+"buffs": [
+[
+4207,
+660.0
+]
+]
+},
+"227:10": {
+"cost": {
+"1": 89000,
+"3": 130000
+},
+"cost_sec": 9677,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 3150,
+"lord_exp": 0,
+"buffs": [
+[
+4207,
+750.0
+]
+]
+},
+"227:11": {
+"cost": {
+"1": 100000,
+"3": 150000,
+"4": 100000
+},
+"cost_sec": 12580,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 4190,
+"lord_exp": 0,
+"buffs": [
+[
+4207,
+870.0
+]
+]
+},
+"227:12": {
+"cost": {
+"1": 120000,
+"3": 184000,
+"4": 120000
+},
+"cost_sec": 18691,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 5750,
+"lord_exp": 0,
+"buffs": [
+[
+4207,
+990.0
+]
+]
+},
+"227:13": {
+"cost": {
+"1": 138000,
+"3": 204000,
+"4": 138000
+},
+"cost_sec": 24297,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 8110,
+"lord_exp": 0,
+"buffs": [
+[
+4207,
+1110.0
+]
+]
+},
+"227:14": {
+"cost": {
+"1": 180000,
+"3": 270000,
+"4": 180000
+},
+"cost_sec": 39483,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 11190,
+"lord_exp": 0,
+"buffs": [
+[
+4207,
+1230.0
+]
+]
+},
+"227:15": {
+"cost": {
+"1": 216000,
+"3": 318000,
+"4": 216000
+},
+"cost_sec": 51328,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 14870,
+"lord_exp": 0,
+"buffs": [
+[
+4207,
+1350.0
+]
+]
+},
+"227:16": {
+"cost": {
+"1": 258000,
+"3": 384000,
+"4": 258000
+},
+"cost_sec": 66726,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 19270,
+"lord_exp": 0,
+"buffs": [
+[
+4207,
+1500.0
+]
+]
+},
+"227:17": {
+"cost": {
+"1": 306000,
+"3": 462000,
+"4": 306000
+},
+"cost_sec": 86744,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 24470,
+"lord_exp": 0,
+"buffs": [
+[
+4207,
+1650.0
+]
+]
+},
+"227:18": {
+"cost": {
+"1": 354000,
+"3": 528000,
+"4": 354000
+},
+"cost_sec": 112767,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 30470,
+"lord_exp": 0,
+"buffs": [
+[
+4207,
+1800.0
+]
+]
+},
+"227:19": {
+"cost": {
+"1": 408000,
+"3": 600000,
+"4": 408000
+},
+"cost_sec": 146597,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 37270,
+"lord_exp": 0,
+"buffs": [
+[
+4207,
+1950.0
+]
+]
+},
+"227:20": {
+"cost": {
+"1": 468000,
+"3": 720000,
+"4": 468000
+},
+"cost_sec": 190576,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 45270,
+"lord_exp": 0,
+"buffs": [
+[
+4207,
+2100.0
+]
+]
+},
+"229:1": {
+"cost": {
+"1": 450
+},
+"cost_sec": 1,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 90,
+"lord_exp": 0,
+"buffs": [
+[
+1254,
+20000.0
+]
+]
+},
+"229:2": {
+"cost": {
+"1": 900
+},
+"cost_sec": 3,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 200,
+"lord_exp": 0,
+"buffs": [
+[
+1254,
+40000.0
+]
+]
+},
+"229:3": {
+"cost": {
+"1": 1800
+},
+"cost_sec": 9,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 330,
+"lord_exp": 0,
+"buffs": [
+[
+1254,
+60000.0
+]
+]
+},
+"229:4": {
+"cost": {
+"1": 3600
+},
+"cost_sec": 87,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 490,
+"lord_exp": 0,
+"buffs": [
+[
+1254,
+80000.0
+]
+]
+},
+"229:5": {
+"cost": {
+"1": 7200
+},
+"cost_sec": 311,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 680,
+"lord_exp": 0,
+"buffs": [
+[
+1254,
+100000.0
+]
+]
+},
+"229:6": {
+"cost": {
+"1": 3600,
+"3": 11000
+},
+"cost_sec": 692,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 900,
+"lord_exp": 0,
+"buffs": [
+[
+1254,
+150000.0
+]
+]
+},
+"229:7": {
+"cost": {
+"1": 7200,
+"3": 22000
+},
+"cost_sec": 1383,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 1170,
+"lord_exp": 0,
+"buffs": [
+[
+1254,
+200000.0
+]
+]
+},
+"229:8": {
+"cost": {
+"1": 14000,
+"3": 43000
+},
+"cost_sec": 2765,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 1500,
+"lord_exp": 0,
+"buffs": [
+[
+1254,
+250000.0
+]
+]
+},
+"229:9": {
+"cost": {
+"1": 24000,
+"3": 73000
+},
+"cost_sec": 4148,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 1890,
+"lord_exp": 0,
+"buffs": [
+[
+1254,
+300000.0
+]
+]
+},
+"229:10": {
+"cost": {
+"1": 42000,
+"3": 120000
+},
+"cost_sec": 7258,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 2370,
+"lord_exp": 0,
+"buffs": [
+[
+1254,
+400000.0
+]
+]
+},
+"229:11": {
+"cost": {
+"1": 53000,
+"3": 160000,
+"4": 53000
+},
+"cost_sec": 9435,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 3150,
+"lord_exp": 0,
+"buffs": [
+[
+1254,
+500000.0
+]
+]
+},
+"229:12": {
+"cost": {
+"1": 80000,
+"3": 240000,
+"4": 80000
+},
+"cost_sec": 14018,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 4320,
+"lord_exp": 0,
+"buffs": [
+[
+1254,
+600000.0
+]
+]
+},
+"229:13": {
+"cost": {
+"1": 96000,
+"3": 288000,
+"4": 96000
+},
+"cost_sec": 18223,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 6090,
+"lord_exp": 0,
+"buffs": [
+[
+1254,
+700000.0
+]
+]
+},
+"229:14": {
+"cost": {
+"1": 128000,
+"3": 376000,
+"4": 128000
+},
+"cost_sec": 29612,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 8400,
+"lord_exp": 0,
+"buffs": [
+[
+1254,
+800000.0
+]
+]
+},
+"229:15": {
+"cost": {
+"1": 152000,
+"3": 448000,
+"4": 152000
+},
+"cost_sec": 38496,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 11160,
+"lord_exp": 0,
+"buffs": [
+[
+1254,
+1000000.0
+]
+]
+},
+"229:16": {
+"cost": {
+"1": 176000,
+"3": 536000,
+"4": 176000
+},
+"cost_sec": 50044,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 14460,
+"lord_exp": 0,
+"buffs": [
+[
+1254,
+1200000.0
+]
+]
+},
+"229:17": {
+"cost": {
+"1": 216000,
+"3": 648000,
+"4": 216000
+},
+"cost_sec": 65058,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 18360,
+"lord_exp": 0,
+"buffs": [
+[
+1254,
+1400000.0
+]
+]
+},
+"229:18": {
+"cost": {
+"1": 248000,
+"3": 744000,
+"4": 248000
+},
+"cost_sec": 84575,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 22860,
+"lord_exp": 0,
+"buffs": [
+[
+1254,
+1600000.0
+]
+]
+},
+"229:19": {
+"cost": {
+"1": 288000,
+"3": 880000,
+"4": 288000
+},
+"cost_sec": 109947,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 27960,
+"lord_exp": 0,
+"buffs": [
+[
+1254,
+1800000.0
+]
+]
+},
+"229:20": {
+"cost": {
+"1": 328000,
+"3": 960000,
+"4": 328000
+},
+"cost_sec": 142932,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 33960,
+"lord_exp": 0,
+"buffs": [
+[
+1254,
+2000000.0
+]
+]
+},
+"230:1": {
+"cost": {
+"1": 900
+},
+"cost_sec": 1,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 180,
+"lord_exp": 0,
+"buffs": [
+[
+2601,
+50000.0
+],
+[
+1400,
+6.0
+],
+[
+1403,
+25.0
+]
+]
+},
+"230:2": {
+"cost": {
+"1": 1800
+},
+"cost_sec": 6,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 400,
+"lord_exp": 0,
+"buffs": [
+[
+2601,
+100000.0
+],
+[
+1400,
+7.0
+],
+[
+1403,
+30.0
+]
+]
+},
+"230:3": {
+"cost": {
+"1": 3600
+},
+"cost_sec": 18,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 660,
+"lord_exp": 0,
+"buffs": [
+[
+2601,
+150000.0
+],
+[
+1400,
+8.0
+],
+[
+1403,
+35.0
+]
+]
+},
+"230:4": {
+"cost": {
+"1": 7200
+},
+"cost_sec": 173,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 970,
+"lord_exp": 0,
+"buffs": [
+[
+2601,
+200000.0
+],
+[
+1400,
+9.0
+],
+[
+1403,
+40.0
+]
+]
+},
+"230:5": {
+"cost": {
+"1": 14000
+},
+"cost_sec": 623,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 1340,
+"lord_exp": 0,
+"buffs": [
+[
+2601,
+250000.0
+],
+[
+1400,
+10.0
+],
+[
+1403,
+45.0
+]
+]
+},
+"230:6": {
+"cost": {
+"1": 14000,
+"3": 14000
+},
+"cost_sec": 1383,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 1780,
+"lord_exp": 0,
+"buffs": [
+[
+2601,
+300000.0
+],
+[
+1400,
+11.0
+],
+[
+1403,
+50.0
+]
+]
+},
+"230:7": {
+"cost": {
+"1": 29000,
+"3": 29000
+},
+"cost_sec": 2765,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 2310,
+"lord_exp": 0,
+"buffs": [
+[
+2601,
+350000.0
+],
+[
+1400,
+12.0
+],
+[
+1403,
+55.0
+]
+]
+},
+"230:8": {
+"cost": {
+"1": 58000,
+"3": 58000
+},
+"cost_sec": 5530,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 2970,
+"lord_exp": 0,
+"buffs": [
+[
+2601,
+400000.0
+],
+[
+1400,
+13.0
+],
+[
+1403,
+60.0
+]
+]
+},
+"230:9": {
+"cost": {
+"1": 98000,
+"3": 98000
+},
+"cost_sec": 8295,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 3750,
+"lord_exp": 0,
+"buffs": [
+[
+2601,
+450000.0
+],
+[
+1400,
+14.0
+],
+[
+1403,
+65.0
+]
+]
+},
+"230:10": {
+"cost": {
+"1": 170000,
+"3": 170000
+},
+"cost_sec": 14516,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 4710,
+"lord_exp": 0,
+"buffs": [
+[
+2601,
+500000.0
+],
+[
+1400,
+15.0
+],
+[
+1403,
+70.0
+]
+]
+},
+"230:11": {
+"cost": {
+"1": 150000,
+"3": 150000,
+"4": 230000
+},
+"cost_sec": 18870,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 6270,
+"lord_exp": 0,
+"buffs": [
+[
+2601,
+550000.0
+],
+[
+1400,
+16.0
+],
+[
+1403,
+75.0
+]
+]
+},
+"230:12": {
+"cost": {
+"1": 230000,
+"3": 230000,
+"4": 340000
+},
+"cost_sec": 28036,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 8610,
+"lord_exp": 0,
+"buffs": [
+[
+2601,
+600000.0
+],
+[
+1400,
+17.0
+],
+[
+1403,
+80.0
+]
+]
+},
+"230:13": {
+"cost": {
+"1": 272000,
+"3": 272000,
+"4": 408000
+},
+"cost_sec": 36446,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 12150,
+"lord_exp": 0,
+"buffs": [
+[
+2601,
+650000.0
+],
+[
+1400,
+18.0
+],
+[
+1403,
+85.0
+]
+]
+},
+"230:14": {
+"cost": {
+"1": 360000,
+"3": 360000,
+"4": 536000
+},
+"cost_sec": 59224,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 16770,
+"lord_exp": 0,
+"buffs": [
+[
+2601,
+700000.0
+],
+[
+1400,
+19.0
+],
+[
+1403,
+90.0
+]
+]
+},
+"230:15": {
+"cost": {
+"1": 424000,
+"3": 424000,
+"4": 640000
+},
+"cost_sec": 76991,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 22290,
+"lord_exp": 0,
+"buffs": [
+[
+2601,
+800000.0
+],
+[
+1400,
+20.0
+],
+[
+1403,
+95.0
+]
+]
+},
+"230:16": {
+"cost": {
+"1": 512000,
+"3": 512000,
+"4": 768000
+},
+"cost_sec": 100089,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 28890,
+"lord_exp": 0,
+"buffs": [
+[
+2601,
+900000.0
+],
+[
+1400,
+21.0
+],
+[
+1403,
+100.0
+]
+]
+},
+"230:17": {
+"cost": {
+"1": 616000,
+"3": 616000,
+"4": 960000
+},
+"cost_sec": 130115,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 36690,
+"lord_exp": 0,
+"buffs": [
+[
+2601,
+1000000.0
+],
+[
+1400,
+22.0
+],
+[
+1403,
+105.0
+]
+]
+},
+"230:18": {
+"cost": {
+"1": 704000,
+"3": 704000,
+"4": 1040000
+},
+"cost_sec": 169150,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 45690,
+"lord_exp": 0,
+"buffs": [
+[
+2601,
+1100000.0
+],
+[
+1400,
+23.0
+],
+[
+1403,
+110.0
+]
+]
+},
+"230:19": {
+"cost": {
+"1": 800000,
+"3": 800000,
+"4": 1200000
+},
+"cost_sec": 219895,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 55890,
+"lord_exp": 0,
+"buffs": [
+[
+2601,
+1200000.0
+],
+[
+1400,
+24.0
+],
+[
+1403,
+115.0
+]
+]
+},
+"230:20": {
+"cost": {
+"1": 960000,
+"3": 960000,
+"4": 1440000
+},
+"cost_sec": 285863,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 67890,
+"lord_exp": 0,
+"buffs": [
+[
+2601,
+1300000.0
+],
+[
+1400,
+25.0
+],
+[
+1403,
+120.0
+]
+]
+},
+"232:1": {
+"cost": {
+"1": 1400
+},
+"cost_sec": 1,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 270,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.01
+],
+[
+3016,
+100.0
+]
+]
+},
+"232:2": {
+"cost": {
+"1": 2700
+},
+"cost_sec": 8,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 590,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.02
+],
+[
+3016,
+200.0
+]
+]
+},
+"232:3": {
+"cost": {
+"1": 5400
+},
+"cost_sec": 26,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 980,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.03
+],
+[
+3016,
+400.0
+]
+]
+},
+"232:4": {
+"cost": {
+"1": 11000
+},
+"cost_sec": 104,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 1450,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.04
+],
+[
+3016,
+700.0
+]
+]
+},
+"232:5": {
+"cost": {
+"1": 22000
+},
+"cost_sec": 208,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 2010,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.05
+],
+[
+3016,
+1100.0
+]
+]
+},
+"232:6": {
+"cost": {
+"1": 22000,
+"3": 22000
+},
+"cost_sec": 1037,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 2680,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.06
+],
+[
+3016,
+1700.0
+]
+]
+},
+"232:7": {
+"cost": {
+"1": 43000,
+"3": 43000
+},
+"cost_sec": 3318,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 3480,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.07
+],
+[
+3016,
+2300.0
+]
+]
+},
+"232:8": {
+"cost": {
+"1": 86000,
+"3": 86000
+},
+"cost_sec": 8295,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 4470,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.08
+],
+[
+3016,
+2900.0
+]
+]
+},
+"232:9": {
+"cost": {
+"1": 150000,
+"3": 150000
+},
+"cost_sec": 12442,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 5640,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.09
+],
+[
+3016,
+3500.0
+]
+]
+},
+"232:10": {
+"cost": {
+"1": 250000,
+"3": 250000
+},
+"cost_sec": 21773,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 7080,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.1
+],
+[
+3016,
+4100.0
+]
+]
+},
+"232:11": {
+"cost": {
+"1": 216000,
+"3": 216000,
+"4": 216000
+},
+"cost_sec": 28305,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 9420,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.11
+],
+[
+3016,
+5000.0
+]
+]
+},
+"232:12": {
+"cost": {
+"1": 256000,
+"3": 256000,
+"4": 256000
+},
+"cost_sec": 42053,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 12930,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.12
+],
+[
+3016,
+5900.0
+]
+]
+},
+"232:13": {
+"cost": {
+"1": 384000,
+"3": 384000,
+"4": 384000
+},
+"cost_sec": 54668,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 18240,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.13
+],
+[
+3016,
+6800.0
+]
+]
+},
+"232:14": {
+"cost": {
+"1": 448000,
+"3": 448000,
+"4": 448000
+},
+"cost_sec": 88836,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 25170,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.14
+],
+[
+3016,
+7700.0
+]
+]
+},
+"232:15": {
+"cost": {
+"1": 512000,
+"3": 512000,
+"4": 512000
+},
+"cost_sec": 115487,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 33450,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.15
+],
+[
+3016,
+8600.0
+]
+]
+},
+"232:16": {
+"cost": {
+"1": 576000,
+"3": 576000,
+"4": 576000
+},
+"cost_sec": 150133,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 43350,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.16
+],
+[
+3016,
+9800.0
+],
+[
+6032,
+0.06
+]
+]
+},
+"232:17": {
+"cost": {
+"1": 640000,
+"3": 640000,
+"4": 640000
+},
+"cost_sec": 195173,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 55050,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.17
+],
+[
+3016,
+11000.0
+],
+[
+6032,
+0.15
+]
+]
+},
+"232:18": {
+"cost": {
+"1": 704000,
+"3": 704000,
+"4": 704000
+},
+"cost_sec": 253725,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 68550,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.18
+],
+[
+3016,
+12200.0
+],
+[
+6032,
+0.24
+]
+]
+},
+"232:19": {
+"cost": {
+"1": 768000,
+"3": 768000,
+"4": 768000
+},
+"cost_sec": 329842,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 83850,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.19
+],
+[
+3016,
+13400.0
+],
+[
+6032,
+0.42
+]
+]
+},
+"232:20": {
+"cost": {
+"1": 832000,
+"3": 832000,
+"4": 832000
+},
+"cost_sec": 428795,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 101850,
+"lord_exp": 0,
+"buffs": [
+[
+3000,
+0.2
+],
+[
+3016,
+14600.0
+],
+[
+6032,
+0.6
+]
+]
+},
+"233:1": {
+"cost": {},
+"cost_sec": 1,
+"need_age": 3,
+"need_building_power": 20,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": []
+},
+"234:1": {
+"cost": {
+"1": 75
+},
+"cost_sec": 1,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 20,
+"lord_exp": 0,
+"buffs": [
+[
+1019,
+200.0
+]
+]
+},
+"234:2": {
+"cost": {
+"1": 150
+},
+"cost_sec": 1,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 40,
+"lord_exp": 0,
+"buffs": [
+[
+1019,
+400.0
+]
+]
+},
+"234:3": {
+"cost": {
+"1": 300
+},
+"cost_sec": 2,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 60,
+"lord_exp": 0,
+"buffs": [
+[
+1019,
+600.0
+]
+]
+},
+"234:4": {
+"cost": {
+"1": 600
+},
+"cost_sec": 15,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 90,
+"lord_exp": 0,
+"buffs": [
+[
+1019,
+800.0
+]
+]
+},
+"234:5": {
+"cost": {
+"1": 1200
+},
+"cost_sec": 52,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 120,
+"lord_exp": 0,
+"buffs": [
+[
+1019,
+1000.0
+]
+]
+},
+"234:6": {
+"cost": {
+"1": 1080,
+"3": 1080
+},
+"cost_sec": 116,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 160,
+"lord_exp": 0,
+"buffs": [
+[
+1019,
+1300.0
+]
+]
+},
+"234:7": {
+"cost": {
+"1": 1920,
+"3": 1920
+},
+"cost_sec": 231,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 200,
+"lord_exp": 0,
+"buffs": [
+[
+1019,
+1600.0
+]
+]
+},
+"234:8": {
+"cost": {
+"1": 3600,
+"3": 3600
+},
+"cost_sec": 461,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 260,
+"lord_exp": 0,
+"buffs": [
+[
+1019,
+1900.0
+]
+]
+},
+"234:9": {
+"cost": {
+"1": 5740,
+"3": 5740
+},
+"cost_sec": 692,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 330,
+"lord_exp": 0,
+"buffs": [
+[
+1019,
+2200.0
+]
+]
+},
+"234:10": {
+"cost": {
+"1": 9100,
+"3": 9100
+},
+"cost_sec": 1210,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 410,
+"lord_exp": 0,
+"buffs": [
+[
+1019,
+2500.0
+]
+]
+},
+"234:11": {
+"cost": {
+"1": 10800,
+"3": 10800,
+"4": 5340
+},
+"cost_sec": 1573,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 540,
+"lord_exp": 0,
+"buffs": [
+[
+1019,
+3000.0
+]
+]
+},
+"234:12": {
+"cost": {
+"1": 14850,
+"3": 14850,
+"4": 7150
+},
+"cost_sec": 2336,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 740,
+"lord_exp": 0,
+"buffs": [
+[
+1019,
+3500.0
+]
+]
+},
+"234:13": {
+"cost": {
+"1": 20000,
+"3": 20000,
+"4": 10000
+},
+"cost_sec": 3037,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 1040,
+"lord_exp": 0,
+"buffs": [
+[
+1019,
+4000.0
+]
+]
+},
+"234:14": {
+"cost": {
+"1": 23400,
+"3": 23400,
+"4": 11700
+},
+"cost_sec": 4935,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 1430,
+"lord_exp": 0,
+"buffs": [
+[
+1019,
+4500.0
+]
+]
+},
+"234:15": {
+"cost": {
+"1": 24800,
+"3": 24800,
+"4": 12400
+},
+"cost_sec": 6416,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 1890,
+"lord_exp": 0,
+"buffs": [
+[
+1019,
+5000.0
+]
+]
+},
+"234:16": {
+"cost": {
+"1": 26250,
+"3": 26250,
+"4": 12950
+},
+"cost_sec": 8341,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 2440,
+"lord_exp": 0,
+"buffs": [
+[
+1019,
+5600.0
+]
+]
+},
+"234:17": {
+"cost": {
+"1": 27000,
+"3": 27000,
+"4": 13500
+},
+"cost_sec": 10843,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 3090,
+"lord_exp": 0,
+"buffs": [
+[
+1019,
+6200.0
+]
+]
+},
+"234:18": {
+"cost": {
+"1": 25000,
+"3": 25000,
+"4": 13000
+},
+"cost_sec": 14096,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 3840,
+"lord_exp": 0,
+"buffs": [
+[
+1019,
+6800.0
+]
+]
+},
+"234:19": {
+"cost": {
+"1": 24000,
+"3": 24000,
+"4": 11800
+},
+"cost_sec": 18325,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 4690,
+"lord_exp": 0,
+"buffs": [
+[
+1019,
+7400.0
+]
+]
+},
+"234:20": {
+"cost": {
+"1": 22400,
+"3": 22400,
+"4": 10880
+},
+"cost_sec": 23822,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 5690,
+"lord_exp": 0,
+"buffs": [
+[
+1019,
+8000.0
+]
+]
+},
+"237:1": {
+"cost": {
+"1": 600
+},
+"cost_sec": 1,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 120,
+"lord_exp": 0,
+"buffs": [
+[
+3308,
+1500.0
+],
+[
+3307,
+30.0
+]
+]
+},
+"237:2": {
+"cost": {
+"1": 1200
+},
+"cost_sec": 4,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 260,
+"lord_exp": 0,
+"buffs": [
+[
+3308,
+1800.0
+],
+[
+3307,
+35.0
+]
+]
+},
+"237:3": {
+"cost": {
+"1": 2400
+},
+"cost_sec": 12,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 430,
+"lord_exp": 0,
+"buffs": [
+[
+3308,
+2100.0
+],
+[
+3307,
+40.0
+]
+]
+},
+"237:4": {
+"cost": {
+"1": 4800
+},
+"cost_sec": 116,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 640,
+"lord_exp": 0,
+"buffs": [
+[
+3308,
+2400.0
+],
+[
+3307,
+45.0
+]
+]
+},
+"237:5": {
+"cost": {
+"1": 9600
+},
+"cost_sec": 415,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 890,
+"lord_exp": 0,
+"buffs": [
+[
+3308,
+2700.0
+],
+[
+3307,
+50.0
+]
+]
+},
+"237:6": {
+"cost": {
+"1": 9600,
+"3": 9600
+},
+"cost_sec": 922,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 1190,
+"lord_exp": 0,
+"buffs": [
+[
+3308,
+3000.0
+],
+[
+3307,
+55.0
+]
+]
+},
+"237:7": {
+"cost": {
+"1": 19000,
+"3": 19000
+},
+"cost_sec": 1844,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 1550,
+"lord_exp": 0,
+"buffs": [
+[
+3308,
+3300.0
+],
+[
+3307,
+60.0
+]
+]
+},
+"237:8": {
+"cost": {
+"1": 38000,
+"3": 38000
+},
+"cost_sec": 3687,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 1990,
+"lord_exp": 0,
+"buffs": [
+[
+3308,
+3600.0
+],
+[
+3307,
+65.0
+]
+]
+},
+"237:9": {
+"cost": {
+"1": 65000,
+"3": 65000
+},
+"cost_sec": 5530,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 2510,
+"lord_exp": 0,
+"buffs": [
+[
+3308,
+3900.0
+],
+[
+3307,
+70.0
+]
+]
+},
+"237:10": {
+"cost": {
+"1": 110000,
+"3": 110000
+},
+"cost_sec": 9677,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 3150,
+"lord_exp": 0,
+"buffs": [
+[
+3308,
+4200.0
+],
+[
+3307,
+75.0
+]
+]
+},
+"237:11": {
+"cost": {
+"1": 120000,
+"3": 120000,
+"4": 120000
+},
+"cost_sec": 12580,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 4190,
+"lord_exp": 0,
+"buffs": [
+[
+3308,
+4500.0
+],
+[
+3307,
+80.0
+]
+]
+},
+"237:12": {
+"cost": {
+"1": 180000,
+"3": 180000,
+"4": 180000
+},
+"cost_sec": 18691,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 5750,
+"lord_exp": 0,
+"buffs": [
+[
+3308,
+4800.0
+],
+[
+3307,
+85.0
+]
+]
+},
+"237:13": {
+"cost": {
+"1": 216000,
+"3": 216000,
+"4": 216000
+},
+"cost_sec": 24297,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 8110,
+"lord_exp": 0,
+"buffs": [
+[
+3308,
+5100.0
+],
+[
+3307,
+90.0
+]
+]
+},
+"237:14": {
+"cost": {
+"1": 280000,
+"3": 280000,
+"4": 280000
+},
+"cost_sec": 39483,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 11190,
+"lord_exp": 0,
+"buffs": [
+[
+3308,
+5400.0
+],
+[
+3307,
+95.0
+]
+]
+},
+"237:15": {
+"cost": {
+"1": 336000,
+"3": 336000,
+"4": 336000
+},
+"cost_sec": 51328,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 14870,
+"lord_exp": 0,
+"buffs": [
+[
+3308,
+5700.0
+],
+[
+3307,
+100.0
+]
+]
+},
+"237:16": {
+"cost": {
+"1": 400000,
+"3": 400000,
+"4": 400000
+},
+"cost_sec": 66726,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 19270,
+"lord_exp": 0,
+"buffs": [
+[
+3308,
+6000.0
+],
+[
+3307,
+105.0
+]
+]
+},
+"237:17": {
+"cost": {
+"1": 480000,
+"3": 480000,
+"4": 480000
+},
+"cost_sec": 86744,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 24470,
+"lord_exp": 0,
+"buffs": [
+[
+3308,
+6300.0
+],
+[
+3307,
+110.0
+]
+]
+},
+"237:18": {
+"cost": {
+"1": 552000,
+"3": 552000,
+"4": 552000
+},
+"cost_sec": 112767,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 30470,
+"lord_exp": 0,
+"buffs": [
+[
+3308,
+6600.0
+],
+[
+3307,
+115.0
+]
+]
+},
+"237:19": {
+"cost": {
+"1": 632000,
+"3": 632000,
+"4": 632000
+},
+"cost_sec": 146597,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 37270,
+"lord_exp": 0,
+"buffs": [
+[
+3308,
+6900.0
+],
+[
+3307,
+120.0
+]
+]
+},
+"237:20": {
+"cost": {
+"1": 728000,
+"3": 728000,
+"4": 728000
+},
+"cost_sec": 190576,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 45270,
+"lord_exp": 0,
+"buffs": [
+[
+3308,
+7200.0
+],
+[
+3307,
+125.0
+]
+]
+},
+"207:1": {
+"cost": {
+"1": 100
+},
+"cost_sec": 1,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": []
+},
+"213:1": {
+"cost": {
+"1": 100
+},
+"cost_sec": 1,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": []
+},
+"235:1": {
+"cost": {
+"1": 100
+},
+"cost_sec": 1,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": []
+},
+"236:1": {
+"cost": {
+"1": 100
+},
+"cost_sec": 1,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": []
+},
+"231:1": {
+"cost": {
+"1": 100
+},
+"cost_sec": 1,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": []
+},
+"211:1": {
+"cost": {
+"1": 100
+},
+"cost_sec": 1,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": []
+},
+"238:1": {
+"cost": {
+"1": 100
+},
+"cost_sec": 1,
+"need_age": 2,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": []
+},
+"239:1": {
+"cost": {
+"1": 100
+},
+"cost_sec": 1,
+"need_age": 3,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": []
+},
+"240:1": {
+"cost": {
+"1": 100
+},
+"cost_sec": 1,
+"need_age": 4,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+10003701,
+0.0
+]
+]
+},
+"331:1": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+0.0
+]
+]
+},
+"331:2": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+0.0
+]
+]
+},
+"331:3": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+0.0
+]
+]
+},
+"331:4": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+0.0
+]
+]
+},
+"331:5": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+0.0
+]
+]
+},
+"331:6": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+0.0
+]
+]
+},
+"331:7": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+0.0
+]
+]
+},
+"331:8": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+0.0
+]
+]
+},
+"331:9": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+0.0
+]
+]
+},
+"331:10": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+0.0
+]
+]
+},
+"331:11": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+0.0
+]
+]
+},
+"331:12": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+0.0
+]
+]
+},
+"331:13": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+0.0
+]
+]
+},
+"331:14": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+0.0
+]
+]
+},
+"332:1": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+0.0
+]
+]
+},
+"332:2": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+0.0
+]
+]
+},
+"332:3": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1018,
+0.0
+]
+]
+},
+"332:4": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1019,
+0.0
+]
+]
+},
+"332:5": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1020,
+0.0
+]
+]
+},
+"332:6": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1021,
+0.0
+]
+]
+},
+"332:7": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1022,
+0.0
+]
+]
+},
+"332:8": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1023,
+0.0
+]
+]
+},
+"332:9": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1024,
+0.0
+]
+]
+},
+"332:10": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1025,
+0.0
+]
+]
+},
+"332:11": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1026,
+0.0
+]
+]
+},
+"332:12": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1027,
+0.0
+]
+]
+},
+"332:13": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1028,
+0.0
+]
+]
+},
+"332:14": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1029,
+0.0
+]
+]
+},
+"333:1": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+0.0
+]
+]
+},
+"333:2": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+0.0
+]
+]
+},
+"333:3": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1018,
+0.0
+]
+]
+},
+"333:4": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1019,
+0.0
+]
+]
+},
+"333:5": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1020,
+0.0
+]
+]
+},
+"333:6": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1021,
+0.0
+]
+]
+},
+"333:7": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1022,
+0.0
+]
+]
+},
+"333:8": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1023,
+0.0
+]
+]
+},
+"333:9": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1024,
+0.0
+]
+]
+},
+"333:10": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1025,
+0.0
+]
+]
+},
+"333:11": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1026,
+0.0
+]
+]
+},
+"333:12": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1027,
+0.0
+]
+]
+},
+"333:13": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1028,
+0.0
+]
+]
+},
+"333:14": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1029,
+0.0
+]
+]
+},
+"334:1": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+0.0
+]
+]
+},
+"334:2": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1017,
+0.0
+]
+]
+},
+"334:3": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1018,
+0.0
+]
+]
+},
+"334:4": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1019,
+0.0
+]
+]
+},
+"334:5": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1020,
+0.0
+]
+]
+},
+"334:6": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1021,
+0.0
+]
+]
+},
+"334:7": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1022,
+0.0
+]
+]
+},
+"334:8": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1023,
+0.0
+]
+]
+},
+"334:9": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1024,
+0.0
+]
+]
+},
+"334:10": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1025,
+0.0
+]
+]
+},
+"334:11": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1026,
+0.0
+]
+]
+},
+"334:12": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1027,
+0.0
+]
+]
+},
+"334:13": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1028,
+0.0
+]
+]
+},
+"334:14": {
+"cost": {},
+"cost_sec": 0,
+"need_age": 1,
+"need_building_power": 0,
+"fight_power": 0,
+"lord_exp": 0,
+"buffs": [
+[
+1029,
+0.0
+]
+]
+}
+}
+}

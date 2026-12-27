@@ -1,0 +1,1865 @@
+"""Unit tests for the wire layer, message builders and game dispatcher."""
+
+from __future__ import annotations
+
+import os
+import logging
+import struct
+import sys
+import time
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SERVER_DIR = os.path.dirname(HERE)
+if SERVER_DIR not in sys.path:
+    sys.path.insert(0, SERVER_DIR)
+
+import game_logic  # noqa: E402
+import game_protocol  # noqa: E402
+import gcloud  # noqa: E402
+import player_data  # noqa: E402
+import proto  # noqa: E402
+
+# The dispatcher logs generic fallbacks at WARNING/INFO; keep test output clean.
+logging.getLogger("cfdg.logic").setLevel(logging.CRITICAL + 1)
+
+
+def make_syn_union(openid: str, *, key_mode: int = 2, enc: int = 3) -> bytes:
+    ident = b"\x00\x00\x03" + struct.pack(">I", len(openid) + 1) + openid.encode() + b"\x00" + b"\x00" * 8
+    return bytes([key_mode, enc]) + struct.pack(">II", 10000, 101) + ident + b"\x00\x00"
+
+
+def make_frame(msg_type: int, seq: int, body: bytes = b"") -> game_protocol.GameFrame:
+    raw = game_protocol.encode_game_frame(msg_type, seq, body, client_ts=1_700_000_000_000)
+    return game_protocol.decode_game_frame(raw)
+
+
+class ProtoTests(unittest.TestCase):
+    def test_varint_roundtrip(self):
+        for value in (0, 1, 127, 128, 300, 7116277387, (1 << 63) - 1):
+            self.assertEqual(proto.read_varint(proto.varint(value), 0)[0], value)
+
+    def test_message_roundtrip(self):
+        raw = proto.vint(1, 7) + proto.string(2, "he") + proto.message(3, proto.vint(4, 9))
+        d = proto.as_dict(raw)
+        self.assertEqual(proto.first_varint(d, 1), 7)
+        self.assertEqual(proto.first_bytes(d, 2), b"he")
+        self.assertEqual(proto.first_varint(proto.as_dict(proto.first_bytes(d, 3)), 4), 9)
+
+    def test_game_frame_roundtrip(self):
+        raw = game_protocol.encode_game_frame(109, 5, b"\x08\x01", client_ts=123456, server_ts=999)
+        frame = game_protocol.decode_game_frame(raw)
+        self.assertEqual(frame.header_type, 109)
+        self.assertEqual(frame.seq_id, 5)
+        self.assertEqual(frame.client_ts, 123456)
+        self.assertEqual(frame.body, b"\x08\x01")
+        self.assertEqual(proto.first_varint(frame.raw_header, 6), 999)
+
+
+class Tsf4gTests(unittest.TestCase):
+    def test_padding_lengths(self):
+        for n in range(1, 80):
+            pad = gcloud.pad_len(n)
+            total = n + pad
+            self.assertEqual(total % 16, 0)
+            self.assertGreaterEqual(pad, 6)
+            self.assertLessEqual(pad, 21)
+
+    def test_encrypt_decrypt_roundtrip(self):
+        key = bytes(range(16))
+        for n in list(range(1, 70)) + [96, 100, 186, 595]:
+            plain = bytes((i * 7 + 3) & 0xFF for i in range(n))
+            cipher = gcloud.encrypt(key, plain, filler=b"\x5a")
+            self.assertEqual(len(cipher) % 16, 0)
+            self.assertEqual(gcloud.decrypt(key, cipher), plain)
+
+    def test_padding_marker_required(self):
+        key = bytes(range(16))
+        cipher = gcloud.encrypt(key, b"hello world!!", filler=b"\x00")
+        bad = cipher[:-1] + bytes([cipher[-1] ^ 1])
+        with self.assertRaises(gcloud.GcpError):
+            gcloud.decrypt(key, bad)
+
+
+class GcloudFrameTests(unittest.TestCase):
+    def test_syn_ack_and_data(self):
+        openid = "cfdg_unit_test_account"
+        union = make_syn_union(openid)
+        syn_wire = gcloud.encode(gcloud.Header(11, 12, gcloud.CMD_SYN, 0, 1), union, b"")
+        frame = gcloud.decode(syn_wire)
+        self.assertIsNotNone(frame)
+        syn = gcloud.parse_syn(frame)
+        self.assertEqual(syn.key_mode, 2)
+        self.assertEqual(syn.enc_method, 3)
+        self.assertEqual(syn.service_id, 10000)
+        self.assertEqual(syn.client_type, 101)
+        self.assertEqual(syn.ident.as_text(), openid)
+
+        session = gcloud.LegacySession(frame, syn, key=bytes(range(16)))
+        ack = gcloud.decode(session.ack())
+        self.assertEqual(ack.header.cmd, gcloud.CMD_ACK)
+        self.assertEqual(ack.head_union[0], 2)
+        self.assertEqual(ack.head_union[1], 16)
+        self.assertEqual(ack.head_union[2:18], bytes(range(16)))
+
+        payload = b"\x00\x0b\x08\x64\x10\x01"
+        data = gcloud.decode(session.data(payload))
+        self.assertEqual(data.header.cmd, gcloud.CMD_DATA)
+        self.assertEqual(data.body, payload)
+
+        incoming = gcloud.encrypt(bytes(range(16)), struct.pack(">I", 9) + payload)
+        self.assertEqual(session.open(incoming), struct.pack(">I", 9) + payload)
+        self.assertEqual(gcloud.ready_body(11), bytes(4 + 16 + 8 + 1 + 4 + 32))
+
+
+class MessageBuilderTests(unittest.TestCase):
+    def test_login_response_fields(self):
+        body = game_protocol.build_login_response(uid=7116277387)
+        d = proto.as_dict(body)
+        self.assertEqual(proto.first_varint(d, 3), 1)  # zoneId
+        self.assertEqual(proto.first_varint(d, 8), 7116277387)  # uid
+        self.assertEqual(len(d[22]), 10)  # stateCityBornInfo
+        story = proto.as_dict(proto.first_bytes(d, 23))
+        self.assertEqual(proto.first_varint(story, 1), 1004)  # storyId
+        self.assertEqual(proto.first_varint(story, 3), 1)  # excelVitualZoneId
+        first_state = proto.as_dict(d[22][0])
+        self.assertEqual(proto.first_varint(first_state, 1), 1)
+        self.assertEqual(proto.first_varint(first_state, 2), 1)  # SCBS_Recommend
+
+    def test_root_attr_fields(self):
+        body = game_protocol.build_root_attr_ntf(uid=7116277387)
+        root = proto.as_dict(proto.first_bytes(proto.as_dict(body), 1))
+        user = proto.as_dict(proto.first_bytes(root, 1))
+        self.assertEqual(proto.first_varint(user, 1), 7116277387)
+        world = proto.as_dict(proto.first_bytes(user, 6))
+        self.assertEqual(proto.first_varint(world, 21), 1)  # province
+        self.assertEqual(proto.first_varint(world, 23), 1)  # bornProvince
+        newbie = proto.as_dict(proto.first_bytes(user, 38))
+        self.assertTrue(proto.first_varint(newbie, 3))  # newbieOver
+        self.assertTrue(proto.first_varint(newbie, 4))  # skipNewbie
+        unlock = proto.as_dict(proto.first_bytes(user, 37))
+        entry = proto.as_dict(unlock[5][0])
+        self.assertEqual(proto.first_bytes(entry, 1), b"SplashVideoExpireTime")
+
+    def test_dir_response(self):
+        body = game_protocol.build_dir_server_list_response(openid="cfdg_x")
+        d = proto.as_dict(body)
+        svr = proto.as_dict(proto.first_bytes(d, 1))
+        self.assertEqual(proto.first_bytes(svr, 1), b"1")
+        self.assertEqual(proto.first_bytes(svr, 4), b"12101")
+        acc = proto.as_dict(proto.first_bytes(d, 2))
+        self.assertEqual(proto.first_bytes(acc, 1), b"cfdg_x")
+
+
+class DispatcherTests(unittest.TestCase):
+    def setUp(self):
+        self.state = game_logic.PeerState()
+
+    def test_heartbeat(self):
+        replies = game_logic.handle_message(self.state, make_frame(183, 4))
+        self.assertEqual([(r.msg_type, r.body, r.ntf) for r in replies], [(184, b"", False)])
+
+    def test_login_emits_rootattr_then_login(self):
+        body = proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)
+        replies = game_logic.handle_message(self.state, make_frame(108, 1, body))
+        self.assertEqual([r.msg_type for r in replies], [552, 109, 182])
+        self.assertTrue(replies[0].ntf)
+        self.assertFalse(replies[1].ntf)
+        self.assertTrue(replies[2].ntf)  # SyncMailListNtf
+        self.assertTrue(self.state.logged_in)
+        self.assertEqual(self.state.uid, 7116277387)
+
+    def test_born_state_flow(self):
+        replies = game_logic.handle_message(self.state, make_frame(1279, 7, b"\x08\x00"))
+        self.assertEqual(replies[0].msg_type, 1280)
+        items = [proto.as_dict(x) for x in proto.as_dict(replies[0].body)[1]]
+        self.assertEqual(len(items), 10)
+        self.assertEqual(proto.first_varint(items[0], 2), 1)
+        replies = game_logic.handle_message(self.state, make_frame(1293, 8, b"\x08\x01\x10\x01\x18\x00"))
+        self.assertEqual(replies[0].msg_type, 1294)
+        d = proto.as_dict(replies[0].body)
+        self.assertEqual(proto.first_varint(d, 1), 1)
+        self.assertEqual(self.state.born_state_id, 1)
+        self.assertEqual(proto.first_varint(proto.as_dict(proto.first_bytes(d, 2)), 1), 1)
+
+    def test_chat_and_whitelist(self):
+        group = proto.message(1, proto.vint(1, 3))
+        replies = game_logic.handle_message(self.state, make_frame(303, 2, group))
+        self.assertEqual(replies[0].msg_type, 304)
+        self.assertEqual(replies[0].body, group)
+        replies = game_logic.handle_message(self.state, make_frame(291, 3, group + proto.vint(2, 20)))
+        self.assertEqual(replies[0].msg_type, 292)
+        self.assertEqual(replies[0].body, group)
+
+        body = proto.string(1, "cfdg_x")
+        replies = game_logic.handle_message(self.state, make_frame(1616, 4, body))
+        d = proto.as_dict(replies[0].body)
+        self.assertEqual(proto.first_bytes(d, 1), b"cfdg_x")
+        self.assertTrue(proto.first_varint(d, 2))
+
+    def test_generic_fallback(self):
+        replies = game_logic.handle_message(self.state, make_frame(996, 9, b"\x08\x56"))
+        self.assertEqual(replies[0].msg_type, 997)
+        self.assertEqual(replies[0].note, "generic-empty")
+        self.assertEqual(game_logic.handle_message(self.state, make_frame(99999, 1)), [])
+
+    def test_city_upgrade_dispatch(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            self.state.store = player_data.PlayerStore(tmp)
+            login = proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)
+            game_logic.handle_message(self.state, make_frame(108, 1, login))
+            before = int(self.state.player.resources["3"]["stock"])
+            replies = game_logic.handle_message(
+                self.state, make_frame(141, 2, proto.vint(1, 1) + proto.vint(2, 1) + proto.vint(3, 18))
+            )
+            self.assertEqual([r.msg_type for r in replies], [142, 552])
+            self.assertEqual(replies[0].error_code, 0)
+            self.assertTrue(replies[1].ntf)
+            self.assertEqual(self.state.player.buildings[0]["level"], 11)
+            self.assertEqual(int(self.state.player.resources["3"]["stock"]), before - 300000)
+            # "立即升级" cost 18 帝国币 (CoinType CT_Silver=15) is deducted.
+            self.assertEqual(int(self.state.player.coins["15"]), 100_000 - 18)
+            root = proto.as_dict(proto.first_bytes(proto.as_dict(replies[1].body), 1))
+            ua = proto.as_dict(proto.first_bytes(root, 1))
+            city = proto.as_dict(proto.first_bytes(ua, 5))
+            first_building = proto.as_dict(city[2][0])
+            self.assertEqual(proto.first_varint(first_building, 3), 11)
+
+
+class EconomyTests(unittest.TestCase):
+    def test_upgrade_and_insufficient_resources(self):
+        p = player_data.Player(uid=1, openid="x")
+        self.assertEqual(p.buildings[0]["level"], 10)
+        ok, err, cost = player_data.upgrade_building(p, 1)
+        self.assertTrue(ok, err)
+        self.assertEqual(cost, {1: 300000, 3: 300000, 4: 300000})
+        self.assertEqual(p.buildings[0]["level"], 11)
+        self.assertEqual(p.castle_level, 11)
+        self.assertEqual(p.territory_power, 2525)
+        self.assertEqual(int(p.resources["1"]["stock"]), 1_200_000)
+        # Unknown building id is rejected.
+        ok, err, _ = player_data.upgrade_building(p, 999)
+        self.assertFalse(ok)
+        self.assertEqual(err, "BUILDING_NOT_FOUND")
+        # Insufficient resources are rejected without changing level.
+        p.resources["3"]["stock"] = 1.0
+        ok, err, _ = player_data.upgrade_building(p, 2)
+        self.assertFalse(ok)
+        self.assertEqual(err, "RESOURCE_NOT_ENOUGH")
+        self.assertEqual(p.buildings[1]["level"], 10)
+
+    def test_create_building(self):
+        p = player_data.Player(uid=1, openid="x")
+        before = len(p.buildings)
+        ok, err, new_id, cost = player_data.create_building(
+            p, 202, {"x": 5.0, "y": 0.0, "z": -6.0}
+        )
+        self.assertTrue(ok, err)
+        self.assertEqual(new_id, before + 1)
+        self.assertEqual(len(p.buildings), before + 1)
+        self.assertEqual(p.buildings[-1]["type"], 202)
+        self.assertEqual(p.buildings[-1]["level"], 1)
+        self.assertEqual(p.buildings[-1]["x"], 5.0)
+        self.assertIn(1, cost)
+
+    def test_resource_settlement_and_cap(self):
+        p = player_data.Player(uid=1, openid="x")
+        # Leave headroom below the Lv10 warehouse cap (180万, config buff 1252).
+        p.resources["1"]["stock"] = 1_000_000.0
+        self.assertEqual(player_data.resource_cap(p), 1_800_000)
+        start = p.last_settle_ms
+        changed = player_data.settle_resources(p, start + 3_600_000)
+        self.assertTrue(changed)
+        # 360 * 20 = 7200 per hour.
+        self.assertEqual(int(p.resources["1"]["stock"]), 1_007_200)
+        # Far in the future the stock is clamped by the warehouse cap.
+        player_data.settle_resources(p, p.last_settle_ms + 10_000 * 3_600_000)
+        self.assertLessEqual(p.resources["1"]["stock"], player_data.resource_cap(p))
+
+    def test_prosperity_and_town_center_costs(self):
+        p = player_data.Player(uid=1, openid="x")
+        prosperity = player_data.building_prosperity_total(p)
+        self.assertGreater(prosperity, 0)
+        # Prosperity is delivered as powerInfo.modulePower[GMI_CityBuildingManager=1003].
+        ua = proto.as_dict(player_data.build_user_attr(p))
+        power = proto.as_dict(proto.first_bytes(ua, 33))
+        modules = [(proto.first_varint(m, 1), proto.first_varint(m, 2)) for m in [proto.as_dict(x) for x in power.get(2, [])]]
+        self.assertIn((1003, prosperity), modules)
+        # Costs/times come from the decrypted CityBuildingLevelUpConfData with the
+        # story-1004 _merge override applied (server/building_levelup.json):
+        # TC target Lv13 = 670,000 x3 / 60,743 s (base table said 760,000 / 102,792).
+        self.assertGreater(len(player_data.BUILDING_LEVELUP), 400)
+        tc = next(b for b in p.buildings if int(b["id"]) == 1)
+        tc["level"] = 12
+        self.assertEqual(player_data.upgrade_cost(tc), {1: 670000, 3: 670000, 4: 670000})
+        self.assertEqual(player_data.upgrade_duration_sec(tc), 60743)
+        # 磨坊(203) Lv10->11: 9,000 each, 1,573 s (merge override; base table said 2,820 s).
+        mill = next(b for b in p.buildings if int(b["id"]) == 4)
+        self.assertEqual(player_data.upgrade_cost(mill), {1: 9000, 3: 9000, 4: 9000})
+        self.assertEqual(player_data.upgrade_duration_sec(mill), 1573)
+        # 伐木场(204) Lv10->11: 5,340 wood + 10,800 stone/gold, 1,573 s.
+        lumber = next(b for b in p.buildings if int(b["id"]) == 5)
+        self.assertEqual(player_data.upgrade_cost(lumber), {1: 5340, 3: 10800, 4: 10800})
+        self.assertEqual(player_data.upgrade_duration_sec(lumber), 1573)
+        # 繁荣度 gate from merged needBuildingPower: TC Lv16 needs 220,000 (the
+        # in-game TC panel shows 118,050/220,000; base table said 160,000).
+        self.assertEqual(player_data.BUILDING_LEVELUP["201:16"]["need_building_power"], 220000)
+        tc["level"] = 15
+        p.buildings = [tc]
+        ok, err, _ = player_data.upgrade_building(p, 1)
+        self.assertFalse(ok)
+        self.assertEqual(err, "BUILDING_POWER_NOT_ENOUGH")
+        # Warehouse cap milestones from the client panel: 250万 @Lv12, 300万 @Lv13, 400万 @Lv14.
+        p.buildings = [tc]
+        tc["level"] = 12
+        self.assertEqual(player_data.resource_cap(p), 2_500_000)
+        tc["level"] = 13
+        self.assertEqual(player_data.resource_cap(p), 3_000_000)
+        tc["level"] = 14
+        self.assertEqual(player_data.resource_cap(p), 4_000_000)
+        # Config buff 1252 (WAREHOUSE_LIMIT): Lv15=600万, Lv16=700万.
+        tc["level"] = 15
+        self.assertEqual(player_data.resource_cap(p), 6_000_000)
+        tc["level"] = 16
+        self.assertEqual(player_data.resource_cap(p), 7_000_000)
+        self.assertEqual(player_data.building_buff_values(201, 15)[1252], 6_000_000.0)
+
+    def test_hero_info_and_preset_team(self):
+        p = player_data.Player(uid=1, openid="x")
+        ua = proto.as_dict(player_data.build_user_attr(p))
+        hero_info = proto.as_dict(proto.first_bytes(ua, 25))
+        hero_rows = [proto.as_dict(x) for x in hero_info.get(1, [])]
+        # Starter heroes use real HeroConfig ids from HeroFactionRecommend.
+        self.assertEqual([proto.first_varint(h, 1) for h in hero_rows], [14, 18, 16, 4])
+        self.assertEqual(proto.first_varint(hero_rows[0], 4), 20)  # level
+        self.assertEqual(proto.first_varint(hero_rows[0], 16), 5)  # starLevel
+        sa = proto.as_dict(player_data.build_scene_user_attr(p))
+        self.assertEqual(len(sa.get(10, [])), 4)  # sceneUserAttr.heroData
+        team = proto.as_dict(proto.first_bytes(sa, 15))
+        self.assertEqual(proto.first_varint(team, 1), 3)  # teamCnt
+        unit = proto.as_dict(team[2][0])
+        self.assertEqual(proto.first_varint(unit, 1), 1)
+        self.assertEqual(game_logic._int_list(unit, 5), [14, 18, 16])  # packed heroes
+        # Hero slot limit buffer (BUFFER_ID_UNLOCKHEROSLOTLIMIT = 8025) must be
+        # sent, otherwise GetPresetTeamHeroLimit() is 0 and every hero card is
+        # locked with "upgrade to 全盛时代" even at age 4.
+        import struct
+        buf = proto.as_dict(proto.first_bytes(ua, 73))
+        buffers = {}
+        for raw_buf in buf.get(1, []):
+            entry = proto.as_dict(raw_buf)
+            buffers[proto.first_varint(entry, 1)] = struct.unpack(
+                "<d", proto.first_bytes(entry, 2) or b"\x00" * 8
+            )[0]
+        self.assertEqual(buffers.get(8025), 3.0)
+        self.assertEqual(buffers.get(1251), 3.0)
+
+    def test_soldier_roster_and_hero_march_limit(self):
+        p = player_data.Player(uid=1, openid="x")
+        ua = proto.as_dict(player_data.build_user_attr(p))
+        hero_info = proto.as_dict(proto.first_bytes(ua, 25))
+        hero_rows = [proto.as_dict(x) for x in hero_info.get(1, [])]
+        # marchSoliderLimitUp(10) drives the formation soldier cap (8000 x 3 = 24000).
+        self.assertEqual([proto.first_varint(h, 10) for h in hero_rows[:3]], [8000, 8000, 8000])
+        # property(19): 武力/守备/谋略/摧城 with positive values + non-zero power.
+        import struct
+        for h in hero_rows:
+            props = [proto.as_dict(prop) for prop in h.get(19, [])]
+            self.assertEqual([proto.first_varint(prop, 1) for prop in props], [1, 2, 3, 4])
+            for prop in props:
+                value = struct.unpack("<f", proto.first_bytes(prop, 2))[0]
+                self.assertGreater(value, 0.0)
+            self.assertGreater(proto.first_varint(h, 9), 0)  # power
+        # userAttr.soldier(27) carries the real SoldierConfData ids.
+        soldier_rows = [proto.as_dict(x) for x in ua.get(27, [])]
+        ids = [proto.first_varint(s, 1) for s in soldier_rows]
+        self.assertEqual(ids, [101001003, 102001001, 103001001, 104001001])
+        self.assertEqual([proto.first_varint(s, 2) for s in soldier_rows], [1500, 800, 800, 800])
+        # sceneUserAttr.soldierData(3).soldier mirrors the same 4 entries.
+        sa = proto.as_dict(player_data.build_scene_user_attr(p))
+        sd = proto.as_dict(proto.first_bytes(sa, 3))
+        self.assertEqual(len(sd.get(1, [])), 4)
+        # presetTeam echoes the selected soldier type (field 6 = heroOwnerUid in
+        # the descriptor, but the client stores the soldier id there) and count.
+        team = proto.as_dict(proto.first_bytes(sa, 15))
+        unit = proto.as_dict(team[2][0])
+        self.assertEqual(proto.first_varint(unit, 6), 101001003)
+        self.assertEqual(proto.first_varint(unit, 7), 1500)
+        self.assertEqual(proto.first_varint(unit, 8), 1)
+
+    def test_hero_skills(self):
+        p = player_data.Player(uid=1, openid="x")
+        ua = proto.as_dict(player_data.build_user_attr(p))
+        hero_info = proto.as_dict(proto.first_bytes(ua, 25))
+        learned = [proto.first_varint(proto.as_dict(x), 1) for x in hero_info.get(13, [])]
+        # HeroFactionRecommend skillIds for heroes 14,18,16,4 (2 skills each).
+        self.assertEqual(learned, [200016, 200063, 200065, 200008, 200064, 200060, 200020, 200074])
+        rows = [proto.as_dict(x) for x in hero_info.get(1, [])]
+        first_hero_skills = [proto.first_varint(proto.as_dict(s), 1) for s in rows[0].get(7, [])]
+        self.assertEqual(first_hero_skills, [200016, 200063])
+        sa = proto.as_dict(player_data.build_scene_user_attr(p))
+        scene_heroes = [proto.as_dict(x) for x in sa.get(10, [])]
+        self.assertEqual([proto.first_varint(proto.as_dict(s), 1) for s in scene_heroes[0].get(7, [])], [200016, 200063])
+
+    def test_batch_set_preset_team(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            login = proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)
+            game_logic.handle_message(state, make_frame(108, 1, login))
+            player = state.player
+            # Client payload: PresetTeamUnit{id=1, soldiers 1500, soldierId=2,
+            # heroes [14,18] packed, autoUseHeroSkill=true} + teamType=0.
+            unit = (
+                proto.vint(1, 1)
+                + proto.packed_varints(5, [14, 18])
+                + proto.vint(6, 101001003)
+                + proto.vint(7, 1500)
+                + proto.vint(8, 2)
+                + proto.boolean(9, True)
+            )
+            body = proto.message(1, unit) + proto.vint(2, 0)
+            replies = game_logic.handle_message(state, make_frame(1423, 60, body))
+            self.assertEqual([r.msg_type for r in replies], [1424, 552])
+            team = player.teams[0]
+            self.assertEqual(team["id"], 1)
+            self.assertEqual(team["name"], "主力部队")  # preserved when client sends no name
+            self.assertEqual(team["heroes"], [14, 18])
+            self.assertEqual(team["soldier_id"], 2)
+            self.assertEqual(team["soldier_num"], 1500)
+            self.assertTrue(team["auto_use_hero_skill"])
+            self.assertEqual(team["hero_owner_uids"], [101001003])
+            # Reloaded from disk and serialized back in sceneUserAttr.presetTeam.
+            reloaded = store.get_or_create(7116277387, "cfdg_x")
+            self.assertEqual(reloaded.teams[0]["soldier_id"], 2)
+            sa = proto.as_dict(player_data.build_scene_user_attr(reloaded))
+            out_team = proto.as_dict(proto.first_bytes(sa, 15))
+            out_unit = proto.as_dict(out_team[2][0])
+            self.assertEqual(proto.first_varint(out_unit, 8), 2)
+            self.assertEqual(proto.first_varint(out_unit, 7), 1500)
+            # Builder echoes packed heroes, heroOwnerUid and auto flags so the
+            # client's local team matches the saved data (no "unsaved" prompt).
+            self.assertEqual(out_unit.get(5), [b"\x0e\x12"])
+            self.assertEqual(proto.first_varint(out_unit, 6), 101001003)
+            self.assertEqual(proto.first_varint(out_unit, 9), 1)
+            self.assertEqual(proto.first_varint(out_unit, 10), 0)
+
+    def test_build_queue_lifecycle(self):
+        p = player_data.Player(uid=1, openid="x")
+        self.assertEqual(p.queue_slots, 2)
+        ok, err, cost, event = player_data.start_building_upgrade(p, 4, now_ms=1_000_000)
+        self.assertTrue(ok, err)
+        self.assertEqual(event["queue_id"], 1)
+        self.assertEqual(event["target_level"], 11)
+        self.assertEqual(cost[1], 9000)  # 磨坊 Lv10 -> 11 costs 9000 each
+        self.assertEqual(len(p.build_queue), 1)
+        # The same building cannot be queued twice.
+        ok, err, _, _ = player_data.start_building_upgrade(p, 4)
+        self.assertFalse(ok)
+        self.assertEqual(err, "BUILDING_IN_QUEUE")
+        # Second slot is usable; the third building hits BUILD_QUEUE_FULL.
+        ok, _, _, event2 = player_data.start_building_upgrade(p, 5)
+        self.assertTrue(ok)
+        ok, err, _, _ = player_data.start_building_upgrade(p, 6)
+        self.assertFalse(ok)
+        self.assertEqual(err, "BUILD_QUEUE_FULL")
+        # Not yet due.
+        self.assertEqual(player_data.finish_due_queues(p, 1_000_000 + 1000), [])
+        # The mill finishes at its end time; the level becomes the target.
+        done = player_data.finish_due_queues(p, event["end_ms"])
+        self.assertEqual([e["building_id"] for e in done], [4])
+        mill = next(b for b in p.buildings if b["id"] == 4)
+        self.assertEqual(mill["level"], 11)
+        self.assertEqual(len(p.build_queue), 1)
+        # RootAttr carries idle+idle slots once the queue is empty (after both finish).
+        player_data.finish_due_queues(p, event2["end_ms"] + 10**9)
+        queue = proto.as_dict(proto.first_bytes(proto.as_dict(player_data.build_user_attr(p)), 28))
+        # cityQueue also carries 5 CQT_BuildingReady(72) appointment slots;
+        # the build-queue slots are the CQT_Building(1) entries.
+        slots = [
+            s for s in (proto.as_dict(q) for q in queue[1])
+            if proto.first_varint(s, 2) == 1
+        ]
+        # CityQueueState.Idle = 0; every (even idle) slot is CQT_Building = 1.
+        self.assertEqual([proto.first_varint(s, 3) for s in slots], [0, 0])
+        self.assertEqual([proto.first_varint(s, 2) for s in slots], [1, 1])
+
+    def test_queue_speedup_finish_and_cancel_refund(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            login = proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)
+            game_logic.handle_message(state, make_frame(108, 1, login))
+            p = state.player
+            # 454 CityEventSpeedUp: start 磨坊 Lv10->11 (1,573s), add 2,000s speed-up.
+            r = game_logic.handle_message(state, make_frame(141, 2, proto.vint(1, 4)))
+            self.assertEqual(r[0].error_code, 0, r[0].note)
+            qid = p.build_queue[0]["queue_id"]
+            r = game_logic.handle_message(state, make_frame(454, 3, proto.vint(1, qid) + proto.vint(3, 2000)))
+            self.assertEqual([x.msg_type for x in r], [455, 552], [x.note for x in r])
+            self.assertEqual(next(b for b in p.buildings if b["id"] == 4)["level"], 11)
+            self.assertEqual(p.build_queue, [])
+            # 145 CityEventFinish: finish 伐木场 Lv10->11 immediately.
+            r = game_logic.handle_message(state, make_frame(141, 4, proto.vint(1, 5)))
+            self.assertEqual(r[0].error_code, 0, r[0].note)
+            qid = p.build_queue[0]["queue_id"]
+            r = game_logic.handle_message(state, make_frame(145, 5, proto.vint(1, qid)))
+            self.assertEqual([x.msg_type for x in r], [146, 552], [x.note for x in r])
+            self.assertEqual(next(b for b in p.buildings if b["id"] == 5)["level"], 11)
+            self.assertEqual(p.build_queue, [])
+            # 929 cancel busy: refund the full cost; the building stays at its level.
+            wood_before = float(p.resources["1"]["stock"])
+            stone_before = float(p.resources["3"]["stock"])
+            r = game_logic.handle_message(state, make_frame(141, 6, proto.vint(1, 3)))  # 民居 110k wood + 36k stone/gold
+            self.assertEqual(r[0].error_code, 0, r[0].note)
+            qid = p.build_queue[0]["queue_id"]
+            r = game_logic.handle_message(state, make_frame(929, 7, proto.vint(1, qid)))
+            self.assertEqual([x.msg_type for x in r], [930, 552], [x.note for x in r])
+            self.assertEqual(p.build_queue, [])
+            self.assertEqual(int(p.resources["1"]["stock"]), int(wood_before))
+            self.assertEqual(int(p.resources["3"]["stock"]), int(stone_before))
+            self.assertEqual(next(b for b in p.buildings if b["id"] == 3)["level"], 10)
+            self.assertEqual(p.ready_queue, [])
+
+    def test_soldier_training_queue_and_cancel(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            login = proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)
+            game_logic.handle_message(state, make_frame(108, 1, login))
+            p = state.player
+            p.resources["2"]["stock"] = 500_000.0
+            # 精锐剑士 101001003 in 剑士营 (building id 7, type 206 Lv10): 100 food and 5 s per soldier.
+            body = proto.vint(1, 101001003) + proto.vint(2, 10) + proto.vint(3, 7)
+            r = game_logic.handle_message(state, make_frame(155, 2, body))
+            self.assertEqual([x.msg_type for x in r], [156, 552], [x.note for x in r])
+            self.assertEqual(r[0].error_code, 0, r[0].note)
+            self.assertEqual(int(p.resources["2"]["stock"]), 499_000)  # 10 * 100 food
+            self.assertEqual(len(p.soldier_train_queue), 1)
+            q = p.soldier_train_queue[0]
+            self.assertEqual((q["id"], q["queue_type"], q["building_id"], q["soldier_id"]), (5, 5, 7, 101001003))
+            self.assertEqual((q["soldier_num"], q["gather_num"], q["single_ms"]), (10, 0, 5000))
+            self.assertEqual(sum(int(s.get("in_city", 0)) for s in p.soldier_counts), 3900)
+            # RootAttrNtf: cityQueue busy type 5 + cityEventSoldierTraining(3).
+            ua = proto.as_dict(player_data.build_user_attr(p))
+            qi = proto.as_dict(proto.first_bytes(ua, 28))
+            city = proto.as_dict(proto.first_bytes(ua, 5))
+            barracks = next(
+                proto.as_dict(b) for b in city.get(2, []) if proto.first_varint(proto.as_dict(b), 1) == 7
+            )
+            self.assertEqual(proto.first_varint(barracks, 5), 5)  # occupiedQueueId -> training queue 5
+            slots = [proto.as_dict(x) for x in qi.get(1, []) if proto.first_varint(proto.as_dict(x), 2) == 5]
+            self.assertEqual(len(slots), 1)
+            self.assertEqual(proto.first_varint(slots[0], 1), 5)
+            self.assertEqual(proto.first_varint(slots[0], 3), 1)  # Busy
+            self.assertEqual(proto.first_varint(slots[0], 4), 7)  # occupiedBuildingId
+            evs = [proto.as_dict(x) for x in qi.get(3, [])]
+            self.assertEqual(len(evs), 1)
+            ev = evs[0]
+            self.assertEqual(proto.first_varint(ev, 1), 5)
+            self.assertEqual(proto.first_varint(ev, 3), 101001003)  # soldierID
+            self.assertEqual(proto.first_varint(ev, 4), 10)  # soldierNum
+            self.assertEqual(proto.first_varint(ev, 5), 0)  # gatherNum
+            self.assertEqual(proto.first_varint(ev, 7), 5000)  # singleCostMillSec
+            self.assertEqual(proto.first_varint(ev, 9), 10)  # unTrainedSoldierWhenCancle
+            common = proto.as_dict(proto.first_bytes(ev, 2))
+            self.assertEqual(proto.first_varint(common, 4), 5)  # queueID
+            self.assertEqual(proto.first_varint(common, 5), 7)  # buildingID
+            # Training gathers one soldier per 5 s.
+            now0 = q["start_ms"]
+            prog = player_data.advance_soldier_training(p, now0 + 5000)
+            self.assertEqual([(x["trained"], x["gather_num"]) for x in prog], [(1, 1)])
+            self.assertEqual(next(s for s in p.soldier_counts if s["id"] == 101001003)["in_city"], 1501)
+            prog = player_data.advance_soldier_training(p, now0 + 50_000)
+            self.assertEqual([(x["trained"], x["gather_num"]) for x in prog], [(9, 10)])
+            self.assertEqual(p.soldier_train_queue, [])
+            self.assertEqual(next(s for s in p.soldier_counts if s["id"] == 101001003)["in_city"], 1510)
+            # Train 4 + 2 more (a second 155 extends the active queue), gather 2,
+            # cancel via 929: refund the 4 untrained (400 food).
+            body = proto.vint(1, 101001003) + proto.vint(2, 4) + proto.vint(3, 7)
+            r = game_logic.handle_message(state, make_frame(155, 3, body))
+            self.assertEqual(r[0].error_code, 0, r[0].note)
+            body = proto.vint(1, 101001003) + proto.vint(2, 2) + proto.vint(3, 7)
+            r = game_logic.handle_message(state, make_frame(155, 8, body))
+            self.assertEqual(r[0].error_code, 0, r[0].note)
+            q = p.soldier_train_queue[0]
+            self.assertEqual((q["soldier_num"], q["cost"]["2"]), (6, 600))
+            player_data.advance_soldier_training(p, q["start_ms"] + 10_000)
+            self.assertEqual(next(s for s in p.soldier_counts if s["id"] == 101001003)["in_city"], 1512)
+            r = game_logic.handle_message(state, make_frame(929, 4, proto.vint(1, 5)))
+            self.assertEqual([x.msg_type for x in r], [930, 552], [x.note for x in r])
+            self.assertEqual(p.soldier_train_queue, [])
+            # The type-5 cityQueue slot is still present as Idle (0) and event 3
+            # is gone, so the client clears its merged "训练中" UI after cancel.
+            ua = proto.as_dict(player_data.build_user_attr(p))
+            qi = proto.as_dict(proto.first_bytes(ua, 28))
+            t5 = [proto.as_dict(x) for x in qi.get(1, []) if proto.first_varint(proto.as_dict(x), 2) == 5]
+            self.assertEqual(len(t5), 1)
+            self.assertEqual([proto.first_varint(t5[0], k) for k in (1, 3, 4)], [5, 0, 0])
+            self.assertEqual(qi.get(3, []), [])
+            # Full-state sync: the repeated list is cleared via
+            # cityEventSoldierTraining_is_cleared (4003) before current entries
+            # are appended, so the client drops the cancelled "训练中" event.
+            self.assertEqual(proto.first_varint(qi, 4003), 1)
+            self.assertEqual(proto.first_varint(qi, 4001), 1)  # cityQueue_is_cleared
+            self.assertEqual(int(p.resources["2"]["stock"]), 499_000 - 600 + 400)
+            self.assertEqual(next(s for s in p.soldier_counts if s["id"] == 101001003)["in_city"], 1512)
+            # Wrong barracks type / over the cantonment limit are rejected.
+            bad = proto.vint(1, 101001003) + proto.vint(2, 1) + proto.vint(3, 1)
+            r = game_logic.handle_message(state, make_frame(155, 5, bad))
+            self.assertEqual(r[0].error_code, 1)
+            self.assertEqual(r[0].note, "WRONG_BARRACKS")
+            # GatherTrainingSoldier 619 acks with 620 + RootAttrNtf and gathers due soldiers.
+            big = proto.vint(1, 101001003) + proto.vint(2, 1) + proto.vint(3, 7)
+            r = game_logic.handle_message(state, make_frame(155, 6, big))
+            self.assertEqual(r[0].error_code, 0, r[0].note)
+            q = p.soldier_train_queue[0]
+            q["last_gather_ms"] = q["start_ms"] - 5000  # make one soldier due
+            r = game_logic.handle_message(state, make_frame(619, 7, b""))
+            self.assertEqual([x.msg_type for x in r], [620, 552], [x.note for x in r])
+            self.assertEqual(next(s for s in p.soldier_counts if s["id"] == 101001003)["in_city"], 1513)
+            self.assertEqual(p.soldier_train_queue, [])  # 1/1 gathered -> queue complete
+
+    def test_soldier_training_speedup_and_finish(self):
+        """454 speed-up on a training queue, 145 finish, and idempotent ack."""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            login = proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)
+            game_logic.handle_message(state, make_frame(108, 1, login))
+            p = state.player
+            p.resources["2"]["stock"] = 500_000.0
+            # 10 精锐剑士 = 50 s (5 s each), 1000 food.
+            body = proto.vint(1, 101001003) + proto.vint(2, 10) + proto.vint(3, 7)
+            r = game_logic.handle_message(state, make_frame(155, 2, body))
+            self.assertEqual(r[0].error_code, 0, r[0].note)
+            q = p.soldier_train_queue[0]
+            self.assertEqual((q["id"], q["soldier_num"], q["gather_num"], q["single_ms"]), (5, 10, 0, 5000))
+            # 454 {queueID:5, speedUpType:ESUT_ITEM=1, speedUpSec:20} -> 4 soldiers due.
+            r = game_logic.handle_message(state, make_frame(454, 3, proto.vint(1, 5) + proto.vint(2, 1) + proto.vint(3, 20)))
+            self.assertEqual([x.msg_type for x in r], [455, 552], [x.note for x in r])
+            self.assertEqual(r[0].note, "sped_up-training")
+            q = p.soldier_train_queue[0]
+            self.assertEqual((q["gather_num"], q["speed_up_ms"]), (4, 20_000))
+            self.assertEqual(next(s for s in p.soldier_counts if s["id"] == 101001003)["in_city"], 1504)
+            self.assertEqual(int(p.resources["2"]["stock"]), 499_000)
+            # A second 454 for 100 s finishes the remaining 6 soldiers.
+            r = game_logic.handle_message(state, make_frame(454, 4, proto.vint(1, 5) + proto.vint(2, 1) + proto.vint(3, 100)))
+            self.assertEqual([x.msg_type for x in r], [455, 552], [x.note for x in r])
+            self.assertEqual(p.soldier_train_queue, [])
+            self.assertEqual(next(s for s in p.soldier_counts if s["id"] == 101001003)["in_city"], 1510)
+            # CityQueueInfo: type-5 slot Idle + array clear flags for full-state sync.
+            ua = proto.as_dict(player_data.build_user_attr(p))
+            qi = proto.as_dict(proto.first_bytes(ua, 28))
+            t5 = [proto.as_dict(x) for x in qi.get(1, []) if proto.first_varint(proto.as_dict(x), 2) == 5]
+            self.assertEqual([proto.first_varint(t5[0], k) for k in (1, 3, 4)], [5, 0, 0])
+            self.assertEqual(proto.first_varint(qi, 4003), 1)
+            # 145 on an active training queue gathers everything immediately.
+            body = proto.vint(1, 101001003) + proto.vint(2, 4) + proto.vint(3, 7)
+            r = game_logic.handle_message(state, make_frame(155, 5, body))
+            self.assertEqual(r[0].error_code, 0, r[0].note)
+            r = game_logic.handle_message(state, make_frame(145, 6, proto.vint(1, 5)))
+            self.assertEqual([x.msg_type for x in r], [146, 552], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (0, "finished-training"))
+            self.assertEqual(p.soldier_train_queue, [])
+            self.assertEqual(next(s for s in p.soldier_counts if s["id"] == 101001003)["in_city"], 1514)
+            # 145 for an already-finished training queue is acked idempotently.
+            r = game_logic.handle_message(state, make_frame(145, 7, proto.vint(1, 5)))
+            self.assertEqual([x.msg_type for x in r], [146, 552], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (0, "finished-training-idle"))
+
+    def test_city_move_building(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            login = proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)
+            game_logic.handle_message(state, make_frame(108, 1, login))
+            p = state.player
+            # Move 剑士营 (id 7) from (22,0,-16) to (30.5, 0, -8.25), angleY=90.
+            pos = proto.float32(1, 30.5) + proto.float32(2, 0.0) + proto.float32(3, -8.25)
+            body = proto.vint(1, 7) + proto.message(2, pos) + proto.vint(6, 90)
+            r = game_logic.handle_message(state, make_frame(149, 2, body))
+            self.assertEqual([x.msg_type for x in r], [150, 552], [x.note for x in r])
+            self.assertEqual(r[0].error_code, 0, r[0].note)
+            reply = proto.as_dict(r[0].body)
+            self.assertEqual(proto.first_varint(reply, 3), 7)  # buildingID
+            new_pos = proto.as_dict(proto.first_bytes(reply, 2))
+            import struct
+            self.assertAlmostEqual(struct.unpack("<f", new_pos[1][0])[0], 30.5, places=2)
+            self.assertAlmostEqual(struct.unpack("<f", new_pos[3][0])[0], -8.25, places=2)
+            b = next(x for x in p.buildings if x["id"] == 7)
+            self.assertEqual((round(b["x"], 2), round(b["z"], 2), b["angle_y"]), (30.5, -8.25, 90))
+            # RootAttr cityBuilding reflects the new position + angleY(18).
+            ua = proto.as_dict(player_data.build_user_attr(p))
+            city = proto.as_dict(proto.first_bytes(ua, 5))
+            rows = [proto.as_dict(x) for x in city.get(2, [])]
+            row7 = next(x for x in rows if proto.first_varint(x, 1) == 7)
+            pos7 = proto.as_dict(proto.first_bytes(row7, 4))
+            self.assertAlmostEqual(struct.unpack("<f", pos7[1][0])[0], 30.5, places=2)
+            self.assertEqual(proto.first_varint(row7, 18), 90)  # angleY
+            # Unknown building is rejected.
+            bad = proto.vint(1, 999) + proto.message(2, pos)
+            r = game_logic.handle_message(state, make_frame(149, 3, bad))
+            self.assertEqual((r[0].msg_type, r[0].error_code), (150, 1))
+            self.assertEqual(r[0].note, "BUILDING_NOT_FOUND")
+            # A building with a running upgrade queue cannot be moved.
+            r = game_logic.handle_message(state, make_frame(141, 4, proto.vint(1, 7)))
+            self.assertEqual(r[0].error_code, 0, r[0].note)
+            r = game_logic.handle_message(state, make_frame(149, 5, proto.vint(1, 7) + proto.message(2, pos)))
+            self.assertEqual((r[0].msg_type, r[0].error_code), (150, 1))
+            self.assertEqual(r[0].note, "BUILDING_IN_QUEUE")
+
+    def test_mail_system(self):
+        """邮件系统：SyncMailListNtf 182 / 列表 170/1554 / 已读 137 / 领奖 510 / 删除 172 / 全部已读 508 / 全部删除 512。"""
+        import json
+        import tempfile
+
+        def synced(replies):
+            return [r for r in replies if r.msg_type == 182]
+
+        def mail_ids(ntf):
+            f = proto.as_dict(ntf.body)
+            return [proto.first_varint(proto.as_dict(raw), 1) for raw in f.get(4, [])]
+
+        def item_field(ntf, mid):
+            f = proto.as_dict(ntf.body)
+            for raw in f.get(4, []):
+                item = proto.as_dict(raw)
+                if proto.first_varint(item, 1) == mid:
+                    return item
+            return {}
+
+        def brief_title(item):
+            brief = proto.as_dict(proto.first_bytes(item, 6))
+            custom = proto.as_dict(proto.first_bytes(brief, 19))
+            return (proto.first_bytes(custom, 1) or b"").decode("utf-8")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            login = proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)
+            replies = game_logic.handle_message(state, make_frame(108, 1, login))
+            p = state.player
+            # 登录即推送邮件列表：3 封初始邮件（2 系统 + 1 战报），均未读
+            self.assertEqual([r.msg_type for r in replies], [552, 109, 182])
+            self.assertTrue(replies[2].ntf)
+            self.assertEqual(mail_ids(replies[2]), [1001, 1002, 1003])
+            self.assertEqual(proto.first_varint(proto.as_dict(replies[2].body), 2), 3)
+            self.assertEqual([(m["id"], m["type"]) for m in p.mails], [(1001, 1), (1002, 3), (1003, 1)])
+            # 170 列表：opLevel{tab:2 战争} -> 171 应答 + 182（仅战报邮件 1002）
+            op_war = proto.message(1, proto.vint(1, 2))
+            r = game_logic.handle_message(state, make_frame(170, 2, op_war))
+            self.assertEqual([x.msg_type for x in r], [171, 182], [x.note for x in r])
+            self.assertEqual(mail_ids(r[1]), [1002])
+            self.assertEqual(proto.first_varint(proto.as_dict(r[1].body), 2), 1)
+            item = item_field(r[1], 1002)
+            self.assertEqual(proto.first_varint(item, 2), 3)  # MailType Battle
+            # 战报邮件：briefData.continueBattle（result=1 胜利 / 敌方圆桌 / 坐标）
+            brief = proto.as_dict(proto.first_bytes(item, 6))
+            cb = proto.as_dict(proto.first_bytes(brief, 26))
+            self.assertEqual(proto.first_varint(cb, 2), 1)  # BR_Win
+            self.assertEqual(proto.first_varint(cb, 3), 1)  # enemyTeamCount
+            enemy = proto.as_dict(proto.first_bytes(cb, 1))
+            enemy_player = proto.as_dict(proto.first_bytes(enemy, 2))
+            enemy_profile = proto.as_dict(proto.first_bytes(enemy_player, 2))
+            self.assertEqual((proto.first_bytes(enemy_profile, 1) or b"").decode("utf-8"), "资源地守军·一队")
+            pos = proto.as_dict(proto.first_bytes(cb, 6))
+            self.assertEqual((proto.first_varint(pos, 3), proto.first_varint(pos, 4)), (612, 384))
+            # 战报邮件 hasExtraData=1；137 已读返回 extraData.continueBattle（战报详情数据）
+            self.assertEqual(proto.first_varint(item, 7), 1)
+            r = game_logic.handle_message(state, make_frame(137, 20, proto.vint(1, 3) + proto.vint(2, 1002)))
+            self.assertEqual([x.msg_type for x in r], [138, 1428, 182], [x.note for x in r])
+            extra = proto.as_dict(proto.first_bytes(proto.as_dict(r[0].body), 3))
+            cbe = proto.as_dict(proto.first_bytes(extra, 18))
+            self.assertEqual(proto.first_varint(cbe, 2), 1)  # result BR_Win
+            self_total = proto.as_dict(proto.first_bytes(cbe, 4))
+            self.assertEqual(
+                (proto.first_varint(self_total, 2), proto.first_varint(self_total, 3), proto.first_varint(self_total, 8)),
+                (1500, 61, 1326),
+            )
+            enemy_total = proto.as_dict(proto.first_bytes(cbe, 5))
+            self.assertEqual(
+                (proto.first_varint(enemy_total, 2), proto.first_varint(enemy_total, 3), proto.first_varint(enemy_total, 8)),
+                (1600, 560, 0),
+            )
+            self.assertEqual(proto.first_varint(cbe, 107), 1)  # countSubRep
+            self.assertEqual(len(cbe.get(105, [])), 2)  # profiles: self + enemy
+            self.assertEqual(len(cbe.get(102, [])), 1)  # subReports
+            sub = proto.as_dict(cbe[102][0])
+            self.assertEqual(proto.first_varint(sub, 6), 1)
+            # BattleSideInfo 客户端结构：16 statistics / 18 isAttacker / 105 entityType / 107 profileIndex
+            sub_self = proto.as_dict(proto.first_bytes(sub, 4))
+            self.assertEqual(proto.first_varint(sub_self, 18), 1)  # isAttacker
+            st_self = proto.as_dict(proto.first_bytes(sub_self, 16))
+            self.assertEqual(
+                (proto.first_varint(st_self, 2), proto.first_varint(st_self, 3), proto.first_varint(st_self, 8)),
+                (1500, 61, 1326),
+            )
+            idx_self = proto.as_dict(proto.first_bytes(sub_self, 107))
+            self.assertEqual((proto.first_varint(idx_self, 1), proto.first_varint(idx_self, 2)), (0, 7116277387))
+            sub_enemy = proto.as_dict(proto.first_bytes(sub, 5))
+            self.assertEqual(proto.first_varint(sub_enemy, 18), 0)
+            st_enemy = proto.as_dict(proto.first_bytes(sub_enemy, 16))
+            self.assertEqual(
+                (proto.first_varint(st_enemy, 2), proto.first_varint(st_enemy, 3), proto.first_varint(st_enemy, 8)),
+                (1600, 560, 0),
+            )
+            idx_enemy = proto.as_dict(proto.first_bytes(sub_enemy, 107))
+            self.assertEqual((proto.first_varint(idx_enemy, 1), proto.first_varint(idx_enemy, 2)), (1, 900001))
+            # profiles[0]=我方“领主”，profiles[1]=敌方“资源地守军·一队”
+            p0 = proto.as_dict(proto.first_bytes(proto.as_dict(cbe[105][0]), 2))
+            p0p = proto.as_dict(proto.first_bytes(p0, 2))
+            self.assertEqual((proto.first_bytes(p0p, 1) or b"").decode("utf-8"), "领主")
+            p1 = proto.as_dict(proto.first_bytes(proto.as_dict(cbe[105][1]), 2))
+            p1p = proto.as_dict(proto.first_bytes(p1, 2))
+            self.assertEqual((proto.first_bytes(p1p, 1) or b"").decode("utf-8"), "资源地守军·一队")
+            # 1554 重要/系统列表：opLevel{tab:1 系统} -> 1555 + 182（1001、1003 两封）
+            op_sys = proto.message(1, proto.vint(1, 1))
+            r = game_logic.handle_message(state, make_frame(1554, 3, op_sys))
+            self.assertEqual([x.msg_type for x in r], [1555, 182], [x.note for x in r])
+            self.assertEqual(mail_ids(r[1]), [1001, 1003])
+            self.assertEqual(proto.first_varint(proto.as_dict(r[1].body), 2), 2)
+            # 137 已读：138 + 1428（readStatus=1）+ 182
+            r = game_logic.handle_message(state, make_frame(137, 4, proto.vint(1, 1) + proto.vint(2, 1001)))
+            self.assertEqual([x.msg_type for x in r], [138, 1428, 182], [x.note for x in r])
+            self.assertEqual((proto.first_varint(proto.as_dict(r[0].body), 1), proto.first_varint(proto.as_dict(r[0].body), 2)), (1, 1001))
+            st = proto.as_dict(proto.first_bytes(proto.as_dict(r[1].body), 1))
+            self.assertEqual(proto.first_varint(st, 1), 1001)
+            self.assertEqual(proto.first_varint(proto.as_dict(proto.first_bytes(st, 5)), 1), 1)
+            self.assertTrue(next(m for m in p.mails if m["id"] == 1001)["read"])
+            # 510 领奖：511 rewardInfo(101×3000, 102×3000, 6003×2) + RootAttrNtf + 1428 + 182
+            res_before = {k: float(v["stock"]) for k, v in p.resources.items()}
+            r = game_logic.handle_message(state, make_frame(510, 5, proto.vint(1, 1) + proto.vint(2, 1001)))
+            self.assertEqual([x.msg_type for x in r], [511, 552, 1428, 182], [x.note for x in r])
+            reward = proto.as_dict(proto.first_bytes(proto.as_dict(r[0].body), 3))
+            rewards = [
+                (proto.first_varint(proto.as_dict(raw), 1), proto.first_varint(proto.as_dict(raw), 2))
+                for raw in reward.get(1, [])
+            ]
+            self.assertEqual(rewards, [(101, 3000), (102, 3000), (6003, 2)])
+            self.assertAlmostEqual(float(p.resources["1"]["stock"]) - res_before["1"], 3000.0, places=1)
+            self.assertAlmostEqual(float(p.resources["2"]["stock"]) - res_before["2"], 3000.0, places=1)
+            self.assertEqual(p.items["6003"], 12)
+            mail = next(m for m in p.mails if m["id"] == 1001)
+            self.assertTrue(mail["rewarded"])
+            st = proto.as_dict(proto.first_bytes(proto.as_dict(r[2].body), 1))
+            self.assertEqual(proto.first_varint(proto.as_dict(proto.first_bytes(st, 5)), 2), 1)
+            # 重复领奖拒绝；无附件邮件领奖拒绝
+            r = game_logic.handle_message(state, make_frame(510, 6, proto.vint(1, 1) + proto.vint(2, 1001)))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "MAIL_ALREADY_REWARDED"))
+            r = game_logic.handle_message(state, make_frame(510, 7, proto.vint(1, 3) + proto.vint(2, 1002)))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "MAIL_NO_REWARD"))
+            # 未知邮件读取/领奖/删除 -> MAIL_NOT_FOUND
+            r = game_logic.handle_message(state, make_frame(137, 8, proto.vint(1, 1) + proto.vint(2, 9999)))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "MAIL_NOT_FOUND"))
+            r = game_logic.handle_message(state, make_frame(510, 9, proto.vint(1, 1) + proto.vint(2, 9999)))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "MAIL_NOT_FOUND"))
+            r = game_logic.handle_message(state, make_frame(172, 10, proto.vint(1, 1) + proto.vint(2, 9999)))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "MAIL_NOT_FOUND"))
+            # 1357 MailExist
+            r = game_logic.handle_message(state, make_frame(1357, 11, proto.vint(1, 1002)))
+            self.assertEqual((r[0].msg_type, proto.first_varint(proto.as_dict(r[0].body), 1)), (1358, 1))
+            r = game_logic.handle_message(state, make_frame(1357, 12, proto.vint(1, 9999)))
+            self.assertEqual(proto.first_varint(proto.as_dict(r[0].body), 1), 0)
+            # 514 收藏：opType=1 收藏 1003（type=1）→ 515 echo + 1428(collectStatus=1) + 182；
+            # 收藏页签（opLevel.tab=5 收藏）170 → 182 只含已收藏邮件
+            r = game_logic.handle_message(
+                state,
+                make_frame(514, 17, proto.vint(1, 1) + proto.vint(2, 1) + proto.vint(3, 1003)),
+            )
+            self.assertEqual([x.msg_type for x in r], [515, 1428, 182], [x.note for x in r])
+            self.assertEqual(proto.first_varint(proto.as_dict(r[0].body), 1), 1)
+            self.assertEqual(proto.first_varint(proto.as_dict(r[0].body), 3), 1003)
+            self.assertTrue(next(m for m in p.mails if m["id"] == 1003)["collected"])
+            st = proto.as_dict(proto.first_bytes(proto.as_dict(r[1].body), 1))
+            self.assertEqual(proto.first_varint(proto.as_dict(proto.first_bytes(st, 5)), 3), 1)
+            op_collect = proto.message(1, proto.vint(1, 5))
+            r = game_logic.handle_message(state, make_frame(170, 18, op_collect))
+            self.assertEqual([x.msg_type for x in r], [171, 182], [x.note for x in r])
+            self.assertEqual(mail_ids(r[1]), [1003])
+            # 514 取消收藏（opType=2）→ 收藏页签为空
+            r = game_logic.handle_message(
+                state,
+                make_frame(514, 19, proto.vint(1, 2) + proto.vint(2, 1) + proto.vint(3, 1003)),
+            )
+            self.assertEqual([x.msg_type for x in r], [515, 1428, 182], [x.note for x in r])
+            self.assertFalse(next(m for m in p.mails if m["id"] == 1003)["collected"])
+            r = game_logic.handle_message(state, make_frame(170, 20, op_collect))
+            self.assertEqual(mail_ids(r[1]), [])
+            # 508 一键读取：readMailId 为 packed repeated int64（实机 1204 e907 eb07），
+            # 会把选中邮件全部已读并自动领取未领附件（新加 1004：石头×500）
+            p.mails.append(
+                player_data._make_mail(
+                    1004, 1, "测试奖励", "自动领取测试", rewards=[{"id": 103, "n": 500}], send_time=1
+                )
+            )
+            r3_before = float(p.resources["3"]["stock"])
+            packed_ids = proto.message(2, proto.varint(1001) + proto.varint(1003) + proto.varint(1004))
+            r = game_logic.handle_message(state, make_frame(508, 13, op_sys + packed_ids))
+            self.assertEqual([x.msg_type for x in r], [509, 552, 1428, 182], [x.note for x in r])
+            self.assertEqual(proto.first_varint(proto.as_dict(r[0].body), 5), 1004)  # readSuccessId
+            reward = proto.as_dict(proto.first_bytes(proto.as_dict(r[0].body), 3))
+            self.assertEqual(
+                [
+                    (proto.first_varint(proto.as_dict(raw), 1), proto.first_varint(proto.as_dict(raw), 2))
+                    for raw in reward.get(1, [])
+                ],
+                [(103, 500)],
+            )
+            self.assertAlmostEqual(float(p.resources["3"]["stock"]) - r3_before, 500.0, places=1)
+            self.assertEqual(mail_ids(r[3]), [1001, 1003, 1004])
+            self.assertEqual(proto.first_varint(proto.as_dict(r[3].body), 2), 0)
+            self.assertTrue(all(m["read"] for m in p.mails if m["type"] == 1))
+            self.assertTrue(next(m for m in p.mails if m["id"] == 1004)["rewarded"])
+            # 172 删除 1003：173 + 689(type=1,id=1003) + 182
+            r = game_logic.handle_message(state, make_frame(172, 14, proto.vint(1, 1) + proto.vint(2, 1003)))
+            self.assertEqual([x.msg_type for x in r], [173, 689, 182], [x.note for x in r])
+            self.assertEqual(proto.first_varint(proto.as_dict(r[1].body), 1), 1)
+            self.assertEqual(proto.first_varint(proto.as_dict(r[1].body), 2), 1003)
+            self.assertEqual([m["id"] for m in p.mails], [1001, 1002, 1004])
+            self.assertEqual(mail_ids(r[2]), [1001, 1004])
+            # 512 一键删除（tab 1 系统，deleteMailId 为 packed [1001,1004,1005]）：
+            # 只删已读邮件（1001/1004），未读的 1005 保留；513 + 689×2 + 182
+            p.mails.append(player_data._make_mail(1005, 1, "未读公告", "未读不应被一键删除", send_time=2))
+            packed_del = proto.message(
+                2, proto.varint(1001) + proto.varint(1004) + proto.varint(1005)
+            )
+            r = game_logic.handle_message(state, make_frame(512, 15, op_sys + packed_del))
+            self.assertEqual([x.msg_type for x in r], [513, 689, 689, 182], [x.note for x in r])
+            self.assertEqual(
+                [proto.first_varint(proto.as_dict(x.body), 2) for x in r[1:3]], [1001, 1004]
+            )
+            self.assertEqual([m["id"] for m in p.mails], [1002, 1005])
+            self.assertEqual(mail_ids(r[3]), [1005])
+            self.assertEqual(proto.first_varint(proto.as_dict(r[3].body), 2), 1)
+            # 未读 1005 单独删除后只剩战报邮件
+            r = game_logic.handle_message(state, make_frame(172, 16, proto.vint(1, 1) + proto.vint(2, 1005)))
+            self.assertEqual([x.msg_type for x in r], [173, 689, 182], [x.note for x in r])
+            self.assertEqual([m["id"] for m in p.mails], [1002])
+            # 重载存档：邮件删除结果、已领奖状态与奖励到账保持
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            p2 = player_data.Player(**saved)
+            self.assertEqual([m["id"] for m in p2.mails], [1002])
+            self.assertEqual(p2.items.get("6003"), 12)
+            self.assertTrue(p2.mails[0]["type"] == 3)
+
+    def test_hero_items_starup_stageup(self):
+        """道具背包 itemInfo(67) + 英雄进阶 246/247 + 技能升阶 1026/1027。"""
+        import json
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            login = proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)
+            game_logic.handle_message(state, make_frame(108, 1, login))
+            p = state.player
+            # 初始道具：曹操信物×3 / 腓力四世信物×2 / 艳后信物×1 / 避芒击惰信物×2 / 训练加速×10
+            self.assertEqual(p.items["19018"], 3)
+            self.assertEqual(p.items["19016"], 2)
+            self.assertEqual(p.items["22065"], 2)
+            self.assertEqual(p.items["6003"], 10)
+            ua = player_data.build_user_attr(p)
+            ua_fields = proto.as_dict(ua)
+            item_info = proto.first_bytes(ua_fields, 67) or b""
+            bag = {}
+            for raw in proto.as_dict(item_info).get(1, []):
+                m = proto.as_dict(raw)
+                bag[proto.first_varint(m, 1)] = proto.first_varint(m, 2)
+            self.assertEqual(bag[19018], 3)
+            self.assertEqual(bag[22065], 2)
+            self.assertEqual(bag[6003], 10)
+            # 英雄进阶：曹操 4★→5★，消耗 2 个曹操信物（19018: 3→1）
+            h18 = next(h for h in p.heroes if h["id"] == 18)
+            self.assertEqual(h18["star_level"], 4)
+            attrs_before = player_data.hero_property_values(h18, p)
+            r = game_logic.handle_message(state, make_frame(246, 2, proto.vint(1, 18) + proto.vint(2, 5)))
+            self.assertEqual([x.msg_type for x in r], [247, 552], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (0, "hero-star-up"))
+            self.assertEqual(h18["star_level"], 5)
+            self.assertEqual(p.items["19018"], 1)
+            attrs_after = player_data.hero_property_values(h18, p)
+            self.assertGreater(attrs_after[1], attrs_before[1])
+            # 满阶后再进阶拒绝：曹操/孙武均为 HERO_MAX_STAR
+            r = game_logic.handle_message(state, make_frame(246, 3, proto.vint(1, 18) + proto.vint(2, 6)))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "HERO_MAX_STAR"))
+            r = game_logic.handle_message(state, make_frame(246, 4, proto.vint(1, 14) + proto.vint(2, 6)))
+            self.assertEqual(r[0].note, "HERO_MAX_STAR")
+            # 腓力四世 3★→4★ 消耗 2 个（19016: 2→0）；随后 4★→5★ 信物不足
+            r = game_logic.handle_message(state, make_frame(246, 5, proto.vint(1, 16) + proto.vint(2, 4)))
+            self.assertEqual((r[0].error_code, r[0].note), (0, "hero-star-up"))
+            self.assertNotIn("19016", p.items)
+            r = game_logic.handle_message(state, make_frame(246, 6, proto.vint(1, 16) + proto.vint(2, 5)))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "SACRED_NOT_ENOUGH"))
+            # 艳后 2★→3★ 消耗 1 个艳后信物（19004: 1→0）
+            r = game_logic.handle_message(state, make_frame(246, 7, proto.vint(1, 4) + proto.vint(2, 3)))
+            self.assertEqual((r[0].error_code, r[0].note), (0, "hero-star-up"))
+            self.assertEqual(next(h for h in p.heroes if h["id"] == 4)["star_level"], 3)
+            self.assertNotIn("19004", p.items)
+            # 技能升阶：避芒击惰 200065 1 阶→2 阶（信物 22065: 2→1）
+            r = game_logic.handle_message(state, make_frame(1026, 8, proto.vint(1, 200065)))
+            self.assertEqual([x.msg_type for x in r], [1027, 552], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (0, "skill-stage-up"))
+            sk = next(s for s in p.skills if s["id"] == 200065)
+            self.assertEqual(sk["stage"], 2)
+            self.assertEqual(p.items["22065"], 1)
+            # UA 同步：heroInfo.skill(13) 与 曹操 hero.skill(7) 的 stage 均为 2
+            ua = player_data.build_user_attr(p)
+            ua_fields = proto.as_dict(ua)
+            hero_info = proto.first_bytes(ua_fields, 25) or b""
+            hi = proto.as_dict(hero_info)
+            learned = {}
+            for raw in hi.get(13, []):
+                m = proto.as_dict(raw)
+                learned[proto.first_varint(m, 1)] = (proto.first_varint(m, 2), proto.first_varint(m, 3))
+            self.assertEqual(learned[200065], (1, 2))
+            h18_raw = next(raw for raw in hi.get(1, []) if proto.first_varint(proto.as_dict(raw), 1) == 18)
+            hero_skills = {
+                proto.first_varint(proto.as_dict(raw), 1): proto.first_varint(proto.as_dict(raw), 3)
+                for raw in proto.as_dict(h18_raw).get(7, [])
+            }
+            self.assertEqual(hero_skills[200065], 2)
+            # 再升两次：2→3 用掉最后 1 个；3→4 信物不足；未知技能拒绝
+            r = game_logic.handle_message(state, make_frame(1026, 9, proto.vint(1, 200065)))
+            self.assertEqual((r[0].error_code, r[0].note), (0, "skill-stage-up"))
+            self.assertEqual(sk["stage"], 3)
+            self.assertNotIn("22065", p.items)
+            r = game_logic.handle_message(state, make_frame(1026, 10, proto.vint(1, 200065)))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "SACRED_NOT_ENOUGH"))
+            r = game_logic.handle_message(state, make_frame(1026, 11, proto.vint(1, 99999)))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "SKILL_NOT_FOUND"))
+            r = game_logic.handle_message(state, make_frame(246, 12, proto.vint(1, 99999) + proto.vint(2, 2)))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "HERO_NOT_FOUND"))
+            # 重载存档：星级/技能阶级/道具数量保持
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            p2 = player_data.Player(**saved)
+            self.assertEqual(next(h for h in p2.heroes if h["id"] == 18)["star_level"], 5)
+            self.assertEqual(next(h for h in p2.heroes if h["id"] == 16)["star_level"], 4)
+            self.assertEqual(next(h for h in p2.heroes if h["id"] == 4)["star_level"], 3)
+            self.assertEqual(next(s for s in p2.skills if s["id"] == 200065)["stage"], 3)
+            self.assertEqual(p2.items.get("19018"), 1)
+            self.assertEqual(p2.items.get("6003"), 10)
+
+    def test_hero_equip_skill_protocol(self):
+        """英雄技能装配/卸下协议：1018/1019、1020/1021、1842/1843（服务器状态+存档）。"""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            login = proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)
+            game_logic.handle_message(state, make_frame(108, 1, login))
+            p = state.player
+            self.assertEqual(player_data.hero_equipped_skills(p.heroes[0]), [200016, 200063])
+            # 实机抓包体：{4:skillId=200065, 1:heroId=14, 2:skillSlot=0}
+            body = proto.vint(4, 200065) + proto.vint(1, 14) + proto.vint(2, 0)
+            r = game_logic.handle_message(state, make_frame(1018, 2, body))
+            self.assertEqual([x.msg_type for x in r], [1019, 552], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (0, "skill-equipped"))
+            self.assertEqual(player_data.hero_equipped_skills(p.heroes[0]), [200016, 200063, 200065])
+            # 重复装配 / 未知技能 / 未解锁槽位
+            r = game_logic.handle_message(state, make_frame(1018, 3, body))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "SKILL_ALREADY_EQUIPPED"))
+            r = game_logic.handle_message(
+                state,
+                make_frame(1018, 4, proto.vint(4, 999999) + proto.vint(1, 14) + proto.vint(2, 0)),
+            )
+            self.assertEqual((r[0].error_code, r[0].note), (1, "SKILL_NOT_FOUND"))
+            r = game_logic.handle_message(
+                state,
+                make_frame(1018, 5, proto.vint(4, 200008) + proto.vint(1, 14) + proto.vint(2, 1)),
+            )
+            self.assertEqual((r[0].error_code, r[0].note), (1, "SKILL_SLOT_LOCKED"))
+            # 卸下 1020 {1:skillId, 2:heroId}
+            r = game_logic.handle_message(
+                state, make_frame(1020, 6, proto.vint(1, 200065) + proto.vint(2, 14))
+            )
+            self.assertEqual([x.msg_type for x in r], [1021, 552], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (0, "skill-unloaded"))
+            self.assertEqual(player_data.hero_equipped_skills(p.heroes[0]), [200016, 200063])
+            # 基础技能不可卸下
+            r = game_logic.handle_message(
+                state, make_frame(1020, 7, proto.vint(1, 200016) + proto.vint(2, 14))
+            )
+            self.assertEqual((r[0].error_code, r[0].note), (1, "SKILL_CANNOT_UNLOAD"))
+            # 批量装配 1842 {1:equipUnit{1:heroId, 2:skillSlot, 3:skillId}}
+            unit = proto.message(1, proto.vint(1, 14) + proto.vint(2, 0) + proto.vint(3, 200008))
+            r = game_logic.handle_message(state, make_frame(1842, 8, unit))
+            self.assertEqual([x.msg_type for x in r], [1843, 552], [x.note for x in r])
+            self.assertEqual(player_data.hero_equipped_skills(p.heroes[0]), [200016, 200063, 200008])
+            # 一键卸下 1020 oneKeyUnload=1
+            r = game_logic.handle_message(state, make_frame(1020, 9, proto.vint(2, 14) + proto.vint(3, 1)))
+            self.assertEqual((r[0].error_code, r[0].note), (0, "skill-unloaded"))
+            self.assertEqual(player_data.hero_equipped_skills(p.heroes[0]), [200016, 200063])
+
+    def test_hero_attr_points(self):
+        """英雄属性点：1006 加点 / 1040 洗点 / 1478→1479 propertyMap / UA 字段。"""
+        import struct
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            login = proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)
+            game_logic.handle_message(state, make_frame(108, 1, login))
+            p = state.player
+            # 每 10 级 10 点：Lv20→20, Lv20→20, Lv15→10, Lv10→10.
+            self.assertEqual([h["attr_point"] for h in p.heroes], [20, 20, 10, 10])
+            h14 = p.heroes[0]
+            self.assertEqual(player_data.hero_attr_pool(h14), 20)
+            self.assertEqual([player_data.hero_property_values(h14, p)[k] for k in (1, 2, 3, 4)], [160.0, 176.0, 144.0, 80.0])
+            # 1478 -> 1479 propertyMap {key=int64 attr type, value=double}
+            r = game_logic.handle_message(state, make_frame(1478, 2, proto.vint(1, 14)))
+            self.assertEqual(r[0].msg_type, 1479)
+            mp = {}
+            for raw in proto.as_dict(r[0].body).get(1, []):
+                m = proto.as_dict(raw)
+                mp[proto.first_varint(m, 1)] = struct.unpack("<d", proto.first_bytes(m, 2))[0]
+            self.assertEqual([mp[k] for k in (1, 2, 3, 4)], [160.0, 176.0, 144.0, 80.0])
+            # 1006 HeroAddAttr: 武力+3, 守备+2, 谋略+0, 摧城+1 (same shape as the live client body).
+            body = (
+                proto.vint(1, 14)
+                + proto.message(2, proto.vint(1, 1) + proto.vint(2, 3))
+                + proto.message(2, proto.vint(1, 2) + proto.vint(2, 2))
+                + proto.message(2, proto.vint(1, 3) + proto.vint(2, 0))
+                + proto.message(2, proto.vint(1, 4) + proto.vint(2, 1))
+            )
+            r = game_logic.handle_message(state, make_frame(1006, 3, body))
+            self.assertEqual([x.msg_type for x in r], [1007, 552], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (0, "attr-added"))
+            self.assertEqual(h14["attr_add"], {"1": 3, "2": 2, "4": 1})
+            self.assertEqual(h14["attr_point"], 14)
+            self.assertEqual([player_data.hero_property_values(h14, p)[k] for k in (1, 2, 3, 4)], [163.0, 178.0, 144.0, 81.0])
+            ua = proto.as_dict(player_data.build_user_attr(p))
+            hi = proto.as_dict(proto.first_bytes(ua, 25))
+            e14 = next(proto.as_dict(x) for x in hi.get(1, []) if proto.first_varint(proto.as_dict(x), 1) == 14)
+            self.assertEqual(proto.first_varint(e14, 22), 14)  # attrPoint unspent
+            hp, addc = {}, {}
+            for x in e14.get(19, []):
+                m = proto.as_dict(x)
+                t = proto.first_varint(m, 1)
+                hp[t] = struct.unpack("<f", proto.first_bytes(m, 2))[0]
+                addc[t] = proto.first_varint(m, 3)
+            self.assertEqual([round(hp[k], 2) for k in (1, 2, 3, 4)], [163.0, 178.0, 144.0, 81.0])
+            self.assertEqual([addc[k] for k in (1, 2, 3, 4)], [3, 2, 0, 1])
+            # Castle-tech bonuses stack on top of the allocated points (+4.5 each for 201/202/203 + 503).
+            p.castle_tech = {"201": 1, "202": 1, "203": 1, "503": 1}
+            props = player_data.hero_property_values(h14, p)
+            self.assertEqual([props[k] for k in (1, 2, 3, 4)], [167.5, 182.5, 148.5, 81.0])
+            p.castle_tech = {}
+            # Over-allocation rejected (absolute counts; pool = 20).
+            r = game_logic.handle_message(state, make_frame(1006, 4, proto.vint(1, 14) + proto.message(2, proto.vint(1, 1) + proto.vint(2, 21))))
+            self.assertEqual((r[0].msg_type, r[0].error_code, r[0].note), (1007, 1, "ATTR_POINT_NOT_ENOUGH"))
+            self.assertEqual(h14["attr_add"], {"1": 3, "2": 2, "4": 1})
+            r = game_logic.handle_message(state, make_frame(1006, 5, proto.vint(1, 999) + proto.message(2, proto.vint(1, 1) + proto.vint(2, 1))))
+            self.assertEqual((r[0].msg_type, r[0].error_code, r[0].note), (1007, 1, "HERO_NOT_FOUND"))
+            # Re-assign points: all into 谋略 (5) -> 武力/守备/摧城 back to base, 谋略 144+5=149.
+            r = game_logic.handle_message(state, make_frame(1006, 6, proto.vint(1, 14) + proto.message(2, proto.vint(1, 3) + proto.vint(2, 5))))
+            self.assertEqual(r[0].error_code, 0, r[0].note)
+            self.assertEqual(h14["attr_add"], {"3": 5})
+            self.assertEqual(h14["attr_point"], 15)
+            self.assertEqual([player_data.hero_property_values(h14, p)[k] for k in (1, 2, 3, 4)], [160.0, 176.0, 149.0, 80.0])
+            # 1040 ResetHeroAttr (洗点 20 帝国币): refunds all points, deducts coins + resource #7.
+            coins0 = int(p.coins["2"])
+            res7 = float(p.resources["7"]["stock"])
+            r = game_logic.handle_message(state, make_frame(1040, 7, proto.vint(1, 14)))
+            self.assertEqual([x.msg_type for x in r], [1041, 552], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (0, "attr-reset"))
+            self.assertEqual(h14["attr_add"], {})
+            self.assertEqual(h14["attr_point"], 20)
+            self.assertEqual(int(p.coins["2"]), coins0 - 20)
+            self.assertAlmostEqual(float(p.resources["7"]["stock"]), res7 - 20, places=3)
+            self.assertEqual(player_data.hero_property_values(h14, p)[3], 144.0)
+            # Not enough 帝国币: rejected and points stay allocated.
+            r = game_logic.handle_message(state, make_frame(1006, 8, proto.vint(1, 14) + proto.message(2, proto.vint(1, 1) + proto.vint(2, 2))))
+            self.assertEqual(r[0].error_code, 0, r[0].note)
+            p.coins["2"] = 5
+            r = game_logic.handle_message(state, make_frame(1040, 9, proto.vint(1, 14)))
+            self.assertEqual((r[0].msg_type, r[0].error_code, r[0].note), (1041, 1, "COIN_NOT_ENOUGH"))
+            self.assertEqual(h14["attr_add"], {"1": 2})
+            self.assertEqual(h14["attr_point"], 18)
+            p.coins["2"] = coins0
+            # Persistence: reload the saved file -> allocated/unspent points survive.
+            store.save(p)
+            import json as _json
+
+            saved = _json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            p2 = player_data.Player(**saved)
+            h2 = next(h for h in p2.heroes if h["id"] == 14)
+            self.assertEqual(h2["attr_add"], {"1": 2})
+            self.assertEqual(h2["attr_point"], 18)
+            self.assertEqual(player_data.hero_property_values(h2, p2)[1], 162.0)
+
+    def test_castle_tech_research(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            login = proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)
+            game_logic.handle_message(state, make_frame(108, 1, login))
+            p = state.player
+            # 后勤营 101 Lv1 needs 城镇中心(201) Lv11; starter TC is Lv10 -> rejected.
+            r = game_logic.handle_message(state, make_frame(202, 2, proto.vint(1, 101) + proto.vint(2, 2)))
+            self.assertEqual((r[0].msg_type, r[0].error_code), (203, 1))
+            self.assertEqual(r[0].note, "NEED_BUILDING_LEVEL")
+            p.buildings[0]["level"] = 15  # TC Lv15
+            p.resources["1"]["stock"] = 200_000.0
+            p.resources["3"]["stock"] = 200_000.0
+            p.resources["4"]["stock"] = 200_000.0
+            p.coins["2"] = 1000  # 帝国币 (CT_Copper)
+            # Wrong building (剑士营 id 7, not the 城堡) is rejected.
+            r = game_logic.handle_message(state, make_frame(202, 3, proto.vint(1, 101) + proto.vint(2, 7)))
+            self.assertEqual((r[0].msg_type, r[0].error_code), (203, 1))
+            self.assertEqual(r[0].note, "WRONG_BUILDING")
+            # Research 101 Lv1 (后勤营): 980 s, 41000 wood / 41000 stone / 55000 gold.
+            body = proto.vint(1, 101) + proto.vint(2, 2) + proto.vint(3, 0)
+            r = game_logic.handle_message(state, make_frame(202, 4, body))
+            self.assertEqual([x.msg_type for x in r], [203, 552], [x.note for x in r])
+            self.assertEqual(r[0].error_code, 0, r[0].note)
+            self.assertEqual(len(p.castle_tech_queue), 1)
+            q = p.castle_tech_queue[0]
+            self.assertEqual((q["id"], q["queue_type"], q["tech_id"], q["building_id"], q["level"]), (18, 18, 101, 2, 1))
+            self.assertEqual(q["end_ms"] - q["start_ms"], 980_000)
+            self.assertEqual(int(p.resources["1"]["stock"]), 159_000)
+            self.assertEqual(int(p.resources["3"]["stock"]), 159_000)
+            self.assertEqual(int(p.resources["4"]["stock"]), 145_000)
+            ua = proto.as_dict(player_data.build_user_attr(p))
+            # userAttr.castleTech(71): entry {id:101, level:0, occupiedQueueID:18}.
+            ct = proto.as_dict(proto.first_bytes(ua, 71))
+            entries = [proto.as_dict(x) for x in ct.get(1, [])]
+            self.assertEqual(len(entries), 1)
+            self.assertEqual(
+                [proto.first_varint(entries[0], k) for k in (1, 2, 3, 4, 5)], [101, 0, 18, 0, 0]
+            )
+            self.assertEqual(proto.first_varint(ct, 2), 0)  # totalResearchCnt
+            # cityQueueInfo: busy CQT_CastleTechResearch(18) + cityEventCastleTechResearch(9).
+            qi = proto.as_dict(proto.first_bytes(ua, 28))
+            slots = [proto.as_dict(x) for x in qi.get(1, []) if proto.first_varint(proto.as_dict(x), 2) == 18]
+            self.assertEqual(len(slots), 1)
+            self.assertEqual(
+                [proto.first_varint(slots[0], k) for k in (1, 2, 3, 4)], [18, 18, 1, 2]
+            )
+            evs = [proto.as_dict(x) for x in qi.get(9, [])]
+            self.assertEqual(len(evs), 1)
+            self.assertEqual((proto.first_varint(evs[0], 1), proto.first_varint(evs[0], 2)), (18, 101))
+            common = proto.as_dict(proto.first_bytes(evs[0], 3))
+            self.assertEqual((proto.first_varint(common, 4), proto.first_varint(common, 5)), (18, 2))
+            self.assertEqual(proto.first_varint(common, 3), q["end_ms"])
+            city = proto.as_dict(proto.first_bytes(ua, 5))
+            castle = next(
+                proto.as_dict(b) for b in city.get(2, []) if proto.first_varint(proto.as_dict(b), 1) == 2
+            )
+            self.assertEqual(proto.first_varint(castle, 5), 18)  # occupiedQueueId
+            # Only one research runs at a time: a second 202 while busy becomes a
+            # reservation (covered in detail by test_castle_tech_reservation);
+            # cancel them here so the rest of the test exercises the active queue.
+            r = game_logic.handle_message(state, make_frame(202, 5, proto.vint(1, 101) + proto.vint(2, 2)))
+            self.assertEqual((r[0].msg_type, r[0].error_code, r[0].note), (203, 0, "ready=201"))
+            r = game_logic.handle_message(state, make_frame(202, 6, proto.vint(1, 201) + proto.vint(2, 2)))
+            self.assertEqual((r[0].msg_type, r[0].error_code, r[0].note), (203, 0, "ready=202"))
+            for rid in (201, 202):
+                r = game_logic.handle_message(state, make_frame(929, 7, proto.vint(1, rid)))
+                self.assertEqual([x.msg_type for x in r], [930, 552], [x.note for x in r])
+            self.assertEqual(p.castle_tech_ready, [])
+            # 454 speed-up: 100 s not enough, +900 s completes and levels the facility.
+            r = game_logic.handle_message(state, make_frame(454, 7, proto.vint(1, 18) + proto.vint(3, 100)))
+            self.assertEqual([x.msg_type for x in r], [455, 552], [x.note for x in r])
+            self.assertEqual(len(p.castle_tech_queue), 1)
+            r = game_logic.handle_message(state, make_frame(454, 8, proto.vint(1, 18) + proto.vint(3, 900)))
+            self.assertEqual([x.msg_type for x in r], [455, 552], [x.note for x in r])
+            self.assertEqual(p.castle_tech_queue, [])
+            self.assertEqual(p.castle_tech.get("101"), 1)
+            self.assertEqual(player_data.castle_tech_effects(p).get(6001), 2000.0)  # 部队出征上限
+            ua = proto.as_dict(player_data.build_user_attr(p))
+            # The type-18 slot stays in cityQueue as Idle so the client clears its
+            # merged " researching" state after completion.
+            qi = proto.as_dict(proto.first_bytes(ua, 28))
+            slots = [proto.as_dict(x) for x in qi.get(1, []) if proto.first_varint(proto.as_dict(x), 2) == 18]
+            self.assertEqual(len(slots), 1)
+            self.assertEqual([proto.first_varint(slots[0], k) for k in (1, 2, 3, 4)], [18, 18, 0, 0])
+            ct = proto.as_dict(proto.first_bytes(ua, 71))
+            entries = [proto.as_dict(x) for x in ct.get(1, [])]
+            self.assertEqual(
+                [proto.first_varint(entries[0], k) for k in (1, 2, 3, 4, 5)], [101, 1, 0, 1, 1]
+            )
+            self.assertEqual(proto.first_varint(ct, 2), 1)
+            # Lv2 (1230 s, 51000/51000/68000) then cancel 929 -> full refund, level stays 1.
+            r = game_logic.handle_message(state, make_frame(202, 9, proto.vint(1, 101) + proto.vint(2, 2)))
+            self.assertEqual(r[0].error_code, 0, r[0].note)
+            q = p.castle_tech_queue[0]
+            self.assertEqual((q["level"], q["end_ms"] - q["start_ms"]), (2, 1_230_000))
+            self.assertEqual(int(p.resources["1"]["stock"]), 159_000 - 51_000)
+            r = game_logic.handle_message(state, make_frame(929, 10, proto.vint(1, 18)))
+            self.assertEqual([x.msg_type for x in r], [930, 552], [x.note for x in r])
+            self.assertEqual(p.castle_tech_queue, [])
+            self.assertEqual(p.castle_tech.get("101"), 1)
+            self.assertEqual(int(p.resources["1"]["stock"]), 159_000)
+            # Idle "立刻升级" first sends a probe 454 (ESUT_DIAMOND, money=18) with
+            # no active research: ack it as a no-op so the client continues to 202.
+            body = proto.vint(1, 18) + proto.vint(2, 2) + proto.vint(3, 0) + proto.vint(4, 18)
+            r = game_logic.handle_message(state, make_frame(454, 10, body))
+            self.assertEqual([x.msg_type for x in r], [455, 552], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (0, "noop-idle-instant"))
+            self.assertEqual(int(p.coins["2"]), 1000)
+            self.assertEqual(len(p.castle_tech_queue), 0)
+            # 立刻升级: 英雄训练场 201 Lv1 (1310 s, 16000/25000/41000) completes instantly for 18 帝国币.
+            body = proto.vint(1, 201) + proto.vint(2, 2) + proto.vint(3, 1)
+            r = game_logic.handle_message(state, make_frame(202, 11, body))
+            self.assertEqual([x.msg_type for x in r], [203, 552], [x.note for x in r])
+            self.assertEqual(r[0].error_code, 0, r[0].note)
+            self.assertEqual(p.castle_tech.get("201"), 1)
+            self.assertEqual(p.castle_tech_queue, [])
+            self.assertEqual(int(p.coins["2"]), 982)
+            # 帝国币 also deducts RT_Copper resource #7 so the next settlement tick
+            # (which mirrors #7 -> coins[2]) does not refund the 18 coins.
+            self.assertEqual(int(float(p.resources["7"]["stock"])), 199_982)
+            self.assertEqual(int(p.resources["1"]["stock"]), 143_000)
+            self.assertEqual(int(p.resources["3"]["stock"]), 134_000)
+            self.assertEqual(int(p.resources["4"]["stock"]), 104_000)
+            self.assertEqual(player_data.castle_tech_effects(p).get(30220), 3.0)  # 英雄武力值
+            # In-progress "立刻升级" arrives as 454 CityEventSpeedUp {queueID:18,
+            # speedUpType:ESUT_DIAMOND=2, speedUpSec:0, money:18}: spend 18 帝国币
+            # and finish immediately.  Start 后勤营 Lv2 (51000/51000/68000) first.
+            r = game_logic.handle_message(state, make_frame(202, 12, proto.vint(1, 101) + proto.vint(2, 2)))
+            self.assertEqual(r[0].error_code, 0, r[0].note)
+            self.assertEqual((p.castle_tech_queue[0]["level"], p.castle_tech_queue[0]["end_ms"] - p.castle_tech_queue[0]["start_ms"]), (2, 1_230_000))
+            self.assertEqual(int(p.resources["1"]["stock"]), 92_000)
+            body = proto.vint(1, 18) + proto.vint(2, 2) + proto.vint(3, 0) + proto.vint(4, 18)
+            r = game_logic.handle_message(state, make_frame(454, 13, body))
+            self.assertEqual([x.msg_type for x in r], [455, 552], [x.note for x in r])
+            self.assertEqual(r[0].error_code, 0, r[0].note)
+            self.assertEqual(p.castle_tech.get("101"), 2)
+            self.assertEqual(p.castle_tech_queue, [])
+            self.assertEqual(int(p.coins["2"]), 964)
+            self.assertEqual(int(float(p.resources["7"]["stock"])), 199_964)
+            self.assertEqual((int(p.resources["1"]["stock"]), int(p.resources["3"]["stock"]), int(p.resources["4"]["stock"])), (92_000, 83_000, 36_000))
+            # Effect values are cumulative per level: 101 Lv2 = +4000 出征上限.
+            self.assertEqual(player_data.castle_tech_effects(p).get(6001), 4000.0)
+            # Not enough 帝国币 for the instant finish -> rejected, queue stays.
+            p.resources["1"]["stock"] = 200_000.0
+            p.resources["3"]["stock"] = 200_000.0
+            p.resources["4"]["stock"] = 200_000.0
+            r = game_logic.handle_message(state, make_frame(202, 14, proto.vint(1, 101) + proto.vint(2, 2)))
+            self.assertEqual(r[0].error_code, 0, r[0].note)
+            p.coins["2"] = 5
+            body = proto.vint(1, 18) + proto.vint(2, 2) + proto.vint(3, 0) + proto.vint(4, 18)
+            r = game_logic.handle_message(state, make_frame(454, 15, body))
+            self.assertEqual((r[0].msg_type, r[0].error_code, r[0].note), (455, 1, "COIN_NOT_ENOUGH"))
+            self.assertEqual(len(p.castle_tech_queue), 1)
+            self.assertEqual(p.castle_tech.get("101"), 2)
+            r = game_logic.handle_message(state, make_frame(929, 16, proto.vint(1, 18)))
+            self.assertEqual([x.msg_type for x in r], [930, 552], [x.note for x in r])
+            self.assertEqual(p.castle_tech_queue, [])
+            p.coins["2"] = 1000
+            # Max level: 兵工坊 301 has a single level.
+            p.castle_tech["301"] = 1
+            r = game_logic.handle_message(state, make_frame(202, 17, proto.vint(1, 301) + proto.vint(2, 2)))
+            self.assertEqual((r[0].msg_type, r[0].error_code, r[0].note), (203, 1, "TECH_MAX_LEVEL"))
+            # Not enough resources.
+            p.resources["1"]["stock"] = 1.0
+            r = game_logic.handle_message(state, make_frame(202, 18, proto.vint(1, 202) + proto.vint(2, 2)))
+            self.assertEqual((r[0].msg_type, r[0].error_code, r[0].note), (203, 1, "RESOURCE_NOT_ENOUGH"))
+
+    def test_castle_tech_reservation(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            login = proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)
+            game_logic.handle_message(state, make_frame(108, 1, login))
+            p = state.player
+            p.buildings[0]["level"] = 15  # TC Lv15
+            p.resources["1"]["stock"] = 1_000_000.0
+            p.resources["3"]["stock"] = 1_000_000.0
+            p.resources["4"]["stock"] = 1_000_000.0
+
+            def ua_parts():
+                ua = proto.as_dict(player_data.build_user_attr(p))
+                return (
+                    ua,
+                    proto.as_dict(proto.first_bytes(ua, 28)),
+                    proto.as_dict(proto.first_bytes(ua, 71)),
+                    proto.as_dict(proto.first_bytes(ua, 37)),
+                )
+
+            # Feature unlock for the "预约" button: NFUE_ReservedFeature6(1006).
+            ua, qi, ct, fu = ua_parts()
+            feats = [proto.as_dict(x) for x in fu.get(1, [])]
+            self.assertIn((1006, 1), [(proto.first_varint(x, 1), proto.first_varint(x, 2)) for x in feats])
+            # 5 idle CQT_CastleTechResearchReady(73) slots are always present.
+            ready_slots = [proto.as_dict(x) for x in qi.get(1, []) if proto.first_varint(proto.as_dict(x), 2) == 73]
+            self.assertEqual(len(ready_slots), 5)
+            self.assertEqual([proto.first_varint(x, 1) for x in ready_slots], [201, 202, 203, 204, 205])
+            self.assertTrue(all(proto.first_varint(x, 3) == 0 for x in ready_slots))  # Idle
+
+            # Start 后勤营 Lv1 (980 s, 41000/41000/55000) -> Busy slot 18.
+            r = game_logic.handle_message(state, make_frame(202, 2, proto.vint(1, 101) + proto.vint(2, 2)))
+            self.assertEqual(r[0].error_code, 0, r[0].note)
+            self.assertEqual(len(p.castle_tech_queue), 1)
+            # Reserving while a research is running goes to the ready queue (202 -> 203 ready=201).
+            r = game_logic.handle_message(state, make_frame(202, 3, proto.vint(1, 201) + proto.vint(2, 2)))
+            self.assertEqual([x.msg_type for x in r], [203, 552], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (0, "ready=201"))
+            self.assertEqual(len(p.castle_tech_ready), 1)
+            rd = p.castle_tech_ready[0]
+            self.assertEqual((rd["id"], rd["tech_id"], rd["level"], rd["cost"]), (201, 201, 1, {"1": 16000, "3": 25000, "4": 41000}))
+            # 英雄训练场 201 Lv1 costs 16000 wood / 25000 stone / 41000 gold.
+            self.assertEqual(int(p.resources["1"]["stock"]), 1_000_000 - 41000 - 16000)
+            self.assertEqual(int(p.resources["3"]["stock"]), 1_000_000 - 41000 - 25000)
+            self.assertEqual(int(p.resources["4"]["stock"]), 1_000_000 - 55000 - 41000)
+            ua, qi, ct, fu = ua_parts()
+            # Busy ready slot 201 + cityEventTechResearchReady(27) {id, common, updateTime, techID}.
+            busy = [proto.as_dict(x) for x in qi.get(1, []) if proto.first_varint(proto.as_dict(x), 2) == 73 and proto.first_varint(proto.as_dict(x), 3) == 1]
+            self.assertEqual(len(busy), 1)
+            self.assertEqual([proto.first_varint(busy[0], k) for k in (1, 2, 3, 4)], [201, 73, 1, 2])
+            evs = [proto.as_dict(x) for x in qi.get(27, [])]
+            self.assertEqual(len(evs), 1)
+            self.assertEqual((proto.first_varint(evs[0], 1), proto.first_varint(evs[0], 4)), (201, 201))
+            common = proto.as_dict(proto.first_bytes(evs[0], 2))
+            self.assertEqual((proto.first_varint(common, 4), proto.first_varint(common, 5)), (201, 2))
+            self.assertGreater(proto.first_varint(common, 3) - p.castle_tech_ready[0]["update_time_ms"], 10 * 24 * 3600 * 1000)
+            # castleTech(71): 101 researching (occupied 18) + 201 reserved (occupied 201).
+            entries = {proto.first_varint(proto.as_dict(x), 1): proto.as_dict(x) for x in ct.get(1, [])}
+            self.assertEqual([proto.first_varint(entries[101], k) for k in (2, 3)], [0, 18])
+            self.assertEqual([proto.first_varint(entries[201], k) for k in (2, 3)], [0, 201])
+            # Same tech may also be reserved for its next level while the current level runs.
+            r = game_logic.handle_message(state, make_frame(202, 4, proto.vint(1, 101) + proto.vint(2, 2)))
+            self.assertEqual((r[0].error_code, r[0].note), (0, "ready=202"))
+            rd2 = next(e for e in p.castle_tech_ready if e["id"] == 202)
+            self.assertEqual((rd2["tech_id"], rd2["level"], rd2["cost"]), (101, 2, {"1": 51000, "3": 51000, "4": 68000}))
+            # Duplicate reservation of the same tech / wrong building are rejected.
+            r = game_logic.handle_message(state, make_frame(202, 5, proto.vint(1, 201) + proto.vint(2, 2)))
+            self.assertEqual((r[0].msg_type, r[0].error_code, r[0].note), (203, 1, "TECH_ALREADY_READY"))
+            r = game_logic.handle_message(state, make_frame(202, 6, proto.vint(1, 202) + proto.vint(2, 7)))
+            self.assertEqual((r[0].msg_type, r[0].error_code, r[0].note), (203, 1, "WRONG_BUILDING"))
+            # Fill the remaining 3 slots: 202, 203, 401 -> ids 203, 204, 205.
+            for tech in (202, 203, 401):
+                r = game_logic.handle_message(state, make_frame(202, 7, proto.vint(1, tech) + proto.vint(2, 2)))
+                self.assertEqual(r[0].error_code, 0, (tech, r[0].note))
+            self.assertEqual([e["id"] for e in p.castle_tech_ready], [201, 202, 203, 204, 205])
+            # 6th reservation is rejected: 更新记录 城堡设施可预约 5 个.
+            r = game_logic.handle_message(state, make_frame(202, 8, proto.vint(1, 301) + proto.vint(2, 2)))
+            self.assertEqual((r[0].msg_type, r[0].error_code, r[0].note), (203, 1, "READY_QUEUE_FULL"))
+            # Cancel reservation 203 (英雄防具所 202 Lv1): full refund, other 4 remain.
+            before = (int(p.resources["1"]["stock"]), int(p.resources["3"]["stock"]), int(p.resources["4"]["stock"]))
+            r = game_logic.handle_message(state, make_frame(929, 9, proto.vint(1, 203)))
+            self.assertEqual([x.msg_type for x in r], [930, 552], [x.note for x in r])
+            self.assertEqual(r[0].note, "cancelled-research-ready")
+            self.assertEqual([e["id"] for e in p.castle_tech_ready], [201, 202, 204, 205])
+            self.assertEqual(
+                (int(p.resources["1"]["stock"]), int(p.resources["3"]["stock"]), int(p.resources["4"]["stock"])),
+                (before[0] + 16000, before[1] + 25000, before[2] + 41000),
+            )
+            # The freed slot 203 is reused by the next reservation (301 兵工坊 Lv1: 100000 each).
+            r = game_logic.handle_message(state, make_frame(202, 10, proto.vint(1, 301) + proto.vint(2, 2)))
+            self.assertEqual((r[0].error_code, r[0].note), (0, "ready=203"))
+            self.assertEqual(sorted(e["id"] for e in p.castle_tech_ready), [201, 202, 203, 204, 205])
+            # 145 for a still-waiting reservation is acked idempotently (no state change).
+            r = game_logic.handle_message(state, make_frame(145, 11, proto.vint(1, 204)))
+            self.assertEqual([x.msg_type for x in r], [146, 552], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (0, "ready-queued-research"))
+            self.assertEqual(len(p.castle_tech_ready), 5)
+            # Finish the active research 101 Lv1 via 145: the earliest reservation
+            # (id 201, 英雄训练场 Lv1) is promoted automatically into queue 18.
+            r = game_logic.handle_message(state, make_frame(145, 12, proto.vint(1, 18)))
+            self.assertEqual([x.msg_type for x in r], [146, 552], [x.note for x in r])
+            self.assertEqual(p.castle_tech.get("101"), 1)
+            self.assertEqual(len(p.castle_tech_queue), 1)
+            q = p.castle_tech_queue[0]
+            self.assertEqual((q["id"], q["tech_id"], q["level"], q["from_ready_id"]), (18, 201, 1, 201))
+            self.assertEqual(q["end_ms"] - q["start_ms"], 1_310_000)  # 英雄训练场 Lv1 = 1310 s
+            self.assertEqual(sorted(e["id"] for e in p.castle_tech_ready), [202, 203, 204, 205])
+            ua, qi, ct, fu = ua_parts()
+            self.assertEqual(len([x for x in qi.get(9, [])]), 1)
+            self.assertEqual(proto.first_varint(proto.as_dict(proto.first_bytes(proto.as_dict(qi[9][0]), 3)), 4), 18)
+            entries = {proto.first_varint(proto.as_dict(x), 1): proto.as_dict(x) for x in ct.get(1, [])}
+            self.assertEqual([proto.first_varint(entries[201], k) for k in (2, 3)], [0, 18])
+            # 前后勤营 Lv2 处于预约状态（slot 202），castleTech.occupiedQueueID 指向预约槽。
+            self.assertEqual([proto.first_varint(entries[101], k) for k in (2, 3)], [1, 202])
+            # Cancelling the active research (929 queue 18) refunds it and promotes
+            # the next reservation (id 202, 后勤营 Lv2 at 1230 s).
+            wood_before = int(p.resources["1"]["stock"])
+            r = game_logic.handle_message(state, make_frame(929, 13, proto.vint(1, 18)))
+            self.assertEqual([x.msg_type for x in r], [930, 552], [x.note for x in r])
+            self.assertEqual(r[0].note, "cancelled-research")
+            self.assertEqual(int(p.resources["1"]["stock"]), wood_before + 16000)
+            q = p.castle_tech_queue[0]
+            self.assertEqual((q["tech_id"], q["level"], q["from_ready_id"]), (101, 2, 202))
+            self.assertEqual(q["end_ms"] - q["start_ms"], 1_230_000)
+            self.assertEqual(sorted(e["id"] for e in p.castle_tech_ready), [203, 204, 205])
+            # Complete 101 Lv2 via 454: promotes the next reservation in queue order
+            # (id 204 = 英雄补给站 203 Lv1, 1310 s); [205, 203] stay reserved.
+            r = game_logic.handle_message(state, make_frame(454, 14, proto.vint(1, 18) + proto.vint(3, 1230)))
+            self.assertEqual([x.msg_type for x in r], [455, 552], [x.note for x in r])
+            self.assertEqual(p.castle_tech.get("101"), 2)
+            q = p.castle_tech_queue[0]
+            self.assertEqual((q["tech_id"], q["level"], q["from_ready_id"]), (203, 1, 204))
+            self.assertEqual(q["end_ms"] - q["start_ms"], 1_310_000)
+            self.assertEqual([e["id"] for e in p.castle_tech_ready], [205, 203])
+            # 立刻升级 on the reserved tech (id 205 = 长枪坊 401 Lv1): 202 oneclick
+            # finishes the reservation immediately for 18 帝国币 without touching
+            # the active research (203 Lv1).
+            coins_before = int(p.coins["2"])
+            body = proto.vint(1, 401) + proto.vint(2, 2) + proto.vint(3, 1)
+            r = game_logic.handle_message(state, make_frame(202, 15, body))
+            self.assertEqual([x.msg_type for x in r], [203, 552], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (0, "instant-ready"))
+            self.assertEqual(p.castle_tech.get("401"), 1)
+            self.assertEqual(int(p.coins["2"]), coins_before - 18)
+            self.assertEqual([e["id"] for e in p.castle_tech_ready], [203])
+            self.assertEqual(p.castle_tech_queue[0]["tech_id"], 203)
+            # An unreserved, non-active tech can also be researched + finished
+            # instantly while another facility is researching (英勇之剑 501 Lv1:
+            # 100000 wood / 62000 stone / 62000 gold + 18 帝国币).
+            wood_before = int(p.resources["1"]["stock"])
+            body = proto.vint(1, 501) + proto.vint(2, 2) + proto.vint(3, 1)
+            r = game_logic.handle_message(state, make_frame(202, 16, body))
+            self.assertEqual([x.msg_type for x in r], [203, 552], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (0, "instant-while-busy"))
+            self.assertEqual(p.castle_tech.get("501"), 1)
+            self.assertEqual(int(p.resources["1"]["stock"]), wood_before - 100000)
+            self.assertEqual([e["id"] for e in p.castle_tech_ready], [203])  # unchanged
+            self.assertEqual(p.castle_tech_queue[0]["tech_id"], 203)  # active unchanged
+            # Not enough 帝国币 for a reserved-tech instant finish -> rejected,
+            # reservation and active research stay.
+            p.coins["2"] = 5
+            body = proto.vint(1, 301) + proto.vint(2, 2) + proto.vint(3, 1)
+            r = game_logic.handle_message(state, make_frame(202, 17, body))
+            self.assertEqual((r[0].msg_type, r[0].error_code, r[0].note), (203, 1, "COIN_NOT_ENOUGH"))
+            self.assertEqual([e["id"] for e in p.castle_tech_ready], [203])
+            self.assertEqual(p.castle_tech.get("301"), None)
+
+    def test_castle_tech_effects_on_heroes_and_army(self):
+        """城堡设施效果接入：英雄三维、编队出征上限、兵种攻防、战斗引擎。"""
+        import struct
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            login = proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)
+            game_logic.handle_message(state, make_frame(108, 1, login))
+            p = state.player
+            base = player_data.hero_property_values(p.heroes[0], p)
+            self.assertEqual([base[k] for k in (1, 2, 3, 4)], [160.0, 176.0, 144.0, 80.0])
+            self.assertEqual(player_data.castle_tech_effects(p), {})
+            self.assertEqual(player_data.castle_tech_march_limit(p), 0)
+            # 201/202/203 全体英雄武力/守备/谋略 Lv1 (+3 each) + 503 谋略之杖 Lv1
+            # (智谋型英雄武力/守备/谋略 +1.5) + 101 后勤营 Lv2 (出征上限 +4000) +
+            # 401 刀剑坊 Lv2 (剑士攻击 +3%) + 701 盾墙 Lv1 (剑士防御 +1.5%).
+            p.castle_tech = {"201": 1, "202": 1, "203": 1, "503": 1, "101": 2, "401": 2, "701": 1}
+            props = player_data.hero_property_values(p.heroes[0], p)
+            self.assertEqual([props[k] for k in (1, 2, 3, 4)], [164.5, 180.5, 148.5, 80.0])
+            # Other heroes (18 曹操) receive the same all-hero + type bonus.
+            props18 = player_data.hero_property_values(p.heroes[1], p)
+            self.assertEqual([props18[k] for k in (1, 2, 3)], [156.0 + 4.5, 171.6 + 4.5, 140.4 + 4.5])
+            # 军队出征上限: 6001 每名英雄 +4000 → UA heroInfo.marchSoliderLimitUp 12000.
+            self.assertEqual(player_data.castle_tech_march_limit(p), 4000)
+            ua = proto.as_dict(player_data.build_user_attr(p))
+            hi = proto.as_dict(proto.first_bytes(ua, 25))
+            h14 = next(
+                proto.as_dict(x) for x in hi.get(1, []) if proto.first_varint(proto.as_dict(x), 1) == 14
+            )
+            self.assertEqual(proto.first_varint(h14, 10), 12000)  # 8000 + 4000
+            hp = {
+                proto.first_varint(proto.as_dict(x), 1): struct.unpack("<f", proto.first_bytes(proto.as_dict(x), 2))[0]
+                for x in h14.get(19, [])
+            }
+            self.assertEqual([round(hp[k], 2) for k in (1, 2, 3, 4)], [164.5, 180.5, 148.5, 80.0])
+            # sceneUserAttr.heroData(10) carries the same boosted values.
+            sa = proto.as_dict(player_data.build_scene_user_attr(p))
+            sh14 = next(
+                proto.as_dict(x) for x in sa.get(10, []) if proto.first_varint(proto.as_dict(x), 1) == 14
+            )
+            self.assertEqual(proto.first_varint(sh14, 10), 12000)
+            # Arm-type attack/defense percentages by soldier type.
+            self.assertEqual(player_data.arm_type_of_soldier(101001003), 1)
+            self.assertEqual(player_data.arm_type_of_soldier(102001001), 2)
+            self.assertEqual(player_data.arm_type_of_soldier(103001001), 3)
+            self.assertEqual(player_data.arm_type_of_soldier(104001001), 4)
+            self.assertEqual(player_data.castle_tech_arm_mods(p, 101001003), (0.03, 0.015))
+            self.assertEqual(player_data.castle_tech_arm_mods(p, 102001001), (0.0, 0.0))  # 枪兵未研究
+            # Battle engine injection: attacker heroes/army carry the bonuses.
+            import sim_battle
+
+            atk = sim_battle.build_attacker(p)
+            self.assertAlmostEqual(atk.heroes[0].force, 164.5, places=2)
+            self.assertAlmostEqual(atk.heroes[0].strategy, 148.5, places=2)
+            self.assertAlmostEqual(atk.heroes[0].defense, 180.5, places=2)
+            self.assertAlmostEqual(atk.extra_damage_up, 0.03, places=6)
+            self.assertAlmostEqual(atk.extra_damage_down, 0.015, places=6)
+            # Same seed with/without tech: more damage dealt, no more damage taken.
+            base_report = sim_battle.run_sample_battle(seed=20261227).to_dict()
+            tech_report = sim_battle.run_sample_battle(
+                seed=20261227, castle_tech={101: 2, 201: 1, 202: 1, 203: 1, 503: 1, 401: 2, 701: 1}
+            ).to_dict()
+            self.assertGreater(tech_report["attacker"]["total_damage"], base_report["attacker"]["total_damage"])
+            self.assertLessEqual(tech_report["defender"]["total_damage"], base_report["defender"]["total_damage"])
+            self.assertLessEqual(tech_report["attacker"]["losses"], base_report["attacker"]["losses"])
+            # Disabling the effect restores the baseline exactly.
+            p.castle_tech = {}
+            self.assertEqual(player_data.hero_property_values(p.heroes[0], p), base)
+            self.assertEqual(sim_battle.build_attacker(p).extra_damage_up, 0.0)
+
+    def test_task_reward_advances_chapter(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            login = proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)
+            game_logic.handle_message(state, make_frame(108, 1, login))
+            player = state.player
+            # Sandbox default: chapter 1 first task is Completed + CanReward.
+            self.assertEqual(player.chapter_id, 1)
+            self.assertEqual(player.main_task_id, 110010)
+            self.assertEqual(player.task_status["110010"], 3)
+            self.assertEqual(player.task_reward_status["110010"], 1)
+            before_silver = int(player.coins["15"])
+            player.resources["1"]["stock"] = 1_000_000.0  # headroom below cap
+            before_wood = float(player.resources["1"]["stock"])
+            replies = game_logic.handle_message(state, make_frame(204, 2, proto.vint(1, 110010)))
+            self.assertEqual([r.msg_type for r in replies], [205, 552])
+            body = proto.as_dict(replies[0].body)
+            self.assertEqual(proto.first_varint(body, 1), 110010)
+            self.assertEqual(int(player.coins["15"]), before_silver + 1000)
+            self.assertEqual(int(player.resources["1"]["stock"]), int(before_wood) + 5000)
+            # Chapter advanced to 2; the new main task is claimable.
+            self.assertEqual(player.chapter_id, 2)
+            self.assertEqual(player.main_task_id, 210010)
+            self.assertEqual(player.task_status["210010"], 3)
+            self.assertEqual(player.task_reward_status["210010"], 1)
+            self.assertIn("210010", player.task_status)
+            # A second claim of the already-rewarded task is rejected.
+            replies = game_logic.handle_message(state, make_frame(204, 3, proto.vint(1, 110010)))
+            self.assertEqual(replies[0].msg_type, 205)
+            self.assertEqual(replies[0].error_code, 1)
+            # Claiming the new chapter's task advances to chapter 3.
+            replies = game_logic.handle_message(state, make_frame(204, 4, proto.vint(1, 210010)))
+            self.assertEqual(replies[0].error_code, 0)
+            self.assertEqual(player.chapter_id, 3)
+            self.assertEqual(player.main_task_id, 310010)
+
+    def test_city_actions_tax_peasant_age_exchange(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            login = proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)
+            game_logic.handle_message(state, make_frame(108, 1, login))
+            player = state.player
+            # GetTaxBonus -> 1305 with four doubles.
+            replies = game_logic.handle_message(state, make_frame(1304, 2, b""))
+            self.assertEqual(replies[0].msg_type, 1305)
+            bonus = proto.as_dict(replies[0].body)
+            self.assertEqual(sorted(bonus.keys()), [1, 2, 3, 4])
+            # TaxCopper(isFree=true) -> 1224 + RootAttrNtf, copper granted as
+            # RT_Copper resource #7 (4h x 1200/h x (1+100%)).
+            copper0 = int(float(player.resources["7"]["stock"]))
+            expected = player_data.tax_copper_amount(player)
+            replies = game_logic.handle_message(state, make_frame(1223, 3, proto.boolean(1, True)))
+            self.assertEqual([r.msg_type for r in replies], [1224, 552])
+            self.assertEqual(int(float(player.resources["7"]["stock"])), copper0 + expected)
+            self.assertEqual(expected, 8)
+            self.assertEqual(player.free_tax_today, 1)
+            self.assertEqual(player.total_tax_cnt, 1)
+            # Paid tax deducts 30 silver and grants copper again.
+            silver0 = int(player.coins["15"])
+            replies = game_logic.handle_message(state, make_frame(1223, 31, proto.boolean(1, False)))
+            self.assertEqual([r.msg_type for r in replies], [1224, 552])
+            self.assertEqual(int(player.coins["15"]), silver0 - 30)
+            self.assertEqual(player.paid_tax_today, 1)
+            ua_tax = proto.as_dict(proto.first_bytes(proto.as_dict(replies[1].body), 1))
+            ua_tax = proto.as_dict(proto.first_bytes(ua_tax, 1))
+            tax = proto.as_dict(proto.first_bytes(ua_tax, 72))
+            self.assertEqual(proto.first_varint(tax, 2), 1)
+            # Paid tax is limited to 3/day (client 征收(0/3)).
+            for _ in range(2):
+                game_logic.handle_message(state, make_frame(1223, 32, proto.boolean(1, False)))
+            self.assertEqual(player.paid_tax_today, 3)
+            replies = game_logic.handle_message(state, make_frame(1223, 33, proto.boolean(1, False)))
+            self.assertEqual(replies[0].error_code, 1)
+            self.assertEqual(player.paid_tax_today, 3)
+            # TrainingPeasant(5) -> 449 + RootAttrNtf; timed event, food -50,
+            # peasants are added when the countdown finishes.
+            food0 = float(player.resources["2"]["stock"])
+            replies = game_logic.handle_message(state, make_frame(448, 4, proto.vint(1, 5)))
+            self.assertEqual([r.msg_type for r in replies], [449, 552])
+            self.assertEqual(float(player.resources["2"]["stock"]), food0 - 50)
+            self.assertEqual(player.peasant_bonus, 0)
+            self.assertEqual(len(player.peasant_train_queue), 1)
+            started = player.peasant_train_queue[0]["start_ms"]
+            # In-progress RootAttrNtf carries cityEventPeasantTraining (field 6).
+            ua = proto.as_dict(proto.first_bytes(proto.as_dict(replies[1].body), 1))
+            ua = proto.as_dict(proto.first_bytes(ua, 1))
+            queue_info = proto.as_dict(proto.first_bytes(ua, 28))
+            event = proto.as_dict(proto.first_bytes(queue_info, 6))
+            self.assertEqual(proto.first_varint(event, 3), 5)
+            # Before the countdown ends nothing is added yet.
+            self.assertEqual(player_data.advance_peasant_training(player, started + 1000), [])
+            # Once enough time passed, 5 peasants are added.
+            done = player_data.advance_peasant_training(player, started + int(5 * 2.85 * 1000) + 100)
+            self.assertEqual(len(done), 1)
+            self.assertEqual(player.peasant_bonus, 5)
+            self.assertEqual(player.peasant_train_queue, [])
+            ntf = proto.as_dict(player_data.build_root_attr_ntf(player))
+            root_attr = proto.as_dict(proto.first_bytes(ntf, 1))
+            ua_after = proto.as_dict(proto.first_bytes(root_attr, 1))
+            city = proto.as_dict(proto.first_bytes(ua_after, 5))
+            peasant = proto.as_dict(proto.first_bytes(city, 3))
+            self.assertEqual(proto.first_varint(peasant, 1), 25)
+            # CityAgeLevelUp -> age 2 -> 3.
+            wood_before_age = float(player.resources["1"]["stock"])
+            stone_before_age = float(player.resources["3"]["stock"])
+            replies = game_logic.handle_message(state, make_frame(443, 5, b""))
+            self.assertEqual([r.msg_type for r in replies], [444, 552])
+            self.assertEqual(player.civil_age, 3)
+            self.assertEqual(float(player.resources["1"]["stock"]), wood_before_age - 600000)
+            self.assertEqual(float(player.resources["3"]["stock"]), stone_before_age - 600000)
+            # Next age needs town center Lv15 + 2.6M each: rejected, age unchanged.
+            replies = game_logic.handle_message(state, make_frame(443, 51, b""))
+            self.assertEqual(replies[0].error_code, 1)
+            self.assertEqual(player.civil_age, 3)
+            # ResourceExchange wood(1) -> stone(3) 1000.
+            wood0 = float(player.resources["1"]["stock"])
+            stone0 = float(player.resources["3"]["stock"])
+            body = proto.vint(1, 1) + proto.vint(2, 3) + proto.vint(3, 1000)
+            replies = game_logic.handle_message(state, make_frame(1229, 6, body))
+            self.assertEqual([r.msg_type for r in replies], [1230, 552])
+            self.assertEqual(float(player.resources["1"]["stock"]), wood0 - 1000)
+            self.assertEqual(float(player.resources["3"]["stock"]), stone0 + 1000)
+            self.assertEqual(player.trade_used_today, 1000)
+            # cityInfo.failDailyTradeMargin (field 6) reflects today's usage.
+            ua_ex = proto.as_dict(proto.first_bytes(proto.as_dict(replies[1].body), 1))
+            ua_ex = proto.as_dict(proto.first_bytes(ua_ex, 1))
+            city_ex = proto.as_dict(proto.first_bytes(ua_ex, 5))
+            self.assertEqual(proto.first_varint(city_ex, 6), 1000)
+            # Daily reset clears today's counters.
+            player.daily_reset_date = "2000-01-01"
+            self.assertTrue(player_data.ensure_daily_reset(player, int(time.time() * 1000) + 86_400_000))
+            self.assertEqual((player.free_tax_today, player.paid_tax_today, player.trade_used_today), (0, 0, 0))
+
+    def test_ready_queue_appointment_and_cancel(self):
+        import tempfile
+        import time
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            login = proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)
+            game_logic.handle_message(state, make_frame(108, 1, login))
+            p = state.player
+            # Fill both busy slots: TC(1) and 磨坊(4).
+            r1 = game_logic.handle_message(state, make_frame(141, 2, proto.vint(1, 1)))
+            r2 = game_logic.handle_message(state, make_frame(141, 3, proto.vint(1, 4)))
+            self.assertEqual((r1[0].error_code, r2[0].error_code), (0, 0))
+            self.assertEqual(sorted(e["queue_id"] for e in p.build_queue), [1, 2])
+            # Third request while queue full -> appointment ready queue (same 141 message).
+            wood_before = int(p.resources["1"]["stock"])
+            r3 = game_logic.handle_message(state, make_frame(141, 4, proto.vint(1, 3)))
+            self.assertEqual(r3[0].error_code, 0, r3[0].note)
+            self.assertIn("ready=", r3[0].note)
+            self.assertEqual(len(p.ready_queue), 1)
+            entry = p.ready_queue[0]
+            self.assertEqual(entry["building_id"], 3)   # 民居 Lv10 -> 11
+            self.assertEqual(entry["target_level"], 11)
+            self.assertEqual(entry["cost"], {"1": 110000, "3": 36000, "4": 36000})
+            # Resources are paid at appointment time.
+            self.assertEqual(int(p.resources["1"]["stock"]), wood_before - 110000)
+            # RootAttrNtf.cityQueueInfo.cityEventBuildingReady(26): id + commonData + updateTime.
+            ua = proto.as_dict(player_data.build_user_attr(p))
+            qi = proto.as_dict(proto.first_bytes(ua, 28))
+            # Five CQT_BuildingReady(72) queue slots give the client a
+            # maxReadyQueueNumber of 5.  The occupied slot is Busy with the
+            # building id (GetReadyBusyBuildQueueInfo lists it); the rest Idle.
+            slots = [proto.as_dict(x) for x in qi.get(1, [])]
+            ready_slots = [s for s in slots if proto.first_varint(s, 2) == 72]
+            self.assertEqual(len(ready_slots), 5)
+            busy_ready = [s for s in ready_slots if proto.first_varint(s, 3) == 1]
+            idle_ready = [s for s in ready_slots if proto.first_varint(s, 3) == 0]
+            self.assertEqual((len(busy_ready), len(idle_ready)), (1, 4))
+            self.assertEqual(proto.first_varint(busy_ready[0], 1), entry["id"])
+            self.assertEqual(proto.first_varint(busy_ready[0], 4), 3)
+            ready_evs = [proto.as_dict(x) for x in qi.get(26, [])]
+            self.assertEqual(len(ready_evs), 1)
+            self.assertEqual(proto.first_varint(ready_evs[0], 1), entry["id"])
+            common = proto.as_dict(proto.first_bytes(ready_evs[0], 2))
+            self.assertEqual(proto.first_varint(common, 4), entry["id"])       # queueID
+            self.assertEqual(proto.first_varint(common, 5), 3)               # buildingID
+            self.assertEqual(proto.first_varint(common, 1), entry["start_ms"])
+            self.assertEqual(proto.first_varint(common, 3), entry["end_ms"])
+            self.assertGreater(entry["end_ms"], entry["update_time_ms"])
+            self.assertEqual(proto.first_varint(ready_evs[0], 3), entry["update_time_ms"])
+            # The client may ask CityEventFinish(145) for a waiting ready slot; the
+            # server acks idempotently (no QUEUE_NOT_FOUND popup) and keeps it queued.
+            rfin = game_logic.handle_message(state, make_frame(145, 41, proto.vint(1, entry["id"])))
+            self.assertEqual((rfin[0].msg_type, rfin[0].error_code), (146, 0))
+            self.assertIn("ready-queued", rfin[0].note)
+            self.assertEqual(len(p.ready_queue), 1)
+            # Ready queue limit = 5 (appointment for 204, 205, 206, 207 => total 5).
+            for bid in (5, 6, 7, 8):
+                rr = game_logic.handle_message(state, make_frame(141, 5, proto.vint(1, bid)))
+                self.assertEqual(rr[0].error_code, 0, rr[0].note)
+            self.assertEqual(len(p.ready_queue), 5)
+            over = game_logic.handle_message(state, make_frame(141, 6, proto.vint(1, 9)))
+            self.assertEqual(over[0].error_code, 1)
+            self.assertEqual(over[0].note, "READY_QUEUE_FULL")
+            # Cancel a ready entry via 929 -> removed and refunded.
+            last = p.ready_queue[-1]
+            cancel_id = last["id"]
+            wood_before = int(p.resources["1"]["stock"])
+            rc = game_logic.handle_message(state, make_frame(929, 7, proto.vint(1, cancel_id)))
+            self.assertEqual((rc[0].msg_type, rc[0].error_code), (930, 0))
+            self.assertEqual(len(p.ready_queue), 4)
+            self.assertEqual(int(p.resources["1"]["stock"]), wood_before + int(last["cost"].get("1", 0)))
+            # Complete both busy queues -> first two ready entries auto-promote into the freed slots.
+            now = int(time.time() * 1000)
+            for e in p.build_queue:
+                e["end_ms"] = now - 1
+            done = player_data.finish_due_queues(p, now)
+            self.assertEqual(len(done), 2)
+            self.assertEqual(len(p.build_queue), 2)
+            self.assertEqual(sorted(e["queue_id"] for e in p.build_queue), [1, 2])
+            self.assertEqual(len(p.ready_queue), 2)
+            self.assertTrue(all(int(e["end_ms"]) > now for e in p.build_queue))
+            busy_bids = {e["building_id"] for e in p.build_queue}
+            self.assertEqual(busy_bids, {3, 5})   # 民居 + 伐木场 promoted in order
+            # Finish the promoted upgrades -> both buildings reach Lv11.
+            for e in p.build_queue:
+                e["end_ms"] = now - 1
+            self.assertEqual(len(player_data.finish_due_queues(p, now)), 2)
+            for bid in busy_bids:
+                self.assertEqual(next(b for b in p.buildings if b["id"] == bid)["level"], 11)
+
+    def test_corrupt_save_is_backed_up_before_fresh_player(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            path = Path(tmp) / "players" / "player-42.json"
+            # An unknown field makes Player(**data) fail (a bad manual edit).
+            original = '{"uid": 42, "openid": "x", "prosperity": 106250}'
+            path.write_text(original, encoding="utf-8")
+            p = store.get_or_create(42, "x")
+            self.assertEqual((p.uid, p.castle_level), (42, 10))
+            backups = sorted((Path(tmp) / "players").glob("player-42.corrupt-*.json"))
+            self.assertEqual(len(backups), 1)
+            self.assertEqual(backups[0].read_text(encoding="utf-8"), original)
+            # The new save is valid and reloads cleanly.
+            self.assertEqual(store.reload(42).uid, 42)
+
+
+if __name__ == "__main__":
+    unittest.main()

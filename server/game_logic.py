@@ -1,0 +1,1686 @@
+"""Game-layer message dispatcher for the local backend.
+
+The stock client performs a directory/login handshake and then initialises its
+session on a fresh TCP connection.  This module keeps the per-connection state
+and turns each C2S request into zero or more S2C replies / notifications.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import struct
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import game_protocol
+import player_data
+import proto
+
+
+log = logging.getLogger("cfdg.logic")
+
+# ---------------------------------------------------------------------------
+# Message ids (1.28.0.66 network descriptors in analysis/apk_net_pb).
+# IDs that also exist in the PC 1.26 ProtoId table were cross-checked there.
+# ---------------------------------------------------------------------------
+DIR_GET_ALL_SVR_LIST_C2S = 100
+DIR_GET_ALL_SVR_LIST_S2C = 101
+DIR_GET_STORY_SEASON_SERVER_LIST_C2S = 2648
+DIR_GET_STORY_SEASON_SERVER_LIST_S2C = 2649
+DIR_GET_PLAT_FRIEND_C2S = 1521
+DIR_GET_PLAT_FRIEND_S2C = 1522
+PRESYNC_CONFIG_C2S = 2091
+PRESYNC_CONFIG_S2C = 2092
+LOGIN_C2S = 108
+LOGIN_S2C = 109
+ROOT_ATTR_NTF = 552
+
+HEARTBEAT_C2S = 183
+HEARTBEAT_S2C = 184
+CHAT_STATE_SYNC_C2S = 431
+CHAT_STATE_SYNC_S2C = 432
+JOIN_CHAT_GROUP_C2S = 303
+JOIN_CHAT_GROUP_S2C = 304
+GET_TAIL_MESSAGES_C2S = 291
+GET_TAIL_MESSAGES_S2C = 292
+GET_STATE_CITY_BORN_INFO_C2S = 1279
+GET_STATE_CITY_BORN_INFO_S2C = 1280
+GET_BORN_POINT_SIMULATE_C2S = 1290
+GET_BORN_POINT_SIMULATE_S2C = 1291
+SELECT_WORLD_CITY_BORN_STATE_C2S = 1293
+SELECT_WORLD_CITY_BORN_STATE_S2C = 1294
+REPORT_SCENE_ORIENTATION_C2S = 1335
+REPORT_SCENE_ORIENTATION_S2C = 1336
+CLIENT_PERFORMANCE_C2S = 1416
+CLIENT_PERFORMANCE_S2C = 1417
+REPORT_NET_CONN_QUALITY_C2S = 1496
+REPORT_NET_CONN_QUALITY_S2C = 1497
+NEWBIE_CLIENT_FLOW_C2S = 1501
+NEWBIE_CLIENT_FLOW_S2C = 1502
+CHECK_WHITE_LIST_C2S = 1616
+CHECK_WHITE_LIST_S2C = 1617
+SYNC_ACTIVITY_CONFIG_C2S = 1690
+SYNC_ACTIVITY_CONFIG_S2C = 1691
+CLIENT_LOG_REPORT_C2S = 1897
+CLIENT_LOG_REPORT_S2C = 1898
+CITY_UPGRADE_BUILDING_C2S = 141
+CITY_UPGRADE_BUILDING_S2C = 142
+CITY_CREATE_BUILDING_C2S = 143
+CITY_CREATE_BUILDING_S2C = 144
+CITY_EVENT_FINISH_C2S = 145
+CITY_EVENT_FINISH_S2C = 146
+CITY_EVENT_SPEED_UP_C2S = 454
+CITY_EVENT_SPEED_UP_S2C = 455
+CITY_EVENT_CANCEL_C2S = 929
+CITY_EVENT_CANCEL_S2C = 930
+GET_TASK_REWARD_C2S = 204
+GET_TASK_REWARD_S2C = 205
+CHECK_TASK_C2S = 206
+CHECK_TASK_S2C = 207
+GET_TAX_BONUS_C2S = 1304
+GET_TAX_BONUS_S2C = 1305
+TAX_COPPER_C2S = 1223
+TAX_COPPER_S2C = 1224
+TRAINING_PEASANT_C2S = 448
+TRAINING_PEASANT_S2C = 449
+CITY_AGE_LEVEL_UP_C2S = 443
+CITY_AGE_LEVEL_UP_S2C = 444
+RESOURCE_EXCHANGE_C2S = 1229
+RESOURCE_EXCHANGE_S2C = 1230
+BATCH_SET_PRESET_TEAM_C2S = 1423
+BATCH_SET_PRESET_TEAM_S2C = 1424
+
+# Mail system (ids from client net.tba name→ProtoId table)
+SYNC_MAIL_LIST_NTF = 182
+SYNC_MAIL_STATUS_NTF = 1428
+DELETED_MAIL_LIST_NTF = 689
+GET_HISTORY_MAIL_LIST_C2S = 170
+GET_HISTORY_MAIL_LIST_S2C = 171
+GET_IMPORTANT_MAIL_LIST_C2S = 1554
+GET_IMPORTANT_MAIL_LIST_S2C = 1555
+READ_MAIL_C2S = 137
+READ_MAIL_S2C = 138
+GET_MAIL_REWARD_C2S = 510
+GET_MAIL_REWARD_S2C = 511
+DELETE_MAIL_C2S = 172
+DELETE_MAIL_S2C = 173
+READ_ALL_MAIL_C2S = 508
+READ_ALL_MAIL_S2C = 509
+DELETE_ALL_MAIL_C2S = 512
+DELETE_ALL_MAIL_S2C = 513
+MAIL_EXIST_C2S = 1357
+MAIL_EXIST_S2C = 1358
+COLLECT_MAIL_C2S = 514
+COLLECT_MAIL_S2C = 515
+
+# Simple starter task rewards (resource packs + coins) for the local server.
+TASK_REWARDS: dict[int, dict[str, dict[str, int]]] = {
+    110010: {"resources": {"1": 5000, "2": 5000, "3": 5000, "4": 5000}, "coins": {"15": 1000, "1": 20}},
+    111000: {"resources": {"1": 8000, "2": 8000, "3": 8000, "4": 8000}, "coins": {"15": 1500, "1": 30}},
+    112000: {"resources": {"1": 12000, "2": 12000, "3": 12000, "4": 12000}, "coins": {"15": 2000, "1": 50}},
+}
+
+# BigWorldProvinceConfData.pbin (story 1004 replace file matches the base data).
+BORN_STATES = list(range(1, 11))
+SCBS_NONE = 0
+SCBS_RECOMMEND = 1
+
+S2C_NAMES = {
+    101: "DirGetAllSvrList",
+    109: "Login",
+    184: "HeartBeat",
+    304: "JoinChatGroup",
+    432: "LoginChatStateSync",
+    1280: "GetStateCityBornInfo",
+    1291: "GetBornPointSimulateResult",
+    1294: "SelectWorldCityBornState",
+    1336: "ReportSceneOrientation",
+    1417: "ClientPerformance",
+    1497: "ReportNetConnQuality",
+    1502: "NewbieClientFlow",
+    1522: "DirGetPlatFriend",
+    1617: "CheckWhiteList",
+    1691: "SyncActivityConfigureFiles",
+    1898: "ClientLogReport",
+    2092: "PreSyncActivityConfigureFiles",
+    2649: "DirGetStorySeasonServerList",
+}
+
+
+@dataclass
+class Reply:
+    msg_type: int
+    body: bytes
+    ntf: bool = False
+    note: str = ""
+    error_code: int = 0
+    error_msg: str = ""
+
+
+@dataclass
+class PeerState:
+    uid: int = 0
+    openid: str = ""
+    svr_ip: str = "127.0.0.1"
+    svr_port: str = "12101"
+    logged_in: bool = False
+    chat_group_key: bytes = b""
+    born_state_id: int = 0
+    city_position: dict[str, int] | None = None
+    extras: dict[str, Any] = field(default_factory=dict)
+    store: Any = None
+    player: Any = None
+
+
+def _packed_ints(fields: dict[int, list[Any]], field: int) -> list[int]:
+    """Read a proto field that may be int64 or packed repeated int64."""
+    out: list[int] = []
+    for raw in fields.get(field, []):
+        if isinstance(raw, (bytes, bytearray)):
+            pos = 0
+            while pos < len(raw):
+                v, pos = proto.read_varint(bytes(raw), pos)
+                out.append(v)
+        else:
+            out.append(int(raw))
+    return out
+
+
+_PAIRS: dict[int, int] = {}
+_PAIRS_PATH = Path(__file__).with_name("proto_pairs.json")
+if _PAIRS_PATH.exists():
+    _PAIRS = {int(k): int(v) for k, v in json.loads(_PAIRS_PATH.read_text("utf-8")).items()}
+_PAIR_NAMES: dict[int, str] = {}
+# Build reverse names from a compact table derived at runtime (only for logs).
+_NAME_HINTS = {
+    100: "DirGetAllSvrList",
+    108: "Login",
+    183: "HeartBeat",
+    291: "GetTailMessages",
+    303: "JoinChatGroup",
+    431: "LoginChatStateSync",
+    1279: "GetStateCityBornInfo",
+    1290: "GetBornPointSimulateResult",
+    1293: "SelectWorldCityBornState",
+    1335: "ReportSceneOrientation",
+    1416: "ClientPerformance",
+    1496: "ReportNetConnQuality",
+    1501: "NewbieClientFlow",
+    1521: "DirGetPlatFriend",
+    1616: "CheckWhiteList",
+    1690: "SyncActivityConfigureFiles",
+    1897: "ClientLogReport",
+    2091: "PreSyncActivityConfigureFiles",
+    2648: "DirGetStorySeasonServerList",
+}
+
+
+def _name(msg_type: int) -> str:
+    return _NAME_HINTS.get(msg_type, f"cmd{msg_type}")
+
+
+def _ensure_player(state: PeerState) -> Any:
+    if state.player is not None:
+        return state.player
+    if state.store is None:
+        state.store = player_data.PlayerStore(Path(__file__).with_name("data"))
+    state.player = state.store.get_or_create(state.uid, state.openid)
+    return state.player
+
+
+def _parse_pos(raw: bytes | None) -> dict[str, float]:
+    pos = {"x": 0.0, "y": 0.0, "z": 0.0}
+    if not raw:
+        return pos
+    for field, value in proto.as_dict(raw).items():
+        if field in (1, 2, 3) and isinstance(value[0], (bytes, bytearray)) and len(value[0]) == 4:
+            pos[("x", "y", "z")[field - 1]] = struct.unpack("<f", bytes(value[0]))[0]
+    return pos
+
+
+def _int_list(fields: dict[int, list[Any]], num: int) -> list[int]:
+    """Read a repeated int field, accepting both packed (bytes) and raw varints."""
+    out: list[int] = []
+    for value in fields.get(num, []):
+        if isinstance(value, (bytes, bytearray)):
+            pos = 0
+            buf = bytes(value)
+            while pos < len(buf):
+                v, pos = proto.read_varint(buf, pos)
+                out.append(int(v))
+        elif isinstance(value, int):
+            out.append(int(value))
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Builders
+# ---------------------------------------------------------------------------
+def build_state_born_info(states: list[int] | None = None, recommend: int = 1) -> bytes:
+    """GetStateCityBornInfo_S2C_Msg -> repeated StateCityBornInfo."""
+    out = bytearray()
+    for state_id in states or BORN_STATES:
+        status = SCBS_RECOMMEND if state_id == recommend else SCBS_NONE
+        item = proto.vint(1, state_id) + proto.vint(2, status)
+        out += proto.message(1, item)
+    return bytes(out)
+
+
+def build_select_born_state_response(state_id: int) -> bytes:
+    """SelectWorldCityBornState_S2C_Msg -> {stateId, position}."""
+    # Approximate map centring coordinates taken from
+    # BigWorldProvinceConfData.pbin for the chosen state (fields 10/11).
+    coordinates = {
+        1: (200, 860),
+        2: (1150, 233),
+        3: (2200, 440),
+        4: (2200, 1750),
+        5: (1400, 2150),
+        6: (400, 2100),
+        7: (900, 800),
+        8: (1900, 1200),
+        9: (1000, 1600),
+        10: (1350, 1111),
+    }
+    x, y = coordinates.get(state_id, (1000, 1000))
+    position = (
+        proto.vint(1, 1)  # zoneId
+        + proto.vint(2, 1)  # sceneId
+        + proto.vint(3, x)
+        + proto.vint(4, y)
+        + proto.vint(5, 1)  # WorldSceneType.WST_BigWorld
+    )
+    return proto.vint(1, state_id) + proto.message(2, position)
+
+
+def build_born_point_simulate_response(state_id: int) -> bytes:
+    """GetBornPointSimulateResult_S2C_Msg -> StateBornPointSimulateResult."""
+    result = (
+        proto.vint(1, state_id)
+        + proto.vint(2, 1)  # bornPointCount
+        + proto.vint(3, 1)  # playerCount
+        + proto.vint(4, 0)  # aiCityCount
+    )
+    return proto.message(1, result)
+
+
+def build_check_whitelist_response(openid: str) -> bytes:
+    return proto.string(1, openid) + proto.boolean(2, True)
+
+
+def build_chat_group_echo(body: bytes) -> bytes:
+    """JoinChatGroup / GetTailMessages: echo groupKey and an empty message list."""
+    fields = proto.as_dict(body)
+    group_key = proto.first_bytes(fields, 1)
+    out = bytearray()
+    if group_key is not None:
+        out += proto.message(1, group_key)
+    return bytes(out)
+
+
+# ---------------------------------------------------------------------------
+# Dispatcher
+# ---------------------------------------------------------------------------
+def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply]:
+    t = msg.header_type
+    body = msg.body
+
+    if t == DIR_GET_ALL_SVR_LIST_C2S:
+        openid = (proto.first_bytes(proto.as_dict(body), 1) or b"").decode("utf-8", "replace")
+        state.openid = openid or state.openid
+        response = game_protocol.build_dir_server_list_response(
+            openid=openid, svr_ip=state.svr_ip, svr_port=state.svr_port
+        )
+        return [Reply(DIR_GET_ALL_SVR_LIST_S2C, response)]
+
+    if t == DIR_GET_STORY_SEASON_SERVER_LIST_C2S:
+        return [Reply(DIR_GET_STORY_SEASON_SERVER_LIST_S2C, b"", note="empty")]
+
+    if t == DIR_GET_PLAT_FRIEND_C2S:
+        return [Reply(DIR_GET_PLAT_FRIEND_S2C, b"", note="empty")]
+
+    if t == PRESYNC_CONFIG_C2S:
+        return [Reply(PRESYNC_CONFIG_S2C, b"", note="empty")]
+
+    if t == LOGIN_C2S:
+        fields = proto.as_dict(body)
+        uid = proto.first_varint(fields, 3, 0)
+        openid = (proto.first_bytes(fields, 1) or b"").decode("utf-8", "replace")
+        state.uid = uid
+        state.openid = openid or state.openid
+        state.logged_in = True
+        log.info("Login_C2S openid=%s uid=%d", openid, uid)
+        if state.store is None:
+            default_dir = Path(__file__).with_name("data")
+            state.store = player_data.PlayerStore(default_dir)
+        player = state.store.get_or_create(uid, openid or state.openid)
+        state.player = player
+        ntf = player_data.build_root_attr_ntf(player)
+        login = game_protocol.build_login_response(uid=uid)
+        return [
+            Reply(ROOT_ATTR_NTF, ntf, ntf=True, note="RootAttrNtf"),
+            Reply(LOGIN_S2C, login),
+            Reply(
+                SYNC_MAIL_LIST_NTF,
+                player_data.build_sync_mail_list(player, proto.vint(1, 1), tab=0),
+                ntf=True,
+                note="SyncMailListNtf(unread=%d)"
+                % sum(1 for m in (player.mails or []) if not m.get("read")),
+            ),
+        ]
+
+    # ---- post-login session initialisation ---------------------------------
+    if t == HEARTBEAT_C2S:
+        return [Reply(HEARTBEAT_S2C, b"")]
+
+    if t == CHAT_STATE_SYNC_C2S:
+        return [Reply(CHAT_STATE_SYNC_S2C, b"", note="empty")]
+
+    if t == JOIN_CHAT_GROUP_C2S:
+        return [Reply(JOIN_CHAT_GROUP_S2C, build_chat_group_echo(body))]
+
+    if t == GET_TAIL_MESSAGES_C2S:
+        return [Reply(GET_TAIL_MESSAGES_S2C, build_chat_group_echo(body))]
+
+    if t == GET_STATE_CITY_BORN_INFO_C2S:
+        return [Reply(GET_STATE_CITY_BORN_INFO_S2C, build_state_born_info())]
+
+    if t == GET_BORN_POINT_SIMULATE_C2S:
+        state_id = state.born_state_id or 1
+        return [Reply(GET_BORN_POINT_SIMULATE_S2C, build_born_point_simulate_response(state_id))]
+
+    if t == SELECT_WORLD_CITY_BORN_STATE_C2S:
+        fields = proto.as_dict(body)
+        state_id = proto.first_varint(fields, 1, 1) or 1
+        state.born_state_id = state_id
+        state.city_position = {"state": state_id}
+        log.info("SelectWorldCityBornState stateId=%d", state_id)
+        return [
+            Reply(
+                SELECT_WORLD_CITY_BORN_STATE_S2C,
+                build_select_born_state_response(state_id),
+                note=f"stateId={state_id}",
+            )
+        ]
+
+    if t == REPORT_SCENE_ORIENTATION_C2S:
+        return [Reply(REPORT_SCENE_ORIENTATION_S2C, b"")]
+
+    if t == CLIENT_PERFORMANCE_C2S:
+        return [Reply(CLIENT_PERFORMANCE_S2C, b"")]
+
+    if t == REPORT_NET_CONN_QUALITY_C2S:
+        return [Reply(REPORT_NET_CONN_QUALITY_S2C, b"")]
+
+    if t == NEWBIE_CLIENT_FLOW_C2S:
+        return [Reply(NEWBIE_CLIENT_FLOW_S2C, body, note="echo")]
+
+    if t == CHECK_WHITE_LIST_C2S:
+        req = proto.as_dict(body)
+        openid = (proto.first_bytes(req, 1) or b"").decode("utf-8", "replace") or state.openid
+        return [Reply(CHECK_WHITE_LIST_S2C, build_check_whitelist_response(openid))]
+
+    if t == SYNC_ACTIVITY_CONFIG_C2S:
+        # anyUpdated=false: no optional activity bundles available locally.
+        return [Reply(SYNC_ACTIVITY_CONFIG_S2C, b"", note="anyUpdated=false")]
+
+    if t == CLIENT_LOG_REPORT_C2S:
+        return [Reply(CLIENT_LOG_REPORT_S2C, b"")]
+
+    # ---- inner-city actions -------------------------------------------------
+    if t == CITY_UPGRADE_BUILDING_C2S:
+        fields = proto.as_dict(body)
+        building_id = proto.first_varint(fields, 1, 0)
+        one_click = bool(proto.first_varint(fields, 2, 0))
+        cost_money = proto.first_varint(fields, 3, 0)
+        player = _ensure_player(state)
+        if one_click and cost_money > 0:
+            silver_key = str(player_data.COIN_SILVER)
+            silver = int(player.coins.get(silver_key, 0))
+            if silver < cost_money:
+                log.info(
+                    "CityUpgradeBuilding rejected id=%d: not enough 帝国币 (%d < %d)",
+                    building_id,
+                    silver,
+                    cost_money,
+                )
+                return [
+                    Reply(
+                        CITY_UPGRADE_BUILDING_S2C,
+                        b"",
+                        note="COIN_NOT_ENOUGH",
+                        error_code=1,
+                        error_msg="COIN_NOT_ENOUGH",
+                    )
+                ]
+        if one_click:
+            ok, err, cost = player_data.upgrade_building(player, building_id)
+            if not ok:
+                log.info("CityUpgradeBuilding rejected id=%d: %s", building_id, err)
+                return [Reply(CITY_UPGRADE_BUILDING_S2C, b"", note=err, error_code=1, error_msg=err)]
+            if cost_money > 0:
+                silver_key = str(player_data.COIN_SILVER)
+                player.coins[silver_key] = int(player.coins.get(silver_key, 0)) - cost_money
+            state.store.save(player)
+            level = next(
+                (int(b.get("level", 0)) for b in player.buildings if int(b.get("id", 0)) == building_id),
+                0,
+            )
+            log.info(
+                "CityUpgradeBuilding(instant) id=%d -> level %d, coin=%d, cost=%s, resources=%s",
+                building_id,
+                level,
+                cost_money,
+                cost,
+                {k: int(v.get("stock", 0)) for k, v in player.resources.items()},
+            )
+            return [
+                Reply(CITY_UPGRADE_BUILDING_S2C, b"", note=f"level={level}"),
+                Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+            ]
+        # Normal (scheduled) upgrade: occupy a free build queue slot.
+        ok, err, cost, event = player_data.start_building_upgrade(player, building_id)
+        ready_mode = False
+        if not ok and err == "BUILD_QUEUE_FULL":
+            # 更新记录：建筑可预约升级（队列满时进入 cityEventBuildingReady，各 5 个）。
+            ok, err, cost, event = player_data.enqueue_ready_upgrade(player, building_id)
+            ready_mode = ok
+        if not ok:
+            log.info("CityUpgradeBuilding(queue) rejected id=%d: %s", building_id, err)
+            return [Reply(CITY_UPGRADE_BUILDING_S2C, b"", note=err, error_code=1, error_msg=err)]
+        state.store.save(player)
+        if ready_mode:
+            log.info(
+                "CityUpgradeBuilding(ready-queue) id=%d ready_id=%s target=%s cost=%s",
+                building_id,
+                event.get("id"),
+                event.get("target_level"),
+                cost,
+            )
+            return [
+                Reply(CITY_UPGRADE_BUILDING_S2C, b"", note=f"ready={event['id']}"),
+                Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+            ]
+        log.info(
+            "CityUpgradeBuilding(queue) id=%d queued=%s end=%s cost=%s",
+            building_id,
+            event["queue_id"],
+            event["end_ms"],
+            cost,
+        )
+        return [
+            Reply(CITY_UPGRADE_BUILDING_S2C, b"", note=f"queued={event['queue_id']}"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
+    if t == CITY_EVENT_FINISH_C2S:
+        fields = proto.as_dict(body)
+        queue_id = proto.first_varint(fields, 1, 0)
+        player = _ensure_player(state)
+        target = next((e for e in player.build_queue if int(e.get("queue_id", 0)) == queue_id), None)
+        if target is None:
+            research = next((e for e in player.castle_tech_queue if int(e.get("id", 0)) == queue_id), None)
+            if research is not None:
+                research["end_ms"] = int(time.time() * 1000) - 1
+                done = player_data.advance_castle_tech(player)
+                state.store.save(player)
+                log.info(
+                    "CityEventFinish(castle-tech) queue=%d completed=%s",
+                    queue_id,
+                    [(e.get("tech_id"), e.get("level")) for e in done],
+                )
+                return [
+                    Reply(CITY_EVENT_FINISH_S2C, b"", note="finished-research"),
+                    Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+                ]
+            cready = next((e for e in player.castle_tech_ready if int(e.get("id", 0)) == queue_id), None)
+            if cready is not None:
+                log.info(
+                    "CityEventFinish(castle-tech-ready) id=%d tech=%s still queued; acked",
+                    queue_id,
+                    cready.get("tech_id"),
+                )
+                return [
+                    Reply(CITY_EVENT_FINISH_S2C, b"", note="ready-queued-research"),
+                    Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+                ]
+            training = next((e for e in player.soldier_train_queue if int(e.get("id", 0)) == queue_id), None)
+            if training is not None:
+                now = int(time.time() * 1000)
+                single = max(1, int(training.get("single_ms", 1)))
+                remaining = max(
+                    0, int(training.get("soldier_num", 0)) - int(training.get("gather_num", 0))
+                )
+                training["last_gather_ms"] = now - remaining * single
+                progressed = player_data.advance_soldier_training(player, now)
+                state.store.save(player)
+                log.info("CityEventFinish(training) queue=%d progressed=%s", queue_id, progressed)
+                return [
+                    Reply(CITY_EVENT_FINISH_S2C, b"", note="finished-training"),
+                    Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+                ]
+            if queue_id in (5, 6, 7, 8):
+                # The training queue already completed on the 1s tick / gather; ack
+                # idempotently instead of surfacing QUEUE_NOT_FOUND.
+                log.info("CityEventFinish(training-idle) queue=%d acked", queue_id)
+                return [
+                    Reply(CITY_EVENT_FINISH_S2C, b"", note="finished-training-idle"),
+                    Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+                ]
+            # The client's building-status tick may ask to "finish" an appointment
+            # slot (cityQueue type CQT_BuildingReady, id == ready entry id) that is
+            # still waiting for a free build slot.  It is already queued: ack
+            # idempotently instead of surfacing QUEUE_NOT_FOUND (which pops
+            # "protoId: 145 errorCode: 1" and repeats every tick).
+            ready = next((e for e in player.ready_queue if int(e.get("id", 0)) == queue_id), None)
+            if ready is not None:
+                log.info(
+                    "CityEventFinish ready=%d building=%d still queued (no free slot); acked",
+                    queue_id,
+                    int(ready.get("building_id", 0)),
+                )
+                return [
+                    Reply(CITY_EVENT_FINISH_S2C, b"", note="ready-queued"),
+                    Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+                ]
+            return [Reply(CITY_EVENT_FINISH_S2C, b"", note="QUEUE_NOT_FOUND", error_code=1, error_msg="QUEUE_NOT_FOUND")]
+        target["end_ms"] = int(time.time() * 1000) - 1
+        done = player_data.finish_due_queues(player)
+        state.store.save(player)
+        log.info("CityEventFinish queue=%d completed=%s", queue_id, [e["building_id"] for e in done])
+        return [
+            Reply(CITY_EVENT_FINISH_S2C, b"", note="finished"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
+    if t == CITY_EVENT_SPEED_UP_C2S:
+        fields = proto.as_dict(body)
+        queue_id = proto.first_varint(fields, 1, 0)
+        speed_up_type = proto.first_varint(fields, 2, 0)
+        speed_sec = proto.first_varint(fields, 3, 0)
+        money = proto.first_varint(fields, 4, 0)
+        player = _ensure_player(state)
+        target = next((e for e in player.build_queue if int(e.get("queue_id", 0)) == queue_id), None)
+        if target is None:
+            research = next((e for e in player.castle_tech_queue if int(e.get("id", 0)) == queue_id), None)
+            if research is not None:
+                if speed_up_type == 2 and speed_sec <= 0 and money > 0:
+                    # ESUT_DIAMOND "立刻升级": the client sends speedUpSec=0 plus
+                    # the copper price (money=18 帝国币, CT_Copper=2) and expects
+                    # the server to finish the research immediately.
+                    if not player_data._spend_copper(player, money):
+                        return [
+                            Reply(
+                                CITY_EVENT_SPEED_UP_S2C,
+                                b"",
+                                note="COIN_NOT_ENOUGH",
+                                error_code=1,
+                                error_msg="COIN_NOT_ENOUGH",
+                            )
+                        ]
+                    research["end_ms"] = int(time.time() * 1000) - 1
+                    research["coin_cost"] = money
+                else:
+                    research["speed_up_ms"] = int(research.get("speed_up_ms", 0)) + max(0, speed_sec) * 1000
+                done = player_data.advance_castle_tech(player)
+                state.store.save(player)
+                log.info(
+                    "CityEventSpeedUp(castle-tech) queue=%d type=%d sec=%d money=%d completed=%s",
+                    queue_id,
+                    speed_up_type,
+                    speed_sec,
+                    money,
+                    [(e.get("tech_id"), e.get("level")) for e in done],
+                )
+                return [
+                    Reply(CITY_EVENT_SPEED_UP_S2C, b"", note="sped_up-research"),
+                    Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+                ]
+            if speed_up_type == 2 and money > 0:
+                # Idle "立刻升级" sends a probe 454 (queueID=18, ESUT_DIAMOND,
+                # money=18) before ResearchTech(202, isOneClickFinish=1).  Ack it
+                # instead of surfacing QUEUE_NOT_FOUND, which would pop
+                # "protoId: 454 errorCode: 1" on the client.
+                log.info("CityEventSpeedUp probe for idle queue=%d money=%d acked", queue_id, money)
+                return [
+                    Reply(CITY_EVENT_SPEED_UP_S2C, b"", note="noop-idle-instant"),
+                    Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+                ]
+            training = next((e for e in player.soldier_train_queue if int(e.get("id", 0)) == queue_id), None)
+            if training is not None:
+                # Soldier-training speed-up (usually ESUT_ITEM with speedUpSec):
+                # shift the per-soldier gather clock earlier by the speed-up time
+                # and gather everything that becomes due.
+                now = int(time.time() * 1000)
+                add_ms = max(0, speed_sec) * 1000
+                training["speed_up_ms"] = int(training.get("speed_up_ms", 0)) + add_ms
+                training["last_gather_ms"] = int(training.get("last_gather_ms", now)) - add_ms
+                progressed = player_data.advance_soldier_training(player, now)
+                state.store.save(player)
+                log.info(
+                    "CityEventSpeedUp(training) queue=%d type=%d sec=%d progressed=%s",
+                    queue_id,
+                    speed_up_type,
+                    speed_sec,
+                    progressed,
+                )
+                return [
+                    Reply(CITY_EVENT_SPEED_UP_S2C, b"", note="sped_up-training"),
+                    Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+                ]
+            return [Reply(CITY_EVENT_SPEED_UP_S2C, b"", note="QUEUE_NOT_FOUND", error_code=1, error_msg="QUEUE_NOT_FOUND")]
+        target["speed_up_ms"] = int(target.get("speed_up_ms", 0)) + max(0, speed_sec) * 1000
+        done = player_data.finish_due_queues(player)
+        state.store.save(player)
+        log.info("CityEventSpeedUp queue=%d sec=%d completed=%s", queue_id, speed_sec, [e["building_id"] for e in done])
+        return [
+            Reply(CITY_EVENT_SPEED_UP_S2C, b"", note="sped_up"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
+    if t == CITY_EVENT_CANCEL_C2S:
+        fields = proto.as_dict(body)
+        queue_id = proto.first_varint(fields, 1, 0)
+        player = _ensure_player(state)
+        target = next((e for e in player.build_queue if int(e.get("queue_id", 0)) == queue_id), None)
+        if target is not None:
+            player.build_queue = [e for e in player.build_queue if e is not target]
+            # Cancelling a running upgrade refunds the resources paid at enqueue
+            # time (clamped to the warehouse cap), matching the ready-queue cancel.
+            refund = {int(k): int(v) for k, v in (target.get("cost") or {}).items()}
+            player_data._refund_resources(player, refund)
+            promoted = player_data.promote_ready_queue(player)
+            state.store.save(player)
+            log.info(
+                "CityEventCancel queue=%d building=%d refund=%s promoted=%s",
+                queue_id,
+                target.get("building_id"),
+                refund,
+                [(e.get("queue_id"), e.get("building_id")) for e in promoted],
+            )
+            return [
+                Reply(CITY_EVENT_CANCEL_S2C, b"", note="cancelled"),
+                Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+            ]
+        training = next((e for e in player.soldier_train_queue if int(e.get("id", 0)) == queue_id), None)
+        if training is not None:
+            entry, refund = player_data.cancel_soldier_training(player, queue_id)
+            state.store.save(player)
+            log.info(
+                "CityEventCancel(training) id=%d soldier=%d gathered=%d/%d refund=%s",
+                queue_id,
+                int((entry or {}).get("soldier_id", 0)),
+                int((entry or {}).get("gather_num", 0)),
+                int((entry or {}).get("soldier_num", 0)),
+                refund,
+            )
+            return [
+                Reply(CITY_EVENT_CANCEL_S2C, b"", note="cancelled-training"),
+                Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+            ]
+        research = next((e for e in player.castle_tech_queue if int(e.get("id", 0)) == queue_id), None)
+        if research is not None:
+            entry, refund = player_data.cancel_castle_tech(player, queue_id)
+            promoted = player_data.promote_castle_tech_ready(player)
+            state.store.save(player)
+            log.info(
+                "CityEventCancel(castle-tech) id=%d tech=%s refund=%s promoted=%s",
+                queue_id,
+                (entry or {}).get("tech_id"),
+                refund,
+                [(e.get("tech_id"), e.get("level"), e.get("from_ready_id")) for e in promoted],
+            )
+            return [
+                Reply(CITY_EVENT_CANCEL_S2C, b"", note="cancelled-research"),
+                Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+            ]
+        cready = next((e for e in player.castle_tech_ready if int(e.get("id", 0)) == queue_id), None)
+        if cready is not None:
+            entry, refund = player_data.cancel_castle_tech_ready(player, queue_id)
+            state.store.save(player)
+            log.info(
+                "CityEventCancel(castle-ready) id=%d tech=%s level=%s refund=%s",
+                queue_id,
+                (entry or {}).get("tech_id"),
+                (entry or {}).get("level"),
+                refund,
+            )
+            return [
+                Reply(CITY_EVENT_CANCEL_S2C, b"", note="cancelled-research-ready"),
+                Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+            ]
+        ready = next((e for e in player.ready_queue if int(e.get("id", 0)) == queue_id), None)
+        if ready is None:
+            return [Reply(CITY_EVENT_CANCEL_S2C, b"", note="QUEUE_NOT_FOUND", error_code=1, error_msg="QUEUE_NOT_FOUND")]
+        player.ready_queue = [e for e in player.ready_queue if e is not ready]
+        refund = {int(k): int(v) for k, v in (ready.get("cost") or {}).items()}
+        player_data._refund_resources(player, refund)
+        state.store.save(player)
+        log.info("CityEventCancel(ready) id=%d building=%d refund=%s", queue_id, ready.get("building_id"), refund)
+        return [
+            Reply(CITY_EVENT_CANCEL_S2C, b"", note="cancelled-ready"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
+    # ---- soldier training (M3) ---------------------------------------------
+    if t == 155:  # SoldierTraining_C2S: {1:id=soldierID, 2:number, 3:buildingID, 4:isOneClickFinish, 5:barrackId}
+        fields = proto.as_dict(body)
+        soldier_id = proto.first_varint(fields, 1, 0)
+        number = proto.first_varint(fields, 2, 0)
+        building_id = proto.first_varint(fields, 3, 0)
+        is_one_click = proto.first_varint(fields, 4, 0)
+        barrack_id = proto.first_varint(fields, 5, 0)
+        player = _ensure_player(state)
+        ok, err, cost, event = player_data.start_soldier_training(player, building_id, soldier_id, number)
+        if not ok:
+            log.info(
+                "SoldierTraining rejected soldier=%d number=%d building=%d: %s",
+                soldier_id,
+                number,
+                building_id,
+                err,
+            )
+            return [Reply(156, b"", note=err, error_code=1, error_msg=err)]
+        state.store.save(player)
+        log.info(
+            "SoldierTraining queued queue=%s building=%d soldier=%d number=%d cost=%s single_ms=%s oneclick=%s barrack=%s",
+            (event or {}).get("id"),
+            building_id,
+            soldier_id,
+            number,
+            cost,
+            (event or {}).get("single_ms"),
+            is_one_click,
+            barrack_id,
+        )
+        return [
+            Reply(156, b"", note="training"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
+    if t == 619:  # GatherTrainingSoldier_C2S: {2:queueID, 3:barrackId}
+        fields = proto.as_dict(body)
+        queue_id = proto.first_varint(fields, 2, 0)
+        player = _ensure_player(state)
+        progressed = player_data.advance_soldier_training(player)
+        state.store.save(player)
+        log.info("GatherTrainingSoldier queue=%d progressed=%s", queue_id, progressed)
+        return [
+            Reply(620, b"", note="gathered"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
+    # ---- castle facility research (城堡设施, M2) ----------------------------
+    if t == 202:  # ResearchTech_C2S: {1:techID, 2:buildingID, 3:isOneClickFinish, 4:useItem, 5:techType}
+        fields = proto.as_dict(body)
+        tech_id = proto.first_varint(fields, 1, 0)
+        building_id = proto.first_varint(fields, 2, 0)
+        is_one_click = bool(proto.first_varint(fields, 3, 0))
+        player = _ensure_player(state)
+        if player.castle_tech_queue and is_one_click:
+            # "立刻升级" on a tech while another facility is researching:
+            #  - a reserved tech: pay 18 帝国币 on top of the already-paid
+            #    reservation cost and finish that reservation immediately;
+            #  - an unreserved, non-active tech: research + finish it instantly
+            #    (resources + 18 帝国币) without disturbing the active research.
+            ready = next(
+                (e for e in player.castle_tech_ready if int(e.get("tech_id", 0)) == tech_id), None
+            )
+            if ready is not None:
+                coin_cost = int(player_data.CASTLE_TECH_INSTANT_COIN)
+                if not player_data._spend_copper(player, coin_cost):
+                    return [Reply(203, b"", note="COIN_NOT_ENOUGH", error_code=1, error_msg="COIN_NOT_ENOUGH")]
+                player.castle_tech_ready = [e for e in player.castle_tech_ready if e is not ready]
+                player.castle_tech[str(tech_id)] = max(
+                    int(player.castle_tech.get(str(tech_id), 0)), int(ready.get("level", 0))
+                )
+                state.store.save(player)
+                log.info(
+                    "ResearchTech(ready-instant) tech=%d level=%s ready_id=%s coin=%d",
+                    tech_id,
+                    ready.get("level"),
+                    ready.get("id"),
+                    coin_cost,
+                )
+                return [
+                    Reply(203, b"", note="instant-ready"),
+                    Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+                ]
+            ok, err, cost, event = player_data.start_castle_tech_research(
+                player, tech_id, building_id, True, allow_while_busy=True
+            )
+            if not ok:
+                log.info(
+                    "ResearchTech(instant-busy) rejected tech=%d building=%d: %s",
+                    tech_id,
+                    building_id,
+                    err,
+                )
+                return [Reply(203, b"", note=err, error_code=1, error_msg=err)]
+            state.store.save(player)
+            log.info(
+                "ResearchTech(instant-busy) tech=%d building=%d level=%s cost=%s coin=%s",
+                tech_id,
+                building_id,
+                (event or {}).get("level"),
+                cost,
+                (event or {}).get("coin_cost"),
+            )
+            return [
+                Reply(203, b"", note="instant-while-busy"),
+                Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+            ]
+        if player.castle_tech_queue:
+            # 更新记录：城堡设施也可预约 5 个 — 研究进行中再次发起研究即进入预约队列。
+            ok, err, cost, entry = player_data.reserve_castle_tech(player, tech_id, building_id)
+            if not ok:
+                log.info(
+                    "ResearchTech(ready) rejected tech=%d building=%d: %s",
+                    tech_id,
+                    building_id,
+                    err,
+                )
+                return [Reply(203, b"", note=err, error_code=1, error_msg=err)]
+            state.store.save(player)
+            log.info(
+                "ResearchTech(ready) tech=%d building=%d level=%s ready_id=%s cost=%s",
+                tech_id,
+                building_id,
+                (entry or {}).get("level"),
+                (entry or {}).get("id"),
+                cost,
+            )
+            return [
+                Reply(203, b"", note=f"ready={entry['id']}"),
+                Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+            ]
+        ok, err, cost, event = player_data.start_castle_tech_research(
+            player, tech_id, building_id, is_one_click
+        )
+        if not ok:
+            log.info(
+                "ResearchTech rejected tech=%d building=%d oneclick=%s: %s",
+                tech_id,
+                building_id,
+                is_one_click,
+                err,
+            )
+            return [Reply(203, b"", note=err, error_code=1, error_msg=err)]
+        state.store.save(player)
+        log.info(
+            "ResearchTech tech=%d building=%d level=%s oneclick=%s cost=%s coin=%s end=%s",
+            tech_id,
+            building_id,
+            (event or {}).get("level"),
+            is_one_click,
+            cost,
+            (event or {}).get("coin_cost"),
+            (event or {}).get("end_ms"),
+        )
+        return [
+            Reply(203, b"", note="instant" if is_one_click else "researching"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
+    # ---- hero attribute points (英雄加点 / 洗点, hero growth) ----------------
+    if t == 1006:  # HeroAddAttr_C2S: {1:heroId, 2:attrAddCnt{type,cnt} repeated, 3:teamType}
+        fields = proto.as_dict(body)
+        hero_id = proto.first_varint(fields, 1, 0)
+        adds: dict[int, int] = {}
+        for raw in fields.get(2, []):
+            m = proto.as_dict(raw)
+            adds[proto.first_varint(m, 1, 0)] = proto.first_varint(m, 2, 0)
+        player = _ensure_player(state)
+        ok, err, total = player_data.apply_hero_attr_points(player, hero_id, adds)
+        if not ok:
+            log.info("HeroAddAttr rejected hero=%d adds=%s: %s", hero_id, adds, err)
+            return [Reply(1007, b"", note=err, error_code=1, error_msg=err)]
+        state.store.save(player)
+        hero = next((h for h in player.heroes if int(h.get("id", 0)) == hero_id), None)
+        log.info(
+            "HeroAddAttr hero=%d adds=%s total=%d unspent=%s",
+            hero_id,
+            adds,
+            total,
+            (hero or {}).get("attr_point"),
+        )
+        return [
+            Reply(1007, b"", note="attr-added"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
+    if t == 1040:  # ResetHeroAttr_C2S: {1:heroId, 2:teamType}
+        fields = proto.as_dict(body)
+        hero_id = proto.first_varint(fields, 1, 0)
+        player = _ensure_player(state)
+        ok, err, cost = player_data.reset_hero_attr(player, hero_id)
+        if not ok:
+            log.info("ResetHeroAttr rejected hero=%d: %s", hero_id, err)
+            return [Reply(1041, b"", note=err, error_code=1, error_msg=err)]
+        state.store.save(player)
+        hero = next((h for h in player.heroes if int(h.get("id", 0)) == hero_id), None)
+        log.info("ResetHeroAttr hero=%d cost=%d unspent=%s", hero_id, cost, (hero or {}).get("attr_point"))
+        return [
+            Reply(1041, b"", note="attr-reset"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
+    if t == 1478:  # GetHeroProperty_C2S: {1:heroId, ...}
+        fields = proto.as_dict(body)
+        hero_id = proto.first_varint(fields, 1, 0)
+        player = _ensure_player(state)
+        props = player_data.hero_property_map(player, hero_id)
+        if not props:
+            return [Reply(1479, b"", note="HERO_NOT_FOUND", error_code=1, error_msg="HERO_NOT_FOUND")]
+        out = bytearray()
+        for attr_type, value in sorted(props.items()):
+            out += proto.message(1, proto.vint(1, attr_type) + proto.double(2, float(value)))
+        return [Reply(1479, bytes(out), note="hero-property")]
+
+    # ---- hero star up / skill stage up (英雄进阶 / 技能升阶, item-based growth) ----
+    if t == 246:  # HeroStarUp_C2S: {1:heroId, 2:aimStar}
+        fields = proto.as_dict(body)
+        hero_id = proto.first_varint(fields, 1, 0)
+        aim_star = proto.first_varint(fields, 2, 0)
+        player = _ensure_player(state)
+        ok, err, info = player_data.star_up_hero(player, hero_id, aim_star)
+        if not ok:
+            log.info("HeroStarUp rejected hero=%d aim=%d: %s", hero_id, aim_star, err)
+            return [Reply(247, b"", note=err, error_code=1, error_msg=err)]
+        state.store.save(player)
+        log.info(
+            "HeroStarUp hero=%d star=%d->%d item=%d cost=%d left=%d",
+            hero_id, info.get("from", 0), info.get("to", 0), info.get("item", 0),
+            info.get("need", 0), info.get("left", 0),
+        )
+        return [
+            Reply(247, b"", note="hero-star-up"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
+    if t == 1026:  # HeroSkillStageUp_C2S: {1:skillId}
+        fields = proto.as_dict(body)
+        skill_id = proto.first_varint(fields, 1, 0)
+        player = _ensure_player(state)
+        ok, err, info = player_data.stage_up_skill(player, skill_id)
+        if not ok:
+            log.info("HeroSkillStageUp rejected skill=%d: %s", skill_id, err)
+            return [Reply(1027, b"", note=err, error_code=1, error_msg=err)]
+        state.store.save(player)
+        log.info(
+            "HeroSkillStageUp skill=%d stage=%d->%d item=%d cost=%d left=%d",
+            skill_id, info.get("from", 0), info.get("to", 0), info.get("item", 0),
+            info.get("need", 0), info.get("left", 0),
+        )
+        return [
+            Reply(1027, b"", note="skill-stage-up"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
+    # ---- hero skill equip / unload (英雄技能装配/卸下, hero growth) ----------
+    if t == 1018:  # HeroEquipSkill_C2S: {1:heroId, 2:skillSlot, 3:skillItemId, 4:skillId, ...}
+        fields = proto.as_dict(body)
+        hero_id = proto.first_varint(fields, 1, 0)
+        skill_slot = proto.first_varint(fields, 2, 0)
+        skill_id = proto.first_varint(fields, 4, 0)
+        player = _ensure_player(state)
+        ok, err = player_data.equip_hero_skill(player, hero_id, skill_slot, skill_id)
+        if not ok:
+            log.info(
+                "HeroEquipSkill rejected hero=%d slot=%d skill=%d: %s",
+                hero_id, skill_slot, skill_id, err,
+            )
+            return [Reply(1019, b"", note=err, error_code=1, error_msg=err)]
+        state.store.save(player)
+        hero = next((h for h in player.heroes if int(h.get("id", 0)) == hero_id), None)
+        log.info(
+            "HeroEquipSkill hero=%d slot=%d skill=%d equipped=%s",
+            hero_id, skill_slot, skill_id,
+            player_data.hero_equipped_skills(hero or {}),
+        )
+        return [
+            Reply(1019, b"", note="skill-equipped"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
+    if t == 1020:  # HeroUnloadSkill_C2S: {1:skillId, 2:heroId, 3:oneKeyUnload, 4:skills, 5:teamType}
+        fields = proto.as_dict(body)
+        skill_id = proto.first_varint(fields, 1, 0)
+        hero_id = proto.first_varint(fields, 2, 0)
+        one_key = bool(proto.first_varint(fields, 3, 0))
+        player = _ensure_player(state)
+        ok, err, removed = player_data.unequip_hero_skill(player, hero_id, skill_id, one_key)
+        if not ok:
+            log.info("HeroUnloadSkill rejected hero=%d skill=%d oneKey=%s: %s", hero_id, skill_id, one_key, err)
+            return [Reply(1021, b"", note=err, error_code=1, error_msg=err)]
+        state.store.save(player)
+        hero = next((h for h in player.heroes if int(h.get("id", 0)) == hero_id), None)
+        log.info(
+            "HeroUnloadSkill hero=%d skill=%d oneKey=%s removed=%s left=%s",
+            hero_id, skill_id, one_key, removed,
+            player_data.hero_equipped_skills(hero or {}),
+        )
+        return [
+            Reply(1021, b"", note="skill-unloaded"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
+    if t == 1842:  # BatchEquipHeroSkill_C2S: {1:equipUnit{heroId, skillSlot, skillId}}
+        fields = proto.as_dict(body)
+        player = _ensure_player(state)
+        applied: list[tuple[int, int, int]] = []
+        for raw in fields.get(1, []):
+            m = proto.as_dict(raw)
+            hero_id = proto.first_varint(m, 1, 0)
+            skill_slot = proto.first_varint(m, 2, 0)
+            skill_id = proto.first_varint(m, 3, 0)
+            ok, err = player_data.equip_hero_skill(player, hero_id, skill_slot, skill_id)
+            if not ok:
+                log.info(
+                    "BatchEquipHeroSkill rejected hero=%d slot=%d skill=%d: %s",
+                    hero_id, skill_slot, skill_id, err,
+                )
+                return [Reply(1843, b"", note=err, error_code=1, error_msg=err)]
+            applied.append((hero_id, skill_slot, skill_id))
+        state.store.save(player)
+        log.info("BatchEquipHeroSkill applied=%s", applied)
+        return [
+            Reply(1843, b"", note="batch-skill-equipped"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
+    # ---- mail (邮件列表 / 已读 / 领奖 / 删除 / 全部已读 / 全部删除) ----------------
+    if t in (GET_HISTORY_MAIL_LIST_C2S, GET_IMPORTANT_MAIL_LIST_C2S):
+        fields = proto.as_dict(body)
+        op_raw = proto.first_bytes(fields, 1) or b""
+        tab = player_data.mail_tab_from_op_level(op_raw)
+        player = _ensure_player(state)
+        state.extras["mail_op_level"] = op_raw
+        state.extras["mail_tab"] = tab
+        s2c = (
+            GET_HISTORY_MAIL_LIST_S2C
+            if t == GET_HISTORY_MAIL_LIST_C2S
+            else GET_IMPORTANT_MAIL_LIST_S2C
+        )
+        mails = player_data.mails_for_tab(player, tab)
+        log.info("MailList request tab=%d mails=%s", tab, [m.get("id") for m in mails])
+        return [
+            Reply(s2c, proto.message(1, op_raw) if op_raw else b"", note="mail-list-ack"),
+            Reply(
+                SYNC_MAIL_LIST_NTF,
+                player_data.build_sync_mail_list(player, op_raw, tab),
+                ntf=True,
+                note="SyncMailListNtf",
+            ),
+        ]
+
+    if t == READ_MAIL_C2S:
+        fields = proto.as_dict(body)
+        mtype = proto.first_varint(fields, 1, 0)
+        mid = proto.first_varint(fields, 2, 0)
+        player = _ensure_player(state)
+        m = player_data.mark_mail_read(player, mid, mtype)
+        if m is None:
+            log.info("ReadMail rejected id=%d type=%d: MAIL_NOT_FOUND", mid, mtype)
+            return [Reply(READ_MAIL_S2C, b"", note="MAIL_NOT_FOUND", error_code=1, error_msg="MAIL_NOT_FOUND")]
+        state.store.save(player)
+        log.info("ReadMail id=%d type=%d", mid, mtype)
+        op_raw = state.extras.get("mail_op_level", b"")
+        out = proto.vint(1, int(m.get("type", mtype))) + proto.vint(2, mid)
+        extra = player_data._mail_extra_data(m)
+        if extra:
+            out += proto.message(3, extra)  # extraData (battle mails: continueBattle)
+        return [
+            Reply(READ_MAIL_S2C, out, note="mail-read"),
+            Reply(
+                SYNC_MAIL_STATUS_NTF,
+                player_data.build_mail_status_ntf(player, [mid]),
+                ntf=True,
+                note="SyncMailStatusNtf",
+            ),
+            Reply(
+                SYNC_MAIL_LIST_NTF,
+                player_data.build_sync_mail_list(player, op_raw),
+                ntf=True,
+                note="SyncMailListNtf",
+            ),
+        ]
+
+    if t == GET_MAIL_REWARD_C2S:
+        fields = proto.as_dict(body)
+        mtype = proto.first_varint(fields, 1, 0)
+        mid = proto.first_varint(fields, 2, 0)
+        player = _ensure_player(state)
+        ok, err, rewards, m = player_data.claim_mail_reward(player, mid, mtype)
+        if not ok:
+            log.info("GetMailReward rejected id=%d type=%d: %s", mid, mtype, err)
+            return [Reply(GET_MAIL_REWARD_S2C, b"", note=err, error_code=1, error_msg=err)]
+        state.store.save(player)
+        log.info("GetMailReward id=%d type=%d rewards=%s", mid, mtype, rewards)
+        op_raw = state.extras.get("mail_op_level", b"")
+        out = (
+            proto.vint(1, int((m or {}).get("type", mtype)))
+            + proto.vint(2, mid)
+            + proto.message(3, player_data._mail_reward_info(rewards))
+        )
+        return [
+            Reply(GET_MAIL_REWARD_S2C, out, note="mail-reward"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+            Reply(
+                SYNC_MAIL_STATUS_NTF,
+                player_data.build_mail_status_ntf(player, [mid]),
+                ntf=True,
+                note="SyncMailStatusNtf",
+            ),
+            Reply(
+                SYNC_MAIL_LIST_NTF,
+                player_data.build_sync_mail_list(player, op_raw),
+                ntf=True,
+                note="SyncMailListNtf",
+            ),
+        ]
+
+    if t == DELETE_MAIL_C2S:
+        fields = proto.as_dict(body)
+        mtype = proto.first_varint(fields, 1, 0)
+        mid = proto.first_varint(fields, 2, 0)
+        player = _ensure_player(state)
+        m = player_data.delete_mail(player, mid, mtype)
+        if m is None:
+            log.info("DeleteMail rejected id=%d type=%d: MAIL_NOT_FOUND", mid, mtype)
+            return [Reply(DELETE_MAIL_S2C, b"", note="MAIL_NOT_FOUND", error_code=1, error_msg="MAIL_NOT_FOUND")]
+        state.store.save(player)
+        actual_type = int(m.get("type", mtype))
+        log.info("DeleteMail id=%d type=%d", mid, actual_type)
+        op_raw = state.extras.get("mail_op_level", b"")
+        return [
+            Reply(
+                DELETE_MAIL_S2C,
+                proto.vint(1, actual_type) + proto.vint(2, mid),
+                note="mail-deleted",
+            ),
+            Reply(
+                DELETED_MAIL_LIST_NTF,
+                player_data.build_deleted_mail_ntf(actual_type, mid),
+                ntf=True,
+                note="DeletedMailListNtf",
+            ),
+            Reply(
+                SYNC_MAIL_LIST_NTF,
+                player_data.build_sync_mail_list(player, op_raw),
+                ntf=True,
+                note="SyncMailListNtf",
+            ),
+        ]
+
+    if t == READ_ALL_MAIL_C2S:
+        fields = proto.as_dict(body)
+        op_raw = proto.first_bytes(fields, 1) or b""
+        tab = player_data.mail_tab_from_op_level(op_raw)
+        # readMailId is a packed repeated int64 on the wire (e.g. 1204 e907 eb07),
+        # not a single varint: treating the bytes as int() raised and dropped the
+        # connection in the first live test.
+        read_ids = _packed_ints(fields, 2)
+        player = _ensure_player(state)
+        state.extras["mail_op_level"] = op_raw
+        state.extras["mail_tab"] = tab
+        targets = [
+            m
+            for m in (player.mails or [])
+            if (not tab or player_data.mail_tab_of(m) == tab)
+            and (not read_ids or int(m.get("id", 0)) in read_ids)
+        ]
+        ids = [int(m.get("id", 0)) for m in targets]
+        total_rewards: list[dict[str, int]] = []
+        claimed: list[int] = []
+        for m in targets:
+            m["read"] = True
+            ok, _err, rewards, _m = player_data.claim_mail_reward(
+                player, int(m.get("id", 0)), int(m.get("type", 0))
+            )
+            if ok:
+                total_rewards.extend(rewards)
+                claimed.append(int(m.get("id", 0)))
+        state.store.save(player)
+        log.info(
+            "ReadAllMail tab=%d ids=%s claimed=%s rewards=%s",
+            tab,
+            ids,
+            claimed,
+            total_rewards,
+        )
+        out = bytearray()
+        out += proto.message(1, op_raw) if op_raw else b""
+        if ids:
+            out += proto.vint(5, ids[-1])  # readSuccessId
+        if total_rewards:
+            out += proto.message(3, player_data._mail_reward_info(total_rewards))  # rewardInfo
+        replies = [
+            Reply(READ_ALL_MAIL_S2C, bytes(out), note="mail-read-all"),
+        ]
+        if total_rewards:
+            replies.append(
+                Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf")
+            )
+        replies += [
+            Reply(
+                SYNC_MAIL_STATUS_NTF,
+                player_data.build_mail_status_ntf(player, ids),
+                ntf=True,
+                note="SyncMailStatusNtf",
+            ),
+            Reply(
+                SYNC_MAIL_LIST_NTF,
+                player_data.build_sync_mail_list(player, op_raw, tab),
+                ntf=True,
+                note="SyncMailListNtf",
+            ),
+        ]
+        return replies
+
+    if t == DELETE_ALL_MAIL_C2S:
+        fields = proto.as_dict(body)
+        op_raw = proto.first_bytes(fields, 1) or b""
+        tab = player_data.mail_tab_from_op_level(op_raw)
+        del_ids = _packed_ints(fields, 2)  # deleteMailId: packed repeated int64
+        player = _ensure_player(state)
+        state.extras["mail_op_level"] = op_raw
+        state.extras["mail_tab"] = tab
+        removed = [
+            m
+            for m in (player.mails or [])
+            if (not tab or player_data.mail_tab_of(m) == tab)
+            and m.get("read")  # 客户端确认框写“是否删除已读邮件”：只删已读邮件
+            and (not del_ids or int(m.get("id", 0)) in del_ids)
+        ]
+        player.mails = [m for m in (player.mails or []) if m not in removed]
+        state.store.save(player)
+        log.info(
+            "DeleteAllMail tab=%d removed=%s",
+            tab,
+            [(int(m.get("type", 1)), int(m.get("id", 0))) for m in removed],
+        )
+        replies = [
+            Reply(
+                DELETE_ALL_MAIL_S2C,
+                proto.message(1, op_raw) if op_raw else b"",
+                note="mail-deleted-all",
+            )
+        ]
+        for m in removed:
+            replies.append(
+                Reply(
+                    DELETED_MAIL_LIST_NTF,
+                    player_data.build_deleted_mail_ntf(int(m.get("type", 1)), int(m.get("id", 0))),
+                    ntf=True,
+                    note="DeletedMailListNtf",
+                )
+            )
+        replies.append(
+            Reply(
+                SYNC_MAIL_LIST_NTF,
+                player_data.build_sync_mail_list(player, op_raw, tab),
+                ntf=True,
+                note="SyncMailListNtf",
+            )
+        )
+        return replies
+
+    if t == COLLECT_MAIL_C2S:
+        # CollectMail_C2S: {1:opType(MOT_Collect=1/MOT_Uncollect=2), 2:type repeated, 3:id repeated}
+        fields = proto.as_dict(body)
+        op_type = proto.first_varint(fields, 1, 0)
+        types = _packed_ints(fields, 2)
+        ids = _packed_ints(fields, 3)
+        player = _ensure_player(state)
+        changed = player_data.collect_mails(player, op_type, types, ids)
+        state.store.save(player)
+        log.info(
+            "CollectMail op=%d ids=%s changed=%s",
+            op_type,
+            ids,
+            changed,
+        )
+        op_raw = state.extras.get("mail_op_level", b"")
+        out = bytearray()
+        out += proto.vint(1, op_type)
+        for mtype, _mid in changed:
+            out += proto.vint(2, mtype)
+        for _mtype, mid in changed:
+            out += proto.vint(3, mid)
+        changed_ids = [mid for _t, mid in changed]
+        return [
+            Reply(COLLECT_MAIL_S2C, bytes(out), note="mail-collected" if op_type == 1 else "mail-uncollected"),
+            Reply(
+                SYNC_MAIL_STATUS_NTF,
+                player_data.build_mail_status_ntf(player, changed_ids),
+                ntf=True,
+                note="SyncMailStatusNtf",
+            ),
+            Reply(
+                SYNC_MAIL_LIST_NTF,
+                player_data.build_sync_mail_list(player, op_raw),
+                ntf=True,
+                note="SyncMailListNtf",
+            ),
+        ]
+
+    if t == MAIL_EXIST_C2S:
+        mid = proto.first_varint(proto.as_dict(body), 1, 0)
+        player = _ensure_player(state)
+        return [
+            Reply(
+                MAIL_EXIST_S2C,
+                proto.boolean(1, player_data.mail_exists(player, mid)),
+                note="mail-exist",
+            )
+        ]
+
+    # ---- city building move (M2) -------------------------------------------
+    if t == 149:  # CityMoveBuilding_C2S: {1:buildingID, 2:newPos{x,y,z}, 5:subType, 6:angleY, ...}
+        import struct
+
+        fields = proto.as_dict(body)
+        building_id = proto.first_varint(fields, 1, 0)
+        pos_raw = proto.first_bytes(fields, 2) or b""
+        pos_fields = proto.as_dict(pos_raw) if pos_raw else {}
+
+        def _float(field: int) -> float:
+            values = pos_fields.get(field) or []
+            raw = values[0] if values else b""
+            return float(struct.unpack("<f", raw)[0]) if isinstance(raw, (bytes, bytearray)) and len(raw) == 4 else 0.0
+
+        new_pos = (_float(1), _float(2), _float(3))
+        sub_type = proto.first_varint(fields, 5, 0)
+        angle_y = proto.first_varint(fields, 6, 0)
+        player = _ensure_player(state)
+        building = next((b for b in player.buildings if int(b.get("id", 0)) == building_id), None)
+        if building is None:
+            return [Reply(150, b"", note="BUILDING_NOT_FOUND", error_code=1, error_msg="BUILDING_NOT_FOUND")]
+        if player_data._queue_event(player, building_id) is not None:
+            return [Reply(150, b"", note="BUILDING_IN_QUEUE", error_code=1, error_msg="BUILDING_IN_QUEUE")]
+        if any(int(e.get("building_id", 0)) == building_id for e in player.soldier_train_queue):
+            return [Reply(150, b"", note="TRAINING_IN_PROGRESS", error_code=1, error_msg="TRAINING_IN_PROGRESS")]
+        old = (building.get("x", 0.0), building.get("y", 0.0), building.get("z", 0.0))
+        building["x"], building["y"], building["z"] = new_pos
+        if sub_type:
+            building["sub_type"] = int(sub_type)
+        if angle_y:
+            building["angle_y"] = int(angle_y)
+        state.store.save(player)
+        log.info(
+            "CityMoveBuilding id=%d old=%s new=%s angleY=%s subType=%s",
+            building_id,
+            old,
+            new_pos,
+            angle_y,
+            sub_type,
+        )
+        new_pos_msg = (
+            proto.float32(1, new_pos[0]) + proto.float32(2, new_pos[1]) + proto.float32(3, new_pos[2])
+        )
+        reply_body = proto.vint(1, 0) + proto.message(2, new_pos_msg) + proto.vint(3, building_id)
+        return [
+            Reply(150, reply_body, note="moved"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
+    # ---- tasks --------------------------------------------------------------
+    if t == GET_TASK_REWARD_C2S:
+        fields = proto.as_dict(body)
+        task_id = proto.first_varint(fields, 1, 0)
+        player = _ensure_player(state)
+        key = str(task_id)
+        status = int(player.task_status.get(key, 0))
+        reward_status = int(player.task_reward_status.get(key, 0))
+        if status != 3 or reward_status != 1:
+            log.info("GetTaskReward rejected task=%d status=%d reward=%d", task_id, status, reward_status)
+            return [
+                Reply(
+                    GET_TASK_REWARD_S2C,
+                    b"",
+                    note="TASK_NOT_CLAIMABLE",
+                    error_code=1,
+                    error_msg="TASK_NOT_CLAIMABLE",
+                )
+            ]
+        reward = TASK_REWARDS.get(task_id, {"resources": {"1": 3000, "3": 3000, "4": 3000}, "coins": {"15": 500}})
+        for rid, amount in reward.get("resources", {}).items():
+            info = player.resources.get(str(rid))
+            if info is not None:
+                info["stock"] = min(float(player_data.resource_cap(player)), float(info.get("stock", 0.0)) + amount)
+        for ctype, amount in reward.get("coins", {}).items():
+            player.coins[str(ctype)] = int(player.coins.get(str(ctype), 0)) + amount
+        player.task_reward_status[key] = 2  # Rewarded
+        log.info("GetTaskReward task=%d granted %s", task_id, reward)
+        # Advance the chapter chain: claiming the current main task unlocks the
+        # next chapter (its first task starts as Completed + CanReward).
+        if int(player.main_task_id) == task_id:
+            player.last_complete_main_task_id = task_id
+            next_chapter = int(player.chapter_id) + 1
+            tasks = player_data.CHAPTER_TASKS.get(next_chapter)
+            if tasks:
+                player.chapter_id = next_chapter
+                player.chapter_tasks = list(tasks)
+                player.main_task_id = int(tasks[0])
+                player.task_status = {
+                    str(t): (3 if int(t) == int(tasks[0]) else 1) for t in tasks
+                }
+                player.task_reward_status = {
+                    str(t): (1 if int(t) == int(tasks[0]) else 0) for t in tasks
+                }
+                log.info("task chain advanced to chapter %d (main task %d)", next_chapter, tasks[0])
+        state.store.save(player)
+        # ItemArray in the S2C is optional; empty keeps unknown item IDs from breaking UI.
+        reply_body = proto.vint(1, task_id) + proto.message(2, b"")
+        return [
+            Reply(GET_TASK_REWARD_S2C, reply_body, note="rewarded"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
+    if t == CHECK_TASK_C2S:
+        player = _ensure_player(state)
+        fields = proto.as_dict(body)
+        task_ids = [int(v) for v in fields.get(1, [])]
+        log.info("CheckTask ids=%s", task_ids)
+        return [Reply(CHECK_TASK_S2C, b"", note="checked")]
+
+    # ---- city actions: tax / peasants / age / exchange ----------------------
+    if t == GET_TAX_BONUS_C2S:
+        # proto_GetTaxBonus_S2C: resourceLandEfficiency, allianceAddEfficiency,
+        # buildingEfficiency, commonEfficiency (all doubles).
+        body_out = (
+            proto.double(1, 0.25)
+            + proto.double(2, 0.0)
+            + proto.double(3, 0.5)
+            + proto.double(4, 0.25)
+        )
+        return [Reply(GET_TAX_BONUS_S2C, body_out, note="bonus=+100%")]
+
+    if t == TAX_COPPER_C2S:
+        fields = proto.as_dict(body)
+        is_free = bool(proto.first_varint(fields, 1, 0))
+        player = _ensure_player(state)
+        player_data.ensure_daily_reset(player)
+        # Paid tax costs 30 silver (帝国币, CoinType 15) as shown in the client
+        # confirmation dialog; free tax uses today's free attempts.
+        if is_free:
+            if player.free_tax_today >= player_data.DAILY_FREE_TAX_LIMIT:
+                return [Reply(TAX_COPPER_S2C, b"", note="FREE_TAX_USED_UP", error_code=1, error_msg="FREE_TAX_USED_UP")]
+        else:
+            if player.paid_tax_today >= player_data.DAILY_PAID_TAX_LIMIT:
+                return [Reply(TAX_COPPER_S2C, b"", note="PAID_TAX_USED_UP", error_code=1, error_msg="PAID_TAX_USED_UP")]
+            if int(player.coins.get("15", 0)) < 30:
+                return [Reply(TAX_COPPER_S2C, b"", note="SILVER_NOT_ENOUGH", error_code=1, error_msg="SILVER_NOT_ENOUGH")]
+            player.coins["15"] = int(player.coins.get("15", 0)) - 30
+        # Copper income is granted as RT_Copper resource #7 (the HUD coin slot
+        # and tax panel both read the copper resource, not CoinType 2).
+        info = player.resources.setdefault(str(player_data.COPPER_RESOURCE_ID), {"stock": 0.0, "rate": 60.0})
+        copper_before = int(float(info.get("stock", 0.0)))
+        amount = player_data.tax_copper_amount(player)
+        info["stock"] = float(copper_before + amount)
+        player.coins["2"] = int(info["stock"])  # mirror legacy CT_Copper
+        player.total_tax_cnt += 1
+        if is_free:
+            player.free_tax_today += 1
+            player.total_tax_free_cnt += 1
+        else:
+            player.paid_tax_today += 1
+        state.store.save(player)
+        log.info("TaxCopper isFree=%s copper %d -> %d (+%d)", is_free, copper_before, int(info["stock"]), amount)
+        return [
+            Reply(TAX_COPPER_S2C, b"", note=f"+{amount} copper"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
+    if t == TRAINING_PEASANT_C2S:
+        fields = proto.as_dict(body)
+        cnt = max(1, min(100, proto.first_varint(fields, 1, 1)))
+        player = _ensure_player(state)
+        ok, err, event = player_data.start_peasant_training(player, cnt, int(time.time() * 1000))
+        if not ok:
+            log.info("TrainingPeasant rejected cnt=%d: %s", cnt, err)
+            return [Reply(TRAINING_PEASANT_S2C, b"", note=err, error_code=1, error_msg=err)]
+        state.store.save(player)
+        log.info(
+            "TrainingPeasant cnt=%d queued, ends in %.1fs, food -%d",
+            cnt,
+            player_data.PEASANT_TRAIN_SECONDS_PER * cnt,
+            cnt * player_data.PEASANT_TRAIN_FOOD_PER_UNIT,
+        )
+        return [
+            Reply(TRAINING_PEASANT_S2C, b"", note=f"training {cnt} peasants"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
+    if t == CITY_AGE_LEVEL_UP_C2S:
+        player = _ensure_player(state)
+        if int(player.civil_age) >= 5:
+            return [Reply(CITY_AGE_LEVEL_UP_S2C, b"", note="MAX_AGE", error_code=1, error_msg="MAX_AGE")]
+        rule = player_data.AGE_UPGRADE_RULES.get(int(player.civil_age), {"cost": {}, "center_level": 0})
+        age_cost = rule["cost"]
+        center = player_data._center_building(player)
+        center_level = int(center.get("level", 1)) if center else 0
+        if center_level < int(rule.get("center_level", 0)):
+            log.info("CityAgeLevelUp rejected: town center Lv%d < required Lv%d", center_level, rule["center_level"])
+            return [Reply(CITY_AGE_LEVEL_UP_S2C, b"", note="CENTER_LEVEL_NOT_ENOUGH", error_code=1, error_msg="CENTER_LEVEL_NOT_ENOUGH")]
+        if age_cost and not player_data._has_resources(player, age_cost):
+            log.info("CityAgeLevelUp rejected: resources not enough for %s", age_cost)
+            return [Reply(CITY_AGE_LEVEL_UP_S2C, b"", note="RESOURCE_NOT_ENOUGH", error_code=1, error_msg="RESOURCE_NOT_ENOUGH")]
+        if age_cost:
+            player_data._consume_resources(player, age_cost)
+        old_age = int(player.civil_age)
+        player.civil_age += 1
+        state.store.save(player)
+        log.info("CityAgeLevelUp civil_age %d -> %d cost=%s", old_age, player.civil_age, age_cost)
+        return [
+            Reply(CITY_AGE_LEVEL_UP_S2C, b"", note=f"age={player.civil_age}"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
+    if t == RESOURCE_EXCHANGE_C2S:
+        fields = proto.as_dict(body)
+        original = proto.first_varint(fields, 1, 0)
+        target = proto.first_varint(fields, 2, 0)
+        amount = proto.first_varint(fields, 3, 0)
+        is_special = bool(proto.first_varint(fields, 4, 0))
+        player = _ensure_player(state)
+        player_data.ensure_daily_reset(player)
+        if original == target or not (1 <= original <= 4) or not (1 <= target <= 4) or amount <= 0:
+            return [Reply(RESOURCE_EXCHANGE_S2C, b"", note="BAD_PARAM", error_code=1, error_msg="BAD_PARAM")]
+        used = int(player.special_trade_used_today if is_special else player.trade_used_today)
+        limit = int(player_data.DAILY_SPECIAL_TRADE_LIMIT if is_special else player_data.DAILY_TRADE_LIMIT)
+        if used + amount > limit:
+            log.info("ResourceExchange rejected: daily limit used=%d amount=%d limit=%d", used, amount, limit)
+            return [Reply(RESOURCE_EXCHANGE_S2C, b"", note="TRADE_LIMIT_EXCEEDED", error_code=1, error_msg="TRADE_LIMIT_EXCEEDED")]
+        src = player.resources.get(str(original))
+        dst = player.resources.get(str(target))
+        if src is None or dst is None or float(src.get("stock", 0)) < amount:
+            return [Reply(RESOURCE_EXCHANGE_S2C, b"", note="RESOURCE_NOT_ENOUGH", error_code=1, error_msg="RESOURCE_NOT_ENOUGH")]
+        src["stock"] = float(src["stock"]) - amount
+        dst["stock"] = min(float(player_data.resource_cap(player)), float(dst["stock"]) + amount)
+        if is_special:
+            player.special_trade_used_today = used + amount
+        else:
+            player.trade_used_today = used + amount
+        state.store.save(player)
+        log.info(
+            "ResourceExchange %d -> %d amount=%d special=%s used_today=%d/%d",
+            original, target, amount, is_special,
+            int(player.special_trade_used_today if is_special else player.trade_used_today), limit,
+        )
+        return [
+            Reply(RESOURCE_EXCHANGE_S2C, b"", note=f"{original}->{target} {amount}"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
+    if t == CITY_CREATE_BUILDING_C2S:
+        fields = proto.as_dict(body)
+        btype = proto.first_varint(fields, 1, 0)
+        pos = _parse_pos(proto.first_bytes(fields, 2))
+        sub_type = proto.first_varint(fields, 3, 0)
+        player = _ensure_player(state)
+        ok, err, new_id, cost = player_data.create_building(player, btype, pos, sub_type)
+        if not ok:
+            log.info("CityCreateBuilding rejected type=%d: %s", btype, err)
+            return [Reply(CITY_CREATE_BUILDING_S2C, b"", note=err, error_code=1, error_msg=err)]
+        state.store.save(player)
+        log.info("CityCreateBuilding type=%d at %s -> id=%d cost=%s", btype, pos, new_id, cost)
+        reply_body = proto.vint(1, new_id) + proto.packed_varints(2, list(cost.keys()))
+        return [
+            Reply(CITY_CREATE_BUILDING_S2C, reply_body, note=f"id={new_id}"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
+    if t == BATCH_SET_PRESET_TEAM_C2S:
+        # BatchSetPresetTeam_C2S: repeated PresetTeamUnit(1) + teamType(2).
+        fields = proto.as_dict(body)
+        team_type = proto.first_varint(fields, 2, 0)
+        player = _ensure_player(state)
+        updated = 0
+        for raw_unit in fields.get(1, []):
+            if not isinstance(raw_unit, (bytes, bytearray)):
+                continue
+            unit = proto.as_dict(bytes(raw_unit))
+            team_id = proto.first_varint(unit, 1, 0)
+            if team_id <= 0:
+                continue
+            name_raw = unit.get(2)
+            new_name = ""
+            if name_raw and isinstance(name_raw[0], (bytes, bytearray)):
+                new_name = bytes(name_raw[0]).decode("utf-8", "replace")
+            heroes = _int_list(unit, 5)
+            owner_uids = _int_list(unit, 6)
+            existing = next((x for x in player.teams if int(x.get("id", 0)) == team_id), None)
+            team = existing if existing is not None else {"id": team_id}
+            if new_name:
+                team["name"] = new_name
+            team.setdefault("name", f"部队{team_id}")
+            team["heroes"] = heroes
+            team["hero_owner_uids"] = owner_uids
+            team["soldier_num"] = proto.first_varint(unit, 7, 0)
+            team["soldier_id"] = proto.first_varint(unit, 8, 0)
+            team["auto_use_hero_skill"] = bool(proto.first_varint(unit, 9, 0))
+            team["auto_add_soldier_when_return"] = bool(proto.first_varint(unit, 10, 0))
+            team["max_soldier_num"] = proto.first_varint(unit, 13, 0)
+            if existing is None:
+                player.teams.append(team)
+            updated += 1
+        state.store.save(player)
+        log.info("BatchSetPresetTeam teamType=%d updated=%d teams=%s", team_type, updated, player.teams)
+        return [
+            Reply(BATCH_SET_PRESET_TEAM_S2C, b"", note=f"saved {updated} teams"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
+    # ---- generic fallback: known request whose response may stay empty ------
+    s2c = _PAIRS.get(t)
+    if s2c is not None:
+        log.info("generic empty reply for %s (%d) -> %d", _name(t), t, s2c)
+        return [Reply(s2c, b"", note="generic-empty")]
+
+    log.warning("unhandled C2S type=%d body=%s", t, body[:120].hex())
+    return []

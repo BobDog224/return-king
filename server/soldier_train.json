@@ -1,0 +1,753 @@
+{
+"_meta": {
+"source": "analysis/decrypted_pbin/SoldierConf*.pbin (ResBattleCore.pb SoldierConf)",
+"fields": "id; soldier_type; level; cost{1 wood,2 food,3 stone,4 gold}; cost_sec (per soldier); need_building_type; need_building_level; queue_type (CQT_*Training)",
+"note": "Only soldiers whose needbuildingtype is one of the four normal barracks (206/232/209/224) are exported."
+},
+"rows": {
+"101001001": {
+"id": 101001001,
+"soldier_type": 101,
+"level": 1,
+"cost": {
+"2": 100
+},
+"cost_sec": 5,
+"need_building_type": 206,
+"need_building_level": 1,
+"queue_type": 5
+},
+"101001002": {
+"id": 101001002,
+"soldier_type": 101,
+"level": 2,
+"cost": {
+"2": 100
+},
+"cost_sec": 5,
+"need_building_type": 206,
+"need_building_level": 5,
+"queue_type": 5
+},
+"101001003": {
+"id": 101001003,
+"soldier_type": 101,
+"level": 3,
+"cost": {
+"2": 100
+},
+"cost_sec": 5,
+"need_building_type": 206,
+"need_building_level": 10,
+"queue_type": 5
+},
+"101001004": {
+"id": 101001004,
+"soldier_type": 101,
+"level": 4,
+"cost": {
+"2": 100
+},
+"cost_sec": 5,
+"need_building_type": 206,
+"need_building_level": 15,
+"queue_type": 5
+},
+"101001005": {
+"id": 101001005,
+"soldier_type": 101,
+"level": 5,
+"cost": {
+"2": 100
+},
+"cost_sec": 5,
+"need_building_type": 206,
+"need_building_level": 30,
+"queue_type": 5
+},
+"102001001": {
+"id": 102001001,
+"soldier_type": 102,
+"level": 1,
+"cost": {
+"2": 100
+},
+"cost_sec": 5,
+"need_building_type": 232,
+"need_building_level": 1,
+"queue_type": 8
+},
+"102001002": {
+"id": 102001002,
+"soldier_type": 102,
+"level": 2,
+"cost": {
+"2": 100
+},
+"cost_sec": 5,
+"need_building_type": 232,
+"need_building_level": 5,
+"queue_type": 8
+},
+"102001003": {
+"id": 102001003,
+"soldier_type": 102,
+"level": 3,
+"cost": {
+"2": 100
+},
+"cost_sec": 5,
+"need_building_type": 232,
+"need_building_level": 10,
+"queue_type": 8
+},
+"102001004": {
+"id": 102001004,
+"soldier_type": 102,
+"level": 4,
+"cost": {
+"2": 100
+},
+"cost_sec": 5,
+"need_building_type": 232,
+"need_building_level": 15,
+"queue_type": 8
+},
+"102001005": {
+"id": 102001005,
+"soldier_type": 102,
+"level": 5,
+"cost": {
+"2": 100
+},
+"cost_sec": 5,
+"need_building_type": 232,
+"need_building_level": 30,
+"queue_type": 8
+},
+"103001001": {
+"id": 103001001,
+"soldier_type": 103,
+"level": 1,
+"cost": {
+"2": 100
+},
+"cost_sec": 5,
+"need_building_type": 209,
+"need_building_level": 1,
+"queue_type": 7
+},
+"103001002": {
+"id": 103001002,
+"soldier_type": 103,
+"level": 2,
+"cost": {
+"2": 100
+},
+"cost_sec": 5,
+"need_building_type": 209,
+"need_building_level": 5,
+"queue_type": 7
+},
+"103001003": {
+"id": 103001003,
+"soldier_type": 103,
+"level": 3,
+"cost": {
+"2": 100
+},
+"cost_sec": 5,
+"need_building_type": 209,
+"need_building_level": 10,
+"queue_type": 7
+},
+"103001004": {
+"id": 103001004,
+"soldier_type": 103,
+"level": 4,
+"cost": {
+"2": 100
+},
+"cost_sec": 5,
+"need_building_type": 209,
+"need_building_level": 15,
+"queue_type": 7
+},
+"103001005": {
+"id": 103001005,
+"soldier_type": 103,
+"level": 5,
+"cost": {
+"2": 100
+},
+"cost_sec": 5,
+"need_building_type": 209,
+"need_building_level": 30,
+"queue_type": 7
+},
+"104001001": {
+"id": 104001001,
+"soldier_type": 104,
+"level": 1,
+"cost": {
+"2": 100
+},
+"cost_sec": 5,
+"need_building_type": 224,
+"need_building_level": 1,
+"queue_type": 6
+},
+"104001002": {
+"id": 104001002,
+"soldier_type": 104,
+"level": 2,
+"cost": {
+"2": 100
+},
+"cost_sec": 5,
+"need_building_type": 224,
+"need_building_level": 5,
+"queue_type": 6
+},
+"104001003": {
+"id": 104001003,
+"soldier_type": 104,
+"level": 3,
+"cost": {
+"2": 100
+},
+"cost_sec": 5,
+"need_building_type": 224,
+"need_building_level": 10,
+"queue_type": 6
+},
+"104001004": {
+"id": 104001004,
+"soldier_type": 104,
+"level": 4,
+"cost": {
+"2": 100
+},
+"cost_sec": 5,
+"need_building_type": 224,
+"need_building_level": 15,
+"queue_type": 6
+},
+"104001005": {
+"id": 104001005,
+"soldier_type": 104,
+"level": 5,
+"cost": {
+"2": 100
+},
+"cost_sec": 5,
+"need_building_type": 224,
+"need_building_level": 30,
+"queue_type": 6
+},
+"204129004": {
+"id": 204129004,
+"soldier_type": 104,
+"level": 4,
+"cost": {
+"2": 100
+},
+"cost_sec": 5,
+"need_building_type": 224,
+"need_building_level": 15,
+"queue_type": 6
+},
+"201129005": {
+"id": 201129005,
+"soldier_type": 101,
+"level": 1,
+"cost": {
+"2": 100
+},
+"cost_sec": 5,
+"need_building_type": 206,
+"need_building_level": 1,
+"queue_type": 5
+},
+"202129006": {
+"id": 202129006,
+"soldier_type": 102,
+"level": 4,
+"cost": {
+"2": 100
+},
+"cost_sec": 5,
+"need_building_type": 232,
+"need_building_level": 15,
+"queue_type": 8
+},
+"203129007": {
+"id": 203129007,
+"soldier_type": 103,
+"level": 1,
+"cost": {
+"2": 100
+},
+"cost_sec": 5,
+"need_building_type": 209,
+"need_building_level": 1,
+"queue_type": 7
+},
+"201131006": {
+"id": 201131006,
+"soldier_type": 101,
+"level": 4,
+"cost": {
+"2": 100
+},
+"cost_sec": 5,
+"need_building_type": 206,
+"need_building_level": 15,
+"queue_type": 5
+},
+"202131007": {
+"id": 202131007,
+"soldier_type": 102,
+"level": 4,
+"cost": {
+"2": 100
+},
+"cost_sec": 5,
+"need_building_type": 232,
+"need_building_level": 15,
+"queue_type": 8
+},
+"203131008": {
+"id": 203131008,
+"soldier_type": 103,
+"level": 4,
+"cost": {
+"2": 100
+},
+"cost_sec": 5,
+"need_building_type": 209,
+"need_building_level": 15,
+"queue_type": 7
+},
+"204131009": {
+"id": 204131009,
+"soldier_type": 104,
+"level": 4,
+"cost": {
+"2": 100
+},
+"cost_sec": 5,
+"need_building_type": 224,
+"need_building_level": 15,
+"queue_type": 6
+},
+"202131010": {
+"id": 202131010,
+"soldier_type": 102,
+"level": 4,
+"cost": {
+"2": 100
+},
+"cost_sec": 5,
+"need_building_type": 232,
+"need_building_level": 15,
+"queue_type": 8
+},
+"204131011": {
+"id": 204131011,
+"soldier_type": 104,
+"level": 4,
+"cost": {
+"2": 100
+},
+"cost_sec": 5,
+"need_building_type": 224,
+"need_building_level": 15,
+"queue_type": 6
+},
+"170803001": {
+"id": 170803001,
+"soldier_type": 101,
+"level": 4,
+"cost": {
+"2": 200
+},
+"cost_sec": 5,
+"need_building_type": 206,
+"need_building_level": 15,
+"queue_type": 5
+},
+"170803002": {
+"id": 170803002,
+"soldier_type": 102,
+"level": 4,
+"cost": {
+"2": 200
+},
+"cost_sec": 5,
+"need_building_type": 232,
+"need_building_level": 15,
+"queue_type": 8
+},
+"170803003": {
+"id": 170803003,
+"soldier_type": 103,
+"level": 4,
+"cost": {
+"2": 200
+},
+"cost_sec": 5,
+"need_building_type": 209,
+"need_building_level": 15,
+"queue_type": 7
+},
+"170803004": {
+"id": 170803004,
+"soldier_type": 104,
+"level": 4,
+"cost": {
+"2": 200
+},
+"cost_sec": 5,
+"need_building_type": 224,
+"need_building_level": 15,
+"queue_type": 6
+},
+"170803005": {
+"id": 170803005,
+"soldier_type": 101,
+"level": 4,
+"cost": {
+"2": 200
+},
+"cost_sec": 5,
+"need_building_type": 206,
+"need_building_level": 15,
+"queue_type": 5
+},
+"170803006": {
+"id": 170803006,
+"soldier_type": 102,
+"level": 4,
+"cost": {
+"2": 200
+},
+"cost_sec": 5,
+"need_building_type": 232,
+"need_building_level": 15,
+"queue_type": 8
+},
+"170803007": {
+"id": 170803007,
+"soldier_type": 103,
+"level": 4,
+"cost": {
+"2": 200
+},
+"cost_sec": 5,
+"need_building_type": 209,
+"need_building_level": 15,
+"queue_type": 7
+},
+"170803008": {
+"id": 170803008,
+"soldier_type": 104,
+"level": 4,
+"cost": {
+"2": 200
+},
+"cost_sec": 5,
+"need_building_type": 224,
+"need_building_level": 15,
+"queue_type": 6
+},
+"170803009": {
+"id": 170803009,
+"soldier_type": 101,
+"level": 4,
+"cost": {
+"2": 200
+},
+"cost_sec": 5,
+"need_building_type": 206,
+"need_building_level": 15,
+"queue_type": 5
+},
+"170803010": {
+"id": 170803010,
+"soldier_type": 102,
+"level": 4,
+"cost": {
+"2": 200
+},
+"cost_sec": 5,
+"need_building_type": 232,
+"need_building_level": 15,
+"queue_type": 8
+},
+"170803011": {
+"id": 170803011,
+"soldier_type": 103,
+"level": 4,
+"cost": {
+"2": 200
+},
+"cost_sec": 5,
+"need_building_type": 209,
+"need_building_level": 15,
+"queue_type": 7
+},
+"170803012": {
+"id": 170803012,
+"soldier_type": 104,
+"level": 4,
+"cost": {
+"2": 200
+},
+"cost_sec": 5,
+"need_building_type": 224,
+"need_building_level": 15,
+"queue_type": 6
+},
+"180101001": {
+"id": 180101001,
+"soldier_type": 101,
+"level": 4,
+"cost": {
+"2": 200
+},
+"cost_sec": 5,
+"need_building_type": 206,
+"need_building_level": 15,
+"queue_type": 5
+},
+"180101002": {
+"id": 180101002,
+"soldier_type": 102,
+"level": 4,
+"cost": {
+"2": 200
+},
+"cost_sec": 5,
+"need_building_type": 232,
+"need_building_level": 15,
+"queue_type": 8
+},
+"180101003": {
+"id": 180101003,
+"soldier_type": 103,
+"level": 4,
+"cost": {
+"2": 200
+},
+"cost_sec": 5,
+"need_building_type": 209,
+"need_building_level": 15,
+"queue_type": 7
+},
+"180101004": {
+"id": 180101004,
+"soldier_type": 104,
+"level": 4,
+"cost": {
+"2": 200
+},
+"cost_sec": 5,
+"need_building_type": 224,
+"need_building_level": 15,
+"queue_type": 6
+},
+"180101005": {
+"id": 180101005,
+"soldier_type": 101,
+"level": 4,
+"cost": {
+"2": 200
+},
+"cost_sec": 5,
+"need_building_type": 206,
+"need_building_level": 15,
+"queue_type": 5
+},
+"180101006": {
+"id": 180101006,
+"soldier_type": 102,
+"level": 4,
+"cost": {
+"2": 200
+},
+"cost_sec": 5,
+"need_building_type": 232,
+"need_building_level": 15,
+"queue_type": 8
+},
+"180101007": {
+"id": 180101007,
+"soldier_type": 103,
+"level": 4,
+"cost": {
+"2": 200
+},
+"cost_sec": 5,
+"need_building_type": 209,
+"need_building_level": 15,
+"queue_type": 7
+},
+"180101008": {
+"id": 180101008,
+"soldier_type": 104,
+"level": 4,
+"cost": {
+"2": 200
+},
+"cost_sec": 5,
+"need_building_type": 224,
+"need_building_level": 15,
+"queue_type": 6
+},
+"180101009": {
+"id": 180101009,
+"soldier_type": 101,
+"level": 4,
+"cost": {
+"2": 200
+},
+"cost_sec": 5,
+"need_building_type": 206,
+"need_building_level": 15,
+"queue_type": 5
+},
+"180101010": {
+"id": 180101010,
+"soldier_type": 102,
+"level": 4,
+"cost": {
+"2": 200
+},
+"cost_sec": 5,
+"need_building_type": 232,
+"need_building_level": 15,
+"queue_type": 8
+},
+"180101011": {
+"id": 180101011,
+"soldier_type": 103,
+"level": 4,
+"cost": {
+"2": 200
+},
+"cost_sec": 5,
+"need_building_type": 209,
+"need_building_level": 15,
+"queue_type": 7
+},
+"180101012": {
+"id": 180101012,
+"soldier_type": 104,
+"level": 4,
+"cost": {
+"2": 200
+},
+"cost_sec": 5,
+"need_building_type": 224,
+"need_building_level": 15,
+"queue_type": 6
+},
+"180101013": {
+"id": 180101013,
+"soldier_type": 101,
+"level": 4,
+"cost": {
+"2": 200
+},
+"cost_sec": 5,
+"need_building_type": 206,
+"need_building_level": 15,
+"queue_type": 5
+},
+"180101014": {
+"id": 180101014,
+"soldier_type": 102,
+"level": 4,
+"cost": {
+"2": 200
+},
+"cost_sec": 5,
+"need_building_type": 232,
+"need_building_level": 15,
+"queue_type": 8
+},
+"180101015": {
+"id": 180101015,
+"soldier_type": 103,
+"level": 4,
+"cost": {
+"2": 200
+},
+"cost_sec": 5,
+"need_building_type": 209,
+"need_building_level": 15,
+"queue_type": 7
+},
+"180101016": {
+"id": 180101016,
+"soldier_type": 104,
+"level": 4,
+"cost": {
+"2": 200
+},
+"cost_sec": 5,
+"need_building_type": 224,
+"need_building_level": 15,
+"queue_type": 6
+},
+"180101017": {
+"id": 180101017,
+"soldier_type": 101,
+"level": 4,
+"cost": {
+"2": 200
+},
+"cost_sec": 5,
+"need_building_type": 206,
+"need_building_level": 15,
+"queue_type": 5
+},
+"180101018": {
+"id": 180101018,
+"soldier_type": 102,
+"level": 4,
+"cost": {
+"2": 200
+},
+"cost_sec": 5,
+"need_building_type": 232,
+"need_building_level": 15,
+"queue_type": 8
+},
+"180101019": {
+"id": 180101019,
+"soldier_type": 103,
+"level": 4,
+"cost": {
+"2": 200
+},
+"cost_sec": 5,
+"need_building_type": 209,
+"need_building_level": 15,
+"queue_type": 7
+},
+"180101020": {
+"id": 180101020,
+"soldier_type": 104,
+"level": 4,
+"cost": {
+"2": 200
+},
+"cost_sec": 5,
+"need_building_type": 224,
+"need_building_level": 15,
+"queue_type": 6
+}
+}
+}
