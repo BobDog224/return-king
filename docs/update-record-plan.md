@@ -875,3 +875,40 @@ teammate `hunt-dev` 做打野协议+模块+29 项单测；teammate `avatar-scout
   `134-recruit-pools-times-fixed.png`、`135-recruit-qianlong-pool-gold.png`。
 - 队友报告：`docs/hero-avatar-notes.md`、`docs/hero-hunt-notes.md`。
 - 服务端当前运行中（最新代码），本地测试客户端 PID 14705（在招募界面）；官方客户端未触碰。
+
+## 37. Round 32 续3（2026-12-27 深夜）：招募只保留限定/活动卡池
+
+用户澄清：要的是**限定活动卡池、各种活动卡池以及问鼎卡池**，普通卡池（老卡池）没必要摆出来。
+
+### 37.1 改动
+- `hero_recruit.py`：新增 `DISPLAY_POOL_IDS = TIME_LIMIT_POOLS + (201,202,203)`、`DEFAULT_DISPLAY_POOL = 600`。
+  `build_time_limit_pool_s2c(1288)`：`field1` 只发 17 个活动池 + 问鼎/割据/群雄；不再发
+  `ifRookieRecruitOpen`(启程之光)、`residentList`(精锐招募/传奇现世)、`otherCardInfo`(英雄祈愿)；
+  `field5 seasonCardInfo` 保留。`build_all_pool_info_s2c(1481)` 只返回 `DISPLAY_POOL_IDS`。
+  `build_explicit_info` 默认池/非展示池归一到 600。
+- `player_data._recruit_extro_info` / `_hero_recruit_attr`：默认 poolId=600，非展示池归一 600；
+  新增 `heroRecruit.recruitPackageInfo(42)`（onShelfTime + 3 个 RecruitSinglePackage{packageId 10201/10202/10203,
+  expireTime, selectPools=201/202/203}）；`userAttr.seasonData(96)`（seasonId 10087/storyId 6003/showSeasonId 10087）。
+- 测试：`test_hero_recruit_and_growth`、`test_all_recruit_pools_and_milestone` 更新为 20 页签（17 活动 + 3 赛季）、
+  普通池隐藏、explicit/extro 默认 600；另修复 `test_resource_settlement_and_cap` 临近午夜跨天导致的既有 flaky
+  （固定 `daily_reset_date` 到结算目标日）。全量 **99 项通过**。
+
+### 37.2 实机验证
+- 打开招募页：默认选中“万里江山（活动）”，左侧列表全部为活动池（万里江山、新人特选 -20%、潜龙出渊×2、
+  玲珑红颜、九州元功、……、霸王降世），普通卡池（传奇现世/精锐招募/启程之光/英雄祈愿）全部不显示
+  （图 `136-activity-only-pools.png`、`137-activity-pools-bottom.png`，滚到底最后一项为霸王降世）。
+- 活动池抽卡：在“万里江山”点“普通招募（1 江山画令）” → 服务端日志
+  `CSHeader type=492 body 40013800200150002a04…1001480008d8041804`（field1=600, field2=1, field3=4, field7=0, field8=1）
+  → `RecruitHero pool=600 x1 free=False spentItem={'item_id': 39002, 'amount': 1} skillPoint+10 pity=1`
+  → 结果页显示技能点 110→120、江山画令 9999→9998、帝国币 999999999（图 `138-wanli-pull-result.png`）。
+
+### 37.3 问鼎/割据/群雄卡包：入口未定位（未完成）
+- 服务端已支持 201/202/203：`POOL_COST_CFG` 帝国币 398/2000、`POOL_SKILL_POINTS` 20/抽、
+  featured 19/20/21、10 连保底 featured；单测覆盖 24 池含 201-203。
+- 已尝试让客户端露出赛季卡包：1288 `field1` 含 201-203（被客户端按 config `f2=3` 过滤掉，不在活动列表显示）；
+  1288 `field5 seasonCardInfo`（id/type=1/endTime/packageId/poolIdList）；`heroRecruit.recruitPackageInfo(42)`；
+  `userAttr.seasonData(96)`；均未在招募页/复刻日历出现问鼎卡包入口。
+- 线索：`SelectRecruitPackagePool(2644/2645)`（{packageId, poolId[]}→{poolId[]}）用于赛季卡包选池；
+  `RecruitPoolPackageConfig` 10201-10203 ↔ 卡池 201-203；`RecruitTimeLineControl` 中 201-203 为 type=3；
+  `RecruitPackageTimeLineControl` 列 10201-10203；赛季卡包 UI 应为独立 Package 入口（未找到触发条件，
+  可能与赛季阶段/`recruitSeason`/`SeasonCardInfo.type` 匹配玩家赛季奖励类型有关）。下一步可继续定位该入口。

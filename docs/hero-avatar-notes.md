@@ -91,7 +91,14 @@ W/Unity: <color=yellow><UI></color> Can not find image icon_herohead_062 in atla
 
 ## 4. 重开客户端后的验证
 
-### 4.1 主控操作
+### 4.0 实机验证结果（2026-12-27 22:43 重开客户端后，已通过 ✅）
+
+- 索引：`DynamicResIndexCache.txt` 22:43 重建为 5,778 条（+225），§4.2 所列 probe 全部命中（`analysis/avatar_verify_after_restart.txt`）。
+- 界面（主控实机截图 `analysis/r140_a.png`，归档 `docs/screenshots/132-hero-avatars-fixed.png`）：英雄面板左侧列表 曹操(20)、孙武(20)、腓力四世(15)、艳后(10) **全部显示真实人物头像**（金币未再出现金色盾牌）；右侧 曹操 3D 模型正常；技能图标「对酒当歌 / 天下归心」与「尚天赋」底图恢复真实美术；HUD 玩家头像（`analysis/r140_0.png`）同样恢复。
+- 说明：新客户端里英雄面板打开时 logcat 不再出现 `Can not find image icon_herohead_*` / `RetainGameObjectA2S`；且英雄面板的 UI 日志标记不是 `Menu_HeroListN`（之前仅凭日志判断“未打开列表”有误，实机截图为准）。
+- 本报告与推送已随 commit `2e7e73f` 入库；`milestoneInfo`（招募页 Lua 报错）为另一未解决项，不属本修复范围。
+
+### 4.1 主控操作（留档，重跑时用）
 1. 重启服务端、重开本地测试客户端 `com.chongfn.tmaoe`（建议先 `adb -s emulator-5554 logcat -c` 清缓冲，便于看新日志）。
 2. 进入 英雄列表 → 依次点选 孙武/曹操/腓力四世 及其它英雄；打开 曹操/孙武 英雄详情（3D 模型 + 技能/天赋图标）；可再看一眼招募结果卡面、包裹（道具图标）、英雄技能面板。
 
@@ -136,7 +143,7 @@ python analysis\avatar_verify.py --since 22:50:00   # 时间按重启时刻调�
 
 - 仅新增文件，无覆盖/删除；回滚 = 删除 `dynamic/puffer1/smash`、`dynamic/puffer0/bundle/scenes` 及 `dynamic/puffer0/bundle/characters/a/hero` 中本次新增的 173 个文件（清单见 `analysis/avatar_pushed_files.txt`），再重启客户端。
 - 客户端启动首次扫描 225 个新文件/820MB 可能略增加载时间（预计数秒内；目前磁盘余量 109 GB）。
-- 未在重启后的实机验证（按分工由主控统一做）；若重启后 `DynamicResIndexCache` 未更新或仍有缺失，请把新的 `logcat -d` 与 `analysis/avatar_verify.py --since <时间>` 输出发回，按 §4.3 排查。
+- 已于 2026-12-27 22:43 重启客户端后完成实机验证（见 §4.0，已通过）；若后续版本/重装后再出现缺失，请把新的 `logcat -d` 与 `analysis/avatar_verify.py --since <时间>` 输出发回，按 §4.3 排查。
 - 未处理 `puffer1/bundle/ui`、`puffer1/video` 等非头像资源；英雄面板中依赖这些的**视频/新技能图标**可能仍缺，但头像/立绘/3D 模型/旧技能天赋图标所需文件已齐。
 
 ## 8. 产物清单

@@ -40,6 +40,10 @@ TIME_LIMIT_POOLS: tuple[int, ...] = (
     5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 19, 414, 512, 600,
 )
 SEASON_POOLS: dict[int, int] = {201: 10201, 202: 10202, 203: 10203}
+#: 招募界面展示的卡池：限时/活动卡池 + 赛季卡包（问鼎/割据/群雄）。
+#: 按用户要求隐藏普通卡池（1 精锐招募、2 传奇现世、3 启程之光、4 英雄祈愿）。
+DISPLAY_POOL_IDS: tuple[int, ...] = TIME_LIMIT_POOLS + tuple(SEASON_POOLS.keys())
+DEFAULT_DISPLAY_POOL = 600  # 万里江山（活动）
 
 POOL_GROUP: dict[int, int] = {
     1: 1001, 2: 1002, 3: 1003, 4: 1017,
@@ -391,7 +395,10 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
 #: 限时池剩余时间：客户端把 durationTime(4) 当“小时”换算（实测发 5184000 显示
 #: “215999天”，即 5184000h）；改传小时数才显示正常天数。潜龙出渊按配置
 #: “潜龙出渊奖池开服持续5日”→ 5天=120h；万里江山/新人特选 7天；其余 30 天。
-POOL_DURATION_HOURS: dict[int, int] = {15: 120, 16: 120, 600: 168, 19: 168}
+POOL_DURATION_HOURS: dict[int, int] = {
+    15: 120, 16: 120, 600: 168, 19: 168,
+    201: 720, 202: 720, 203: 720,  # 赛季卡包（问鼎/割据/群雄）
+}
 DEFAULT_DURATION_HOURS = 720  # 30 天
 
 
@@ -412,7 +419,9 @@ def build_explicit_info(player: Any) -> bytes:
     """
     rec = getattr(player, "hero_recruit", None) or {}
     extro = rec.get("extro") if isinstance(rec.get("extro"), dict) else {}
-    pool_id = int(extro.get("poolId", 2) or 2)
+    pool_id = int(extro.get("poolId", DEFAULT_DISPLAY_POOL) or DEFAULT_DISPLAY_POOL)
+    if pool_id not in DISPLAY_POOL_IDS:
+        pool_id = DEFAULT_DISPLAY_POOL
     count_orange = max(1, int(extro.get("nextOrange", 10) or 1))
     count_purple = max(1, int(extro.get("nextPurple", 10) or 1))
     out = proto.vint(1, pool_id) + proto.vint(2, count_orange) + proto.vint(3, count_purple)
@@ -427,19 +436,20 @@ def build_explicit_info(player: Any) -> bytes:
 
 
 def build_time_limit_pool_s2c(now: int | None = None, player: Any = None) -> bytes:
-    """GetTimeLimitRecruitPool_S2C (1288): pool tabs for the 英雄招募 screen."""
+    """GetTimeLimitRecruitPool_S2C (1288): 活动卡池 + 赛季卡包页签.
+
+    按用户要求只展示限定/活动卡池与问鼎/割据/群雄赛季卡包；不再下发普通卡池
+    （residentList 精锐招募/传奇现世、ifRookieRecruitOpen 启程之光、otherCardInfo 英雄祈愿）。
+    赛季卡包同时放入限时池列表（field1），确保它们作为页签出现并可被选择/抽取。
+    """
     now = int(now if now is not None else time.time())
     out = bytearray()
-    # field 1: time-limited pools (HPRT_TimeLimitRecruit=4)
-    for pid in TIME_LIMIT_POOLS:
+    # field 1: 限时/活动池 + 赛季卡包（问鼎/割据/群雄）
+    for pid in DISPLAY_POOL_IDS:
         out += proto.message(1, _time_limit_info(pid, now))
-    out += proto.boolean(2, True)  # ifRookieRecruitOpen -> 启程之光
     # field 3: explicit guarantee counters (per-pool netInfo read by HeroLotteryMgr)
     if player is not None:
         out += proto.message(3, build_explicit_info(player))
-    # field 4: resident pools (Base=1, Advanced=2)
-    for pid, ptype in BASE_POOLS:
-        out += proto.message(4, proto.vint(1, int(pid)) + proto.vint(2, int(ptype)))
     # field 5: season cards (问鼎/割据/群雄卡包)
     for pid, package_id in SEASON_POOLS.items():
         card = (
@@ -450,10 +460,6 @@ def build_time_limit_pool_s2c(now: int | None = None, player: Any = None) -> byt
             + proto.packed_varints(5, [int(pid)])
         )
         out += proto.message(5, card)
-    # field 6: other card pools (英雄祈愿, HRPT_NewbieActivity=7)
-    out += proto.message(
-        6, proto.vint(1, NEWBIE_POOL_ID) + proto.vint(2, 7) + proto.vint(3, now + 86400 * 60)
-    )
     return bytes(out)
 
 
@@ -461,8 +467,8 @@ def build_all_pool_info_s2c(now: int | None = None) -> bytes:
     """GetAllRecruitPoolInfo_S2C (1481): all open pools as TimeLimitRecruitInfo."""
     now = int(now if now is not None else time.time())
     out = bytearray()
-    all_ids = [pid for pid, _t in BASE_POOLS] + [ROOKIE_POOL_ID, NEWBIE_POOL_ID]
-    all_ids += list(TIME_LIMIT_POOLS) + list(SEASON_POOLS.keys())
+    # 只返回活动/限时卡池 + 赛季卡包（与 1288 展示一致；普通卡池按用户要求隐藏）
+    all_ids = list(DISPLAY_POOL_IDS)
     for pid in all_ids:
         out += proto.message(1, _time_limit_info(pid, now))
     return bytes(out)

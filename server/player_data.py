@@ -2292,7 +2292,7 @@ def _recruit_extro_info(e: dict[str, Any], now: int) -> bytes:
     最近一次招募的卡池、获得橙卡数、招募序号与保底剩余次数一并推给客户端。
     """
     out = (
-        proto.vint(1, int(e.get("poolId", 2) or 2))  # poolId
+        proto.vint(1, int(e.get("poolId", 600) or 600))  # poolId
         + proto.vint(2, int(e.get("gainedOrange", 0) or 0))  # gainedOrange
         + proto.vint(3, int(e.get("recruitIndex", 0) or 0))  # recruitIndex
         + proto.vint(4, int(e.get("beforeOrange", 10) or 0))  # beforeOrange
@@ -2330,6 +2330,16 @@ def _hero_recruit_attr(p: Player) -> bytes:
         + proto.vint(19, int(r.get("totalGetSkillCnt", 0) or 0))  # totalGetSkillCnt
     )
     extro = r.get("extro") if isinstance(r.get("extro"), dict) else {}
+    # 普通卡池（1/2/3/4）已按用户要求隐藏：若最近招募池是普通池，默认切到活动池 600（万里江山）。
+    try:
+        import hero_recruit as _hrx
+
+        _visible = set(_hrx.DISPLAY_POOL_IDS)
+    except Exception:
+        _visible = set()
+    if _visible and int(extro.get("poolId", 600) or 600) not in _visible:
+        extro = dict(extro)
+        extro["poolId"] = 600
     out += proto.message(26, _recruit_extro_info(extro, now))
     # recruitLimit(25) repeated proto_HeroRecruitPoolLimit{1:poolId, 2:dailyRecruitTimes,
     # 3:totalRecruitTimes, 4:durationToFresh}: 每个卡池的每日/累计招募计数与刷新倒计时。
@@ -2366,6 +2376,23 @@ def _hero_recruit_attr(p: Player) -> bytes:
     # 这里把同一份 proto_MilestoneInfo 同时放进 53..70（未知字段被客户端忽略，命中即生效）。
     for fnum in range(53, 101):
         out += proto.message(fnum, milestone)
+    # 赛季卡包（问鼎/割据/群雄）上架信息 heroRecruit.recruitPackageInfo(42)：
+    #   {1: onShelfTime, 2: repeated RecruitSinglePackage{packageId, expireTime, selectPools}}
+    # 对应 RecruitPoolPackageConfig 10201/10202/10203 ↔ 卡池 201/202/203。
+    try:
+        season_pools = list(_hr.SEASON_POOLS.items())
+    except Exception:
+        season_pools = []
+    if season_pools:
+        pkg = proto.vint(1, now)  # onShelfTime
+        for pid, package_id in season_pools:
+            pkg += proto.message(
+                2,
+                proto.vint(1, int(package_id))
+                + proto.vint(2, now + 86400 * 30)  # expireTime
+                + proto.vint(3, int(pid)),  # selectPools（对应卡池 id）
+            )
+        out += proto.message(42, pkg)
     return out
 
 
@@ -3278,6 +3305,13 @@ def build_user_attr(p: Player) -> bytes:
     out += proto.message(72, _tax_info(p))
     out += proto.message(73, _client_buffer_cache(p))
     out += proto.message(62, _milestone_info(p))  # 成长里程碑（奖池预览/里程碑 UI）
+    # 赛季数据（userAttr field 96 proto_PlayerSeasonData）：供赛季卡包/赛季界面判断当前赛季。
+    out += proto.message(
+        96,
+        proto.vint(3, 10087)  # seasonId
+        + proto.vint(4, 6003)  # storyId
+        + proto.vint(13, 10087),  # showSeasonId
+    )
     return bytes(out)
 
 

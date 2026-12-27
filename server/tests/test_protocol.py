@@ -273,6 +273,8 @@ class EconomyTests(unittest.TestCase):
         p.resources["1"]["stock"] = 1_000_000.0
         self.assertEqual(player_data.resource_cap(p), 1_800_000)
         start = p.last_settle_ms
+        # 结算目标时刻固定在“当天”，避免临近午夜运行时因跨天触发 daily reset 而跳过结算
+        p.daily_reset_date = time.strftime("%Y-%m-%d", time.localtime((start + 3_600_000) / 1000))
         changed = player_data.settle_resources(p, start + 3_600_000)
         self.assertTrue(changed)
         # 360 * 20 = 7200 per hour.
@@ -1075,8 +1077,15 @@ class EconomyTests(unittest.TestCase):
             r = game_logic.handle_message(state, make_frame(1287, 2, b""))
             self.assertEqual([x.msg_type for x in r], [1288])
             f = proto.as_dict(r[0].body)
-            self.assertEqual(len(f.get(1, [])), 17)  # 限时池
-            self.assertEqual(int(proto.first_varint(f, 2, 0)), 1)  # ifRookieRecruitOpen
+            # 只展示活动/限时池(17) + 赛季卡包(201/202/203)：共 20 个页签；普通卡池隐藏
+            shown_ids = [proto.first_varint(proto.as_dict(x), 1) for x in f.get(1, [])]
+            self.assertEqual(len(shown_ids), 20)
+            self.assertEqual(set(shown_ids), set(hero_recruit.DISPLAY_POOL_IDS))
+            for hidden in (1, 2, 3, 4):
+                self.assertNotIn(hidden, shown_ids)
+            for season_pid in (201, 202, 203):
+                self.assertIn(season_pid, shown_ids)
+            self.assertEqual(int(proto.first_varint(f, 2, 0)), 0)  # 启程之光隐藏
             explicit = proto.as_dict(proto.first_bytes(f, 3) or b"")
             self.assertEqual(
                 (
@@ -1084,15 +1093,11 @@ class EconomyTests(unittest.TestCase):
                     proto.first_varint(explicit, 2),
                     proto.first_varint(explicit, 3),
                 ),
-                (2, 10, 10),
+                (600, 10, 10),  # 默认活动池 600（万里江山）
             )
-            residents = [proto.as_dict(x) for x in f.get(4, [])]
-            self.assertEqual(
-                [(proto.first_varint(x, 1), proto.first_varint(x, 2)) for x in residents],
-                [(1, 1), (2, 2)],
-            )
+            self.assertEqual(f.get(4, []), [])  # 精锐招募/传奇现世隐藏
             self.assertEqual(len(f.get(5, [])), 3)  # season cards
-            self.assertEqual(len(f.get(6, [])), 1)  # 英雄祈愿
+            self.assertEqual(f.get(6, []), [])  # 英雄祈愿隐藏
 
             # ---- 492 免费单抽（pool 2，isFree=1，recruitType=1）----
             body = (
@@ -1148,7 +1153,8 @@ class EconomyTests(unittest.TestCase):
             hr = proto.as_dict(proto.first_bytes(hi, 2) or b"")
             self.assertIn(26, hr)
             extro = proto.as_dict(proto.first_bytes(hr, 26) or b"")
-            self.assertEqual(proto.first_varint(extro, 1), 2)  # poolId
+            # 最近招募池为普通池 2（已隐藏）→ extroInfo 默认归一到活动池 600
+            self.assertEqual(proto.first_varint(extro, 1), 600)  # poolId
             self.assertGreaterEqual(proto.first_varint(extro, 2), 1)  # gainedOrange
             self.assertEqual(proto.first_varint(extro, 3), 6)  # recruitIndex
             self.assertGreaterEqual(proto.first_varint(extro, 7), 1)  # nextOrange
@@ -1267,16 +1273,17 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual(proto.first_varint(cond0, 2), 185)
             self.assertEqual(proto.first_varint(group0, 7), 1)
 
-            # 1288：17 个限时池；durationTime 以“小时”下发（避免显示 215999 天）
+            # 1288：17 个活动池 + 3 个赛季卡包；durationTime 以“小时”下发（避免显示 215999 天）
             r = game_logic.handle_message(state, make_frame(1287, 2, b""))
             f = proto.as_dict(r[0].body)
             pools = {
                 proto.first_varint(proto.as_dict(x), 1): proto.as_dict(x) for x in f.get(1, [])
             }
-            self.assertEqual(len(pools), 17)
+            self.assertEqual(len(pools), 20)
             self.assertEqual(proto.first_varint(pools[5], 4), 720)  # 30 天
             self.assertEqual(proto.first_varint(pools[15], 4), 120)  # 潜龙出渊 5 天
             self.assertEqual(proto.first_varint(pools[600], 4), 168)  # 万里江山 7 天
+            self.assertEqual(proto.first_varint(pools[201], 4), 720)  # 问鼎卡包
 
             # 24 个卡池逐一：5 连必得新英雄；10 连必得 featured；按配置扣对应币种/道具
             self.assertEqual(len(hero_recruit.POOL_COST_CFG), 24)
