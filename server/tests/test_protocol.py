@@ -1232,14 +1232,16 @@ class EconomyTests(unittest.TestCase):
             r = game_logic.handle_message(state, make_frame(2897, 13, body))
             self.assertEqual((r[0].error_code, r[0].note), (1, "MATERIAL_NOT_ENOUGH"))
 
-            # ---- 244 ComposeHero：合成未拥有的凯撒(3) -> 加入英雄列表并学技能 ----
+            # ---- 244 ComposeHero：合成未拥有的英雄(100，不在招募随机池) -> 加入英雄列表并学技能 ----
             owned_before = len(p.heroes)
-            r = game_logic.handle_message(state, make_frame(244, 14, proto.vint(1, 3)))
+            r = game_logic.handle_message(state, make_frame(244, 14, proto.vint(1, 100)))
             self.assertEqual([x.msg_type for x in r], [245, 552], [x.note for x in r])
             self.assertEqual((r[0].error_code, r[0].note), (0, "hero-compose"))
             self.assertEqual(len(p.heroes), owned_before + 1)
-            self.assertTrue(any(int(h["id"]) == 3 for h in p.heroes))
-            self.assertTrue(any(int(sk["id"]) == 200068 for sk in p.skills))
+            new_h = next(h for h in p.heroes if int(h["id"]) == 100)
+            self.assertGreaterEqual(len(new_h["skills"]), 2)
+            for sid in new_h["skills"]:
+                self.assertTrue(any(int(sk["id"]) == int(sid) for sk in p.skills))
 
     def test_all_recruit_pools_and_milestone(self):
         """24 个卡池逐一验证（币种/道具扣费、5 抽保底新英雄、10 抽保底 featured）
