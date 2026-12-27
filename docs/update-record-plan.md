@@ -645,5 +645,6 @@
 - 详细记录：`docs/world-map-progress.md`。
 - 后续：远景地图图标/迷雾（`FogMapGetNtf` 参数）、资源地/蛮族/名城/部队实体、
   `CreateMarch` 等行军/采集/真实战斗协议、真实战报 Ntf；私服账号的真实客户端抓包可作对照。
-- 用户提供的私服账号未实际用于登录：CDN 资源公开可下；`box`/`shop` 有雷池 WAF，
-  `api.0h7cf7.com` 登录接口路径未定位。
+- 用户提供的私服账号已在玩家中心登录成功（`cfdg.ytxzty.cn`，S1 / 领主2098 / 商城可达）；
+  但 `aiff.fun` 的 Android/iOS 客户端经核实都是 CFDG 本地单机模式构建，在线游戏客户端/入口待确认。
+  详见 `docs/private-server-login-notes.md`。

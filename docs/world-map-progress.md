@@ -123,9 +123,11 @@
    部队(`WET_Army` + `ArmyAttr`) 需要对应配置 id 与视图数据。
 3. **行军/采集/战斗**：`CreateMarch(159)`、`QueryMarchPath(535)`、`ForecastMarch(1326)`、
    `GetWorldEntityDetail(990/991)` 等尚未实现；真实世界战斗、战报 Ntf 未接入。
-4. **私服账号**：用户提供的账号尚未实际用于登录——CDN 资源本身公开可下；
-   `box.0h7cf7.com`/`shop.0h7cf7.com` 被雷池 WAF 拦截（浏览器需过验证），
-   `api.0h7cf7.com` 只探到根 `ok`，其登录/接口路径尚未定位。若能在真实私服客户端抓包，
-   可对照真实世界的 `WorldEntityNtf`/`FogMapGetNtf`/`userAttr.worldInfo` 等回包。
+4. **私服账号/在线入口**：用户提供的账号已在玩家中心登录成功（`cfdg.ytxzty.cn`，
+   区服 S1 / 角色 领主2098 Lv.3 / 商城可达）；但 `aiff.fun` 的 Android 与 iOS 客户端
+   经核实都是 **CFDG 本地单机模式**构建（默认连 `127.0.0.1`，无在线服地址），
+   玩家中心/API 也未暴露在线游戏服地址。在线客户端或登录器/服务器地址待确认，
+   详见 `docs/private-server-login-notes.md`。若能在真实在线客户端抓包，可对照真实世界的
+   `WorldEntityNtf`/`FogMapGetNtf`/`userAttr.worldInfo`/`cityQueueInfo` 等回包。
 5. 其余阻塞（任务条件、英雄升级、技能第三槽、AOEPBIN 配置、战报详情等）见
    `docs/blockers-report.md`。
