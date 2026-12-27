@@ -134,27 +134,27 @@
   的真实 3D 地形（草地/土路/树木/营地图元）+ 城堡/护盾/等级/名字/`免`。
 - `docs/screenshots/124-world-official-coord-is-sea.png`：按官方坐标 `(375,157)` 在 s1004
   只能看到海面（0xC1 水体），说明官方坐标不适用于本地 s1004 世界。
+- `docs/screenshots/125-world-resource-lands.png`：Round 32 续：镜头移到 `(1303,1325)` 后
+  可见的资源地 3D 模型（金矿堆、木场、农庄、矿场吊机）；对应本地推送的 48 块外圈资源地。
 - 原始分析截图：`analysis/r32_world4.png`（首次 OutsideScene）、`analysis/r33_world1.png`、
   `analysis/r36_world1.png`、`analysis/r36_citybtn.png`、`analysis/r50_a.png`（Round 32 陆地城堡）、
   `analysis/r49_c.png`（s1004 海面）、官方参考 `analysis/r43_b.png`/`r44_e.png`。
 
 ## 4. 仍待继续
 
-1. **城/地形已显示**：s1004 陆地坐标下 3D 地形 + 玩家城堡/护盾/名字/等级已渲染（图 123）。
-   但**资源地与怪物实体**仍未在地图上出现：
-   - 城主画面很可能来自 RootAttr 的 `sceneUserAttr.castleEntity`（地图专用），
-     `994` 完整实体批（tag 0x40 + `compatibleComponentMap`）是否被客户端实体层消费尚未单独验证；
-     建议做对照实验：临时去掉 `castleEntity`，看城是否仍由 994 渲染；或查客户端实体日志。
-   - 资源地实体字段（`proto_ResourceLandAttr.id` / `resourceLandCombineConfId` 与
-     `ResLandConfData` 中 conf(10001/10002/20001/20002/30001/30002)/sub/level 的对应）待确认；
-     官方抓包本次只拿到怪物的 `fullUpdateEntity` 样本。
-   - 怪物 confId 12/211 来自官方更新版世界配置；s1004 的 `MonsterUnitConf` 是否含同 id 待核。
-   - `FogMapGetNtf(695)` 官方参数未抓到，仍待继续调 `type/width/height/fogByteArray/compressType`。
-2. **世界实体种类**：官方样本确认了怪物完整快照（`WET_Monster` + monster/troop/position/
-   move/behavior/baseCombat）与移动增量（`EntityMoveNtf(2302)`，tag 0x20）；
-   资源地(`WET_Resource` + `ResourceLandAttr{id,state,resourceLandCombineConfId,…}`)、
-   名城(`WET_BigWorldCity`)、部队(`WET_Army` + `ArmyAttr{moveAttr,combatAttr,troop,…}`) 的
-   完整样本尚待抓到。
+1. **已渲染**：s1004 陆地坐标下 3D 地形 + 玩家城堡/护盾/名字/等级（图 123）；镜头移到
+   `(1303,1325)` 一带可见资源地的 3D 模型（金矿堆、木场/锯木设施、农庄/风车、矿场吊机等，
+   图 125）。`994` 完整实体批（tag 0x40 + `compatibleComponentMap`）已被客户端实体层消费：
+   日志显示 `MapEntityDataResource.RefreshByEntityAttr` 创建实体数据、资源地配置查询成功。
+2. **仍待继续**：
+   - 资源地/怪物的**图标与等级数字**：官方战略地图上资源地显示绿色田块 + 等级数字（可能需更远
+     镜头/缩放，或 `displayComponent`/地图层）；本地目前看到的是 3D 资源地模型。怪物
+     （confId 12/14/211，s1004 `MonsterUnitConf` 已确认存在）补齐
+     `moveComponent/behaviorComponent` 后不再报错，但尚未在画面中明确辨认出来。
+   - 官方 `FogMapGetNtf(695)` 实际参数未抓到；`InViewEntityListNtf(1415)` 也未抓到官方样本。
+   - 官方抓包另拿到 `WET_BigWorldCity(11)`（`bigWorldCity{id:200380, state:SCS_Occupy,
+     occupyInfo{...}}`）与 `WET_RichResource(3)`（`richResourceLand{createTimeSec,
+     timeoutDieTimeSec}` + `resourceLand{...}`）完整样本，本地尚未推送；`WET_Army` 完整样本待抓。
 3. **行军/采集/战斗**：`CreateMarch(159)`、`QueryMarchPath(535)`、`ForecastMarch(1326)`、
    `GetWorldEntityDetail(990/991)` 等尚未实现；真实世界战斗、战报 Ntf 未接入。
 4. **私服账号/在线入口**：用户提供的账号已在玩家中心登录成功（`cfdg.ytxzty.cn`，

@@ -176,3 +176,71 @@
   4. 1560、935、1565、273、507、2302 等消息业务含义/字段仅部分解析。
   5. 官方抓包中 C2S 游戏帧为另一种加密（enc=0 但载荷非明文），尚未解出；客户端请求序列
      只能从服务端日志侧对照。
+
+## 9. Round 32 续：资源地/名城/富矿真实样本与本地资源地渲染
+
+### 9.1 官方第二次抓包（多方向拖动/缩放地图）新拿到的 `fullUpdateEntity`
+
+| entityType | 兼容组件（compatibleComponentMap 字段号） | 关键字段 |
+| --- | --- | --- |
+| `WET_Resource(2)` ×8 | `7 resourceLand`、`203 wallComponent`、`206 positionComponent`（部分带 `214 stateComponent`） | `resourceLand{id=格X*10000+格Y, resourceLandCombineConfId=small id, occupyProgress{}, cultivateData{}, monsterChangeAttr{}, shadowPlunderResourceAttr{...}}`；`propertyOwner{uid, allianceId, seasonFactionType}`；`position{entitySize=1, x,y}` |
+| `WET_RichResource(3)` ×1 | `5 richResourceLand`、`7 resourceLand`、`201 baseCombat`、`202 defendGroup`、`203 wall`、`206 position`、`209 group`、`218 npcGroupMgr`、`mingchengBuildingBuild` | `richResourceLand{createTimeSec, timeoutDieTimeSec, collectionPlatform{}}`；`resourceLand{id, stateEnterTime, resourceLandCombineConfId=5021}` |
+| `WET_BigWorldCity(11)` ×1 | `9 bigWorldCity`、`201/202/203/206/208/209/218` | `bigWorldCity{id=200380, state=SCS_Occupy, occupyInfo{occupyAllianceId, firstOccupyAllianceName/ShortName, occupyRecords{...}}}`；`wall{maxHp=316800, baseMaxHp=288000}` |
+| `WET_Monster(7)` ×4 | `3/201/205/206/207/208` | 与之前一致：monster、baseCombat、troop（heroes/soldiers/monsterConfId）、position、move{dstPoint,pathPoint,yaw,startTick,endTick,targetInfo}、behavior{actionType=3,target} |
+
+- 资源地 `id` 与坐标关系验证（8 个样本全吻合）：`(77300,31100)=格(386,155) → id=3860155`；
+  `(75300,30100)=格(376,150) → 3760150`；`(74700,30500) → 3730152`；`(77300,29700) → 3860148`；
+  `(77100,29100) → 3850145`；`(75900,31500) → 3790157`；`(76500,32300) → 3820161`；
+  `(76900,32500) → 3840162`。即 **`resourceLand.id = 格X*10000 + 格Y`**（世界坐标 = 格*200+100）。
+- 官方资源地 `resourceLandCombineConfId` 实测值：3、5、6、7、21、36、53（普通）与 5021（富矿）。
+
+### 9.2 资源地配置映射（关键：行 key 与 combineId）
+
+- `ResLandConfData.pbin`（每个世界一份）每行字段：
+  `{1: 行key, 15: 0, 16: confId(10001/10002/20001/20002/30001/30002/…), 21: combineId, 22: level}`。
+- **行 key = `格X*10000 + 格Y`**（与 `resourceLand.id` 相同），不是 `y*2500+x`。
+  官方 story_6003 验证：
+  - `id=3860155`（格 386,155）的行 `{16:20002, 21:53, 22:5}`，实体 `combine=53`（=f21）
+  - `id=3760150 → {16:30001, 21:36, 22:3}`，实体 combine=36
+  - `id=3730152 → {16:10002, 21:3, 22:2}`，实体 combine=3
+  - `id=3860148 → {16:20001, 21:21, 22:3}`，实体 combine=21
+  - 其余同理（5/6/7/36 均与 f21 一致）。
+- `ResourceLandCombineConfData_1(_replace).pbin` 是 `id → {2: level, 3: 资源类型, 4: 战力,
+  8: 产量, 9: 时长, 15: 名称, 16/17: 图标, 28: 模型名, 33: 地图资源模型名, 45: icon_type}`
+  的合并配置表（s1004：base 116 行 + replace 123 行，key 含 1..75、101..105、1501..1516、
+  5001..5025、6001..6002；例如 52=伐木场 lvl7、53=伐木场 lvl8、1/2=农田 lvl1/2、36=金矿、
+  5021=富饶的铜矿）。`_2.pbin` 另有 10000..10003 四行。`ResourceLandOutput` 等其余表略。
+- 资源地 `id` 与实体 `id` 不同：`resourceLand.id` 是格子 id；实体 `entityId` 是 64 位实体号。
+- s1004 `MapGridInformation.bin` 2500×2500：低 6 位区域、`0x40/0xC0` 为变体（海/不可用等）。
+  修正后 s1004 资源地格（±45 格内 801 条）最近在 `(1304,1330) f16=30002 f21=68 f22=1`、
+  `(1314,1337) 20002/55/6`、`(1315,1337) 20001/27/8` 等。
+
+### 9.3 本地落地与验证（`server/world.py`）
+
+- `build_monster_world_entity` 补 `207 moveComponent`（`dstPoint/pathPoint{xArray,yArray}/
+  startTick/endTick/targetInfo`）与 `208 behaviorComponent`（`actionType=EA_MoveToPos(3)`、
+  `target.targetPosition`）；此前客户端报 `[gary] 服务器未下发 moveComponent` 与
+  `OnCombatArmy: attacker army … is null`，补齐后两条报错消失。
+- `build_resource_land_world_entity`：`entityType=WET_Resource(2)`、`propertyOwner{}`（空=中立）、
+  `compatibleComponentMap{7 resourceLand{id=格X*10000+格Y, resourceLandCombineConfId=f21,
+  occupyProgress{}, cultivateData{}, monsterChangeAttr{}}, 203 wall{}, 206 position{entitySize=1}}`。
+- `DEFAULT_RESOURCE_LANDS`：s1004 城 `(1310,1332)` 外圈 18..39 格的 48 块资源地（12 方向均匀，
+  数据取自 `ResLandConfData.pbin`）；`DEFAULT_MONSTERS` 4 只（confId 12/211，均在 s1004
+  `MonsterUnitConf` 中存在）。
+- 调试开关：`CFDG_WORLD_MONSTERS` / `CFDG_WORLD_RESOURCES`（数量）、
+  `CFDG_WORLD_COMBINE_OVERRIDE`（覆盖 combineId，用于对照实验）。
+- 实机验证：
+  - 修正映射前客户端报 `GetOrLoadCfgByKey Failed … cfgId 1437/1438`
+    （`MapEntityDataResource.RefreshByEntityAttr → GetResourceLandCombineConfDataById`）；
+    修正后该报错为 **0**。排查中发现：把 `combineId` 从 52 改成 1 报错值不变，说明 1437/1438
+    并非我们传入的 combine；根因是按错误映射（`y*2500+x`）选的格子 id 在 `ResLandConfData`
+    行中不存在 → 客户端回退默认值；改用 `x*10000+y` 后正常。
+  - 镜头尺度：约 128px/格、视口仅 ±8 格左右；城中心视角下外圈资源地/怪物都在屏幕外或
+    被 3D 城堡挡住。拖到 `(1303,1325)` 后可见资源地 3D 模型（金矿堆、木场/锯木设施、
+    农庄/风车、矿场吊机）——位置与 `ResLandConfData` 中 `(1302,1314)/(1304,1314)/(1294,1314)/
+    (1299,1308)` 等格子吻合，确认为我方推送的资源地实体（图 125）。
+  - 客户端日志：`找不到AB文件=0`、`WorldTile*Data not exists=0`、`GetOrLoadCfgByKey Failed=0`、
+    `服务器未下发 moveComponent=0`、`OnCombatArmy … null=0`。
+- 未确认/下一步：资源地等级数字/图标（需更远镜头或 `displayComponent`/地图层）；怪物在当前
+  镜头下尚未明确辨认；`FogMapGetNtf(695)` 官方字段；`WET_BigWorldCity/WET_RichResource`
+  本地推送；`WET_Army` 完整样本。

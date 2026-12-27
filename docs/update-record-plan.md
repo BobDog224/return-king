@@ -693,3 +693,18 @@
   字段（id/resourceLandCombineConfId）的对应、s1004 的 `MonsterUnitConf` 有效 confId。
 - 官方 `FogMapGetNtf(695)` 实际字段未抓到；资源地/玩家城/部队的 `fullUpdateEntity` 样本、
   C2S 加密载荷、1560/935/1565/273/507 等业务含义仍待继续抓包确认。
+
+### 34.4 Round 32 续（资源地/名城/富矿样本 + 本地资源地渲染）
+
+- 第二次抓官方客户端（多方向拖动/缩放）新增 `fullUpdateEntity`：`WET_Resource(2)`×8、
+  `WET_RichResource(3)`×1、`WET_BigWorldCity(11)`×1、`WET_Monster(7)`×4；确认
+  `resourceLand.id = 格X*10000+格Y`、`resourceLandCombineConfId = ResLandConfData.f21`，
+  `ResLandConfData` 行 key 即 `格X*10000+格Y`（官方 story_6003 逐项验证；s1004 之前按
+  `y*2500+x` 误算导致客户端查不到行、报 `cfgId 1437/1438`）。
+- 本地：`world.py` 资源地实体（`resourceLand{id,combineId,...}`+wall+position entitySize=1）
+  48 块外圈（18..39 格、12 方向）；怪物补 `moveComponent/behaviorComponent`；加
+  `CFDG_WORLD_*` 调试开关。实机日志 `GetOrLoadCfgByKey Failed`、`服务器未下发 moveComponent`、
+  `OnCombatArmy … null` 均清零；镜头移到 `(1303,1325)` 可见资源地 3D 模型
+  （图 `docs/screenshots/125-world-resource-lands.png`）。
+- 未完成：资源地等级数字/图标显示、怪物当前镜头下未明确辨认、官方 `FogMapGetNtf`、
+  `WET_BigWorldCity/WET_RichResource` 本地推送、`WET_Army` 样本。

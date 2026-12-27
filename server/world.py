@@ -26,6 +26,7 @@ with ``python analysis/proto_decode.py --dump proto_CompatibleEntityComponent``.
 """
 from __future__ import annotations
 
+import os
 import time
 from typing import Any
 
@@ -66,13 +67,76 @@ ECT_COMMON_BEHAVIOR = 208
 
 #: synthetic monster ids (entityId keeps the same 64-bit scale as the city id)
 MONSTER_ID_BASE = 9_100_000_000
-#: official map monsters observed in the capture: (confId, x, y)
+#: synthetic resource-land ids
+RESOURCE_ID_BASE = 9_200_000_000
 #: confId + world x/y on s1004 region-10 land near the new city position
 DEFAULT_MONSTERS: tuple[tuple[int, int, int], ...] = (
     (12, 263300, 267100),
     (211, 260900, 267400),
     (12, 263700, 265300),
     (211, 261200, 268000),
+)
+#: s1004 resource lands around the city, from puffer1004
+#: bytes_story/story_1004/ResLandConfData.pbin (in-range land entries within
+#: 42 cells of grid (1310,1332)): (cellX, cellY, confId, combineId, level).
+#: Official WET_Resource entities carry
+#: resourceLand{id = cellX*10000 + cellY, resourceLandCombineConfId} +
+#: wallComponent{} + positionComponent{entitySize=1, position, yaw}.
+DEFAULT_RESOURCE_LANDS: tuple[tuple[int, int, int, int, int], ...] = (
+    # (cellX, cellY, confId=f16, combineId=f21, level=f22).  s1004
+    # ResLandConfData.pbin rows are keyed by f1 = cellX*10000 + cellY and the
+    # entity's resourceLand.id / resourceLandCombineConfId must be f1 / f21
+    # (verified on official story_6003: id 3860155 -> {16:20002, 21:53, 22:5},
+    # entity combine=53).  These 48 lands sit 18..39 cells from the city so
+    # they are not hidden behind its 3D model, spread over 12 compass sectors.
+    (1304, 1314, 20001, 27, 8),
+    (1291, 1333, 20002, 54, 5),
+    (1291, 1334, 30002, 71, 3),
+    (1329, 1337, 20001, 27, 8),
+    (1292, 1324, 20002, 54, 5),
+    (1302, 1314, 20002, 55, 6),
+    (1302, 1350, 30001, 42, 4),
+    (1329, 1338, 20001, 27, 8),
+    (1301, 1350, 30001, 40, 3),
+    (1328, 1342, 30001, 39, 2),
+    (1291, 1340, 20002, 54, 5),
+    (1328, 1343, 30001, 42, 4),
+    (1291, 1321, 20001, 28, 7),
+    (1321, 1351, 30001, 42, 4),
+    (1312, 1354, 20001, 26, 7),
+    (1290, 1322, 20002, 58, 9),
+    (1330, 1342, 30001, 41, 3),
+    (1322, 1351, 30001, 39, 2),
+    (1289, 1340, 20002, 57, 8),
+    (1305, 1310, 30002, 69, 2),
+    (1292, 1346, 20002, 56, 7),
+    (1290, 1321, 20001, 28, 7),
+    (1291, 1345, 10002, 10, 3),
+    (1287, 1330, 20002, 53, 4),
+    (1312, 1355, 20001, 23, 4),
+    (1313, 1355, 20001, 25, 6),
+    (1290, 1320, 20001, 28, 7),
+    (1290, 1344, 10002, 9, 2),
+    (1302, 1354, 20002, 57, 8),
+    (1316, 1355, 30002, 68, 1),
+    (1330, 1345, 20001, 25, 6),
+    (1290, 1345, 10002, 12, 4),
+    (1294, 1314, 10001, 1513, 4),
+    (1299, 1354, 20002, 54, 5),
+    (1293, 1314, 10001, 1513, 4),
+    (1299, 1308, 20002, 55, 6),
+    (1344, 1330, 30001, 42, 4),
+    (1310, 1297, 20002, 55, 6),
+    (1311, 1297, 30001, 40, 3),
+    (1345, 1330, 30001, 39, 2),
+    (1311, 1296, 30001, 42, 4),
+    (1346, 1328, 20002, 56, 7),
+    (1344, 1318, 30001, 42, 4),
+    (1310, 1293, 20001, 25, 6),
+    (1344, 1310, 20002, 55, 6),
+    (1333, 1296, 20002, 54, 5),
+    (1342, 1303, 20001, 26, 7),
+    (1344, 1305, 30001, 41, 3),
 )
 
 
@@ -91,9 +155,9 @@ def world_position(
     )
 
 
-def position_attr(x: int, y: int) -> bytes:
-    """proto_PositionAttr: entitySize=3 (as on official entity snapshots) + position."""
-    return proto.vint(1, 3) + proto.message(3, world_position(x, y))
+def position_attr(x: int, y: int, entity_size: int = 3) -> bytes:
+    """proto_PositionAttr: entitySize (3 city/monster, 1 resource) + position."""
+    return proto.vint(1, int(entity_size)) + proto.message(3, world_position(x, y))
 
 
 def _component_value(component_type: int, union_payload: bytes | None) -> bytes:
@@ -255,6 +319,28 @@ def monster_entity_id(index: int) -> int:
     return MONSTER_ID_BASE + int(index)
 
 
+def _move_attr(x: int, y: int, now_ms: int) -> bytes:
+    """proto_MoveAttr (field 207 moveComponent, official monster shape)."""
+    path = proto.message(
+        4,
+        proto.packed_varints(3, [int(x), int(x)])
+        + proto.packed_varints(4, [int(y), int(y)]),
+    )
+    return (
+        proto.message(2, world_position(x, y))  # dstPoint
+        + proto.message(5, path)  # pathPoint -> coordPath
+        + proto.vint(10, now_ms)  # startTick
+        + proto.vint(11, now_ms + 2000)  # endTick
+        + proto.message(16, b"")  # targetInfo
+    )
+
+
+def _behavior_attr(x: int, y: int) -> bytes:
+    """proto_BehaviorAttr: EA_MoveToPos(3) towards its own position (idle)."""
+    target = proto.message(2, world_position(x, y))  # target.targetPosition
+    return proto.vint(1, 3) + proto.message(2, target)  # actionType, target
+
+
 def build_monster_world_entity(
     entity_id: int, conf_id: int, x: int, y: int, belong_city_id: int = 200380
 ) -> bytes:
@@ -265,6 +351,8 @@ def build_monster_world_entity(
     compat += proto.message(3, _monster_attr(conf_id, belong_city_id))  # monster
     compat += proto.message(201, b"")  # baseCombatComponent
     compat += proto.message(206, position_attr(x, y))  # positionComponent
+    compat += proto.message(207, _move_attr(x, y, now_ms))  # moveComponent
+    compat += proto.message(208, _behavior_attr(x, y))  # behaviorComponent
     out = bytearray()
     out += proto.vint(1, int(entity_id))  # entityId
     out += proto.vint(2, WET_MONSTER)  # entityType = WET_Monster
@@ -274,14 +362,83 @@ def build_monster_world_entity(
     return bytes(out)
 
 
+def resource_entity_id(index: int) -> int:
+    return RESOURCE_ID_BASE + int(index)
+
+
+def build_resource_land_world_entity(
+    entity_id: int, cell_x: int, cell_y: int, combine_id: int, conf_id: int = 0, level: int = 0
+) -> bytes:
+    """proto_WorldEntityAttr for a WET_Resource full update (official shape).
+
+    Official samples: entityType=WET_Resource(2), propertyOwner{uid, allianceId,
+    seasonFactionType} (empty on neutral land), compatibleComponentMap:
+      7 resourceLand{id=cellX*10000+cellY, resourceLandCombineConfId,
+        occupyProgress{}, cultivateData{}, monsterChangeAttr{},
+        shadowPlunderResourceAttr{...}}
+      203 wallComponent{}
+      206 positionComponent{entitySize=1, position{x,y}, yaw{targetPos{x,y}}}
+    (some owned samples also carried 214 stateComponent{}).
+    """
+    x = int(cell_x) * 200 + 100
+    y = int(cell_y) * 200 + 100
+    land = bytearray()
+    land += proto.vint(1, int(cell_x) * 10000 + int(cell_y))  # id
+    land += proto.vint(7, int(combine_id))  # resourceLandCombineConfId
+    land += proto.message(9, b"")  # occupyProgress
+    land += proto.message(11, b"")  # cultivateData
+    land += proto.message(18, b"")  # monsterChangeAttr
+    compat = bytearray()
+    compat += proto.message(7, bytes(land))  # resourceLand
+    compat += proto.message(203, b"")  # wallComponent
+    compat += proto.message(206, position_attr(x, y, entity_size=1))
+    out = bytearray()
+    out += proto.vint(1, int(entity_id))  # entityId
+    out += proto.vint(2, WET_RESOURCE)  # entityType = WET_Resource
+    out += proto.message(7, b"")  # propertyOwner (neutral)
+    out += proto.message(51, bytes(compat))  # compatibleComponentMap
+    return bytes(out)
+
+
 def build_world_entities(p: Any) -> list[tuple[int, bytes]]:
     """(entityId, proto_WorldEntityAttr) pairs pushed as full snapshots."""
+    # Debug/test knobs: limit how many synthetic monsters / resource lands are
+    # pushed (CFDG_WORLD_MONSTERS / CFDG_WORLD_RESOURCES, default: all).
+    def _limit(name: str, default: int) -> int:
+        raw = os.environ.get(name, "").strip()
+        if not raw:
+            return default
+        try:
+            return max(0, int(raw))
+        except ValueError:
+            return default
+
+    monsters = DEFAULT_MONSTERS[: _limit("CFDG_WORLD_MONSTERS", len(DEFAULT_MONSTERS))]
+    lands = DEFAULT_RESOURCE_LANDS[
+        : _limit("CFDG_WORLD_RESOURCES", len(DEFAULT_RESOURCE_LANDS))
+    ]
+    combine_override = os.environ.get("CFDG_WORLD_COMBINE_OVERRIDE", "").strip()
     out: list[tuple[int, bytes]] = [
         (player_city_entity_id(p), build_player_city_world_entity(p))
     ]
-    for index, (conf_id, x, y) in enumerate(DEFAULT_MONSTERS):
+    for index, (conf_id, x, y) in enumerate(monsters):
         eid = monster_entity_id(index)
         out.append((eid, build_monster_world_entity(eid, conf_id, x, y)))
+    for index, (cell_x, cell_y, conf_id, combine_id, level) in enumerate(lands):
+        if combine_override:
+            try:
+                combine_id = int(combine_override)
+            except ValueError:
+                pass
+        eid = resource_entity_id(index)
+        out.append(
+            (
+                eid,
+                build_resource_land_world_entity(
+                    eid, cell_x, cell_y, combine_id, conf_id, level
+                ),
+            )
+        )
     return out
 
 

@@ -1919,13 +1919,34 @@ class WorldEntityWireTests(unittest.TestCase):
         self.assertEqual(proto.first_varint(world_pos, 2), 1)  # sceneId
         self.assertEqual(proto.first_varint(world_pos, 3), world.PLAYER_CITY_X)
         self.assertEqual(proto.first_varint(world_pos, 4), world.PLAYER_CITY_Y)
-        # Every monster snapshot is a WET_Monster with monster+position components.
+        # Remaining snapshots: WET_Monster (monster+position) or WET_Resource
+        # (resourceLand+wall+position, id=cellX*10000+cellY like official).
+        types = set()
         for raw_entity in full[1:]:
             ent = proto.as_dict(raw_entity)
-            self.assertEqual(proto.first_varint(ent, 2), world.WET_MONSTER)
+            et = proto.first_varint(ent, 2)
+            types.add(et)
             mcompat = proto.as_dict(proto.first_bytes(ent, 51))
-            self.assertIn(3, mcompat)  # monster attrs
             self.assertIn(206, mcompat)  # position
+            if et == world.WET_MONSTER:
+                self.assertIn(3, mcompat)  # monster attrs
+            elif et == world.WET_RESOURCE:
+                self.assertIn(7, mcompat)  # resourceLand
+                self.assertIn(203, mcompat)  # wall
+                land = proto.as_dict(proto.first_bytes(mcompat, 7))
+                rid = proto.first_varint(land, 1)
+                combine = proto.first_varint(land, 7)
+                self.assertGreater(rid, 0)
+                self.assertGreater(combine, 0)
+                pos = proto.as_dict(proto.first_bytes(mcompat, 206))
+                self.assertEqual(proto.first_varint(pos, 1), 1)  # entitySize
+                wp = proto.as_dict(proto.first_bytes(pos, 3))
+                # official convention: id = cellX*10000 + cellY
+                self.assertEqual(rid, proto.first_varint(wp, 3) // 200 * 10000 + proto.first_varint(wp, 4) // 200)
+            else:
+                self.fail(f"unexpected world entity type {et}")
+        self.assertIn(world.WET_MONSTER, types)
+        self.assertIn(world.WET_RESOURCE, types)
 
     def test_scene_castle_entity_uses_component_map(self):
         import world
