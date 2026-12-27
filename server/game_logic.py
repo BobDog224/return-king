@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 import game_protocol
+import hero_hunt
 import hero_recruit
 import player_data
 import proto
@@ -392,7 +393,9 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             last = int(state.extras.get("last_world_entity_push_ms", 0) or 0)
             if now_ms - last >= 2000:
                 state.extras["last_world_entity_push_ms"] = now_ms
-                entities = world.build_world_entities(state.player)
+                entities = hero_hunt.alive_world_entities(
+                    state.player, hero_hunt.default_store().get(state.uid)
+                )
                 replies.append(
                     Reply(
                         world.WORLD_ENTITY_NTF,
@@ -428,6 +431,94 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
                     )
                 )
         return replies
+
+    # ---- wild monster hunt (打野): entity detail / forecast / attack march ----
+    if t == hero_hunt.GET_WORLD_ENTITY_DETAIL_C2S:  # 990 -> 991
+        player = _ensure_player(state)
+        detail = hero_hunt.handle_get_world_entity_detail(player, state.uid, body)
+        if detail is not None:
+            return [Reply(hero_hunt.GET_WORLD_ENTITY_DETAIL_S2C, detail, note="monster-detail")]
+        # non-monster entity: fall through to the generic empty 991 reply
+
+    if t == hero_hunt.FORECAST_MARCH_C2S:  # 1326 -> 1327
+        player = _ensure_player(state)
+        forecast = hero_hunt.handle_forecast_march(player, state.uid, body)
+        if forecast is not None:
+            return [Reply(hero_hunt.FORECAST_MARCH_S2C, forecast, note="forecast-monster")]
+        # non-monster target: fall through to the generic empty 1327 reply
+
+    if t == hero_hunt.CREATE_MARCH2_C2S:  # 982 -> 983: attack a wild monster
+        player = _ensure_player(state)
+        outcome, notes = hero_hunt.handle_create_march2(player, None, state.uid, body)
+        if outcome is not None:
+            if not outcome.ok:
+                log.info(
+                    "HeroHunt rejected entity=%d conf=%d: %s",
+                    outcome.entity_id,
+                    outcome.conf_id,
+                    outcome.error,
+                )
+                return [
+                    Reply(
+                        hero_hunt.CREATE_MARCH2_S2C,
+                        b"",
+                        note=outcome.error,
+                        error_code=1,
+                        error_msg=outcome.error,
+                    )
+                ]
+            state.store.save(player)
+            if outcome.won:
+                log.info(
+                    "HeroHunt WIN entity=%d conf=%d Lv%d teamPower=%d/%d heroes=%s exp=%d "
+                    "heroResults=%s items=%s firstKill=%s firstItems=%s copper=%d march=%d",
+                    outcome.entity_id,
+                    outcome.conf_id,
+                    outcome.monster_level,
+                    outcome.team_power,
+                    outcome.monster_power,
+                    outcome.hero_ids,
+                    outcome.hero_exp,
+                    outcome.hero_results,
+                    outcome.items,
+                    outcome.first_kill,
+                    outcome.first_kill_items,
+                    outcome.copper,
+                    outcome.march_id,
+                )
+                return [
+                    Reply(
+                        hero_hunt.CREATE_MARCH2_S2C,
+                        hero_hunt.build_create_march2_ack(outcome.march_id),
+                        note="hero-hunt-march(win)",
+                    )
+                ] + [
+                    Reply(n.msg_type, n.body, ntf=True, tag=n.tag, note=n.note)
+                    for n in notes
+                ]
+            log.info(
+                "HeroHunt LOSE entity=%d conf=%d teamPower=%d/%d heroes=%s march=%d",
+                outcome.entity_id,
+                outcome.conf_id,
+                outcome.team_power,
+                outcome.monster_power,
+                outcome.hero_ids,
+                outcome.march_id,
+            )
+            return [
+                Reply(
+                    hero_hunt.CREATE_MARCH2_S2C,
+                    hero_hunt.build_create_march2_ack(outcome.march_id),
+                    note="hero-hunt-march(lose)",
+                ),
+                Reply(
+                    ROOT_ATTR_NTF,
+                    player_data.build_root_attr_ntf(player),
+                    ntf=True,
+                    note="RootAttrNtf",
+                ),
+            ]
+        # not a monster attack: fall through to the generic empty 983 reply
 
     if t == CHAT_STATE_SYNC_C2S:
         return [Reply(CHAT_STATE_SYNC_S2C, b"", note="empty")]
@@ -1758,13 +1849,18 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
         info = hero_recruit.recruit_hero(player, fields)
         state.store.save(player)
         log.info(
-            "RecruitHero pool=%d x%d free=%s spentSilver=%d newHeroes=%s orange=%d skillPoint+%d pulls=%s",
+            "RecruitHero pool=%d x%d free=%s spentSilver=%d spentGold=%d spentItem=%s spentRes=%s "
+            "newHeroes=%s orange=%d pity=%d skillPoint+%d pulls=%s",
             info["pool_id"],
             info["count"],
             info.get("is_free"),
             info.get("spent_silver", 0),
+            info.get("spent_gold", 0),
+            info.get("spent_item"),
+            info.get("spent_resource"),
             info["new_heroes"],
             info.get("gain_orange", 0),
+            info.get("pity", 0),
             info["gained_skill_point"],
             info["pulls"],
         )

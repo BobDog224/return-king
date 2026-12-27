@@ -794,3 +794,84 @@
   英雄面板：曹操 4★→5★ 进阶成功；技能：避芒击惰 1→2 阶进阶成功；英雄列表出现影武者/贞德。
 - 截图：`docs/screenshots/126-hero-recruit-main.png` ~ `131-hero-skill-panel.png`。
 - 全量测试输出中的 `player-42.json` 旧档字段 `prosperity` 警告为既有测试夹具噪声，不影响 69 项通过。
+
+## 36. Round 32 续2（2026-12-27 深夜）：全卡池 / 帝国币≈无限 / 英雄头像 / 打野 / 奖池预览
+
+用户追加四条：「把各种卡池搞，并且帝国币搞多一点要接近无限」「英雄头像都搞出来」
+「奖池预览搞出来」「打野功能搞出来」。本轮并行：主控做货币/卡池/奖池预览踩坑；
+teammate `hunt-dev` 做打野协议+模块+29 项单测；teammate `avatar-scout` 做头像资源根因+补推。
+
+### 36.1 帝国币/金币接近无限
+- `server/player_data.py`：`NEAR_INFINITE_COIN = 999_999_999`；`Player.__post_init__` 读档/新建时
+  将帝国币 `COIN_SILVER(15)`、金币 `COIN_DIAMOND(1)` 补到 999,999,999；`NEAR_INFINITE_ITEMS`
+  补足 2005 英雄招募券 / 2025 英雄祈愿券 / 39002 江山画令 / 39003 传奇现世招募券 各 9999。
+- 实机 HUD：铜币 21.5万、帝国币 `999999999`、金币 `999999999`、券 `9999`（图 133）。
+- 说明：潜龙出渊(15/16)、新人特选(19) 在 `HeroRecruitGeneralPool.f8` 里以 **金币(1)** 计价
+  （198/928、198/800），所以金币也一并补到接近无限；传奇现世持有 39003 时客户端优先扣券。
+
+### 36.2 24 个卡池全部打通
+- `server/hero_recruit.py`：
+  - `POOL_COST_CFG` 按配置 f8 逐池定价：2/5-13/17/18/414/512 帝国币 198/928；15/16 金币 198/928；
+    19 金币 198/800；600 江山画令 1/5；1 铜币(资源7) 500/2500；3 英雄招募券 1/5；4 英雄祈愿券 1/5；
+    201-203 帝国币 398/2000。`recruit_hero` 按币种/资源/道具扣费并记录 `spent_coin/spent_resource/spent_item`。
+  - 5 抽保底（含单抽累计 `pityOrange`）：连续 5 抽未出新英雄 → 必得未拥有英雄；10 连保底 featured
+    （已拥有则转信物/或改给未拥有英雄）。
+  - 限时池 `durationTime` 按“小时”下发（实测发 5184000 显示 215999 天）：默认 720h=30 天，潜龙出渊
+    120h=5 天（配置文案“持续5日”），万里江山/新人特选 168h=7 天；实机显示 6天22小时 / 4天22小时。
+- 新增 `server/hero_data.py`：由 `HeroStrategyDetail.pbin` 生成 176 名英雄技能表、由 `ItemConfData`+
+  `TextClientzh_CN` 生成 159 名英雄名；`RECRUIT_HERO_IDS` 扩为 24 池 featured + 4 starter/41/201。
+- 实机：招募主界面（图 134）、潜龙出渊（图 135：金币 198、每 5 次必得传奇、剩余 20/20）。
+- 单测：`test_all_recruit_pools_and_milestone` 对 24 池逐池做 5 连（必出新英雄）与 10 连（必得 featured）
+  并按配置校验扣费；`test_hero_recruit_and_growth` 保留。
+
+### 36.3 英雄头像/立绘全部恢复（avatar-scout）
+- 根因：头像不是服务端字段，而是客户端图集 `icon_herohead.smash`/`icon_herohead_n.smash`（实际精灵名
+  `icon_herohead_XXX`）与卡面 `icon_hero.smash`。本地测试客户端 base 仅有 `main-hd/smash/module/
+  icon_baseatlas.smash`（16 个旧头像 + `*_def` 金色盾牌占位），缺 `dynamic/puffer1/smash/module/`
+  36 个图标图集（179MB）与 `dynamic/puffer0/bundle/characters/a/hero/` 173 个模型文件（639MB）及
+  16 个 `herorecruitmentmap` 场景（2.3MB）。logcat 报 `Can not find image icon_herohead_038`、
+  `RetainGameObjectA2S failed ... p_ah_sw` 即此。
+- 修复：avatar-scout 按 `chongfan1218.apk` manifest MD5 核对后补推 225 文件 / 820MB 到模拟器
+  `/data/data/com.chongfn.tmaoe/files/doc/ifs/res/dynamic/...`（chown u0_a51、chmod a+rX），
+  重开客户端后 `DynamicResIndexCache.txt` +225 条、图集/模型/场景全部收录。详见
+  `docs/hero-avatar-notes.md`、`analysis/avatar_pushed_files.txt`、`analysis/avatar_push_result.json`。
+- 实机：曹操/孙武/腓力四世/艳后头像不再是金色盾牌，技能图标（对酒当歌/天下归心）、天赋底图、玩家头像
+  全部正常（图 132）。
+
+### 36.4 打野（hunt-dev）
+- 协议：`CreateMarch2 982→983`（`entityAction.actionType=2 EA_FightEntity`、`target.entityId=怪物实体ID`）、
+  `GetWorldEntityDetail 990→991`、`ForecastMarch 1326→1327`；结算推 `MonsterRewardNtf(1028)`、
+  `WorldEntityNtf(994).deleteInfo{entityId, reason=22 MOCR_MonsterKilled}`、`InViewEntityListNtf(1415)`、
+  `RootAttrNtf(552)`。配置：`MonsterUnitConf` f8 等级(12→15, 211→30)、f14 奖励组
+  `RewardConfData_7` 1700621/1700623 → 2020×500、2021×500、7003×10/30。
+- `server/hero_hunt.py`（新增，约 700 行）：990/1326/982 纯函数 + 报文构造 + HuntStore
+  （击杀/首杀/刷新，`server/data/hunt_state.json`，默认 300s，`CFDG_HUNT_RESPAWN_SEC` 可调）。
+  英雄经验直接 `player_data.add_hero_exp`（每 300 经验 1 级；打野经验=等级×20，Lv15→300=1 级），
+  铜币=等级×100，道具 2020/2021/7003 入包；失败只回 983+552。
+- 集成：`game_logic.py` 加 `import hero_hunt`；`UpdatePlayerView(115)` 用
+  `hero_hunt.alive_world_entities` 过滤已击杀怪物；`CHAT_STATE_SYNC_C2S` 前插入 990/1326/982 三个分支
+  （非怪物目标 fall through 到原 generic empty）。未改 `player_data`/`world` 既有逻辑。
+- 测试：`server/tests/test_hero_hunt.py` 29 项；全量 **99 项通过**。
+- 未实机：尚未进世界地图点怪确认客户端真实 C2S（日志与检查点见 `docs/hero-hunt-notes.md` §6；
+  若客户端发 159 CreateMarch 或卡“行军中/等待战报”，需按日志补战报/行军链）。
+
+### 36.5 奖池预览：未解决（如实）
+- 已做：`userAttr.milestoneInfo(62)`（19 条 `MilestoneChallengeConfData` 挑战，解码验证通过）；
+  另在 `recruitLimit` 字段 5..20、`explicitInfo` 4..20、`heroRecruit` 53..100、`extroInfo` 22..35
+  冗余塞同一份 `proto_MilestoneInfo`（1.28.0.66 pb 中这些字段未使用/忽略）。
+- 现象：点击“奖池预览”仍报 `Menu_HeroLotteryMain_UGUI.lua.bytes:2679: attempt to index a nil value
+  (field 'milestoneInfo')`（`OnClickRewardBtn`），弹窗不打开；打开招募主界面/切换卡池/抽卡正常无报错。
+- 排查：1.28.0.66 pb（APK 与热更 `res/main/protobuf/net/pb` MD5 一致）中只有 `proto_UserAttr.milestoneInfo`；
+  官方 RootAttr 抓包 `analysis/official_rootattr_big/552_004/007.json` 路径 `.rootAttr.userAttr.milestoneInfo`；
+  Lua 源码字符串在 `.tba` 中加密（全盘 grep 仅 attr_combine.pb 命中 milestoneInfo），Frida dump 脚本
+  未在本地客户端挂到 `libxlua.so`（messages=0）。推测 Lua 读的是客户端内部表（如招募 VIP/里程碑缓存）
+  而非直接读 userAttr；待后续用 Frida/反编译定位第 2679 行。
+- 另：`Menu_HeroLotteryMain_UGUI.lua:2679` 报错不影响其它招募操作。
+
+### 36.6 验证与交付
+- 全量单测：`python -m unittest discover -s server\tests` → **99 项通过**（70+29），含新增
+  `test_all_recruit_pools_and_milestone`、`test_hero_hunt.py`。
+- 实机截图：`132-hero-avatars-fixed.png`、`133-hud-near-infinite-currency.png`、
+  `134-recruit-pools-times-fixed.png`、`135-recruit-qianlong-pool-gold.png`。
+- 队友报告：`docs/hero-avatar-notes.md`、`docs/hero-hunt-notes.md`。
+- 服务端当前运行中（最新代码），本地测试客户端 PID 14705（在招募界面）；官方客户端未触碰。

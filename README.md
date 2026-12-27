@@ -662,3 +662,17 @@ python -m unittest discover -s server\tests -v
 - 实机证据（截图 126–131）：招募主界面（`126-hero-recruit-main.png`）、付费五连结果（`127-hero-recruit-result.png`：凯撒“新”，技能点 110，帝国币 100440→99512，无 Lua 报错）、曹操进阶成功（`128-hero-star-up-success.png`，4★→5★）、避芒击惰技能进阶成功（`129-hero-skill-stage-up.png`，1→2 阶）、英雄列表新增影武者/贞德（`130-hero-new-heroes-list.png`）、英雄技能面板（`131-hero-skill-panel.png`）。
 - 自动化：`python -m unittest discover -s server\tests` → **69 项通过**（新增 `test_hero_recruit_and_growth`，覆盖 1287/1288、免费/付费五连、扣费、保底、`extroInfo`/`recruitLimit`、1024/490/1031/248/2897/244）。
 - 详见 `docs/update-record-plan.md` §35 与 `docs/blockers-report.md`。
+
+## 11. Round 32 续2（2026-12-27 深夜）：全卡池 / 帝国币≈无限 / 英雄头像 / 打野 / 奖池预览
+- **帝国币与金币接近无限**：`Player` 读档/新建时把帝国币(15)、金币(1)补到 **999,999,999**；卡池专用券 2005/2025/39002/39003 各补到 9999。HUD 实机显示 `999999999`（图 `133-hud-near-infinite-currency.png`）。
+- **24 个卡池逐一核对并打通**：`server/hero_recruit.py` 按 `HeroRecruitGeneralPool.f8` 扣费（帝国币/金币/铜币/专用招募券），5 抽保底新英雄（单抽累计也生效）、10 抽保底 featured；限时池 `durationTime` 改按小时下发（30 天/7 天/潜龙出渊 5 天正常显示）；新增 `server/hero_data.py`（176 英雄技能、159 英雄名，来自 `HeroStrategyDetail`/`ItemConfData`/`TextClient`）；新英雄自动学主将技/固有技。实机：招募主界面/潜龙出渊（198 金币、剩余 20/20）图 `134`/`135`。
+- **英雄头像/立绘全部恢复**：根因=本地客户端缺 `puffer1/smash/module` 头像图集（icon_herohead/icon_hero 等）与 `puffer0` 英雄模型资源；按 APK manifest 补推 225 文件/820MB 到 `doc/ifs/res/dynamic`（`docs/hero-avatar-notes.md`）。重开后曹操/孙武/腓力/艳后头像、技能/天赋图标、玩家头像全部正常（图 `132-hero-avatars-fixed.png`）。
+- **打野**：集成 `server/hero_hunt.py`（`990→991` 怪物详情、`1326→1327` 出征预览、`982` 攻怪结算；推送 `1028 MonsterRewardNtf`、`994` 删除怪物、`1415`、`552 RootAttr`；英雄直接加经验并升级）。全量单测 **99 项通过**（新增 `test_hero_hunt.py` 29 项）；实机 UI 触发待验证（见 §11.1）。
+- **奖池预览**：已补 `userAttr.milestoneInfo(62)`（19 个 `MilestoneChallengeConfData` 挑战），并在 `recruitLimit`/`explicitInfo`/`heroRecruit`/`extroInfo` 候选字段冗余下发；点击“奖池预览”仍报 `Menu_HeroLotteryMain_UGUI.lua:2679 nil (field 'milestoneInfo')`（未解决）。
+
+### 11.1 本节未决与如实说明
+1. **奖池预览 milestoneInfo**：1.28.0.66 pb 中仅 `proto_UserAttr` 有 `milestoneInfo` 字段，已下发仍为 nil；Lua 字符串加密、Frida spawn dump 未挂到 `libxlua.so`，未能定位 Lua 第 2679 行真实数据源；弹窗暂不可用。
+2. **打野仅后台+单测**：尚未在世界地图实机点怪验证（需进世界地图找到怪物实体并确认客户端实际发 `982/1326/990`）；实机检查点见 `docs/hero-hunt-notes.md` §6。
+3. **英雄升级/技能等级升级 UI 入口**仍未定位（后台 248/2897/6007/1024 已就绪，打野提供经验来源）。
+4. 传奇现世在持有 39003 传奇现世招募券时优先扣券（1/5），不再是 198/928 帝国币；潜龙出渊/新人特选按配置扣金币（198/928、198/800）；均为沙盒。
+5. 抽卡概率、保底阈值、技能升级消耗、打野经验/铜币/首杀奖励为沙盒自建值；AOEPBIN 表仍未解密。

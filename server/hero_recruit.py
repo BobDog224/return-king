@@ -28,6 +28,7 @@ import random
 import time
 from typing import Any
 
+import hero_data
 import player_data
 import proto
 
@@ -58,32 +59,55 @@ POOL_NAMES: dict[int, str] = {
 #: skill points gained per pull (HeroRecruitGeneralPool field 18)
 POOL_SKILL_POINTS: dict[int, int] = {1: 0, 201: 20, 202: 20, 203: 20}
 
-#: 帝国币价格（HeroRecruitGeneralPool field 8: key3=普通招募单抽, key4=高级招募5连）。
-#: 实机：传奇现世(2) 普通招募 198 / 高级招募 928（5连）；赛季卡包 398 / 2000；
-#: 精锐招募(1) 500 / 2500；启程之光(3)/英雄祈愿(4) 走专用券，不扣帝国币。
-POOL_COST_SINGLE: dict[int, int] = {1: 500, 2: 198}
-POOL_COST_FIVE: dict[int, int] = {1: 2500, 2: 928}
-DEFAULT_SINGLE_COST = 198
-DEFAULT_FIVE_COST = 928
-SEASON_SINGLE_COST = 398
-SEASON_FIVE_COST = 2000
+#: 卡池价格（HeroRecruitGeneralPool field 8）：
+#:   {1: coinId(1=金币, 15=帝国币)} 或 {2: resourceId(7=铜币)} 或 {5: 道具 id}；
+#:   3=普通招募单抽价，4=高级招募/五连价。
+#: 传奇现世(2)/5-13/17/18/414/512：帝国币 198/928；潜龙出渊(15/16)：金币 198/928；
+#: 新人特选(19)：金币 198/800(-20%)；万里江山(600)：江山画令 1/5；
+#: 精锐招募(1)：铜币 500/2500；启程之光(3)：英雄招募券 1/5；英雄祈愿(4)：英雄祈愿券 1/5；
+#: 赛季卡包(201-203)：帝国币 398/2000。
+POOL_COST_CFG: dict[int, dict[str, int]] = {
+    1: {"resource": 7, "single": 500, "five": 2500},
+    2: {"coin": 15, "single": 198, "five": 928},
+    3: {"item": 2005, "single": 1, "five": 5},
+    4: {"item": 2025, "single": 1, "five": 5},
+    5: {"coin": 15, "single": 198, "five": 928},
+    6: {"coin": 15, "single": 198, "five": 928},
+    7: {"coin": 15, "single": 198, "five": 928},
+    8: {"coin": 15, "single": 198, "five": 928},
+    9: {"coin": 15, "single": 198, "five": 928},
+    10: {"coin": 15, "single": 198, "five": 928},
+    11: {"coin": 15, "single": 198, "five": 928},
+    12: {"coin": 15, "single": 198, "five": 928},
+    13: {"coin": 15, "single": 198, "five": 928},
+    15: {"coin": 1, "single": 198, "five": 928},
+    16: {"coin": 1, "single": 198, "five": 928},
+    17: {"coin": 15, "single": 198, "five": 928},
+    18: {"coin": 15, "single": 198, "five": 928},
+    19: {"coin": 1, "single": 198, "five": 800},
+    414: {"coin": 15, "single": 198, "five": 928},
+    512: {"coin": 15, "single": 198, "five": 928},
+    600: {"item": 39002, "single": 1, "five": 5},
+    201: {"coin": 15, "single": 398, "five": 2000},
+    202: {"coin": 15, "single": 398, "five": 2000},
+    203: {"coin": 15, "single": 398, "five": 2000},
+}
+DEFAULT_COST_RULE: dict[str, int] = {"coin": 15, "single": 198, "five": 928}
+
+
+def pool_cost_rule(pool_id: int) -> dict[str, int]:
+    """卡池支付方式：coin(金币/帝国币) 或 resource(铜币) 或 item(专用招募券)."""
+    return POOL_COST_CFG.get(int(pool_id), DEFAULT_COST_RULE)
 
 
 def pool_cost(pool_id: int, count: int) -> int:
-    """帝国币消耗：5连按高级招募价格，其余按单抽价；未知/券池返回 0。"""
-    pid = int(pool_id)
+    """单次招募总价（按卡池币种/道具；5 连=高级招募价）。"""
     try:
         count = max(0, int(count))
     except Exception:
         count = 0
-    if pid in SEASON_POOLS:
-        single, five = SEASON_SINGLE_COST, SEASON_FIVE_COST
-    elif pid in POOL_COST_SINGLE:
-        single, five = POOL_COST_SINGLE[pid], POOL_COST_FIVE[pid]
-    elif pid in TIME_LIMIT_POOLS:
-        single, five = DEFAULT_SINGLE_COST, DEFAULT_FIVE_COST
-    else:
-        return 0
+    rule = pool_cost_rule(pool_id)
+    single, five = int(rule.get("single", 198)), int(rule.get("five", 928))
     return five * (count // 5) + single * (count % 5)
 
 #: base skills for heroes that can be recruited (HeroStrategyDetail.pbin; the
@@ -95,7 +119,13 @@ RECRUIT_HERO_SKILLS: dict[int, tuple[int, int]] = {
     41: (200083, 200005),
     201: (200069, 200002),
 }
-RECRUIT_HERO_IDS: tuple[int, ...] = (1, 2, 3, 41, 201, 4, 14, 16, 18)
+#: 各池 featured 英雄（pool -> heroId = group-1000），用于保底与随机英雄池。
+FEATURED_HEROES: tuple[int, ...] = tuple(
+    dict.fromkeys(int(POOL_GROUP[pid]) - 1000 for pid in sorted(POOL_GROUP))
+)
+RECRUIT_HERO_IDS: tuple[int, ...] = tuple(
+    dict.fromkeys(FEATURED_HEROES + (41, 201, 4, 14, 16, 18))
+)
 MAX_RECRUIT_COUNT = 30
 
 
@@ -109,10 +139,15 @@ def _featured_hero(pool_id: int) -> int:
 
 
 def hero_base_skills(hero_id: int) -> tuple[int, ...]:
-    base = player_data.HERO_SKILLS.get(int(hero_id))
+    hid = int(hero_id)
+    # 优先使用由 HeroStrategyDetail.pbin 生成的全量英雄技能表（176 名英雄）
+    base = hero_data.HERO_BASE_SKILLS.get(hid)
     if base:
         return tuple(int(s) for s in base[:2])
-    extra = RECRUIT_HERO_SKILLS.get(int(hero_id))
+    base = player_data.HERO_SKILLS.get(hid)
+    if base:
+        return tuple(int(s) for s in base[:2])
+    extra = RECRUIT_HERO_SKILLS.get(hid)
     if extra:
         return tuple(extra)
     return (200005, 200002)
@@ -214,6 +249,8 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
     pulls: list[list[tuple[int, int]]] = []
     new_heroes: list[int] = []
     before = {int(h.get("id", 0)) for h in p.heroes}
+    rec = p.hero_recruit if isinstance(p.hero_recruit, dict) else {}
+    pity_before = int(rec.get("pityOrange", 0) or 0)
     for _ in range(count):
         pulls.append(_draw_one(p, pool_id, rng))
 
@@ -221,8 +258,9 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
         # 已拥有英雄卡会转信物，不算“出英雄”；新英雄会直接加入 p.heroes
         return any(int(h.get("id", 0)) not in before for h in p.heroes)
 
-    # 5 连保底：至少出一张未拥有英雄的卡（若还有未拥有英雄）
-    if count >= 5 and not has_new_hero():
+    # 5 抽保底（单抽累计也生效）：连续 5 抽未出英雄 → 必得未拥有英雄。
+    # 对应 5 连“必得传奇英雄”、万里江山/潜龙出渊“每 5 次必得传奇英雄”。
+    if not has_new_hero() and (pity_before + count) >= 5:
         pulls[-1] = _ensure_card(p, _featured_hero(pool_id))
     if count >= 10:
         featured = _featured_hero(pool_id)
@@ -231,29 +269,53 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
             pulls[0] = _ensure_card(p, featured)
     # recompute new heroes after guarantees (cards may have added heroes)
     new_heroes = [int(h.get("id", 0)) for h in p.heroes if int(h.get("id", 0)) not in before]
+    orange_gained = sum(1 for pull in pulls for iid, _n in pull if _is_card(iid))
+    pity_after = 0 if new_heroes else pity_before + count
 
     skill_points_each = int(POOL_SKILL_POINTS.get(int(pool_id), 10))
     gained_skill = skill_points_each * count
     if gained_skill:
         p.skill_points = int(p.skill_points) + gained_skill
 
-    # 帝国币消耗：免费招募不扣；普通招募=单抽价，5连=高级招募价（实机 198/928）。
-    spent = 0
+    # 支付：按卡池配置扣 金币/帝国币(coins) 或 铜币(resource 7) 或 专用招募券(items)；
+    # 免费招募不扣。
+    spent_coin = {"coin_id": 0, "amount": 0}
+    spent_resource = {"resource_id": 0, "amount": 0}
+    spent_item = {"item_id": 0, "amount": 0}
     if not is_free:
+        rule = pool_cost_rule(pool_id)
         cost = pool_cost(pool_id, count)
         coins = getattr(p, "coins", None)
-        if cost > 0 and isinstance(coins, dict):
-            key = str(player_data.COIN_SILVER)
+        if cost > 0 and "coin" in rule and isinstance(coins, dict):
+            cid = int(rule["coin"])
+            key = str(cid)
             bal = int(coins.get(key, 0) or 0)
-            spent = min(cost, bal)
-            coins[key] = bal - spent
+            paid = min(cost, bal)
+            coins[key] = bal - paid
+            spent_coin = {"coin_id": cid, "amount": paid}
+        elif cost > 0 and "resource" in rule:
+            rid = str(int(rule["resource"]))
+            res = (getattr(p, "resources", None) or {}).get(rid)
+            if isinstance(res, dict):
+                stock = float(res.get("stock", 0.0) or 0.0)
+                paid = int(min(float(cost), stock))
+                res["stock"] = stock - paid
+                if int(rule["resource"]) == int(player_data.COPPER_RESOURCE_ID):
+                    p.coins[str(player_data.COIN_COPPER)] = int(res["stock"])
+                spent_resource = {"resource_id": int(rule["resource"]), "amount": paid}
+        elif cost > 0 and "item" in rule:
+            iid = int(rule["item"])
+            have = player_data.item_count(p, iid)
+            paid = int(min(cost, have))
+            if paid > 0:
+                player_data.add_item(p, iid, -paid)
+            spent_item = {"item_id": iid, "amount": paid}
 
-    rec = p.hero_recruit if isinstance(p.hero_recruit, dict) else {}
     total_before = int(rec.get("totalRecruitCnt", 0) or 0)
     rec["totalRecruitCnt"] = total_before + count
     rec["dailyRecruitCnt"] = int(rec.get("dailyRecruitCnt", 0) or 0) + count
     rec["totalGetHeroCnt"] = int(rec.get("totalGetHeroCnt", 0) or 0) + len(new_heroes)
-    orange_gained = sum(1 for pull in pulls for iid, _n in pull if _is_card(iid))
+    rec["pityOrange"] = int(pity_after)
     rec["totalGetSkillCnt"] = int(rec.get("totalGetSkillCnt", 0) or 0) + sum(
         1 for pull in pulls for iid, _n in pull if 22000 <= int(iid) < 23000
     )
@@ -315,17 +377,30 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
         "gained_skill_point": gained_skill,
         "pay_mode": int(pay_mode or 0),
         "is_free": is_free,
-        "spent_silver": spent,
+        "spent_coin": spent_coin,
+        "spent_resource": spent_resource,
+        "spent_item": spent_item,
+        "spent_silver": spent_coin["amount"] if spent_coin["coin_id"] == player_data.COIN_SILVER else 0,
+        "spent_gold": spent_coin["amount"] if spent_coin["coin_id"] == player_data.COIN_DIAMOND else 0,
         "gain_orange": orange_gained,
+        "pity": pity_after,
     }
 
 
 # ---- pool state pushes ------------------------------------------------------
+#: 限时池剩余时间：客户端把 durationTime(4) 当“小时”换算（实测发 5184000 显示
+#: “215999天”，即 5184000h）；改传小时数才显示正常天数。潜龙出渊按配置
+#: “潜龙出渊奖池开服持续5日”→ 5天=120h；万里江山/新人特选 7天；其余 30 天。
+POOL_DURATION_HOURS: dict[int, int] = {15: 120, 16: 120, 600: 168, 19: 168}
+DEFAULT_DURATION_HOURS = 720  # 30 天
+
+
 def _time_limit_info(pool_id: int, now: int) -> bytes:
+    hours = int(POOL_DURATION_HOURS.get(int(pool_id), DEFAULT_DURATION_HOURS))
     return (
         proto.vint(1, int(pool_id))  # recruitPoolId
         + proto.vint(2, now - 3600)  # openTimeSpePoint (seconds)
-        + proto.vint(4, 86400 * 60)  # durationTime
+        + proto.vint(4, hours)  # durationTime（客户端按小时换算）
     )
 
 
@@ -340,7 +415,15 @@ def build_explicit_info(player: Any) -> bytes:
     pool_id = int(extro.get("poolId", 2) or 2)
     count_orange = max(1, int(extro.get("nextOrange", 10) or 1))
     count_purple = max(1, int(extro.get("nextPurple", 10) or 1))
-    return proto.vint(1, pool_id) + proto.vint(2, count_orange) + proto.vint(3, count_purple)
+    out = proto.vint(1, pool_id) + proto.vint(2, count_orange) + proto.vint(3, count_purple)
+    # 候选：新版 Lua 的显式保底 netInfo 也可能携带 milestoneInfo（字段 4..20）。
+    try:
+        milestone = player_data._milestone_info(player)
+    except Exception:
+        milestone = b""
+    for fnum in range(4, 21):
+        out += proto.message(fnum, milestone)
+    return out
 
 
 def build_time_limit_pool_s2c(now: int | None = None, player: Any = None) -> bytes:

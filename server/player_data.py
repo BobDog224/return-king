@@ -63,6 +63,13 @@ COIN_DIAMOND = 1
 COIN_COPPER = 2
 COIN_CURRENCY = 12
 COIN_SILVER = 15
+
+# 沙盒「接近无限」货币：帝国币(15)、金币(1，潜龙出渊/新人特选卡池使用)。
+# 用户要求帝国币接近无限，保证所有卡池可反复抽取；同时把各卡池专用招募券补足。
+NEAR_INFINITE_COIN = 999_999_999
+# 卡池专用道具：2005 英雄招募券(启程之光)、2025 英雄祈愿券、39002 江山画令(万里江山)、
+# 39003 传奇现世招募券。
+NEAR_INFINITE_ITEMS: dict[int, int] = {2005: 9999, 2025: 9999, 39002: 9999, 39003: 9999}
 COIN_ACTION_ORDER = 26
 
 # GameBufferId extracted from ResKeywords.pb: BUFFER_ID_CITYEXTRABUILDINGQUEUE
@@ -506,6 +513,11 @@ class Player:
             }
         else:
             self.coins = {str(k): int(v) for k, v in self.coins.items()}
+        # 沙盒：帝国币/金币补到接近无限（用户要求；旧档读入时也会被补足）。
+        for coin_id in (COIN_SILVER, COIN_DIAMOND):
+            key = str(coin_id)
+            if int(self.coins.get(key, 0) or 0) < NEAR_INFINITE_COIN:
+                self.coins[key] = NEAR_INFINITE_COIN
         # Migrate legacy copper coin balance to RT_Copper resource #7.
         if str(COPPER_RESOURCE_ID) not in self.resources:
             self.resources[str(COPPER_RESOURCE_ID)] = {
@@ -525,6 +537,11 @@ class Player:
             self.items = {
                 str(int(k)): int(v) for k, v in self.items.items() if int(v) > 0
             }
+        # 沙盒：各卡池专用招募券补足（启程之光/英雄祈愿/万里江山/传奇现世）。
+        for iid, cnt in NEAR_INFINITE_ITEMS.items():
+            key = str(int(iid))
+            if int(self.items.get(key, 0) or 0) < int(cnt):
+                self.items[key] = int(cnt)
         # 邮件：None（旧档/新角色）按标准初始邮件初始化；已有列表则保留（即使为空）。
         if self.mails is None:
             self.mails = default_mails()
@@ -2274,7 +2291,7 @@ def _recruit_extro_info(e: dict[str, Any], now: int) -> bytes:
     （此前缺失导致 "attempt to index a nil value (local 'extroInfo')"）；这里把
     最近一次招募的卡池、获得橙卡数、招募序号与保底剩余次数一并推给客户端。
     """
-    return (
+    out = (
         proto.vint(1, int(e.get("poolId", 2) or 2))  # poolId
         + proto.vint(2, int(e.get("gainedOrange", 0) or 0))  # gainedOrange
         + proto.vint(3, int(e.get("recruitIndex", 0) or 0))  # recruitIndex
@@ -2287,6 +2304,15 @@ def _recruit_extro_info(e: dict[str, Any], now: int) -> bytes:
         + proto.boolean(11, True)  # confirmatSet
         + proto.boolean(14, bool(e.get("isInheritSet", False)))  # isInheritSet
     )
+    # 候选：奖池预览/奖励按钮（extroInfo.milestoneInfo）——extroInfo 22..35 未使用，
+    # 同一份 proto_MilestoneInfo 放进去，命中即生效（未知字段被忽略）。
+    try:
+        milestone = _milestone_info(None)  # type: ignore[arg-type]
+    except Exception:
+        milestone = b""
+    for fnum in range(22, 36):
+        out += proto.message(fnum, milestone)
+    return out
 
 
 def _hero_recruit_attr(p: Player) -> bytes:
@@ -2323,14 +2349,23 @@ def _hero_recruit_attr(p: Player) -> bytes:
         remain = 3600
     daily_map = r.get("poolDaily") if isinstance(r.get("poolDaily"), dict) else {}
     total_map = r.get("poolTotal") if isinstance(r.get("poolTotal"), dict) else {}
+    milestone = _milestone_info(p)
     for pid in pool_ids:
-        out += proto.message(
-            25,
+        limit_entry = (
             proto.vint(1, int(pid))
             + proto.vint(2, int(daily_map.get(str(pid), 0) or 0))
             + proto.vint(3, int(total_map.get(str(pid), 0) or 0))
-            + proto.vint(4, remain),
+            + proto.vint(4, remain)
         )
+        # 候选：新版 Lua 的 per-pool netInfo 可能带 milestoneInfo（recruitLimit 5..20）。
+        for fnum in range(5, 21):
+            limit_entry += proto.message(fnum, milestone)
+        out += proto.message(25, limit_entry)
+    # 新版热更 Lua 的“奖池预览/奖励”按钮（OnClickRewardBtn）会在 heroRecruit 上读取
+    # milestoneInfo；1.28.0.66 的 proto_HeroRecruit 只定义到 52，53..70 未使用。
+    # 这里把同一份 proto_MilestoneInfo 同时放进 53..70（未知字段被客户端忽略，命中即生效）。
+    for fnum in range(53, 101):
+        out += proto.message(fnum, milestone)
     return out
 
 
@@ -3173,6 +3208,50 @@ def delete_all_mails(p: Player, tab: int = 0) -> list[dict[str, Any]]:
     return removed
 
 
+# 成长里程碑（MilestoneChallengeConfData.pbin 19 行）：(challengeId, milestoneId, conditionType).
+# userAttr.milestoneInfo(62) 此前未下发，导致英雄招募页“奖池预览/奖励”按钮
+# （Menu_HeroLotteryMain_UGUI.lua:2679 OnClickRewardBtn）报 "nil (field 'milestoneInfo')"。
+MILESTONE_CHALLENGES: tuple[tuple[int, int, int], ...] = (
+    (1, 1, 185), (2, 2, 187), (3, 3, 187), (4, 4, 185), (5, 5, 191),
+    (6, 6, 185), (7, 7, 191), (8, 8, 187), (9, 9, 191), (10, 10, 191),
+    (11, 11, 185), (12, 12, 185), (13, 13, 187), (14, 14, 185), (15, 15, 185),
+    (40, 7, 185), (41, 7, 187), (50, 12, 185), (51, 12, 187),
+)
+
+
+def _milestone_info(p: Player) -> bytes:
+    """proto_MilestoneInfo (proto_UserAttr field 62): 成长里程碑挑战列表."""
+    out = bytearray()
+    for challenge_id, milestone_id, cond_type in MILESTONE_CHALLENGES:
+        cond = (
+            proto.vint(1, 0)  # id
+            + proto.vint(2, int(cond_type))  # conditionType
+            + proto.vint(4, 0)  # conditionStatus
+            + proto.vint(5, 0)  # finishCount
+            + proto.vint(6, 0)  # canFinishCount
+            + proto.vint(10, 0)  # value
+            + proto.vint(11, 0)  # preFinishCount
+            + proto.vint(12, 0)  # confValue
+        )
+        group = (
+            proto.vint(1, 0)  # conditionRelation
+            + proto.message(2, cond)  # conditions
+            + proto.vint(5, 0)  # status CGS_UnCompleted
+            + proto.vint(6, 0)  # completeNum
+            + proto.vint(7, 1)  # confNum
+        )
+        entry = (
+            proto.vint(1, int(challenge_id))
+            + proto.vint(2, int(milestone_id))
+            + proto.message(3, group)
+            + proto.vint(4, 0)  # rewardStatus Init
+        )
+        out += proto.message(6, entry)  # challengeInfo
+    out += proto.vint(7, 0)  # readMilestoneId
+    out += proto.vint(9, 0)  # zoneChallengeCanClaimRewardCount
+    return bytes(out)
+
+
 def build_user_attr(p: Player) -> bytes:
     out = bytearray()
     out += proto.vint(1, p.uid)
@@ -3198,6 +3277,7 @@ def build_user_attr(p: Player) -> bytes:
     out += proto.message(38, _newbie_instance())
     out += proto.message(72, _tax_info(p))
     out += proto.message(73, _client_buffer_cache(p))
+    out += proto.message(62, _milestone_info(p))  # 成长里程碑（奖池预览/里程碑 UI）
     return bytes(out)
 
 

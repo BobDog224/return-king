@@ -17,6 +17,7 @@ if SERVER_DIR not in sys.path:
 import game_logic  # noqa: E402
 import game_protocol  # noqa: E402
 import gcloud  # noqa: E402
+import hero_recruit  # noqa: E402
 import player_data  # noqa: E402
 import proto  # noqa: E402
 
@@ -218,8 +219,11 @@ class DispatcherTests(unittest.TestCase):
             self.assertTrue(replies[1].ntf)
             self.assertEqual(self.state.player.buildings[0]["level"], 11)
             self.assertEqual(int(self.state.player.resources["3"]["stock"]), before - 300000)
-            # "立即升级" cost 18 帝国币 (CoinType CT_Silver=15) is deducted.
-            self.assertEqual(int(self.state.player.coins["15"]), 100_000 - 18)
+            # "立即升级" cost 18 帝国币 (CoinType CT_Silver=15) is deducted from the
+            # near-infinite sandbox balance.
+            self.assertEqual(
+                int(self.state.player.coins["15"]), player_data.NEAR_INFINITE_COIN - 18
+            )
             root = proto.as_dict(proto.first_bytes(proto.as_dict(replies[1].body), 1))
             ua = proto.as_dict(proto.first_bytes(root, 1))
             city = proto.as_dict(proto.first_bytes(ua, 5))
@@ -1065,7 +1069,7 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual([h["id"] for h in p.heroes], [14, 18, 16, 4])
             self.assertEqual(int(p.skill_points), 0)
             silver_before = int(p.coins[str(player_data.COIN_SILVER)])
-            self.assertEqual(silver_before, 100000)
+            self.assertEqual(silver_before, player_data.NEAR_INFINITE_COIN)
 
             # ---- 1287 GetTimeLimitRecruitPool -> 1288（卡池页签 + 保底 netInfo）----
             r = game_logic.handle_message(state, make_frame(1287, 2, b""))
@@ -1230,6 +1234,122 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual(len(p.heroes), owned_before + 1)
             self.assertTrue(any(int(h["id"]) == 3 for h in p.heroes))
             self.assertTrue(any(int(sk["id"]) == 200068 for sk in p.skills))
+
+    def test_all_recruit_pools_and_milestone(self):
+        """24 个卡池逐一验证（币种/道具扣费、5 抽保底新英雄、10 抽保底 featured）
+        + 帝国币/金币接近无限 + 各池招募券 + userAttr.milestoneInfo(62)（奖池预览）。
+        """
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            login = proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)
+            game_logic.handle_message(state, make_frame(108, 1, login))
+            p = state.player
+            # 帝国币/金币接近无限；卡池专用招募券补足
+            self.assertEqual(int(p.coins[str(player_data.COIN_SILVER)]), player_data.NEAR_INFINITE_COIN)
+            self.assertEqual(int(p.coins[str(player_data.COIN_DIAMOND)]), player_data.NEAR_INFINITE_COIN)
+            for iid in (2005, 2025, 39002, 39003):
+                self.assertEqual(player_data.item_count(p, iid), 9999)
+
+            # userAttr.milestoneInfo(62)：19 个成长里程碑挑战（奖池预览/奖励按钮读取）
+            ua = proto.as_dict(player_data.build_user_attr(p))
+            self.assertIn(62, ua)
+            mi = proto.as_dict(proto.first_bytes(ua, 62) or b"")
+            infos = [proto.as_dict(x) for x in mi.get(6, [])]
+            self.assertEqual(len(infos), 19)
+            self.assertEqual(
+                (proto.first_varint(infos[0], 1), proto.first_varint(infos[0], 2)), (1, 1)
+            )
+            group0 = proto.as_dict(proto.first_bytes(infos[0], 3) or b"")
+            cond0 = proto.as_dict(proto.first_bytes(group0, 2) or b"")
+            self.assertEqual(proto.first_varint(cond0, 2), 185)
+            self.assertEqual(proto.first_varint(group0, 7), 1)
+
+            # 1288：17 个限时池；durationTime 以“小时”下发（避免显示 215999 天）
+            r = game_logic.handle_message(state, make_frame(1287, 2, b""))
+            f = proto.as_dict(r[0].body)
+            pools = {
+                proto.first_varint(proto.as_dict(x), 1): proto.as_dict(x) for x in f.get(1, [])
+            }
+            self.assertEqual(len(pools), 17)
+            self.assertEqual(proto.first_varint(pools[5], 4), 720)  # 30 天
+            self.assertEqual(proto.first_varint(pools[15], 4), 120)  # 潜龙出渊 5 天
+            self.assertEqual(proto.first_varint(pools[600], 4), 168)  # 万里江山 7 天
+
+            # 24 个卡池逐一：5 连必得新英雄；10 连必得 featured；按配置扣对应币种/道具
+            self.assertEqual(len(hero_recruit.POOL_COST_CFG), 24)
+            self.assertEqual(set(hero_recruit.POOL_COST_CFG), set(hero_recruit.POOL_GROUP))
+            ticket_ids = (2005, 2025, 39002)
+
+            def fresh() -> player_data.Player:
+                return player_data.Player(
+                    uid=7116277387,
+                    openid="cfdg_x",
+                    name="本地领主",
+                    castle_level=4,
+                    power=166998,
+                    civil_age=1,
+                    civil_type=1,
+                )
+
+            def snapshot(q: player_data.Player):
+                return (
+                    {k: int(q.coins[k]) for k in ("15", "1")},
+                    float(q.resources["7"]["stock"]),
+                    {iid: player_data.item_count(q, iid) for iid in ticket_ids},
+                )
+
+            def check_paid(q, pid, count, snap) -> None:
+                rule = hero_recruit.pool_cost_rule(pid)
+                price = hero_recruit.pool_cost(pid, count)
+                before_coin, before_copper, before_tickets = snap
+                if "coin" in rule:
+                    key = str(rule["coin"])
+                    self.assertEqual(int(q.coins[key]), before_coin[key] - price)
+                elif "resource" in rule:
+                    self.assertAlmostEqual(
+                        float(q.resources[str(rule["resource"])]["stock"]),
+                        before_copper - price,
+                        places=1,
+                    )
+                else:
+                    iid = rule["item"]
+                    self.assertEqual(
+                        player_data.item_count(q, iid), before_tickets[iid] - price
+                    )
+
+            for pid in sorted(hero_recruit.POOL_GROUP):
+                # 5 连：保底至少 1 名新英雄
+                q = fresh()
+                snap = snapshot(q)
+                info5 = hero_recruit.recruit_hero(q, {1: [pid], 2: [2], 7: [0], 8: [1]})
+                self.assertEqual(info5["count"], 5)
+                self.assertTrue(info5["new_heroes"], f"pool {pid} 5连未出新英雄")
+                check_paid(q, pid, 5, snap)
+                for hid in info5["new_heroes"]:
+                    h = next(x for x in q.heroes if int(x["id"]) == int(hid))
+                    self.assertGreaterEqual(len(h["skills"]), 2)
+                    for sid in h["skills"]:
+                        self.assertTrue(any(int(sk["id"]) == int(sid) for sk in q.skills))
+                # 10 连：必得 featured 英雄
+                q2 = fresh()
+                snap2 = snapshot(q2)
+                owned_before = {int(h["id"]) for h in q2.heroes}
+                info10 = hero_recruit.recruit_hero(q2, {1: [pid], 2: [3], 7: [0], 8: [1]})
+                self.assertEqual(info10["count"], 10)
+                featured = hero_recruit._featured_hero(pid)
+                # featured 已拥有时（如孙武 14）保底卡会转成信物 19000+heroId；
+                # 未拥有时直接出英雄卡（新英雄加入列表）。
+                got_featured = (
+                    featured in info10["new_heroes"]
+                    or any(1000 + featured in [i for i, _ in pull] for pull in info10["pulls"])
+                    or any(19000 + featured in [i for i, _ in pull] for pull in info10["pulls"])
+                    or (featured in owned_before and bool(info10["new_heroes"]))
+                )
+                self.assertTrue(got_featured, f"pool {pid} 10连未出 featured {featured}")
+                check_paid(q2, pid, 10, snap2)
 
     def test_hero_equip_skill_protocol(self):
         """英雄技能装配/卸下协议：1018/1019、1020/1021、1842/1843（服务器状态+存档）。"""
