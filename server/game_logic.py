@@ -18,6 +18,7 @@ from typing import Any
 import game_protocol
 import player_data
 import proto
+import world
 
 
 log = logging.getLogger("cfdg.logic")
@@ -37,6 +38,8 @@ PRESYNC_CONFIG_S2C = 2092
 LOGIN_C2S = 108
 LOGIN_S2C = 109
 ROOT_ATTR_NTF = 552
+UPDATE_PLAYER_VIEW_C2S = 115
+UPDATE_PLAYER_VIEW_S2C = 116
 
 HEARTBEAT_C2S = 183
 HEARTBEAT_S2C = 184
@@ -375,6 +378,52 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
     # ---- post-login session initialisation ---------------------------------
     if t == HEARTBEAT_C2S:
         return [Reply(HEARTBEAT_S2C, b"")]
+
+    if t == UPDATE_PLAYER_VIEW_C2S:
+        # The client sends UpdatePlayerView whenever its world viewport
+        # changes, including the first frames after switching to OutsideScene.
+        # `OutsideMapNet` only registers its WorldEntityNtf handler there, so
+        # this is the first safe moment to push the world entity list.
+        replies = [Reply(UPDATE_PLAYER_VIEW_S2C, b"", note="UpdatePlayerView")]
+        if state.player is not None:
+            now_ms = int(time.time() * 1000)
+            last = int(state.extras.get("last_world_entity_push_ms", 0) or 0)
+            if now_ms - last >= 2000:
+                state.extras["last_world_entity_push_ms"] = now_ms
+                replies.append(
+                    Reply(
+                        world.WORLD_ENTITY_NTF,
+                        world.build_world_entity_ntf(state.player),
+                        ntf=True,
+                        note="WorldEntityNtf(city=%d)"
+                        % world.player_city_entity_id(state.player),
+                    )
+                )
+                # WorldEntityNtf only carries the entity data; the map renders
+                # entities listed by InViewEntityListNtf (OnInViewEntityListNtf
+                # -> DiffnViewEntityList).  Push both, entity first.
+                replies.append(
+                    Reply(
+                        world.IN_VIEW_ENTITY_LIST_NTF,
+                        world.build_in_view_entity_list_ntf(
+                            [world.player_city_entity_id(state.player)]
+                        ),
+                        ntf=True,
+                        note="InViewEntityListNtf(city)",
+                    )
+                )
+                # FogMapGetNtf: reveal the big-world fog so the map/terrain and
+                # entities are visible (the client never asks for fog itself in
+                # this local session; the real server pushes it on world entry).
+                replies.append(
+                    Reply(
+                        world.FOG_MAP_GET_NTF,
+                        world.build_fog_map_ntf(),
+                        ntf=True,
+                        note="FogMapGetNtf(fullOpen)",
+                    )
+                )
+        return replies
 
     if t == CHAT_STATE_SYNC_C2S:
         return [Reply(CHAT_STATE_SYNC_S2C, b"", note="empty")]

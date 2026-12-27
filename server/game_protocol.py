@@ -181,11 +181,17 @@ def build_login_response(
     out += proto.vint(6, 20)  # aoiHeight
     out += proto.vint(7, 30)  # heartBeatSeconds
     out += proto.vint(8, uid)  # uid
-    out += proto.vint(9, 1)  # terrainVersion
+    # terrainVersion: the client compares this against its own WildVersion
+    # (outside.tba: "Wild Terrain Version not match: # Client = 817").
+    # 817 matches the 1.28.0.66 client's world terrain data; 1 made the world
+    # map stop at a version-mismatch dialog instead of loading Outside.
+    out += proto.vint(9, 817)  # terrainVersion / WildVersion
     out += proto.string(10, "本地测试服")  # zoneName
     out += proto.string(11, "business")  # deployFor
     out += proto.vint(13, zone_open_time)  # zoneOpenTimeSec
-    out += proto.vint(17, 1)  # resourceLandVersion
+    # resourceLandVersion: compared against OutsideResLandConfData version
+    # ("Outside Resources Version not match: # Client = 1697231488").
+    out += proto.vint(17, 1697231488)  # resourceLandVersion
     out += proto.boolean(18, True)  # isGmEnable
     out += proto.boolean(19, False)  # isAuditServer
     out += proto.boolean(20, False)  # isPayTokenValid

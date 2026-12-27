@@ -1,6 +1,8 @@
-﻿# 阻塞报告与后续路线（2026-12-27 续作）
+# 阻塞报告与后续路线（2026-12-27 续作）
 
 > 配套：`README.md`（§9 最终验收）、`docs/update-record-plan.md`（§32 收官验收）。本文件用于回答“**什么阻塞**”以及“**上传了什么/怎么继续**”。
+
+> **2026-12-27 晚更新（Round 31）**：世界地图阻塞已解除——作者 CDN 动态 Puffer 资源包（14,930 文件 / 4.78GB）+ `Login_S2C.terrainVersion=817`/`resourceLandVersion=1697231488` 修复 + `WorldEntityNtf(994)`/`InViewEntityListNtf(1415)`/`FogMapGetNtf(695)` 与 `sceneUserAttr.castleEntity` 推送；实机已进入 `OutsideScene`，可平移地图、点击主城按钮渲染自有城池 3D 场景，世界资源零缺失（截图 120–122）。详见 `docs/world-map-progress.md`。下表 P0“世界地图”项已部分解除，剩余为远景地图图标/迷雾、资源地/蛮族/名城/部队实体、行军/采集/真实战斗协议。
 
 ## 1. 代码上传（GitHub）
 
@@ -37,7 +39,7 @@
 
 | 优先级 | 阻塞项 | 现状/证据 | 需要什么才能解除 | 暂时绕过 |
 |---|---|---|---|---|
-| P0 | **世界地图/行军/资源点占领/真实战斗** | Android 客户端缺 `s1004` 世界场景 bundle（往轮已确认，世界资源仅 PC 包存在）；无法进入世界地图，行军/资源点/真实战斗协议无法实机联调；`server/battle.py` 战斗引擎仅能离线/沙盒推演（20 项单测 + `sim_battle`） | Android 完整资源包（含 `s1004` 世界 bundle、世界配置/bytes），或可移植的 PC 世界资源 | 自建简化世界协议/网页演示（现客户端无法渲染）；战报仅演武摘要（已实机概览） |
+| P0 | **世界地图/行军/资源点占领/真实战斗** | ✅ **Round 31：世界地图阻塞已解除**——补齐 `puffer1004` + `puffer1` 世界美术（资源零缺失）、`Login_S2C.terrainVersion=817`/`resourceLandVersion=1697231488`、`WorldEntityNtf(994)`/`InViewEntityListNtf(1415)`/`sceneUserAttr.castleEntity` 后，实机进入 `OutsideScene` 并可进入自有城池 3D 场景（截图 120–122）。**剩余**：远景地图图标/迷雾显示、资源地/蛮族/名城/部队实体、`CreateMarch` 等行军/采集/真实战斗协议与真实战报 Ntf 未实现 | 参考真实私服 `WorldEntityNtf`/`FogMapGetNtf` 回包与实体配置；行军/战斗协议（`cs_march.pb`/`cs_world.pb`）；真实战斗结算接入 | 沙盒战斗推演与战报概览保留 |
 | P0 | **真实任务条件推进** | `MainSubTaskConf`（314 行）/`MainTaskConf`（64 行）/`MainChapterConf`（26 行）可解析；但条件字节是自定义压缩编码（如 110010 `08 04 62 09 08 01 12 05 0a 00 f0 3d 01`；111010 嵌套 111010/183/7920/8002），无 `ResCondition*.pb` 描述；且主线依赖招募、世界资源点、治疗房舍、联盟、方略、捕鱼等未实现系统 | 条件编码/配置表格式（或允许自建条件语义：建筑等级/训练/研究/征税/英雄进阶等里程碑） | 维持 26 章“每章首项任务默认领奖”，其余任务显示进行中 |
 | P1 | **训练“加速”弹窗/454** | 见 §2：toast「今日可用加速不足，无法加速」；`GetSoldierMaxAllowedSpeedHourPerTime` 来源未定位；`cityQueueInfo` 17/21/22 未发送 | 定位每日训练加速额度/池配置或对应的 `cityQueueInfo` 字段，让 `used < max` | 454 训练加速/145 完成由单测覆盖；训练入队/取消/完成/面板进行中 UI 已实机 |
 | P1 | **英雄升级/技能升级** | `HeroLevelUp_C2S` 仅 `modbundle_hero` 行军升级 `Req_HeroLevelUp_A2S`，英雄面板经验条点击无反应、无升级按钮；技能页 `PopupBox_HeroSkillLevelUp` 在 `heroInfo.skillPoints=100` 时仍无“升级”按钮（`m_BtnR/OnClickLevelUpBtn` 未显示）；`HeroLvUpSkill 1024` 服务端可接但入口未找到 | 对应功能解锁字段（`featureUnlock`/`NFUE_*`）或技能/升级配置（`CombatHeroSkillConf` 2000xx 等未解密分片）；或玩家等级/英雄等级上限条件 | 英雄属性点/进阶升星/技能升阶/装配协议已实机 |

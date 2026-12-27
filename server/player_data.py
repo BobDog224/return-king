@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 import proto
+import world
 
 
 # ResourceType: 1 wood, 2 food, 3 stone, 4 gold
@@ -2166,6 +2167,11 @@ def _world_info(p: Player) -> bytes:
         proto.vint(21, p.state_id)  # province
         + proto.vint(22, p.state_id)  # belongCity
         + proto.vint(23, p.state_id)  # bornProvince
+        # Big-world position (proto_WorldPosition).  Without these the Outside
+        # camera falls back to the map centre (grid 1250,1250); keep it in sync
+        # with the synthetic city entity pushed by world.build_world_entity_ntf.
+        + proto.message(18, world.world_position(world.PLAYER_CITY_X, world.PLAYER_CITY_Y))  # bigScenePos
+        + proto.message(19, world.world_position(world.PLAYER_CITY_X, world.PLAYER_CITY_Y))  # currentScenePos
     )
 
 
@@ -3003,6 +3009,10 @@ def build_scene_user_attr(p: Player) -> bytes:
         soldier_data = b"".join(proto.message(1, _soldier_entry(s)) for s in p.soldier_counts)
         out += proto.message(3, soldier_data)  # soldierData
     out += proto.message(15, _preset_team(p))  # presetTeam
+    # sceneUserAttr.castleEntity (field 17): the infinite-zoom (far) world map
+    # reads this WorldEntityAttr to draw "my castle" (modbundle_infinitezoom.lua
+    # -> sceneUserAttr.castleEntity -> ECT_Self_PlayerCity + ECT_Common_Position).
+    out += proto.message(17, world.build_player_city_entity(p))  # castleEntity
     return bytes(out)
 
 

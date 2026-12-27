@@ -602,3 +602,48 @@
 - 30 轮内把服务端从“可登录进城”推进为**内城经营 + 设施研究/预约/效果 + 英雄养成（属性点/升星/技能升阶）+ 士兵训练/取消 + 道具背包 + 邮件（系统/战报详情/收藏）+ 沙盒战斗模拟与战报概览**的可玩单机沙盒；**世界地图/行军/真实战斗/真实任务链**等核心“完整可玩”要素因 Android 缺包与范围限制未达成。
 - 因此目标未全部达成：**goal 保持 active，不标记 complete**；已达成部分均有单测与实机日志/截图证据（截图 1–119，本计划 §5–§32；README §2/§9）。
 
+---
+
+## 33. Round 31 续作（2026-12-27 晚）：世界地图打通 + 私服 Puffer 资源包
+
+### 33.1 背景与结论
+
+- 之前判定“Android 缺 `s1004` 世界 bundle”并不准确：世界场景是 **动态 Puffer 资源**
+  `dynamic/puffer1004/...`，从作者 CDN 下载，不在 APK。另需 `puffer1` 的
+  `bundle/environment`+`scenes`+`prefabs`（世界公共美术）。
+- 从 `chongfan1218.apk` 内 `assets/cfdg-meta/1.28.0.10090/manifest-*.json` 读到 14,930 个
+  资源条目的 `key/bytes/md5`，作者 CDN `http://box2.0h7cf7.com/cfdg/` 仍在线；
+  `analysis/fetch_puffer.py` 全量下载 + 逐文件 MD5 校验：**14,930 / 4,782.0 MB / 0 失败**。
+  （资源保存在本机 `analysis/puffer/`，未上传 GitHub。）
+- 修复 `Login_S2C_Msg` 版本号：`terrainVersion(9)=817`、`resourceLandVersion(17)=1697231488`
+  （此前均为 1，客户端弹 “Wild Terrain / Outside Resources Version not match”）。
+- 实机结果：点击地图按钮 → `ORIGINAL_SCENE_POST_ENTERED OutsideScene` → 世界地图 HUD；
+  拖拽平移发出 `UpdatePlayerView(115)` 且坐标变化；点击左下角主城按钮 →
+  自有城池 3D 场景（城墙/建筑/草地/树木正常），世界资源日志**零缺失**。
+
+### 33.2 服务端改动
+
+- `server/game_protocol.py`：`build_login_response` 的 `terrainVersion=817`、
+  `resourceLandVersion=1697231488`。
+- `server/world.py`（新增）：大世界实体构建。
+  - `WorldEntityNtf=994`、`SceneEventNtf=995`、`InViewEntityListNtf=1415`、`FogMapGetNtf=695`
+    协议号由客户端 IL2CPP `MessageType` 字段序列 + 已知 ProtoId 偏移插值推得。
+  - 玩家城实体：`WET_PlayerCity(1)` + `componentMap`{`ECT_Self_PlayerCity(1)`→`city`，
+    `ECT_Common_Position(206)`→`positionComponent`}；位置 `(250100,250100)`（约 200 单位/格）。
+  - `build_world_entity_ntf` / `build_in_view_entity_list_ntf` / `build_fog_map_ntf`。
+- `server/player_data.py`：`_world_info` 增 `bigScenePos(18)`/`currentScenePos(19)`；
+  `build_scene_user_attr` 增 `castleEntity(17)`（无限缩放地图读取）。
+- `server/game_logic.py`：收到 `UpdatePlayerView(115)` 时回 `116` 并节流 2s 推送
+  `994` + `1415` + `695`。
+- 测试：`run-tests.cmd` → **64 项全部通过**。
+
+### 33.3 证据与后续
+
+- 截图：`docs/screenshots/120-world-map-outside.png`、`121-world-map-main-city-button.png`、
+  `122-world-own-city-3d.png`；分析原图 `analysis/r32_world4.png`、`r36_world1.png`、
+  `r36_citybtn.png`。
+- 详细记录：`docs/world-map-progress.md`。
+- 后续：远景地图图标/迷雾（`FogMapGetNtf` 参数）、资源地/蛮族/名城/部队实体、
+  `CreateMarch` 等行军/采集/真实战斗协议、真实战报 Ntf；私服账号的真实客户端抓包可作对照。
+- 私服账号 `15806308737` 未实际用于登录：CDN 资源公开可下；`box`/`shop` 有雷池 WAF，
+  `api.0h7cf7.com` 登录接口路径未定位。
