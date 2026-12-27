@@ -123,7 +123,7 @@
    部队(`WET_Army` + `ArmyAttr`) 需要对应配置 id 与视图数据。
 3. **行军/采集/战斗**：`CreateMarch(159)`、`QueryMarchPath(535)`、`ForecastMarch(1326)`、
    `GetWorldEntityDetail(990/991)` 等尚未实现；真实世界战斗、战报 Ntf 未接入。
-4. **私服账号**：账号 `15806308737` 尚未实际用于登录——CDN 资源本身公开可下；
+4. **私服账号**：用户提供的账号尚未实际用于登录——CDN 资源本身公开可下；
    `box.0h7cf7.com`/`shop.0h7cf7.com` 被雷池 WAF 拦截（浏览器需过验证），
    `api.0h7cf7.com` 只探到根 `ok`，其登录/接口路径尚未定位。若能在真实私服客户端抓包，
    可对照真实世界的 `WorldEntityNtf`/`FogMapGetNtf`/`userAttr.worldInfo` 等回包。
