@@ -424,15 +424,7 @@ def build_explicit_info(player: Any) -> bytes:
         pool_id = DEFAULT_DISPLAY_POOL
     count_orange = max(1, int(extro.get("nextOrange", 10) or 1))
     count_purple = max(1, int(extro.get("nextPurple", 10) or 1))
-    out = proto.vint(1, pool_id) + proto.vint(2, count_orange) + proto.vint(3, count_purple)
-    # 候选：新版 Lua 的显式保底 netInfo 也可能携带 milestoneInfo（字段 4..20）。
-    try:
-        milestone = player_data._milestone_info(player)
-    except Exception:
-        milestone = b""
-    for fnum in range(4, 21):
-        out += proto.message(fnum, milestone)
-    return out
+    return proto.vint(1, pool_id) + proto.vint(2, count_orange) + proto.vint(3, count_purple)
 
 
 def build_time_limit_pool_s2c(now: int | None = None, player: Any = None) -> bytes:

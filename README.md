@@ -682,3 +682,10 @@ python -m unittest discover -s server\tests -v
 - 1288 调整：`field1` = 17 活动池 + 201/202/203；去掉 `residentList`（精锐/传奇现世）、`ifRookieRecruitOpen`（启程之光）、`otherCardInfo`（英雄祈愿）；`extroInfo`/`explicitInfo` 默认池归一到活动池 600；`1481` 同步只返回活动池+赛季卡包。
 - 实机活动池抽卡：在“万里江山”点“普通招募（1 江山画令）” → `492 {poolId:600, recruitType:1, poolType:4}` → 扣江山画令 1（9999→9998）、技能点 +10（110→120）、结果页正常（图 `138-wanli-pull-result.png`）。
 - **问鼎/割据/群雄卡包**：服务端 201/202/203 已支持并单测（帝国币 398/2000、20 技能点/抽、10 连必得 featured 19/20/21）；已下发 1288 `seasonCardInfo`、`heroRecruit.recruitPackageInfo(42)`、`userAttr.seasonData(96)`，但当前客户端版本仍不在招募页左侧列表显示赛季卡包页签（赛季卡包应为独立 Package 入口，触发条件尚未定位）。这是本节唯一未完成项。
+
+## 13. Round 40（2026-12-27 深夜）：权威验收清单 + 打野/世界地图实机探索
+- 新建 **`docs/official-parity-checklist.md`**：覆盖 A 账号/存档、B 主城经济/建筑/队列/时代、C 部队/士兵/伤兵、D 英雄（卡池/养成/技能/天赋/装备）、E 背包/货币、F 邮件/战报、G 世界地图/行军/战斗/资源地/名城、H 任务/成就/活动/联盟/社交/排行/商城、I 技术质量；逐项标注状态与实机/单测证据，并给出下一批优先队列。**它是唯一权威验收口径，全部 ✅ 才可 complete。**
+- RootAttr 修复（登录相关）：① 补 `lordInfo.lordEnergyInfo(4)`（体力 100，官方抓包 552_004）——世界地图打野搜索/出征需要；② 补 `userAttr.monsterInfo(81)`，**注意 field1 是 message（不是 bool），误写 bool 会导致 552 解析失败、登录“连接中断(501)”**，现只发 field2 首杀标记；③ 移除上轮为 `milestoneInfo` 试验塞进 recruitLimit/extroInfo/heroRecruit 的候选字段，RootAttrNtf 从 **322KB → 5.3KB**，登录恢复；保留 `userAttr.milestoneInfo(62)`、`seasonData(96)`、`recruitPackageInfo(42)`。
+- 世界地图实机：进入世界地图（图 `139-world-map.png`，坐标 1310,1332）；点左下放大镜打开**打野搜索面板**（图 `140-hunt-search-panel.png`：普通/稀有、剑士/枪兵/骑兵/弓兵、搜索等级滑块、“当前最高可挑战:”、打野托管/搜索、奖励预览、提示“击败蛮族部队可获得英雄经验和随机道具”）；点右上“+”打开**出征面板**（图 `141-march-panel.png`：1 孙武/曹操/腓力四世编队、战斗后自动回城、不消耗体力、出征）。
+- 当前卡点（如实）：搜索面板“当前最高可挑战:”为空、点“搜索”**无 C2S**；“出征”无目标时也不发 C2S；尚未捕捉到 `990/1326/982`。下一步需定位怪物可见/点击入口（镜头位置/怪物坐标/搜索数据源）并打通打野实机（G3/D14）。
+- 测试：**100 项通过**（新增 `test_user_attr_world_fields`：lordEnergy=100、monsterInfo 只含 field2、seasonData、milestoneInfo 19 条、RootAttrNtf < 50KB 防膨胀回归）。

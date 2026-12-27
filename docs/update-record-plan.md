@@ -912,3 +912,46 @@ teammate `hunt-dev` 做打野协议+模块+29 项单测；teammate `avatar-scout
   `RecruitPoolPackageConfig` 10201-10203 ↔ 卡池 201-203；`RecruitTimeLineControl` 中 201-203 为 type=3；
   `RecruitPackageTimeLineControl` 列 10201-10203；赛季卡包 UI 应为独立 Package 入口（未找到触发条件，
   可能与赛季阶段/`recruitSeason`/`SeasonCardInfo.type` 匹配玩家赛季奖励类型有关）。下一步可继续定位该入口。
+
+## 38. Round 40（2026-12-27 深夜）：权威验收清单 + 打野/世界地图实机探索
+
+用户把总目标升级为「完整正式服级玩法验收」并取消轮数限制（goal active，续行 armed，
+maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高影响批次：**世界地图打野实机**。
+
+### 38.1 权威验收清单
+- 新建 `docs/official-parity-checklist.md`：A 账号/存档/基础、B 主城经济/建筑/队列/时代、C 部队/士兵/伤兵、
+  D 英雄（招募/养成/技能/天赋/装备）、E 背包/货币、F 邮件/战报、G 世界地图/行军/战斗/资源地/名城、
+  H 任务/成就/活动/联盟/社交/排行/商城、I 技术质量；逐项状态（✅/🧪/⚠️/❌/🧱）+ 证据 + 缺口/下一步；
+  末尾给出按影响排序的下一批优先队列。**唯一权威验收口径；全部 ✅ 才可 complete。**
+
+### 38.2 RootAttr 修复（登录/世界地图）
+- 加 `lordInfo.lordEnergyInfo(4)`：`{energy:100, buyTimes:0, ...}`（官方 552_004 体力=100）；世界地图
+  打野搜索/出征面板需要体力字段。
+- 加 `userAttr.monsterInfo(81)`：**踩坑记录**——`proto_SimplePlayerMonsterInfo.field1` 是
+  `proto_ManzuGroupMonsterAllianceDailyLimit` **message** 而非 bool；首版误写 `message(1, boolean(1,false))`
+  导致客户端 RootAttrNtf(552) 解析失败、登录报“连接中断(501)”并断开（`AoeExtend=(552)`）；改为只发
+  `field2=false`（`manzuGroupMonsterFirstKilled`）后登录恢复正常（`CityFlagCtrl` 警告为既有噪声）。
+- 移除上轮为 `milestoneInfo` 试验塞入 recruitLimit(5..20)/explicitInfo(4..20)/heroRecruit(53..100)/
+  extroInfo(22..35) 的候选字段：RootAttrNtf **322KB → 5.3KB**（322KB 时客户端同样登录失败 501）。
+  保留 `userAttr.milestoneInfo(62)`（19 条里程碑）、`seasonData(96)`、`recruitPackageInfo(42)`。
+- 测试：新增 `test_user_attr_world_fields`（lordEnergy=100、monsterInfo 仅 field2、seasonData、
+  milestoneInfo 19 条、RootAttrNtf<50KB 防膨胀回归）；全量 **100 项通过**。
+
+### 38.3 世界地图 / 打野实机探索（进行中，未打通）
+- 实机进入世界地图：内城左下大图标 → 播放转场 → 右上“点击此处跳过” → 世界地图（图 139：
+  我的城堡 Lv15、坐标 1310,1332、领地 0/0、世界资源/帝国币/金币 HUD、左下放大镜等工具、右上“+”）。
+- **打野搜索面板**（图 140，点左下放大镜）：普通/稀有、剑士/枪兵/骑兵/弓兵、搜索等级滑块、
+  “当前最高可挑战:”（当前为空）、打野托管 / 搜索 按钮；下方“击败蛮族部队可获得英雄经验和随机道具”
+  与奖励预览（蛮族/军械蛮族/食物/木头/石头/黄金）。
+- **出征面板**（图 141，点右上“+”）：编队 1 孙武/曹操/腓力四世（1749/24000 兵）、2/3/空闲编队、
+  “战斗后自动回城”“不消耗体力”、出征按钮。
+- 卡点：搜索面板“当前最高可挑战”为空、点“搜索”**无 C2S**；点“出征”**无 C2S**；尚未出现
+  `990 GetWorldEntityDetail` / `1326 ForecastMarch` / `982 CreateMarch2`。需要继续：
+  ① 找到怪物实体在镜头中的可见/可点位置（怪物世界坐标 (263300,267100)/(260900,267400)/
+  (263700,265300)/(261200,268000)，城 (262100,266500)；实测拖屏到坐标 (1316,1326) 附近仍未见怪物/资源地）；
+  ② 或找出“搜索等级/当前最高可挑战”的数据来源（可能需补 LordInfo 其它字段或搜索协议），让搜索发出请求。
+- 本轮未新增打野协议改动（`hero_hunt.py` 已就绪）；世界地图实机仍待打通。
+
+### 38.4 证据与交付
+- 截图：`139-world-map.png`、`140-hunt-search-panel.png`、`141-march-panel.png`。
+- 测试：100 项通过；文档：本清单 + README §13 + 本节 + blockers 更新；提交并推送。

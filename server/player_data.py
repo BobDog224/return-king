@@ -1650,6 +1650,17 @@ def _lord_info(p: Player) -> bytes:
     return (
         proto.vint(1, p.lord_level)
         + proto.vint(2, p.lord_exp)
+        # lordEnergyInfo(4)：体力 100/100（官方抓包 552_004：energy=100）。
+        # 世界地图打野搜索/出征预览会读取体力，缺失时搜索按钮无响应。
+        + proto.message(
+            4,
+            proto.vint(1, 100)  # energy
+            + proto.vint(2, 0)  # buyTimes
+            + proto.vint(3, 0)  # lastEnergyIncTime
+            + proto.vint(4, 0)  # lastBuyTime
+            + proto.vint(5, 0)  # action
+            + proto.vint(6, 0),  # lastActionIncTimeMs
+        )
         + proto.vint(14, p.territory_power)
     )
 
@@ -2304,14 +2315,6 @@ def _recruit_extro_info(e: dict[str, Any], now: int) -> bytes:
         + proto.boolean(11, True)  # confirmatSet
         + proto.boolean(14, bool(e.get("isInheritSet", False)))  # isInheritSet
     )
-    # 候选：奖池预览/奖励按钮（extroInfo.milestoneInfo）——extroInfo 22..35 未使用，
-    # 同一份 proto_MilestoneInfo 放进去，命中即生效（未知字段被忽略）。
-    try:
-        milestone = _milestone_info(None)  # type: ignore[arg-type]
-    except Exception:
-        milestone = b""
-    for fnum in range(22, 36):
-        out += proto.message(fnum, milestone)
     return out
 
 
@@ -2359,7 +2362,6 @@ def _hero_recruit_attr(p: Player) -> bytes:
         remain = 3600
     daily_map = r.get("poolDaily") if isinstance(r.get("poolDaily"), dict) else {}
     total_map = r.get("poolTotal") if isinstance(r.get("poolTotal"), dict) else {}
-    milestone = _milestone_info(p)
     for pid in pool_ids:
         limit_entry = (
             proto.vint(1, int(pid))
@@ -2367,15 +2369,7 @@ def _hero_recruit_attr(p: Player) -> bytes:
             + proto.vint(3, int(total_map.get(str(pid), 0) or 0))
             + proto.vint(4, remain)
         )
-        # 候选：新版 Lua 的 per-pool netInfo 可能带 milestoneInfo（recruitLimit 5..20）。
-        for fnum in range(5, 21):
-            limit_entry += proto.message(fnum, milestone)
         out += proto.message(25, limit_entry)
-    # 新版热更 Lua 的“奖池预览/奖励”按钮（OnClickRewardBtn）会在 heroRecruit 上读取
-    # milestoneInfo；1.28.0.66 的 proto_HeroRecruit 只定义到 52，53..70 未使用。
-    # 这里把同一份 proto_MilestoneInfo 同时放进 53..70（未知字段被客户端忽略，命中即生效）。
-    for fnum in range(53, 101):
-        out += proto.message(fnum, milestone)
     # 赛季卡包（问鼎/割据/群雄）上架信息 heroRecruit.recruitPackageInfo(42)：
     #   {1: onShelfTime, 2: repeated RecruitSinglePackage{packageId, expireTime, selectPools}}
     # 对应 RecruitPoolPackageConfig 10201/10202/10203 ↔ 卡池 201/202/203。
@@ -3305,6 +3299,10 @@ def build_user_attr(p: Player) -> bytes:
     out += proto.message(72, _tax_info(p))
     out += proto.message(73, _client_buffer_cache(p))
     out += proto.message(62, _milestone_info(p))  # 成长里程碑（奖池预览/里程碑 UI）
+    # 世界地图打野信息 userAttr.monsterInfo(81 proto_SimplePlayerMonsterInfo)：
+    # 注意 field1 是 message（不是 bool），只能填合法子消息；缺失时打野搜索面板
+    # “当前最高可挑战”为空且搜索按钮无 C2S。这里只给 field2 bool（首杀标记）。
+    out += proto.message(81, proto.boolean(2, False))  # manzuGroupMonsterFirstKilled
     # 赛季数据（userAttr field 96 proto_PlayerSeasonData）：供赛季卡包/赛季界面判断当前赛季。
     out += proto.message(
         96,

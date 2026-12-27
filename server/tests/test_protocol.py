@@ -1358,6 +1358,36 @@ class EconomyTests(unittest.TestCase):
                 self.assertTrue(got_featured, f"pool {pid} 10连未出 featured {featured}")
                 check_paid(q2, pid, 10, snap2)
 
+    def test_user_attr_world_fields(self):
+        """世界地图/打野相关 RootAttr 字段：lordEnergyInfo(4)、monsterInfo(81)、seasonData(96)、milestoneInfo(62)
+        且 RootAttrNtf 体积保持精简（≤ 50KB，防止候选字段膨胀导致登录 552 解析失败）。"""
+        p = player_data.Player(uid=7116277387, openid="cfdg_x", name="本地领主")
+        raw = player_data.build_root_attr_ntf(p)
+        self.assertLess(len(raw), 50_000)
+        root = proto.as_dict(proto.first_bytes(proto.as_dict(raw), 1) or b"")
+        ua = proto.as_dict(proto.first_bytes(root, 1) or b"")
+        # lordInfo(18).lordEnergyInfo(4)：体力 100
+        lord = proto.as_dict(proto.first_bytes(ua, 18) or b"")
+        energy = proto.as_dict(proto.first_bytes(lord, 4) or b"")
+        self.assertEqual(proto.first_varint(energy, 1), 100)
+        # monsterInfo(81)：field1 是 message，不能写 bool；这里只写 field2(bool)
+        monster = proto.as_dict(proto.first_bytes(ua, 81) or b"")
+        self.assertNotIn(1, monster)  # 防回归：field1 只能嵌套消息
+        self.assertEqual(proto.first_varint(monster, 2, 1), 0)
+        # seasonData(96)：seasonId/storyId/showSeasonId
+        season = proto.as_dict(proto.first_bytes(ua, 96) or b"")
+        self.assertEqual(
+            (
+                proto.first_varint(season, 3, 0),
+                proto.first_varint(season, 4, 0),
+                proto.first_varint(season, 13, 0),
+            ),
+            (10087, 6003, 10087),
+        )
+        # milestoneInfo(62) 仍保留 19 条
+        mi = proto.as_dict(proto.first_bytes(ua, 62) or b"")
+        self.assertEqual(len(mi.get(6, [])), 19)
+
     def test_hero_equip_skill_protocol(self):
         """英雄技能装配/卸下协议：1018/1019、1020/1021、1842/1843（服务器状态+存档）。"""
         import tempfile
