@@ -708,3 +708,89 @@
   （图 `docs/screenshots/125-world-resource-lands.png`）。
 - 未完成：资源地等级数字/图标显示、怪物当前镜头下未明确辨认、官方 `FogMapGetNtf`、
   `WET_BigWorldCity/WET_RichResource` 本地推送、`WET_Army` 样本。
+
+## 35. Round 32 续（2026-12-27 晚）：英雄招募 / 升级 / 技能 / 升红修复
+
+用户优先指令「优先修复英雄抽卡和升级、技能、升红等和英雄有关的」；本轮在
+`world.py` 世界地图完成后集中处理英雄线。全程不触碰官方客户端 `com.tencent.tmaoe`
+（观景/只读），不花官方宝石/帝国币；仅在本地测试客户端 `com.chongfn.tmaoe` 上操作
+（本轮服务端重启 3 次、本地客户端重开 3 次；adb 操作均合并进单次 PowerShell 调用）。
+
+### 35.1 根因：英雄功能被剧情章节 / FeatureUnlock 门控
+- `TextClientzh_CN.pbin` 文案：`TE_10950002` 第1章解锁英雄玩法、`TE_10950027` 第1章解锁英雄招募、
+  `TE_10950018/19/17` 第2章解锁英雄升星/加点/天赋、`TE_10950020/21` 第4章解锁技能学习/升级。
+  本地存档停在“序章”，英雄面板/技能页所有操作按钮被隐藏。
+- 修复：`player_data.HERO_FEATURE_UNLOCK_IDS`（68 个 `FeatureUnlockEnum` 中与英雄/招募/技能/
+  升星/一键升级相关的 NFUE，含 123 Recruit、145 Hero、151 Skill、183 HeroTalent、184 HeroUpStar、
+  185 HeroAddPoint、186 HeroSkillStudy、187 HeroSkillUp、252 HeroRecruitment、348 AdvanceHeroUnlock、
+  425/460 等）全部在 `featureUnlock` 中置 `isUnlock=True`；重开本地客户端后生效：英雄面板出现
+  技能槽“+”、一键装配/技能页签，曹操/腓力等显示“+”进阶按钮。
+
+### 35.2 英雄招募（抽卡）
+- 新增 `server/hero_recruit.py`：读取可读配置 `HeroRecruitGeneralPool.pbin`（24 池）、
+  `HeroRecruitGeneralConfig.pbin`（group→rewardId 2000000+group-1000）、`RewardConfData_12.pbin`
+  （rewardId→item 1000+heroId）、`ItemConfData.pbin`（1000+heroId 英雄卡；19000+heroId 信物；
+  22000+skill 技能信物）、`HeroStrategyDetail.pbin`（heroId→主将技/固有技）。
+- 协议：`1287→1288`（限时池 17 + resident 2 + 赛季卡包 3 + 英雄祈愿 + `ifRookieRecruitOpen` +
+  `explicitInfo` 保底计数）、`1480→1481`、`1338→1337`、`492→493`。
+- `492` 实测：普通免费单抽 `pool=2, recruitType=1, isFree=1`（20:02:59 招到 5★ 影武者，
+  493 41B，技能点 +10）；高级招募 5 连 `recruitType=2`（928 帝国币，招到贞德/凯撒）。
+  实现：单抽/五连/十连/连续、5 连保底至少 1 名未拥有英雄、10 连保底 featured、重复卡转信物、
+  技能点按池配置累加、帝国币扣费（pool2 198/928，pool1 500/2500，赛季 398/2000，免费不扣）、
+  每池每日/累计次数 (`poolDaily`/`poolTotal`)。
+- 修复两个 Lua nil 报错（打开招募页/出结果时）：
+  1. `HeroLotteryMgr.lua:240 attempt to index a nil value (local 'netInfo')` →
+     `heroInfo.heroRecruit.recruitLimit(25)` 按池推送 `HeroRecruitPoolLimit{poolId,
+     dailyRecruitTimes, totalRecruitTimes, durationToFresh}` 24 条 + 1288 `explicitInfo(3)`。
+  2. `PopupBox_HeroLotteryShowReward.lua:615 attempt to index a nil value (local 'extroInfo')` →
+     `heroInfo.heroRecruit.extroInfo(26)` 推送 `RecruitExtroInfo{poolId, gainedOrange,
+     recruitIndex, beforeOrange, beforePurple, nextOrange, nextPurple, closeTime, confirmatSet…}`。
+  重开客户端后：打开招募页/选“传奇现世”/付费五连/结果页均无 Lua 报错（`logcat` 清零）。
+- 实机字段：`1288` 373B；付费五连 `492 body 4001200138001002180248005000…`（isFree=0, payMode=1,
+  recruitType=2, poolId=2）→ `RecruitHero pool=2 x5 free=False spentSilver=928 newHeroes=[3]
+  orange=1 skillPoint+50`；结果页：凯撒“新”，技能点 110，帝国币 100440→99512
+  （图 `126`/`127`）。
+- 新英雄入列表：`ensure_hero` 把新英雄（Lv1/1★/8000 领兵）加入 `p.heroes`，并补学主将技/固有技到
+  `p.skills`；重开客户端后英雄列表滚动可见影武者（Lv1）、贞德（Lv1）（图 `130`）。
+
+### 35.3 升级 / 技能 / 升红
+- 已实机验证（原服务端已有逻辑，本轮验证/修复）：
+  - 英雄进阶（升红/升星）`246/247`：曹操 4★→5★ 消耗曹操信物×2（`19018` 3→1），
+    “进阶成功 +20 属性点，战力 5460”（图 `128`）。
+  - 技能升阶 `1026/1027`：避芒击惰 1 阶→2 阶消耗信物×1（`22065` 2→1），
+    “进阶成功”（图 `129`）。
+  - 技能装配/卸下 `1018/1020/1842` 已实现（`+` 槽打开技能列表“装配/详情”，图 `131`）。
+- 本轮新增后台逻辑（实机 UI 未定位到入口，见 §35.4；均有离线/单测覆盖）：
+  - `248 HeroLevelUp` / `6007 HeroLevelUpNew`（消耗材料→经验→自动升级，每 10 级 +10 属性点）、
+    `2897 AddHeroExp`（经验道具/ItemArray→加经验升级）。
+  - `1024 HeroLvUpSkill`（技能等级 1→10；消耗技能点 `10×等级` + 铜钱 `5000×等级`；支持 `oneKeyLv`
+    对英雄全部技能连升）。
+  - `490 HeroOneKeyStarUp`（连续消耗信物进阶至满阶/信物不足）。
+  - `1031 HeroSurmount`（升红/进阶：按 C2S 指定道具 `{1:itemId,2:num}` 消耗并 +1 星）。
+  - `244 ComposeHero`（合成/解锁未拥有英雄并学技能）。
+  - `1288` 的 `explicitInfo`、`heroRecruit.extroInfo(26)`、`recruitLimit(25)` 见 §35.2。
+
+### 35.4 尚未解决 / 如实说明
+- **英雄升级与技能等级升级的按钮入口未在实机 UI 找到**：英雄面板“等级/经验条”点击只弹说明
+  （“每1级提升400领兵值，每10级获得10点可分配属性点”），无升级按钮；英雄技能页（点固有技进入）
+  只有技能装配“+”、技能升阶“+”（阶级 1→5）与圆形切换按钮，无“升级”按钮。
+  `ItemConfData` 中 `IT_HeroExp=5`/`IT_HeroExpItem=169` 无任何行（无经验道具），结合文案
+  “清剿蛮族获得英雄经验”，英雄等级经验应来自战斗/打野；本私服尚未接真实战斗经验，
+  故 `248/2897/6007` 与 `1024` 目前仅有后台逻辑与单测，未能由 UI 触发。
+- `HeroLotteryMgr` 的 `netInfo` 报错清零后，仍有极少数启动时序下出现
+  `Menu_HeroLotteryMain_UGUI.lua:2679 nil 'milestoneInfo'`（招募主界面里程碑进度），
+  打开招募页并切到“传奇现世”时未复现、不影响招募流程；`milestoneInfo` 未在 1.28 pb 中找到对应字段。
+- 卡池底部“再普通招募 11 次必赠史诗或传奇/传奇”与 `explicitInfo` 计数映射仍为近似（显示 11 次而非 10 次）。
+- 抽卡概率、保底阈值（5/10 连）、技能升级消耗（技能点/铜钱）为沙盒自建值，非官方数值；
+  AOEPBIN 表仍未解密。招募扩展（连续招募滑块、自动分解、心愿、奖池预览 1337/1480/1802 等）未做。
+- 未触碰官方客户端、未花官方货币；官方客户端进程保持停止。
+
+### 35.5 验证
+- `python -m unittest discover -s server\tests`：**69 项通过**（新增
+  `test_hero_recruit_and_growth`，覆盖 1287/1288 卡池/保底 netInfo、免费单抽、付费 5 连扣费 928、
+  5 连保底、`extroInfo`/`recruitLimit`、1024/490/1031/248/2897/244 及错误分支）。
+- 实机（本地测试客户端）：`1287→1288` → 免费单抽（影武者）→ 高级招募 5 连（贞德）→
+  切“传奇现世” → 付费 5 连（凯撒，帝国币扣 928）→ 结果弹窗/主界面 Lua 报错清零；
+  英雄面板：曹操 4★→5★ 进阶成功；技能：避芒击惰 1→2 阶进阶成功；英雄列表出现影武者/贞德。
+- 截图：`docs/screenshots/126-hero-recruit-main.png` ~ `131-hero-skill-panel.png`。
+- 全量测试输出中的 `player-42.json` 旧档字段 `prosperity` 警告为既有测试夹具噪声，不影响 69 项通过。

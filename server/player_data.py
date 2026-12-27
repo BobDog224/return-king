@@ -417,6 +417,8 @@ class Player:
     skills: list[dict[str, Any]] = field(default_factory=list)
     # preset teams (sceneUserAttr.presetTeam)
     teams: list[dict[str, Any]] = field(default_factory=list)
+    # 招募状态（heroInfo.heroRecruit）：totalRecruitCnt/dailyRecruitCnt/... 与免费次数
+    hero_recruit: dict[str, Any] = field(default_factory=dict)
     soldier_counts: list[dict[str, Any]] = field(default_factory=list)
     last_settle_ms: int = 0
     # resource id -> {stock, rate}
@@ -2007,6 +2009,177 @@ def stage_up_skill(p: Player, skill_id: int) -> tuple[bool, str, dict[str, int]]
     return True, "", info
 
 
+# ---- hero level / skill level / surmount (英雄升级、技能升级、升红) -----------
+HERO_LEVEL_MAX = 30
+HERO_EXP_PER_LEVEL = 300  # 英雄面板：15级/20级经验条均为 0/300
+HERO_SKILL_LEVEL_MAX = 10  # TE_10520104 任意1个英雄固有技能等级提升至10级
+
+
+def _hero_by_id(p: Player, hero_id: int) -> dict[str, Any] | None:
+    return next((h for h in p.heroes if int(h.get("id", 0)) == int(hero_id)), None)
+
+
+def _apply_hero_level_ups(hero: dict[str, Any], gained_exp: int) -> dict[str, Any]:
+    """Add exp to a hero and level up while exp >= 300 (cap 30)."""
+    lv_before = int(hero.get("level", 1) or 1)
+    exp = int(hero.get("exp", 0) or 0) + max(0, int(gained_exp))
+    lv = lv_before
+    while lv < HERO_LEVEL_MAX and exp >= HERO_EXP_PER_LEVEL:
+        exp -= HERO_EXP_PER_LEVEL
+        lv += 1
+        # 每10级获得10点可分配属性点（英雄面板“等级”说明）。
+        if lv % 10 == 0:
+            hero["attr_point"] = int(hero.get("attr_point", 0) or 0) + 10
+    if lv >= HERO_LEVEL_MAX:
+        exp = 0
+    hero["level"] = lv
+    hero["exp"] = exp
+    return {"levelFrom": lv_before, "levelTo": lv, "exp": exp, "gainedExp": int(gained_exp)}
+
+
+def add_hero_exp(p: Player, hero_id: int, gained_exp: int) -> tuple[bool, str, dict[str, Any]]:
+    """AddHeroExp 2897 / 战斗经验：为英雄增加经验并自动升级。"""
+    hero = _hero_by_id(p, hero_id)
+    if hero is None:
+        return False, "HERO_NOT_FOUND", {}
+    if int(hero.get("level", 1) or 1) >= HERO_LEVEL_MAX:
+        return False, "HERO_LEVEL_MAX", {}
+    info = _apply_hero_level_ups(hero, max(0, int(gained_exp)))
+    return True, "", info
+
+
+def hero_level_up(
+    p: Player, hero_id: int, materials: list[tuple[int, int]]
+) -> tuple[bool, str, dict[str, Any]]:
+    """HeroLevelUp 248: 消耗升级材料（英雄经验道具）提升英雄等级。"""
+    hero = _hero_by_id(p, hero_id)
+    if hero is None:
+        return False, "HERO_NOT_FOUND", {}
+    if int(hero.get("level", 1) or 1) >= HERO_LEVEL_MAX:
+        return False, "HERO_LEVEL_MAX", {}
+    consumed: list[tuple[int, int]] = []
+    total_exp = 0
+    for item_id, num in materials:
+        item_id, num = int(item_id), int(num)
+        if item_id <= 0 or num <= 0:
+            continue
+        if item_count(p, item_id) < num:
+            return False, "MATERIAL_NOT_ENOUGH", {}
+        consumed.append((item_id, num))
+        total_exp += num * HERO_EXP_PER_LEVEL
+    if not consumed:
+        return False, "NO_MATERIAL", {}
+    for item_id, num in consumed:
+        add_item(p, item_id, -num)
+    info = _apply_hero_level_ups(hero, total_exp)
+    info["consumed"] = consumed
+    return True, "", info
+
+
+def hero_skill_level_cost(level: int) -> tuple[int, int]:
+    """技能等级 1→2 起每级消耗的技能点与铜钱（沙盒自定，随等级递增）。"""
+    cur = max(1, int(level))
+    return 10 * cur, 5000 * cur
+
+
+def level_up_hero_skill(
+    p: Player, skill_id: int = 0, hero_id: int = 0, one_key: int = 0
+) -> tuple[bool, str, dict[str, Any]]:
+    """HeroLvUpSkill 1024: 消耗技能点+铜钱提升英雄技能等级（上限10级）。
+
+    oneKeyLv(3) > 0 且未指定 skillId 时：对 heroId 的全部技能各升 oneKeyLv 级。
+    """
+    targets: list[dict[str, Any]] = []
+    if int(skill_id or 0) > 0:
+        sk = next((s for s in p.skills if int(s.get("id", 0)) == int(skill_id)), None)
+        if sk is not None:
+            targets.append(sk)
+    elif int(hero_id or 0) > 0:
+        hero = _hero_by_id(p, int(hero_id))
+        if hero is not None:
+            for sid in hero.get("skills") or []:
+                sk = next((s for s in p.skills if int(s.get("id", 0)) == int(sid)), None)
+                if sk is not None:
+                    targets.append(sk)
+    if not targets:
+        return False, "SKILL_NOT_FOUND", {}
+    times = max(1, int(one_key or 1))
+    upgraded: list[dict[str, int]] = []
+    copper_key = str(COPPER_RESOURCE_ID)
+    for _ in range(times):
+        progressed = False
+        for sk in targets:
+            cur = int(sk.get("level", 1) or 1)
+            if cur >= HERO_SKILL_LEVEL_MAX:
+                continue
+            need_points, need_copper = hero_skill_level_cost(cur)
+            copper = float((p.resources.get(copper_key) or {}).get("stock", 0.0))
+            if int(p.skill_points) < need_points or copper < need_copper:
+                continue
+            p.skill_points = int(p.skill_points) - need_points
+            (p.resources.get(copper_key) or {})["stock"] = copper - need_copper
+            p.coins[str(COIN_COPPER)] = int((p.resources.get(copper_key) or {}).get("stock", 0.0))
+            sk["level"] = cur + 1
+            upgraded.append(
+                {
+                    "skill": int(sk.get("id", 0)),
+                    "from": cur,
+                    "to": cur + 1,
+                    "points": need_points,
+                    "copper": need_copper,
+                }
+            )
+            progressed = True
+        if not progressed:
+            break
+    if not upgraded:
+        return False, "SKILL_LEVEL_UP_FAILED", {}
+    return True, "", {"upgraded": upgraded, "skillPoints": int(p.skill_points)}
+
+
+def one_key_star_up(p: Player, hero_id: int) -> tuple[bool, str, dict[str, Any]]:
+    """HeroOneKeyStarUp 490: 连续进阶直到信物不足或满阶。"""
+    steps: list[dict[str, int]] = []
+    while True:
+        ok, err, info = star_up_hero(p, hero_id)
+        if not ok:
+            if steps:
+                break
+            return False, err, {}
+        steps.append({k: int(v) for k, v in info.items()})
+        hero = _hero_by_id(p, hero_id)
+        if hero is None or int(hero.get("star_level", 1) or 1) >= HERO_STAR_MAX:
+            break
+    return True, "", {"steps": steps, "star": int((_hero_by_id(p, hero_id) or {}).get("star_level", 1))}
+
+
+def surmount_hero(
+    p: Player, hero_id: int, items: list[tuple[int, int]]
+) -> tuple[bool, str, dict[str, Any]]:
+    """HeroSurmount 1031: 使用指定道具（将印/信物）完成一次英雄进阶（星级+1）。"""
+    hero = _hero_by_id(p, hero_id)
+    if hero is None:
+        return False, "HERO_NOT_FOUND", {}
+    cur = int(hero.get("star_level", hero.get("star", 1)) or 1)
+    if cur >= HERO_STAR_MAX:
+        return False, "HERO_MAX_STAR", {}
+    need_map: dict[int, int] = {}
+    for item_id, num in items:
+        item_id, num = int(item_id), int(num)
+        if item_id > 0 and num > 0:
+            need_map[item_id] = need_map.get(item_id, 0) + num
+    if not need_map:
+        return False, "NO_ITEM", {}
+    for item_id, num in need_map.items():
+        if item_count(p, item_id) < num:
+            return False, "ITEM_NOT_ENOUGH", {}
+    for item_id, num in need_map.items():
+        add_item(p, item_id, -num)
+    hero["star_level"] = cur + 1
+    hero.pop("star", None)
+    return True, "", {"from": cur, "to": cur + 1, "consumed": need_map}
+
+
 def hero_property_values(h: dict[str, Any], p: Player | None = None) -> dict[int, float]:
     """Sandbox hero attributes until HeroConfigData (AOEPBIN) is decrypted.
 
@@ -2090,7 +2263,75 @@ def _hero_info(p: Player) -> bytes:
             + proto.vint(3, int(sk.get("stage", 1))),
         )
     out += proto.vint(8, int(p.skill_points))
+    out += proto.message(2, _hero_recruit_attr(p))  # proto_HeroRecruit
     return bytes(out)
+
+
+def _recruit_extro_info(e: dict[str, Any], now: int) -> bytes:
+    """proto_RecruitExtroInfo (heroRecruit.extroInfo(26)): 保底/心愿计数.
+
+    招募结果弹窗 PopupBox_HeroLotteryShowReward 读取 heroInfo.heroRecruit.extroInfo
+    （此前缺失导致 "attempt to index a nil value (local 'extroInfo')"）；这里把
+    最近一次招募的卡池、获得橙卡数、招募序号与保底剩余次数一并推给客户端。
+    """
+    return (
+        proto.vint(1, int(e.get("poolId", 2) or 2))  # poolId
+        + proto.vint(2, int(e.get("gainedOrange", 0) or 0))  # gainedOrange
+        + proto.vint(3, int(e.get("recruitIndex", 0) or 0))  # recruitIndex
+        + proto.vint(4, int(e.get("beforeOrange", 10) or 0))  # beforeOrange
+        + proto.vint(5, int(e.get("beforePurple", 10) or 0))  # beforePurple
+        + proto.vint(7, int(e.get("nextOrange", 10) or 0))  # nextOrange
+        + proto.vint(8, int(e.get("nextPurple", 10) or 0))  # nextPurple
+        + proto.vint(9, int(e.get("closeTime", now + 86400 * 60)))  # timeLimitPoolCloseTime
+        + proto.vint(10, 0)  # associationId
+        + proto.boolean(11, True)  # confirmatSet
+        + proto.boolean(14, bool(e.get("isInheritSet", False)))  # isInheritSet
+    )
+
+
+def _hero_recruit_attr(p: Player) -> bytes:
+    """proto_HeroRecruit (heroInfo field 2): recruit counters shown by 招募 UI."""
+    r = p.hero_recruit if isinstance(p.hero_recruit, dict) else {}
+    now = int(time.time())
+    out = (
+        proto.vint(2, int(r.get("freeRecruitCnt", 1) or 0))  # freeRecruitCnt
+        + proto.vint(3, int(r.get("halfRecruitCnt", 0) or 0))  # halfRecruitCnt
+        + proto.vint(4, int(r.get("nextRecruitTimeSec", 0) or 0))  # nextRecruitTimeSec
+        + proto.vint(5, int(r.get("totalRecruitCnt", 0) or 0))  # totalRecruitCnt
+        + proto.vint(6, int(r.get("dailyRecruitCnt", 0) or 0))  # dailyRecruitCnt
+        + proto.vint(9, 0)  # isYieldLimitOpen
+        + proto.vint(18, int(r.get("totalGetHeroCnt", 0) or 0))  # totalGetHeroCnt
+        + proto.vint(19, int(r.get("totalGetSkillCnt", 0) or 0))  # totalGetSkillCnt
+    )
+    extro = r.get("extro") if isinstance(r.get("extro"), dict) else {}
+    out += proto.message(26, _recruit_extro_info(extro, now))
+    # recruitLimit(25) repeated proto_HeroRecruitPoolLimit{1:poolId, 2:dailyRecruitTimes,
+    # 3:totalRecruitTimes, 4:durationToFresh}: 每个卡池的每日/累计招募计数与刷新倒计时。
+    # HeroLotteryMgr.lua:240 在渲染卡池页签时索引这个按池子索引的网络数据（netInfo），
+    # 缺失时每个页签报一次 "attempt to index a nil value (local 'netInfo')"。
+    try:
+        import hero_recruit as _hr
+
+        pool_ids = list(_hr.POOL_GROUP.keys())
+    except Exception:
+        pool_ids = []
+    try:
+        lt = time.localtime(now)
+        next_midnight = int(time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday + 1, 0, 0, 0, 0, 0, -1)))
+        remain = max(1, next_midnight - now)
+    except Exception:
+        remain = 3600
+    daily_map = r.get("poolDaily") if isinstance(r.get("poolDaily"), dict) else {}
+    total_map = r.get("poolTotal") if isinstance(r.get("poolTotal"), dict) else {}
+    for pid in pool_ids:
+        out += proto.message(
+            25,
+            proto.vint(1, int(pid))
+            + proto.vint(2, int(daily_map.get(str(pid), 0) or 0))
+            + proto.vint(3, int(total_map.get(str(pid), 0) or 0))
+            + proto.vint(4, remain),
+        )
+    return out
 
 
 def _preset_team(p: Player) -> bytes:
@@ -2125,6 +2366,17 @@ def _soldier_entry(s: dict[str, Any]) -> bytes:
     )
 
 
+# 已解锁的英雄/招募/技能相关 FeatureUnlockEnum（NFUE_*）ID，来自
+# analysis/decrypted_pbin 的 FeatureUnlockEnum 枚举 + TextClientzh_CN 的章节解锁文案。
+HERO_FEATURE_UNLOCK_IDS: tuple[int, ...] = (
+    123, 145, 151, 183, 184, 185, 186, 187, 200, 205, 225, 252, 309, 320, 321,
+    337, 339, 348, 349, 353, 358, 359, 362, 414, 425, 426, 460, 528, 529, 549,
+    558, 571, 572, 573, 577, 578, 591, 608, 609, 621, 634, 637, 662, 678, 679,
+    693, 704, 705, 708, 729, 730, 731, 732, 742, 747, 748, 758, 759, 768, 778,
+    780, 784, 785, 794, 796, 826, 828, 843,
+)
+
+
 def _feature_unlock() -> bytes:
     key = "SplashVideoExpireTime"
     client_feature = proto.string(1, key) + proto.string(2, "0")
@@ -2133,6 +2385,12 @@ def _feature_unlock() -> bytes:
     # NFUE_ReservedFeature6(1006): gates the castle-facility "预约" button
     # (Menu_CastleTech_UGUI: m_BtnReservation = ... IsUnlock(NFUE_ReservedFeature6)).
     out += proto.message(1, proto.vint(1, 1006) + proto.boolean(2, True))
+    # 英雄/招募/技能相关功能门控：客户端文本表显示这些功能按剧情章节解锁
+    # （第1章 英雄/招募、第2章 天赋/升星/加点、第4章 技能学习/升级…）。本地存档停在
+    # 序章，导致英雄面板/技能页看不到升级、升星、技能升级按钮；这里直接把
+    # FeatureUnlockEnum 里英雄/招募/技能相关的 NFUE 全部置为已解锁。
+    for feature_id in HERO_FEATURE_UNLOCK_IDS:
+        out += proto.message(1, proto.vint(1, int(feature_id)) + proto.boolean(2, True))
     out += proto.message(5, entry)
     return bytes(out)
 

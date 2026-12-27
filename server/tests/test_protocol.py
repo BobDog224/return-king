@@ -1050,6 +1050,187 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual(p2.items.get("19018"), 1)
             self.assertEqual(p2.items.get("6003"), 10)
 
+    def test_hero_recruit_and_growth(self):
+        """英雄招募 1287/1288 + 492/493（保底/扣费/extroInfo/recruitLimit）
+        与英雄成长：技能升级 1024、一键升星 490、升红 1031、英雄升级 248/2897、合成 244。
+        """
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            login = proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)
+            game_logic.handle_message(state, make_frame(108, 1, login))
+            p = state.player
+            self.assertEqual([h["id"] for h in p.heroes], [14, 18, 16, 4])
+            self.assertEqual(int(p.skill_points), 0)
+            silver_before = int(p.coins[str(player_data.COIN_SILVER)])
+            self.assertEqual(silver_before, 100000)
+
+            # ---- 1287 GetTimeLimitRecruitPool -> 1288（卡池页签 + 保底 netInfo）----
+            r = game_logic.handle_message(state, make_frame(1287, 2, b""))
+            self.assertEqual([x.msg_type for x in r], [1288])
+            f = proto.as_dict(r[0].body)
+            self.assertEqual(len(f.get(1, [])), 17)  # 限时池
+            self.assertEqual(int(proto.first_varint(f, 2, 0)), 1)  # ifRookieRecruitOpen
+            explicit = proto.as_dict(proto.first_bytes(f, 3) or b"")
+            self.assertEqual(
+                (
+                    proto.first_varint(explicit, 1),
+                    proto.first_varint(explicit, 2),
+                    proto.first_varint(explicit, 3),
+                ),
+                (2, 10, 10),
+            )
+            residents = [proto.as_dict(x) for x in f.get(4, [])]
+            self.assertEqual(
+                [(proto.first_varint(x, 1), proto.first_varint(x, 2)) for x in residents],
+                [(1, 1), (2, 2)],
+            )
+            self.assertEqual(len(f.get(5, [])), 3)  # season cards
+            self.assertEqual(len(f.get(6, [])), 1)  # 英雄祈愿
+
+            # ---- 492 免费单抽（pool 2，isFree=1，recruitType=1）----
+            body = (
+                proto.vint(1, 2)
+                + proto.vint(2, 1)
+                + proto.vint(3, 2)
+                + proto.vint(4, 1)
+                + proto.vint(7, 1)
+                + proto.vint(8, 1)
+            )
+            r = game_logic.handle_message(state, make_frame(492, 3, body))
+            self.assertEqual([x.msg_type for x in r], [493, 552], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (0, "recruit pool=2 x1"))
+            s = proto.as_dict(r[0].body)
+            self.assertEqual(len(s.get(1, [])), 1)
+            self.assertEqual(int(proto.first_varint(s, 3, 0)), 10)  # gainedSkillPoint
+            self.assertEqual(int(proto.first_varint(s, 10, 0)), 1)  # payMode
+            self.assertEqual(int(p.skill_points), 10)
+            self.assertEqual(int(p.coins[str(player_data.COIN_SILVER)]), silver_before)  # 免费不扣
+            self.assertGreaterEqual(len(p.heroes), 4)  # 单抽不保证出英雄
+            self.assertEqual(int(p.hero_recruit.get("freeRecruitCnt", 1)), 0)
+            self.assertEqual(int(p.hero_recruit.get("totalRecruitCnt", 0)), 1)
+
+            # ---- 492 付费五连（pool 2，recruitType=2=HRT_Five）----
+            body = (
+                proto.vint(1, 2)
+                + proto.vint(2, 2)
+                + proto.vint(3, 2)
+                + proto.vint(4, 1)
+                + proto.vint(7, 0)
+                + proto.vint(8, 1)
+            )
+            r = game_logic.handle_message(state, make_frame(492, 4, body))
+            self.assertEqual([x.msg_type for x in r], [493, 552], [x.note for x in r])
+            s = proto.as_dict(r[0].body)
+            self.assertEqual(len(s.get(1, [])), 5)  # 5 抽
+            self.assertEqual(int(proto.first_varint(s, 3, 0)), 50)
+            self.assertEqual(int(p.skill_points), 60)
+            # 高级招募 5 连 928 帝国币
+            self.assertEqual(int(p.coins[str(player_data.COIN_SILVER)]), silver_before - 928)
+            self.assertEqual(int(p.hero_recruit.get("totalRecruitCnt", 0)), 6)
+            self.assertEqual(p.hero_recruit.get("poolDaily", {}).get("2"), 6)  # 1 免费 + 5 付费
+            # 五连保底至少 1 张英雄卡；新英雄的主将技/固有技应写入 p.skills
+            self.assertGreaterEqual(len(p.heroes), 5)
+            for h in p.heroes:
+                self.assertGreaterEqual(len(h.get("skills", [])), 2)
+                for sid in h["skills"]:
+                    self.assertTrue(any(int(sk["id"]) == int(sid) for sk in p.skills))
+
+            # ---- heroInfo.heroRecruit: extroInfo(26) 与 recruitLimit(25) ----
+            ua = player_data.build_user_attr(p)
+            hi = proto.as_dict(proto.first_bytes(proto.as_dict(ua), 25) or b"")
+            hr = proto.as_dict(proto.first_bytes(hi, 2) or b"")
+            self.assertIn(26, hr)
+            extro = proto.as_dict(proto.first_bytes(hr, 26) or b"")
+            self.assertEqual(proto.first_varint(extro, 1), 2)  # poolId
+            self.assertGreaterEqual(proto.first_varint(extro, 2), 1)  # gainedOrange
+            self.assertEqual(proto.first_varint(extro, 3), 6)  # recruitIndex
+            self.assertGreaterEqual(proto.first_varint(extro, 7), 1)  # nextOrange
+            self.assertGreaterEqual(proto.first_varint(extro, 8), 1)  # nextPurple
+            self.assertGreater(proto.first_varint(extro, 9), 0)  # closeTime
+            self.assertEqual(proto.first_varint(extro, 11), 1)  # confirmatSet
+            limits = [proto.as_dict(x) for x in hr.get(25, [])]
+            self.assertEqual(len(limits), 24)
+            self.assertEqual(proto.first_varint(limits[0], 1), 1)
+            self.assertGreater(proto.first_varint(limits[0], 4), 0)  # durationToFresh
+
+            # ---- 1024 HeroLvUpSkill：技能 200016 1→2（消耗 10 技能点 + 5000 铜钱）----
+            copper_before = float(p.resources[str(player_data.COPPER_RESOURCE_ID)]["stock"])
+            body = proto.vint(1, 200016) + proto.vint(2, 14)
+            r = game_logic.handle_message(state, make_frame(1024, 5, body))
+            self.assertEqual([x.msg_type for x in r], [1025, 552], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (0, "hero-skill-level-up"))
+            sk = next(s for s in p.skills if int(s["id"]) == 200016)
+            self.assertEqual(int(sk["level"]), 2)
+            self.assertEqual(int(p.skill_points), 50)
+            self.assertAlmostEqual(
+                float(p.resources[str(player_data.COPPER_RESOURCE_ID)]["stock"]),
+                copper_before - 5000,
+                places=1,
+            )
+            # 技能点不足：1025 报错且等级不变
+            saved_sp = int(p.skill_points)
+            p.skill_points = 0
+            r = game_logic.handle_message(state, make_frame(1024, 6, proto.vint(1, 200016)))
+            self.assertEqual([x.msg_type for x in r], [1025])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "SKILL_LEVEL_UP_FAILED"))
+            self.assertEqual(int(sk["level"]), 2)
+            p.skill_points = saved_sp
+
+            # ---- 490 HeroOneKeyStarUp：腓力四世 3★→4★（消耗 2 个信物 19016）----
+            r = game_logic.handle_message(state, make_frame(490, 7, proto.vint(1, 16)))
+            self.assertEqual([x.msg_type for x in r], [491, 552], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (0, "hero-one-key-star-up"))
+            h16 = next(h for h in p.heroes if h["id"] == 16)
+            self.assertEqual(int(h16["star_level"]), 4)
+            self.assertNotIn("19016", p.items)
+
+            # ---- 1031 HeroSurmount（升红/进阶，指定道具）：艳后 2★→3★ 用艳后信物×1 ----
+            body = proto.vint(1, 4) + proto.message(2, proto.vint(1, 19004) + proto.vint(2, 1))
+            r = game_logic.handle_message(state, make_frame(1031, 8, body))
+            self.assertEqual([x.msg_type for x in r], [1032, 552], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (0, "hero-surmount"))
+            h4 = next(h for h in p.heroes if h["id"] == 4)
+            self.assertEqual(int(h4["star_level"]), 3)
+            self.assertNotIn("19004", p.items)
+            # 满阶英雄再升红拒绝
+            body = proto.vint(1, 14) + proto.message(2, proto.vint(1, 19014) + proto.vint(2, 1))
+            r = game_logic.handle_message(state, make_frame(1031, 9, body))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "HERO_MAX_STAR"))
+
+            # ---- 248 HeroLevelUp：腓力四世 15 级 + 材料(训练加速×2) -> 17 级 ----
+            body = proto.vint(1, 16) + proto.message(2, proto.vint(1, 6003) + proto.vint(2, 2))
+            r = game_logic.handle_message(state, make_frame(248, 10, body))
+            self.assertEqual([x.msg_type for x in r], [249, 552], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (0, "hero-level-up"))
+            self.assertEqual((int(h16["level"]), int(h16["exp"])), (17, 0))
+            self.assertEqual(p.items.get("6003"), 8)
+            # 无材料拒绝
+            r = game_logic.handle_message(state, make_frame(248, 11, proto.vint(1, 16)))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "NO_MATERIAL"))
+
+            # ---- 2897 AddHeroExp：+300 经验 -> 18 级；材料不足报错 ----
+            body = proto.vint(1, 16) + proto.vint(2, 6003) + proto.vint(3, 1)
+            r = game_logic.handle_message(state, make_frame(2897, 12, body))
+            self.assertEqual([x.msg_type for x in r], [2898, 552], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (0, "hero-add-exp"))
+            self.assertEqual((int(h16["level"]), int(h16["exp"])), (18, 0))
+            self.assertEqual(p.items.get("6003"), 7)
+            body = proto.vint(1, 16) + proto.vint(2, 6003) + proto.vint(3, 999)
+            r = game_logic.handle_message(state, make_frame(2897, 13, body))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "MATERIAL_NOT_ENOUGH"))
+
+            # ---- 244 ComposeHero：合成未拥有的凯撒(3) -> 加入英雄列表并学技能 ----
+            owned_before = len(p.heroes)
+            r = game_logic.handle_message(state, make_frame(244, 14, proto.vint(1, 3)))
+            self.assertEqual([x.msg_type for x in r], [245, 552], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (0, "hero-compose"))
+            self.assertEqual(len(p.heroes), owned_before + 1)
+            self.assertTrue(any(int(h["id"]) == 3 for h in p.heroes))
+            self.assertTrue(any(int(sk["id"]) == 200068 for sk in p.skills))
+
     def test_hero_equip_skill_protocol(self):
         """英雄技能装配/卸下协议：1018/1019、1020/1021、1842/1843（服务器状态+存档）。"""
         import tempfile

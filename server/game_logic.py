@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 import game_protocol
+import hero_recruit
 import player_data
 import proto
 import world
@@ -1725,6 +1726,171 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
         log.info("BatchSetPresetTeam teamType=%d updated=%d teams=%s", team_type, updated, player.teams)
         return [
             Reply(BATCH_SET_PRESET_TEAM_S2C, b"", note=f"saved {updated} teams"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
+    # ---- hero recruit (英雄招募 / 抽卡) --------------------------------------
+    if t == 1287:  # GetTimeLimitRecruitPool_C2S (empty) -> pool tabs
+        player = _ensure_player(state)
+        return [
+            Reply(
+                1288,
+                hero_recruit.build_time_limit_pool_s2c(player=player),
+                note="time-limit-recruit-pools",
+            )
+        ]
+
+    if t == 1480:  # GetAllRecruitPoolInfo_C2S (empty)
+        return [
+            Reply(1481, hero_recruit.build_all_pool_info_s2c(), note="all-recruit-pools")
+        ]
+
+    if t == 1338:  # GetHeroRecruitPoolPreview_C2S {1:poolId}
+        fields = proto.as_dict(body)
+        pool_id = proto.first_varint(fields, 1, 0)
+        return [
+            Reply(1337, hero_recruit.build_pool_preview_s2c(pool_id), note=f"pool-preview {pool_id}")
+        ]
+
+    if t == 492:  # RecruitHero_C2S: {1:poolId, 2:recruitType, 6:continueNum, 8:payMode, ...}
+        fields = proto.as_dict(body)
+        player = _ensure_player(state)
+        info = hero_recruit.recruit_hero(player, fields)
+        state.store.save(player)
+        log.info(
+            "RecruitHero pool=%d x%d free=%s spentSilver=%d newHeroes=%s orange=%d skillPoint+%d pulls=%s",
+            info["pool_id"],
+            info["count"],
+            info.get("is_free"),
+            info.get("spent_silver", 0),
+            info["new_heroes"],
+            info.get("gain_orange", 0),
+            info["gained_skill_point"],
+            info["pulls"],
+        )
+        return [
+            Reply(493, info["body"], note=f"recruit pool={info['pool_id']} x{info['count']}"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
+    # ---- hero growth: 升级 / 技能升级 / 升红 / 一键升星 / 合成 / 经验 --------
+    if t in (248, 6007):  # HeroLevelUp / HeroLevelUpNew: {1:heroId, 2:repeated MaterialConsumed{1:id,2:num}}
+        s2c = 249 if t == 248 else 6008
+        fields = proto.as_dict(body)
+        hero_id = proto.first_varint(fields, 1, 0)
+        mats: list[tuple[int, int]] = []
+        for raw in fields.get(2, []):
+            if isinstance(raw, (bytes, bytearray)):
+                m = proto.as_dict(bytes(raw))
+                mats.append((proto.first_varint(m, 1, 0), proto.first_varint(m, 2, 0)))
+        player = _ensure_player(state)
+        ok, err, info = player_data.hero_level_up(player, hero_id, mats)
+        if not ok:
+            log.info("HeroLevelUp rejected hero=%d mats=%s: %s", hero_id, mats, err)
+            return [Reply(s2c, b"", note=err, error_code=1, error_msg=err)]
+        state.store.save(player)
+        log.info("HeroLevelUp hero=%d mats=%s -> %s", hero_id, mats, info)
+        return [
+            Reply(s2c, b"", note="hero-level-up"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
+    if t == 2897:  # AddHeroExp: {1:heroId, 2:itemId, 3:itemNum, 4:ItemArray items}
+        fields = proto.as_dict(body)
+        hero_id = proto.first_varint(fields, 1, 0)
+        item_id = proto.first_varint(fields, 2, 0)
+        item_num = proto.first_varint(fields, 3, 0)
+        player = _ensure_player(state)
+        exp_gain = 0
+        if item_id > 0 and item_num > 0:
+            if player_data.item_count(player, item_id) < item_num:
+                return [Reply(2898, b"", note="MATERIAL_NOT_ENOUGH", error_code=1, error_msg="MATERIAL_NOT_ENOUGH")]
+            player_data.add_item(player, item_id, -item_num)
+            exp_gain += player_data.HERO_EXP_PER_LEVEL * item_num
+        elif fields.get(4):
+            # ItemArray {1: repeated ItemInfo{1:id,2:num}}
+            arr = proto.as_dict(bytes(fields[4][0]))
+            for raw in arr.get(1, []):
+                if isinstance(raw, (bytes, bytearray)):
+                    it = proto.as_dict(bytes(raw))
+                    iid, num = proto.first_varint(it, 1, 0), proto.first_varint(it, 2, 0)
+                    if iid > 0 and num > 0 and player_data.item_count(player, iid) >= num:
+                        player_data.add_item(player, iid, -num)
+                        exp_gain += player_data.HERO_EXP_PER_LEVEL * num
+        if exp_gain <= 0:
+            return [Reply(2898, b"", note="NO_EXP_ITEM", error_code=1, error_msg="NO_EXP_ITEM")]
+        ok, err, info = player_data.add_hero_exp(player, hero_id, exp_gain)
+        if not ok:
+            log.info("AddHeroExp rejected hero=%d: %s", hero_id, err)
+            return [Reply(2898, b"", note=err, error_code=1, error_msg=err)]
+        state.store.save(player)
+        log.info("AddHeroExp hero=%d +%d exp -> %s", hero_id, exp_gain, info)
+        return [
+            Reply(2898, b"", note="hero-add-exp"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
+    if t == 1024:  # HeroLvUpSkill: {1:skillId, 2:heroId, 3:oneKeyLv}
+        fields = proto.as_dict(body)
+        skill_id = proto.first_varint(fields, 1, 0)
+        hero_id = proto.first_varint(fields, 2, 0)
+        one_key = proto.first_varint(fields, 3, 0)
+        player = _ensure_player(state)
+        ok, err, info = player_data.level_up_hero_skill(player, skill_id, hero_id, one_key)
+        if not ok:
+            log.info("HeroLvUpSkill rejected skill=%d hero=%d: %s", skill_id, hero_id, err)
+            return [Reply(1025, b"", note=err, error_code=1, error_msg=err)]
+        state.store.save(player)
+        log.info("HeroLvUpSkill skill=%d hero=%d oneKey=%d -> %s", skill_id, hero_id, one_key, info)
+        return [
+            Reply(1025, b"", note="hero-skill-level-up"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
+    if t == 490:  # HeroOneKeyStarUp: {1:heroId}
+        fields = proto.as_dict(body)
+        hero_id = proto.first_varint(fields, 1, 0)
+        player = _ensure_player(state)
+        ok, err, info = player_data.one_key_star_up(player, hero_id)
+        if not ok:
+            log.info("HeroOneKeyStarUp rejected hero=%d: %s", hero_id, err)
+            return [Reply(491, b"", note=err, error_code=1, error_msg=err)]
+        state.store.save(player)
+        log.info("HeroOneKeyStarUp hero=%d -> %s", hero_id, info)
+        return [
+            Reply(491, b"", note="hero-one-key-star-up"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
+    if t == 1031:  # HeroSurmount: {1:heroId, 2:repeated ItemInfo{1:id,2:num}}
+        fields = proto.as_dict(body)
+        hero_id = proto.first_varint(fields, 1, 0)
+        items: list[tuple[int, int]] = []
+        for raw in fields.get(2, []):
+            if isinstance(raw, (bytes, bytearray)):
+                it = proto.as_dict(bytes(raw))
+                items.append((proto.first_varint(it, 1, 0), proto.first_varint(it, 2, 0)))
+        player = _ensure_player(state)
+        ok, err, info = player_data.surmount_hero(player, hero_id, items)
+        if not ok:
+            log.info("HeroSurmount rejected hero=%d items=%s: %s", hero_id, items, err)
+            return [Reply(1032, b"", note=err, error_code=1, error_msg=err)]
+        state.store.save(player)
+        log.info("HeroSurmount hero=%d items=%s -> %s", hero_id, items, info)
+        return [
+            Reply(1032, b"", note="hero-surmount"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
+    if t == 244:  # ComposeHero: {1:heroId}
+        fields = proto.as_dict(body)
+        hero_id = proto.first_varint(fields, 1, 0)
+        player = _ensure_player(state)
+        added = hero_recruit.ensure_hero(player, hero_id)
+        state.store.save(player)
+        log.info("ComposeHero hero=%d added=%s", hero_id, added)
+        return [
+            Reply(245, b"", note="hero-compose"),
             Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
         ]
 
