@@ -1152,7 +1152,13 @@ class EconomyTests(unittest.TestCase):
             hi = proto.as_dict(proto.first_bytes(proto.as_dict(ua), 25) or b"")
             hr = proto.as_dict(proto.first_bytes(hi, 2) or b"")
             self.assertIn(26, hr)
-            extro = proto.as_dict(proto.first_bytes(hr, 26) or b"")
+            extros_all = [proto.as_dict(x) for x in hr.get(26, [])]
+            extro_by_pool = {proto.first_varint(e, 1): e for e in extros_all}
+            # extroInfo 覆盖全部 24 个卡池（结果弹窗按当前池查 extroInfo，缺失会 nil）
+            self.assertEqual(len(extros_all), 24)
+            for pid in (1, 2, 201, 202, 203, 600):
+                self.assertIn(pid, extro_by_pool)
+            extro = extro_by_pool[600]
             # 最近招募池为普通池 2（已隐藏）→ extroInfo 默认归一到活动池 600
             self.assertEqual(proto.first_varint(extro, 1), 600)  # poolId
             self.assertGreaterEqual(proto.first_varint(extro, 2), 1)  # gainedOrange
@@ -2199,6 +2205,127 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual(backups[0].read_text(encoding="utf-8"), original)
             # The new save is valid and reloads cleanly.
             self.assertEqual(store.reload(42).uid, 42)
+
+    def test_season_card_package_entry_and_selection(self):
+        """赛季卡包（问鼎/割据/群雄）入口 + 选池 + 真实扣费 + 10 连 featured 保底。
+
+        覆盖：heroRecruit.recruitSeason(31) / extroInfo(26) 全池覆盖 /
+        1288 field5 seasonCardInfo + field7 packageWaitSelect + field8 packageInfo /
+        SelectRecruitPackagePool 2644→2645 / 492 单抽 398 与 10 连 4000 帝国币 /
+        10 连 featured 保底。
+        """
+        import tempfile
+
+        def unpack(raw: bytes) -> list[int]:
+            out: list[int] = []
+            pos = 0
+            while pos < len(raw):
+                v, pos = proto.read_varint(raw, pos)
+                out.append(int(v))
+            return out
+
+        def season_of(p) -> dict:
+            ua = proto.as_dict(player_data.build_user_attr(p))
+            hero = proto.as_dict(proto.first_bytes(ua, 25) or b"")
+            rec = proto.as_dict(proto.first_bytes(hero, 2) or b"")
+            return proto.as_dict(proto.first_bytes(rec, 31) or b"")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            login = proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)
+            game_logic.handle_message(state, make_frame(108, 1, login))
+            p = state.player
+
+            # recruitSeason(31)：未选池时 poolId=0、packageId=10201、selectPools 三池可选；
+            # 时间戳为毫秒；freeTimes/totalCount 初始 5/20。
+            season = season_of(p)
+            self.assertEqual(proto.first_varint(season, 1), 0)
+            self.assertEqual(proto.first_varint(season, 8), 10201)
+            self.assertEqual(proto.first_varint(season, 4), 8)  # seasonProcess
+            self.assertEqual(proto.first_varint(season, 3), 5)  # freeTimes
+            self.assertEqual(proto.first_varint(season, 7), 20)  # totalCount
+            self.assertEqual(proto.first_varint(season, 5) % 1000, 0)  # ms 时间戳
+            self.assertEqual(unpack(proto.first_bytes(season, 9) or b""), [201, 202, 203])
+
+            # extroInfo(26) 覆盖所有可见池，避免结果弹窗 RefreshWishInfo nil extroInfo
+            ua = proto.as_dict(player_data.build_user_attr(p))
+            hero = proto.as_dict(proto.first_bytes(ua, 25) or b"")
+            rec = proto.as_dict(proto.first_bytes(hero, 2) or b"")
+            extro_pids = {proto.first_varint(proto.as_dict(x), 1) for x in rec.get(26, [])}
+            self.assertTrue({201, 202, 203, 600}.issubset(extro_pids), extro_pids)
+
+            # 1288：seasonCardInfo（type=1/2/4）、待选池卡包、每包可选卡池
+            r = game_logic.handle_message(state, make_frame(1287, 2, b""))
+            f = proto.as_dict(r[0].body)
+            cards = [proto.as_dict(x) for x in f.get(5, [])]
+            self.assertEqual(
+                [(proto.first_varint(c, 1), proto.first_varint(c, 2), proto.first_varint(c, 4)) for c in cards],
+                [(201, 1, 10201), (202, 2, 10202), (203, 4, 10203)],
+            )
+            self.assertEqual([unpack(proto.first_bytes(c, 5) or b"") for c in cards], [[201], [202], [203]])
+            waits = [proto.as_dict(x) for x in f.get(7, [])]
+            self.assertEqual([proto.first_varint(w, 1) for w in waits], [10201, 10202, 10203])
+            infos = [proto.as_dict(x) for x in f.get(8, [])]
+            self.assertEqual([proto.first_varint(i, 1) for i in infos], [10201, 10202, 10203])
+            self.assertEqual(
+                [proto.first_varint(proto.as_dict(proto.first_bytes(i, 2) or b""), 1) for i in infos],
+                [201, 202, 203],
+            )
+
+            # 2644 SelectRecruitPackagePool {packageId:10201, poolId:[201]} → 2645 + RootAttrNtf
+            r = game_logic.handle_message(
+                state,
+                make_frame(2644, 3, proto.vint(1, 10201) + proto.packed_varints(2, [201])),
+            )
+            self.assertEqual([x.msg_type for x in r], [2645, 552])
+            self.assertEqual(unpack(proto.first_bytes(proto.as_dict(r[0].body), 1) or b""), [201])
+            season = season_of(p)
+            self.assertEqual(proto.first_varint(season, 1), 201)  # 选定问鼎卡池
+            self.assertEqual(proto.first_varint(season, 8), 10201)
+            # 选池后 1288 不再有待选卡包
+            f2 = proto.as_dict(game_logic.handle_message(state, make_frame(1287, 4, b""))[0].body)
+            self.assertNotIn(7, f2)
+            # 非法卡池被拒绝（2645 错误码，不改变状态）
+            bad = game_logic.handle_message(
+                state,
+                make_frame(2644, 5, proto.vint(1, 10201) + proto.packed_varints(2, [202])),
+            )
+            self.assertEqual(bad[0].msg_type, 2645)
+            self.assertEqual(bad[0].error_code, 1)
+
+            # 单抽非免费：真实扣 398 帝国币（问鼎卡池 201）
+            silver_before = int(p.coins["15"])
+            r = game_logic.handle_message(
+                state,
+                make_frame(492, 6, proto.vint(1, 201) + proto.vint(2, 1) + proto.vint(7, 0) + proto.vint(8, 1)),
+            )
+            self.assertEqual([x.msg_type for x in r], [493, 552])
+            self.assertEqual(int(p.coins["15"]), silver_before - 398)
+
+            # 10 连：真实扣 4000（五连 2000×2）、获得 200 技能点、featured 保底
+            featured = hero_recruit._featured_hero(201)
+            self.assertEqual(featured, 19)
+            before_silver = int(p.coins["15"])
+            before_sp = int(p.skill_points)
+            before_sacred = player_data.item_count(p, 19000 + featured)
+            before_owned = {int(h["id"]) for h in p.heroes}
+            r = game_logic.handle_message(
+                state,
+                make_frame(492, 7, proto.vint(1, 201) + proto.vint(2, 3) + proto.vint(7, 0) + proto.vint(8, 1)),
+            )
+            self.assertEqual([x.msg_type for x in r], [493, 552])
+            self.assertEqual(int(p.coins["15"]), before_silver - 4000)
+            self.assertEqual(int(p.skill_points), before_sp + 200)
+            got_featured = featured in ({int(h["id"]) for h in p.heroes} - before_owned) or (
+                player_data.item_count(p, 19000 + featured) > before_sacred
+            )
+            self.assertTrue(got_featured, "10 连未触发 featured 保底")
+            # 抽后 recruitSeason 记录当前池 201 与已用次数
+            season = season_of(p)
+            self.assertEqual(proto.first_varint(season, 1), 201)
+            self.assertEqual(proto.first_varint(season, 7), 20 - 1 - 10)  # 剩余总次数 9
+            self.assertEqual(proto.first_varint(season, 3), 5)  # 未用免费次数
 
 
 class WorldEntityWireTests(unittest.TestCase):

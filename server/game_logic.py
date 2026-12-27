@@ -1843,6 +1843,26 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             Reply(1337, hero_recruit.build_pool_preview_s2c(pool_id), note=f"pool-preview {pool_id}")
         ]
 
+    if t == 2644:  # SelectRecruitPackagePool_C2S {1:packageId, 2:repeated poolId}
+        fields = proto.as_dict(body)
+        player = _ensure_player(state)
+        try:
+            info = hero_recruit.select_recruit_package_pool(player, fields)
+        except ValueError as exc:
+            log.info("SelectRecruitPackagePool rejected body=%s: %s", fields, exc)
+            return [Reply(2645, b"", note=str(exc), error_code=1, error_msg=str(exc))]
+        state.store.save(player)
+        log.info(
+            "SelectRecruitPackagePool package=%d pools=%s -> chosen=%d",
+            info["package_id"],
+            info["pools"],
+            info["pool_id"],
+        )
+        return [
+            Reply(2645, info["body"], note=f"select-package-pool {info['pool_id']}"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
     if t == 492:  # RecruitHero_C2S: {1:poolId, 2:recruitType, 6:continueNum, 8:payMode, ...}
         fields = proto.as_dict(body)
         player = _ensure_player(state)

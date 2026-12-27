@@ -40,6 +40,20 @@ TIME_LIMIT_POOLS: tuple[int, ...] = (
     5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 19, 414, 512, 600,
 )
 SEASON_POOLS: dict[int, int] = {201: 10201, 202: 10202, 203: 10203}
+#: 赛季卡包（问鼎/割据/群雄）配置：RecruitPoolPackageConfig 10201-10203 ↔ 卡池
+#: 201-203；rewardType 对应 GameSeasonPlayerRewardType：1=问鼎(Gold_Master)、
+#: 2=割据(Gold_Officer)、4=群雄(Silver_1_Master)。freeTimes/totalCount 取自
+#: SeasonCardPoolControl（问鼎 5/20，割据 4/20，群雄 3/10）。
+SEASON_POOL_CFG: dict[int, dict[str, Any]] = {
+    201: {"packageId": 10201, "rewardType": 1, "name": "问鼎卡包", "rewardLevel": 1, "freeTimes": 5, "totalCount": 20},
+    202: {"packageId": 10202, "rewardType": 2, "name": "割据卡包", "rewardLevel": 4, "freeTimes": 4, "totalCount": 20},
+    203: {"packageId": 10203, "rewardType": 4, "name": "群雄卡包", "rewardLevel": 10, "freeTimes": 3, "totalCount": 10},
+}
+#: 荣耀之路阶段（官方抓包 recruitSeason.seasonProcess = 8）
+SEASON_PROCESS_STAGE = 8
+#: recruitPackageInfo.onShelfTime / expireTime 与 recruitSeason.seasonPoolEndTime
+#: 均按毫秒（官方 552_004：seasonPoolEndTime=1798381013428）。
+SEASON_PACKAGE_TTL_SECONDS = 86400 * 30
 #: 招募界面展示的卡池：限时/活动卡池 + 赛季卡包（问鼎/割据/群雄）。
 #: 按用户要求隐藏普通卡池（1 精锐招募、2 传奇现世、3 启程之光、4 英雄祈愿）。
 DISPLAY_POOL_IDS: tuple[int, ...] = TIME_LIMIT_POOLS + tuple(SEASON_POOLS.keys())
@@ -330,8 +344,20 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
     total_map[str(int(pool_id))] = int(total_map.get(str(int(pool_id)), 0) or 0) + count
     rec["poolDaily"] = daily_map
     rec["poolTotal"] = total_map
-    # 免费次数仅用于 UI 展示：仅免费招募消耗免费额度
-    if is_free and int(rec.get("freeRecruitCnt", 1) or 0) > 0:
+    # 赛季卡包（201-203）：记录当前卡池、已用免费次数与总次数（驱动 recruitSeason）
+    season_cfg = SEASON_POOL_CFG.get(int(pool_id))
+    if season_cfg is not None:
+        st = _season_state(p)
+        st["selected"] = True
+        st["poolId"] = int(pool_id)
+        st["packageId"] = int(season_cfg["packageId"])
+        st["selectPools"] = [int(pool_id)]
+        st["usedTotal"] = int(st.get("usedTotal", 0) or 0) + count
+        if is_free:
+            st["usedFree"] = int(st.get("usedFree", 0) or 0) + count
+    # 免费次数仅用于 UI 展示：仅普通免费招募消耗 heroRecruit.freeRecruitCnt；
+    # 赛季卡包的免费次数单独记在 recruitSeason.usedFree。
+    if is_free and season_cfg is None and int(rec.get("freeRecruitCnt", 1) or 0) > 0:
         rec["freeRecruitCnt"] = int(rec.get("freeRecruitCnt", 1)) - 1
 
     # 保底/心愿计数（heroInfo.heroRecruit.extroInfo(26) + 1288 explicitInfo）：
@@ -427,12 +453,163 @@ def build_explicit_info(player: Any) -> bytes:
     return proto.vint(1, pool_id) + proto.vint(2, count_orange) + proto.vint(3, count_purple)
 
 
+def _season_state(player: Any) -> dict[str, Any]:
+    """读取/初始化玩家赛季卡包状态（存于 player.hero_recruit["season"]）。
+
+    默认：三个赛季卡包（问鼎 10201/割据 10202/群雄 10203）均等待选池，
+    poolId=0（未选定）。玩家通过 SelectRecruitPackagePool(2644) 选定卡池后
+    poolId 变为所选卡池，之后 492 才能在该赛季卡池抽卡。
+    """
+    rec = getattr(player, "hero_recruit", None)
+    if not isinstance(rec, dict):
+        rec = {}
+        try:
+            player.hero_recruit = rec
+        except Exception:
+            pass
+    st = rec.get("season") if isinstance(rec.get("season"), dict) else None
+    if st is None:
+        st = {
+            "selected": False,
+            "packageId": 10201,
+            "poolId": 0,
+            "selectPools": [201, 202, 203],
+            "usedFree": 0,
+            "usedTotal": 0,
+        }
+        rec["season"] = st
+    st.setdefault("usedFree", 0)
+    st.setdefault("usedTotal", 0)
+    return st
+
+
+def season_card_infos(now: int | None = None) -> list[tuple[int, int, int, int, list[int]]]:
+    """SeasonCardInfo 列表：(id, type, endTimeMs, packageId, poolIdList)。
+
+    type = GameSeasonPlayerRewardType（1=问鼎/2=割据/4=群雄），驱动 1288 field5；
+    客户端据此展示问鼎/割据/群雄赛季卡包。
+    """
+    now = int(now if now is not None else time.time())
+    end_ms = (now + SEASON_PACKAGE_TTL_SECONDS) * 1000
+    out: list[tuple[int, int, int, int, list[int]]] = []
+    for pid, cfg in SEASON_POOL_CFG.items():
+        out.append((int(pid), int(cfg["rewardType"]), end_ms, int(cfg["packageId"]), [int(pid)]))
+    return out
+
+
+def build_recruit_season(player: Any, now: int | None = None) -> bytes:
+    """heroInfo.heroRecruit.recruitSeason(31) proto_SeasonPoolControl。
+
+    对照官方 RootAttr 抓包（552_004）字段：poolId/rewardLevel/freeTimes/
+    seasonProcess/seasonPoolEndTime(ms)/extraAddCount/totalCount/packageId/
+    selectPools。官方账号该字段存在（poolId=0 待选池、selectPools=[2503,2603]）。
+    """
+    now = int(now if now is not None else time.time())
+    st = _season_state(player)
+    selected = bool(st.get("selected"))
+    pool_id = int(st.get("poolId", 0) or 0) if selected else 0
+    cfg = SEASON_POOL_CFG.get(pool_id) or SEASON_POOL_CFG[201]
+    package_id = int(st.get("packageId", cfg["packageId"]) or cfg["packageId"]) if selected else int(cfg["packageId"])
+    select_pools = [int(x) for x in (st.get("selectPools") or list(SEASON_POOLS.keys()))]
+    end_ms = (now + SEASON_PACKAGE_TTL_SECONDS) * 1000
+    # 剩余免费次数 / 剩余总次数（客户端“剩余免费普通招募次数：N 次”“剩余招募次数 a/b”）
+    used_free = int(st.get("usedFree", 0) or 0)
+    used_total = int(st.get("usedTotal", 0) or 0)
+    free_remaining = max(0, int(cfg["freeTimes"]) - used_free)
+    total_remaining = max(0, int(cfg["totalCount"]) - used_total)
+    out = (
+        proto.vint(1, pool_id)  # poolId（0=尚未选池）
+        + proto.vint(2, int(cfg["rewardLevel"]))  # rewardLevel
+        + proto.vint(3, free_remaining)  # freeTimes
+        + proto.vint(4, SEASON_PROCESS_STAGE)  # seasonProcess（荣耀之路阶段）
+        + proto.vint(5, end_ms)  # seasonPoolEndTime（毫秒）
+        + proto.vint(6, 0)  # extraAddCount
+        + proto.vint(7, total_remaining)  # totalCount
+        + proto.vint(8, package_id)  # packageId
+        + proto.packed_varints(9, select_pools)  # selectPools（可选卡池）
+    )
+    return out
+
+
+def build_package_wait_select(player: Any, now: int | None = None) -> list[bytes]:
+    """1288 field7 packageWaitSelect: needToSelectPackageInfo{packageId,endTimeSec,forbidPoolId}."""
+    now = int(now if now is not None else time.time())
+    st = _season_state(player)
+    if st.get("selected"):
+        return []
+    end_sec = now + SEASON_PACKAGE_TTL_SECONDS
+    out: list[bytes] = []
+    for pid, cfg in SEASON_POOL_CFG.items():
+        out.append(
+            proto.vint(1, int(cfg["packageId"]))  # packageId
+            + proto.vint(2, end_sec)  # endTimeSec
+        )
+    return out
+
+
+def build_package_info(player: Any, now: int | None = None) -> list[bytes]:
+    """1288 field8 packageInfo: PackagePoolInfo{packageId, repeated poolInfo}."""
+    now = int(now if now is not None else time.time())
+    st = _season_state(player)
+    if st.get("selected"):
+        return []
+    out: list[bytes] = []
+    for pid, cfg in SEASON_POOL_CFG.items():
+        entry = proto.vint(1, int(cfg["packageId"]))
+        entry += proto.message(2, _time_limit_info(int(pid), now))
+        out.append(entry)
+    return out
+
+
+def select_recruit_package_pool(player: Any, fields: dict[int, Any], now: int | None = None) -> dict[str, Any]:
+    """SelectRecruitPackagePool_C2S (2644) {1: packageId, 2: repeated poolId}.
+
+    校验 packageId 与所选卡池；成功后记录 recruitSeason.poolId=所选卡池，
+    返回 2645 body {1: repeated poolId}。失败抛 ValueError（由 handler 转错误码）。
+    """
+    now = int(now if now is not None else time.time())
+    package_id = proto.first_varint(fields, 1, 0)
+    pools: list[int] = []
+    for item in fields.get(2, []):
+        if isinstance(item, (bytes, bytearray)):
+            buf = bytes(item)
+            pos = 0
+            while pos < len(buf):
+                v, pos = proto.read_varint(buf, pos)
+                pools.append(int(v))
+        elif isinstance(item, int):
+            pools.append(int(item))
+    pools = [int(x) for x in pools if int(x)]
+    if package_id not in {int(c["packageId"]) for c in SEASON_POOL_CFG.values()}:
+        raise ValueError(f"unknown packageId {package_id}")
+    allowed = {int(pid) for pid, c in SEASON_POOL_CFG.items() if int(c["packageId"]) == package_id}
+    if not pools:
+        raise ValueError("empty poolId")
+    if any(p not in allowed for p in pools):
+        raise ValueError(f"pool {pools} not in package {package_id} allowed {sorted(allowed)}")
+    chosen = int(pools[0])
+    # 兼容：若客户端按“问鼎/割据/群雄”三选一发送 packageId=10201 但 poolId 为 202/203，
+    # allowed 只含 201 时会拒绝；这里保持严格校验（与 RecruitPoolPackageConfig 一致）。
+    st = _season_state(player)
+    st.update(
+        {
+            "selected": True,
+            "packageId": int(package_id),
+            "poolId": chosen,
+            "selectPools": [chosen],
+            "selectedAt": now,
+        }
+    )
+    return {"pool_id": chosen, "package_id": int(package_id), "pools": pools, "body": proto.packed_varints(1, [chosen])}
+
+
 def build_time_limit_pool_s2c(now: int | None = None, player: Any = None) -> bytes:
-    """GetTimeLimitRecruitPool_S2C (1288): 活动卡池 + 赛季卡包页签.
+    """GetTimeLimitRecruitPool_S2C (1288): 活动卡池 + 赛季卡包/选池数据.
 
     按用户要求只展示限定/活动卡池与问鼎/割据/群雄赛季卡包；不再下发普通卡池
     （residentList 精锐招募/传奇现世、ifRookieRecruitOpen 启程之光、otherCardInfo 英雄祈愿）。
-    赛季卡包同时放入限时池列表（field1），确保它们作为页签出现并可被选择/抽取。
+    field5 seasonCardInfo：赛季卡包展示；field7 packageWaitSelect / field8 packageInfo：
+    选池页数据（待选卡包 + 可选卡池列表），客户端选择后发 2644。
     """
     now = int(now if now is not None else time.time())
     out = bytearray()
@@ -443,15 +620,22 @@ def build_time_limit_pool_s2c(now: int | None = None, player: Any = None) -> byt
     if player is not None:
         out += proto.message(3, build_explicit_info(player))
     # field 5: season cards (问鼎/割据/群雄卡包)
-    for pid, package_id in SEASON_POOLS.items():
+    for cid, rtype, end_ms, package_id, pool_ids in season_card_infos(now):
         card = (
-            proto.vint(1, int(pid))
-            + proto.vint(2, 1)
-            + proto.vint(3, now + 86400 * 60)
+            proto.vint(1, int(cid))
+            + proto.vint(2, int(rtype))
+            + proto.vint(3, int(end_ms))  # endTime（毫秒）
             + proto.vint(4, int(package_id))
-            + proto.packed_varints(5, [int(pid)])
+            + proto.packed_varints(5, [int(x) for x in pool_ids])
         )
         out += proto.message(5, card)
+    if player is not None:
+        # field 7: 待选池卡包（packageWaitSelect）
+        for entry in build_package_wait_select(player, now):
+            out += proto.message(7, entry)
+        # field 8: 各卡包可选卡池（packageInfo）
+        for entry in build_package_info(player, now):
+            out += proto.message(8, entry)
     return bytes(out)
 
 

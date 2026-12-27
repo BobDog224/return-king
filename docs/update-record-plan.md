@@ -984,3 +984,72 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
   `userAttr.milestoneInfo(62)`、`seasonData(96)`、`recruitPackageInfo(42)`、`lordEnergyInfo(4)`、`monsterInfo(81)`）。
 - 收尾回归：停止编辑后执行 `cmd /c "run-tests.cmd < nul"`（`pause` 由 null 输入跳过）→ **100 项全绿**。
 - 下一轮优先：奖池预览（官方只读抓包/解 tba）、打野搜索/点怪实机、英雄升级/技能升级入口。
+
+## 40. Round 42（2026-12-28 凌晨）：问鼎/割据/群雄赛季卡包实机打通（入口 + 抽卡 + 398 实扣）
+
+监督验收（基于 4a0c735）要求：问鼎/割据/群雄卡包入口与选池页实机可见、492 真实扣 398/2000
+帝国币、10 连 featured 保底、复刻日历/活动入口核对、奖池预览/打野/英雄升级入口继续。
+
+### 40.1 真实调用链（不再盲塞）
+- 官方 RootAttr 抓包 `analysis/official_rootattr_big/552_004.json` 的
+  `rootAttr.userAttr.heroInfo.heroRecruit.recruitSeason` = `{poolId:0, rewardLevel:2418,
+  freeTimes:2, seasonProcess:8, seasonPoolEndTime:1798381013428(ms), extraAddCount:0,
+  totalCount:20, packageId:10003, selectPools:[2503,2603]}` → 赛季卡包状态由
+  `proto_SeasonPoolControl`（heroRecruit field 31）驱动；`2503/2603` 是 story-65535
+  的争锋群雄 22/23（type=3），package 10003=群雄（RecruitPackageTimeLineControl）。
+- `GetTimeLimitRecruitPool_S2C(1288)`：field5 `seasonCardInfo{id,type(GameSeasonPlayerRewardType:
+  1问鼎/2割据/4群雄),endTime,packageId,poolIdList}`、field7 `packageWaitSelect{packageId,
+  endTimeSec,forbidPoolId}`、field8 `packageInfo{packageId,poolInfo[]}`。
+- `SelectRecruitPackagePool_C2S(2644){packageId,poolId[]}` → `S2C(2645){poolId[]}`。
+- 加载实验：把主表 `HeroRecruitGeneralPool.pbin` 池 600 改名后客户端仍显示“万里江山” →
+  客户端实际加载 `pbin_story/data_story_1004/HeroRecruitGeneralPool_replace.pbin`（115 行；
+  `res/cfg/...` 为空，`res/main/...` 生效）。该表无 201/202/203 行，导致此前仅补主表/
+  仅发字段都看不到入口。
+- 尝试把服务端 storyId 切 65535 载入 s65535 配置（含争锋卡池）：客户端 UpdateConfigMgr
+  确实切到 65535，但随后进入“游戏修复”弹窗未能登录，已回滚（不改 story）。
+
+### 40.2 服务端实现
+- `server/hero_recruit.py`：`SEASON_POOL_CFG`（201↔10201 问鼎 rewardType1 free5 total20；
+  202↔10202 割据 rewardType2 free4 total20；203↔10203 群雄 rewardType4 free3 total10；
+  seasonProcess=8、毫秒到期）；`_season_state`（player.hero_recruit["season"]：
+  selected/packageId/poolId/selectPools/usedFree/usedTotal）；`build_recruit_season`、
+  `season_card_infos`、`build_package_wait_select`、`build_package_info`、
+  `select_recruit_package_pool`（校验 packageId/poolId，2645 body）；`build_time_limit_pool_s2c`
+  增加 field5/7/8；`recruit_hero` 更新赛季池已用次数/当前池（免费次数单独记账）。
+- `server/player_data.py`：`_hero_recruit_attr` 加 field31 `recruitSeason`；**extroInfo(26)
+  改为覆盖全部 24 池**（原因：结果弹窗 `PopupBox_HeroLotteryShowReward.RefreshWishInfo:615`
+  按当前池查 extroInfo，原只推 poolId=600 一条 → 赛季池 203 抽卡必报 nil extroInfo）。
+- `server/game_logic.py`：新增 2644 处理（校验失败回 2645 error_code=1；成功回 2645 + 552）。
+- 测试：新增 `test_season_card_package_entry_and_selection`（recruitSeason 初值、extroInfo
+  24 池、1288 field5/7/8、2644→2645、非法池拒绝、492 单抽扣 398、10 连扣 4000+featured 19
+  保底、抽后状态）；更新 `test_hero_recruit_and_growth` extroInfo 断言。**101 项全绿**。
+
+### 40.3 本地测试客户端沙盒配置补丁（如实标注）
+- `analysis/patch_s1004_pool_plus3.py`：将主表 201/202/203 原始行（type=3/f28=2 未改语义）
+  追加到 `pbin_story/data_story_1004/HeroRecruitGeneralPool_replace.pbin`（115→118 行）。
+  生成 `analysis/hot_lua/cfg2/s1004_pool_plus3.pbin`。设备原文件备份
+  `/sdcard/s1004_HeroRecruitGeneralPool_replace.pbin.orig`；回滚：push 回原路径 + chown/chmod。
+- 说明：这是本地测试客户端的沙盒数据补丁（非服务端字段），用于让 story-1004 客户端能解析
+  201/202/203；服务端 2644/1288/recruitSeason 均为正式协议实现。
+
+### 40.4 实机验收结果（1920×1080 模拟器）
+- 入口：招募页左侧 6 条赛季卡包：赛季群雄[群雄]/赛季割据[割据]/赛季群雄[群雄]/
+  赛季问鼎[问鼎]/赛季割据[割据]/赛季问鼎[问鼎]；顶部“每次普通招募获得20点技能点”；
+  底部“剩余免费普通招募次数：5 次 / 免费普通招募 / 剩余招募次数 20/20”；
+  向下滑仍见 17 个活动池（兵扫六合/军神英姿/千机绝妙/乱世枭雄/雄绝千军/霸王降世…）。
+  截图 `docs/screenshots/142-season-card-entries.png`、`146-activity-pools-below-season.png`。
+- 选池/复刻页：点击赛季条目打开 `Menu_HeroesRallyRemake`（定策王姬，必选，卡池选择 1/3，
+  奖池预览/奖池推荐，确定，剩余复刻时间 29天23:59:xx；点击空白可关闭）。**确定点击无 C2S、
+  未完成选池切换** → 如实记为未闭环。截图 `143-season-card-select-page.png`。
+- 抽卡：免费单抽 `492 {1:203,2:1,7:1}` → `RecruitHero pool=203 x1 free=True ... skillPoint+20`；
+  结果页 `144-season-recruit-reward.png`：兰陵王（新 5★）、技能点 140→160；无 Lua 报错。
+- 付费单抽：免费耗尽后按钮=398 帝国币 普通招募 → 确认弹窗“是否消耗 398帝国币 开始招募？”
+  → 确定 → `RecruitHero pool=203 x1 free=False spentSilver=398`；帝国币
+  `999999999 → 999999601 → 999999203`（两次各扣 398）。截图 `145-season-recruit-paid-398.png`。
+- **未闭环（如实）**：①赛季页只露出普通招募(398)单抽，未找到高级招募(2000/5 连)入口 →
+  实机未触发 2000 档与 10 连（服务端 2000/五连与 10 连 featured 19 已由单测覆盖）；
+  ②客户端“剩余普通招募次数/剩余招募次数”计数与服务器 `freeTimes/totalCount` 语义未对齐
+  （出现 -1 次与 20→9 偏差），需继续核对；③选池弹窗确定无响应；④“定策王姬”弹窗是复刻/
+  自选池 UI，非独立赛季卡包选池页，赛季卡包真正选池页仍需继续定位。
+- 下一步优先：修赛季页剩余次数语义、找高级招募/10 连实机入口、打通选池 2644 实机；
+  复刻日历/活动入口逐项核对；奖池预览 milestoneInfo；打野实机；英雄升级/技能升级入口。

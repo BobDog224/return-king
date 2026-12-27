@@ -2343,7 +2343,34 @@ def _hero_recruit_attr(p: Player) -> bytes:
     if _visible and int(extro.get("poolId", 600) or 600) not in _visible:
         extro = dict(extro)
         extro["poolId"] = 600
-    out += proto.message(26, _recruit_extro_info(extro, now))
+    # extroInfo(26) 每个卡池一条：结果弹窗 PopupBox_HeroLotteryShowReward.RefreshWishInfo
+    # 会按当前抽卡池（含赛季卡包 201/202/203）查 extroInfo，缺失时报
+    # "attempt to index a nil value (local 'extroInfo')"。因此对所有可见池都推一条。
+    extro_pool_id = int(extro.get("poolId", 600) or 600)
+    try:
+        _extro_pool_ids = [int(x) for x in _hrx.POOL_GROUP.keys()]
+    except Exception:
+        _extro_pool_ids = []
+    if not _extro_pool_ids:
+        _extro_pool_ids = [extro_pool_id]
+    for _epid in _extro_pool_ids:
+        if _epid == extro_pool_id:
+            _e = dict(extro)
+            _e["poolId"] = _epid
+        else:
+            _e = {
+                "poolId": _epid,
+                "gainedOrange": 0,
+                "recruitIndex": int(extro.get("recruitIndex", 0) or 0),
+                "beforeOrange": int(extro.get("beforeOrange", 10) or 10),
+                "beforePurple": int(extro.get("beforePurple", 10) or 10),
+                "nextOrange": int(extro.get("nextOrange", 10) or 10),
+                "nextPurple": int(extro.get("nextPurple", 10) or 10),
+                "closeTime": int(extro.get("closeTime", now + 86400 * 60) or (now + 86400 * 60)),
+                "confirmatSet": True,
+                "isInheritSet": False,
+            }
+        out += proto.message(26, _recruit_extro_info(_e, now))
     # recruitLimit(25) repeated proto_HeroRecruitPoolLimit{1:poolId, 2:dailyRecruitTimes,
     # 3:totalRecruitTimes, 4:durationToFresh}: 每个卡池的每日/累计招募计数与刷新倒计时。
     # HeroLotteryMgr.lua:240 在渲染卡池页签时索引这个按池子索引的网络数据（netInfo），
@@ -2378,15 +2405,28 @@ def _hero_recruit_attr(p: Player) -> bytes:
     except Exception:
         season_pools = []
     if season_pools:
-        pkg = proto.vint(1, now)  # onShelfTime
+        # 注意：招募 package/赛季卡包时间戳按**毫秒**（官方 recruitSeason.seasonPoolEndTime 为 ms）
+        pkg = proto.vint(1, now * 1000)  # onShelfTime (ms)
         for pid, package_id in season_pools:
             pkg += proto.message(
                 2,
                 proto.vint(1, int(package_id))
-                + proto.vint(2, now + 86400 * 30)  # expireTime
+                + proto.vint(2, (now + 86400 * 30) * 1000)  # expireTime (ms)
                 + proto.vint(3, int(pid)),  # selectPools（对应卡池 id）
             )
         out += proto.message(42, pkg)
+    # 赛季卡包进行状态 heroRecruit.recruitSeason(31 proto_SeasonPoolControl)：
+    # 客户端读取该字段渲染“问鼎/割据/群雄卡包”入口与选池页（官方 RootAttr 552_004
+    # 存在该字段：poolId/rewardLevel/freeTimes/seasonProcess/seasonPoolEndTime(ms)/
+    # extraAddCount/totalCount/packageId/selectPools）。缺失时客户端无赛季卡包入口。
+    try:
+        import hero_recruit as _hrs
+
+        out += proto.message(31, _hrs.build_recruit_season(p, now))
+    except Exception as exc:  # pragma: no cover - 防御性
+        import logging as _logging
+
+        _logging.getLogger("cfdg.player").warning("recruitSeason build failed: %s", exc)
     return out
 
 

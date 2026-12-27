@@ -2,7 +2,7 @@
 
 > 权威验收清单 · 目标 `goal-aebfb24c-a975-4b9d-9d57-ec80bd1955fd`（active，自动续行）
 > 规格来源：官方正版 1.28.0.66 客户端、真实抓包（`analysis/official_*`）、可读官方配置表（`analysis/decrypted_pbin`）、
-> 更新记录与客户端 UI 实测。最后核对：**Round 40（2026-12-27 深夜）**，本轮将提交（清单 + 打野实机探索 + RootAttr 修复）。
+> 更新记录与客户端 UI 实测。最后核对：**Round 42（2026-12-28 凌晨）**，赛季卡包入口/选池/抽卡实机已部分打通，见 §M。
 >
 > 状态图例：✅ 实机验收通过（有截图/日志证据） · 🧪 自动化测试通过/后台已实现但缺实机 · ⚠️ 部分完成/有已知缺口 ·
 > ❌ 未实现或实机不可用 · 🧱 外部硬阻塞。**只有全部 ✅ 才可把目标标记 complete。**
@@ -58,7 +58,7 @@
 | D4 | 技能升阶 1026/1027（技能信物；1→2 阶） | ✅ | 实机 r115_a（避芒击惰 1→2 阶进阶成功）；单测 | — |
 | D5 | 技能装配/卸下 1018/1020/1842（第三槽显示未生效） | ⚠️ | 实机 r106_a/r116_b 技能列表/装配；单测 | 第三槽仍显示“+”，需 2000xx 槽位配置 |
 | D6 | 英雄招募（限定/活动池） | ✅ | 实机 r170_a/r176_b（17 活动池，普通池隐藏）；活动池抽卡 r177_a/r178_a（万里江山扣江山画令、技能点+10）；单测 24 池 | 见 D7/D8/D9 扩展 |
-| D7 | 问鼎/割据/群雄赛季卡包入口 | ⚠️ | 服务端 201/202/203 已支持+单测（帝国币 398/2000、20 技能点/抽、10 连必得 featured 19/20/21）；已下发 1288 seasonCardInfo、recruitPackageInfo(42)、userAttr.seasonData(96) | **客户端仍不显示入口**；需定位 Package 入口触发条件（`SelectRecruitPackagePool 2644/2645`、`RecruitPoolPackageConfig 10201-10203`、新赛季状态/SeasonCardInfo.type） |
+| D7 | 问鼎/割据/群雄赛季卡包入口 | 🧪 | **实机已出现**赛季群雄/赛季割据/赛季问鼎条目（`recruitSeason(31)`+1288 field5/7/8 驱动；图 142）；免费抽卡 `492 pool=203` 出兰陵王新 5★（图 144）、无 Lua 报错；付费单抽 398 帝国币实扣（999999999→999999601→999999203，图 145）；单测 `test_season_card_package_entry_and_selection`（2644/2645 选池、398/4000、10 连 featured 19） | **未闭环**：①实机仅露出普通招募(398)单抽，未找到高级招募(2000/5 连)→10 连仅协议级验证；②选池/复刻弹窗“确定”无 C2S，实机选池切换未达成；③客户端“剩余普通招募次数/剩余招募次数”计数与服务器 freeTimes/totalCount 不一致（出现 -1）；④依赖本地测试客户端 story-1004 配置补丁（追加 201/202/203 行，见 README §15） |
 | D8 | 奖池预览（奖池预览/奖励按钮） | ❌ | 点击报 `Menu_HeroLotteryMain_UGUI.lua:2679 nil (field 'milestoneInfo')`；已试 userAttr.milestoneInfo(62)+4 处候选字段，均无效 | 未定位 Lua 2679 真实数据源；需提取/反编译热更 Lua 或 Frida 读取 |
 | D9 | 招募豪礼 / 英雄图鉴（Menu_HeroCollect） | ❌ | 点“招募豪礼”报 `Menu_HeroCollect.lua:260 nil (local 'netInfo')`，面板未打开（r175_a） | 需定位 HeroCollect 所需 netInfo（可能为图鉴/收藏数据或活动数据） |
 | D10 | 招聘扩展：连续招募滑块/自动分解/心愿/奖池推荐/复刻日历/招募豪礼 | ⚠️ | 复刻日历弹窗可开（r173_a，3 个复刻池+日期+奖池预览/推荐按钮）；自动分解下拉可点 | 连续招募/自动分解/心愿/奖池推荐/招募豪礼未做 |
@@ -153,3 +153,10 @@
 - 奖池预览调查：点击预览/招募豪礼均无 C2S；热更 Lua `mgr__ui.tba`/`modbundle_hero__ui.tba` 字符串混淆；配置 pb 1646 个无 milestoneInfo；Frida attach 后客户端退出、0 chunk dump。`milestoneInfo` 来源仍未定位（D8 保持 ❌）。
 - 更正：登录 501 根因=monsterInfo(81) field1 误写 bool；已修复（D14/世界地图仍待实机）。
 - 回归：`run-tests.cmd`（null 跳过 pause）→ 100 项全绿。
+
+## M. Round 42 实机记录（2026-12-28 凌晨）
+- **真实调用链定位**：官方 RootAttr 552_004 含 `heroRecruit.recruitSeason(31)`（poolId=0, selectPools=[2503,2603], packageId=10003 群雄, seasonProcess=8, seasonPoolEndTime ms）→ 客户端招募页据此渲染赛季卡包/选池；候选池来自 1288 `field5 seasonCardInfo`、`field7 packageWaitSelect`、`field8 packageInfo`；选择走 `SelectRecruitPackagePool 2644/2645`；客户端实际加载 `pbin_story/data_story_1004/HeroRecruitGeneralPool_replace.pbin`（无 201-203 行）。
+- **实机**：招募页左侧出现赛季群雄/赛季割据/赛季问鼎（图 142），下滑仍有 17 活动池；点赛季条目打开 `Menu_HeroesRallyRemake`（定策王姬/卡池选择 1/3/确定，图 143）——确定无响应未闭环；免费抽 `492 pool=203` 结果页出兰陵王新 5★、技能点+20（图 144）；免费耗尽后 398 帝国币单抽两次实扣（999999999→999999601→999999203，图 145）；全程无 Lua 报错（修复 extroInfo 后）。
+- **已修**：`recruitSeason(31)`、1288 field5/7/8、2644/2645、extroInfo(26) 覆盖 24 池（修 `PopupBox_HeroLotteryShowReward.lua:615 nil extroInfo`）、赛季池 freeTimes/totalCount/used 跟踪。
+- **未闭环**：高级招募/10 连实机入口（仅协议/单测验证 10 连 featured）、选池弹窗确定、剩余次数 UI 计数语义；活动卡池/复刻日历入口核对、奖池预览 milestoneInfo、打野实机、英雄升级/技能升级入口仍待办。
+- **测试**：101 项全绿（新增赛季卡包测试）。
