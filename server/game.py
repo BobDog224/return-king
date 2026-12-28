@@ -124,6 +124,31 @@ class GameServer:
             castle_done = player_data.advance_castle_tech(player, now)
             # Round 68（G4）：到期行军结算（打野）→ 先推送 1028/994/1415，再推 552（含新经验/道具/铜币）。
             arrived = hero_hunt.advance_due_marches(player, state.uid, now_ms=now)
+            # Round 77（G4）：可选的行军位置 994 推送（posAttr/dstPoint/pathPoint 终点=当前点）。
+            # 默认关闭：正确 tick 域下客户端已自行按 moveAttr 插值并移动（Round 77 实机），
+            # 若同时逐秒覆盖 endTick=now 会让 OnRefresh_moveComponent 走 OnMoveEnd，可能干扰移动；
+            # CFDG_MARCH_POSITION_UPDATES=1 可开启做对照/兜底。
+            position_updates: list[tuple[int, int, int]] = []
+            import os as _os
+
+            if str(_os.environ.get("CFDG_MARCH_POSITION_UPDATES", "0") or "0").strip() in ("1", "true", "on"):
+                try:
+                    mstate = hero_hunt.default_store().get(state.uid)
+                    for m in hero_hunt.pending_marches(mstate):
+                        pos = world.march_current_position(m, now)
+                        if pos is None:
+                            continue
+                        mid = int(m.get("marchId", 0) or 0)
+                        if mid <= 0:
+                            continue
+                        ent = world.build_march_world_entity(player, m, now_ms=now, cur=pos)
+                        ntf = world.build_world_entity_ntf(player, [(mid, ent)])
+                        frame = game_protocol.encode_game_frame(world.WORLD_ENTITY_NTF, 0, ntf)
+                        writer.write(session.data(frame))
+                        await writer.drain()
+                        position_updates.append((mid, int(pos[0]), int(pos[1])))
+                except Exception:
+                    log.exception("march position update failed")
             if (
                 not changed
                 and not completed
@@ -133,6 +158,8 @@ class GameServer:
                 and not arrived
             ):
                 continue
+            if position_updates:
+                log.info("tick: march position updates %s", position_updates)
             self.player_store.save(player)
             for march, outcome, notes in arrived:
                 log.info(

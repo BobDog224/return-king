@@ -1017,6 +1017,30 @@ def pending_march_count(uid: int) -> int:
         return 0
 
 
+def cancel_marches(
+    player: Any, uid: int, march_ids: Iterable[int] | None = None
+) -> list[dict[str, Any]]:
+    """Round 77（G4）：撤回/回城——取消指定 pending march（不结算/不杀怪/不发奖励）。
+
+    客户端“回城/撤回”按钮通过 1182 ChangeEntityAction(actionType=EA_Return=7) 提交，
+    entityList[{1:entityId=marchId, 2:presetTeamId}]；march_ids 为空时取消该玩家全部
+    pending march。返回被取消的 entry 列表（已从 hunt_state 移除并落盘）。
+    """
+    store = default_store()
+    state = store.get(int(uid))
+    marches = pending_marches(state)
+    want = {int(x) for x in (march_ids or [])}
+    if want:
+        cancelled = [m for m in marches if int(m.get("marchId", 0) or 0) in want]
+    else:
+        cancelled = list(marches)
+    if not cancelled:
+        return []
+    state[MARCH_KEY] = [m for m in marches if not any(m is c for c in cancelled)]
+    store.save(int(uid), state)
+    return cancelled
+
+
 def advance_marches(
     player: Any,
     state: dict[str, Any],

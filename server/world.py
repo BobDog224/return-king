@@ -517,7 +517,32 @@ def build_resource_land_world_entity(
     return bytes(out)
 
 
-def build_march_world_entity(p: Any, march: dict[str, Any], *, now_ms: int | None = None) -> bytes:
+def march_current_position(march: dict[str, Any], now_ms: int) -> tuple[int, int] | None:
+    """Round 77：行军当前位置（src→target 线性插值）；未开始/已结束返回 None。"""
+    try:
+        st = int(march.get("startedAt", 0) or 0)
+        ar = int(march.get("arriveAt", 0) or 0)
+        sx = int(march.get("srcX", PLAYER_CITY_X))
+        sy = int(march.get("srcY", PLAYER_CITY_Y))
+        dx = int(march.get("targetX", sx))
+        dy = int(march.get("targetY", sy))
+    except Exception:
+        return None
+    if ar <= st or now_ms <= st:
+        return None
+    if now_ms >= ar:
+        return (dx, dy)
+    f = (now_ms - st) / float(ar - st)
+    return (int(round(sx + (dx - sx) * f)), int(round(sy + (dy - sy) * f)))
+
+
+def build_march_world_entity(
+    p: Any,
+    march: dict[str, Any],
+    *,
+    now_ms: int | None = None,
+    cur: tuple[int, int] | None = None,
+) -> bytes:
     """proto_WorldEntityAttr for a player's WET_Army(4) march (Round 70 G4 客户端可见行军试验)。
 
     minimal shape: entityId=marchId, entityType=WET_Army(4), propertyOwner=_owner(p),
@@ -534,19 +559,42 @@ def build_march_world_entity(p: Any, march: dict[str, Any], *, now_ms: int | Non
     start = int(march.get("startedAt", now_ms) or now_ms)
     end = int(march.get("arriveAt", start + 1000) or (start + 1000))
     team = int(march.get("presetTeamId", 1) or 1)
-    # 调试旋钮（仅用于定位客户端 gameTick/插值口径，默认 0=不偏移）：
-    # CFDG_MARCH_START_PAD_MS / CFDG_MARCH_END_PAD_MS 把行军的 startTick/endTick 窗口外扩。
-    tick_start = start - int(os.environ.get("CFDG_MARCH_START_PAD_MS", "0") or 0)
-    tick_end = end + int(os.environ.get("CFDG_MARCH_END_PAD_MS", "0") or 0)
-    dur = max(1, tick_end - tick_start)
+    # Round 77（关键修正，来自 mem8/TimeMgr + 官方 552_013 样本）：
+    # 客户端 `mgr.time.gameTick = serverUTCTsInMs / defalutMsPerTick(20)`，moveAttr 的
+    # startTick/endTick/moveTickOffset 都是 **tick（毫秒/20）** 而不是 epoch 毫秒；
+    # 官方怪物 startTick=89918910560 (=1798378211200ms/20)。此前写入 epoch ms(~1.79e12)
+    # 使客户端永远认为 gameTick < endTick（移动中）、插值进度为负 → 位置固定在目标点，
+    # 且 207 的 OnRefresh_moveComponent 永远走 OnMoveBegin（BattleHead 被切走）。
+    MS_PER_TICK = 20
+    start_tick = int(start) // MS_PER_TICK
+    end_tick = int(end) // MS_PER_TICK
+    now_tick = int(now_ms) // MS_PER_TICK
+    # 调试旋钮（仅用于定位客户端 gameTick/插值口径，默认 0=不偏移；单位仍为 tick）
+    tick_start = start_tick - int(os.environ.get("CFDG_MARCH_START_PAD_MS", "0") or 0) // MS_PER_TICK
+    tick_end = end_tick + int(os.environ.get("CFDG_MARCH_END_PAD_MS", "0") or 0) // MS_PER_TICK
+    # Round 77：cur=(x,y) 时按“当前所在位置”重建实体（供 tick 逐秒 994 推送）：
+    # posAttr/dstPoint=cur、pathPoint 终点=cur、startTick/endTick 收窄为刚刚结束 →
+    # 客户端无论用位置组件还是 moveAttr 定位，都落在当前位置。
+    cur_xy = (int(cur[0]), int(cur[1])) if cur is not None else None
+    if cur_xy is not None:
+        p_start = max(0, now_tick - 50)
+        p_end = now_tick
+        cx, cy = cur_xy
+        px, py = cur_xy
+    else:
+        p_start = tick_start
+        p_end = tick_end
+        cx, cy = dx, dy
+        px, py = sx, sy  # 保持 R74 行为：初始位置组件=起点（城市）
+    dur = max(1, p_end - p_start)
     # Round 76：pathPoint 按 proto_PathAttr 完整构造：coordPath(WorldPositionArray
     # {zoneId, xArray, yArray}) + moveTickOffset；客户端
     # OutsideUtilsMarch.StaticGetArmyPos 用 startTick/endTick/gameTick +
     # pathPoint.coordPath.xArray/yArray + pathPoint.moveTickOffset 做位置插值。
     coord_path = (
         proto.vint(1, WORLD_ZONE_ID)
-        + proto.packed_varints(3, [sx, dx])
-        + proto.packed_varints(4, [sy, dy])
+        + proto.packed_varints(3, [sx, cx])
+        + proto.packed_varints(4, [sy, cy])
     )
     path_point = (
         proto.packed_varints(3, [0, dur])  # moveTickOffset
@@ -560,13 +608,13 @@ def build_march_world_entity(p: Any, march: dict[str, Any], *, now_ms: int | Non
     )
     move = (
         proto.message(1, world_position(sx, sy))  # srcPoint
-        + proto.message(2, world_position(dx, dy))  # dstPoint
+        + proto.message(2, world_position(cx, cy))  # dstPoint
         + proto.message(5, path_point)  # pathPoint{coordPath, moveTickOffset}
-        + proto.vint(10, tick_start)  # startTick
-        + proto.vint(11, tick_end)  # endTick
+        + proto.vint(10, p_start)  # startTick
+        + proto.vint(11, p_end)  # endTick
         + proto.message(16, target_info)  # targetInfo
     )
-    pos_attr = proto.vint(1, 3) + proto.message(3, world_position(sx, sy))
+    pos_attr = proto.vint(1, 3) + proto.message(3, world_position(px, py))
     # Round 74：行军中让客户端保持 BattleHead 可见：给 baseCombat/army.combatAttr 设
     # CombatState.CS_Fighting(1)+enemyEntityId/firstEnemyEntityId=目标怪（否则 ArmyUIState.Name
     # 名牌约 3~5s 后自动隐藏，r710 可见→r712 不可见）。
@@ -629,12 +677,11 @@ def build_march_world_entity(p: Any, march: dict[str, Any], *, now_ms: int | Non
         + proto.message(205, troop)  # ECT_Common_Troop → 主将/士兵
         + proto.message(206, pos_attr)  # ECT_Common_Position
     )
-    # Round 76 实验：ECT_Common_Move=207（proto_MoveAttr）→ 客户端 mapEntityData.moveAttr，
-    # 触发 OutsideNormalArmyEntity.OnRefresh_moveComponent → ui:OnMoveBegin() 与
-    # StaticCalculateArmyPos 位置插值/路线。实机：207 会出现 3D 兵模型+选中环+目标标记，
-    # 但 BattleHead 不可见且位置未插值 → 默认关闭（保持 R74 的 BattleHead+路线 已验收状态），
-    # 仅 CFDG_MARCH_MOVE_COMPONENT=1 时启用做后续对照。
-    if str(os.environ.get("CFDG_MARCH_MOVE_COMPONENT", "0") or "0").strip() in ("1", "true", "on"):
+    # Round 77（G4 突破）：ECT_Common_Move=207（proto_MoveAttr）+ 正确 tick 域（ms//20）→
+    # 客户端 OnRefresh_moveComponent 走移动分支，StaticCalculateArmyPos 沿
+    # pathPoint.coordPath{xArray,yArray} 插值 → 实机 3D 部队+BattleHead 沿绿色路线移动。
+    # 默认启用（CFDG_MARCH_MOVE_COMPONENT=0 可关闭回退到 R74 无 207 行为）。
+    if str(os.environ.get("CFDG_MARCH_MOVE_COMPONENT", "1") or "1").strip() not in ("0", "false", "off"):
         compat += proto.message(207, move)
     out = bytearray()
     out += proto.vint(1, mid)  # entityId = marchId

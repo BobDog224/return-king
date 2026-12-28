@@ -921,3 +921,11 @@ python -m unittest discover -s server\tests -v
 - **撤回/回城**：RecallMarch 272/279、ReturnMarch 533/534 **未实现**（schema 在 apk_net_pb 缺失，mem8 仅 ReqResFunc 表项）。
 - **取证**：新增 mem9（1GB Lua 堆，base 0x3de86000000，120s 行军中点选后抓取）与客户端 Lua tba 全量 175 文件（`analysis/lua_tba/`，本地、不入库）。
 - **测试**：`test_protocol` 1182 用例更新（[1183,552,994,1415] + marchInfo/armies 断言 + 到达后清空），**114 项全绿**；G4 保持 ⚠️；图 249–252。
+
+## 48. Round 77（2026-12-28）：G4 tick 域修正（ms//20）+ 207 默认 → 部队沿绿色路线真实移动/BattleHead 随行；撤回 1182 EA_Return 处理（单测）
+
+- **根因**：客户端 `gameTick = serverUTCTsInMs / 20`（TimeMgr；官方 552_013 `statusStartTick=89867686836`、`defalutMsPerTick=20`；官方怪物 `startTick≈89918910560`）；此前服务端把 epoch ms(~1.79e12) 写入 `moveAttr.startTick/endTick` → `gameTick(≈8.99e10) << endTick`，永远“移动中”、插值进度负、位置固定；R76 的 207 隐藏 BattleHead/不移动与 endTick 外扩无效均因此。
+- **修正**：`world.build_march_world_entity` 的 `startTick=startedAt//20`、`endTick=arriveAt//20`、`moveTickOffset=[0,end-start]`（tick）；`cur` 窗口 `[now_tick-50, now_tick]`；**207 `ECT_Common_Move` 默认启用**（`CFDG_MARCH_MOVE_COMPONENT=0` 回退）；994 逐秒位置推送默认关闭（`CFDG_MARCH_POSITION_UPDATES=1` 开启）。
+- **实机 Run A（14:09；207 开）**：`march=9700773876351 cost=12s`：r820（+4.7s，图 253）部队+BattleHead“本地领主”/1500 在右 + **绿色虚线行军路线**到目标 → r823（+8.5s，图 254）→ r825（+10.6s，图 255）→ r827（到达，图 256）与目标重合、路线消失；`14:09:13.098` 到达结算 exp=600/copper=3000。**Run B 默认（14:11，`march=9700773949531`）** r830（+4.5s，图 257）→ r834（+9.0s，图 258）→ r838（到达）复现；行军中右上角出现头盔+“!”图标（新）。
+- **撤回/回城（仅单测）**：`hero_hunt.cancel_marches` + 1182 `EA_Return(7)/EA_Retreat(5)` → `1183[resultList]`+`994 deleteInfo`+`1415`+`552`（marchInfo/armies 清空），不结算/不杀怪/不发奖励；无匹配 pending → `1183 ret=0 noop`；`test_change_entity_action_1182_recall_cancels_march`。实机两次点选移动部队未命中 → 无请求/无 UI；**撤回/回城 UI 与回城动画未实机验收**。
+- **测试**：115→**116 项全绿**（新增撤回/回城单测 + Round 77 位置插值/tick 域断言）；G4 保持 ⚠️；图 253–258、`analysis/g4_evidence.md` §11。

@@ -1304,3 +1304,10 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 207 实验：`world.build_march_world_entity` 追加 207 `ECT_Common_Move`（完整 `pathPoint.coordPath` + `moveTickOffset`、targetInfo）；实机 13:23/13:26：3D 兵模型+选中环+橙色目标标记出现，但 BattleHead 隐藏、无白色路线、位置不变；endTick 外扩 1h 对照无效 → 默认 `CFDG_MARCH_MOVE_COMPONENT=0` 回退 R74；r770（13:33）验证 R74 BattleHead+路线仍正常。
 - 点选部队：`Cant find army, entityId`；mem8 `ArmyDataUtil.GetArmiesData` → `sceneUserAttr.armies`；补 `userAttr.marchInfo(48)` + `sceneUserAttr.armies(4)`、1182 回复 [1183,552,994,1415]；实机 552 6740/6788B 下发但点选仍报错 → 撤回/回城 UI 不可达；RecallMarch 272/279、ReturnMarch 533/534 未实现（schema 缺失）。
 - 取证：mem9（base 0x3de86000000）+ 客户端 Lua tba 175 文件（本地）；测试 114 项全绿；G4 仍 ⚠️；图 249–252。
+
+## 73. Round 77（2026-12-28）：G4 tick 域修正（ms//20）+ 207 默认 → 部队沿路线移动/路线随动；撤回 1182 EA_Return 处理（单测）
+
+- tick 域：客户端 gameTick=serverUTCTsInMs/20；服务端 epoch ms 导致永远移动中/进度负/位置固定；改 startTick/endTick=ms//20、moveTickOffset=[0,dur] tick、207 默认开、994 位置推送默认关。
+- 实机：Run A 14:09 march=9700773876351 cost=12s：r820(+4.7s)/r823(+8.5s)/r825(+10.6s)/r827(到达) 部队+BattleHead 沿绿色虚线路线从右移到目标、路线随动/消失；到达 14:09:13.098 exp=600/copper=3000；Run B 默认 14:11 march=9700773949531：r830(+4.5s)→r834(+9.0s)→r838(到达) 复现；右上角新头盔+“!”图标。
+- 撤回/回城：cancel_marches + 1182 EA_Return(7)/EA_Retreat(5) → 1183+994 delete+1415+552（清空 marchInfo/armies）、不结算；新单测 test_change_entity_action_1182_recall_cancels_march；实机点选移动部队未命中，撤回 UI/回城动画未实机。
+- 116 项测试全绿；G4 仍 ⚠️；图 253–258、g4_evidence §11。

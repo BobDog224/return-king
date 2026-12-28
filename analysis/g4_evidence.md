@@ -162,3 +162,31 @@
 ### 10.3 结论与残留
 - G4 仍 ⚠️：默认 R74 模式（BattleHead 持续可见+白色路线）保持；207 插值/移动未成功；撤回/回城协议 272/279、533/534 未实现（RecallMarch/ReturnMarch C2S/S2C schema 在 `apk_net_pb` 缺失，mem8 仅 ReqResFunc 表项）；点选部队 `Cant find army` 未解（疑 native）。
 - 下一步：定位 `Cant find army` 的 native 查询（或补全 army 注册/阵营数据）；用 mem9/tba 找行军面板与撤回/回城入口；继续 pathPoint/插值。
+
+## 11. Round 77：tick 域修正（ms//20）+ 207 默认 → 部队沿路线真实移动/BattleHead 随行；撤回 1182 EA_Return 处理（单测）
+
+### 11.1 根因：moveAttr tick 域错误（mem8 + 官方样本）
+- 客户端 `mgr.time.gameTick = serverUTCTsInMs / defalutMsPerTick(20)`（`TimeMgr` L95-123/L129-175）；官方 `552_013`：`statusStartTimeMs=1797353780442`、`statusStartTick=89867686836`、`defalutMsPerTick=20`；官方怪物 `startTick=89918910560/endTick=89918910947`（约 epoch_ms/20）。
+- 服务端此前把 epoch ms（~1.79e12）写进 `moveAttr.startTick/endTick`（R70 起），客户端 `gameTick≈8.99e10 << endTick` → 永远“移动中”、插值进度为负 → 位置固定在目标点；`207` 的 `OnRefresh_moveComponent` 永远走 `OnMoveBegin`（且 R74 无 207 时头部由战斗目标锚定）。这也解释了 R76 Run B 把 endTick 外扩 1h 无效。
+- 坐标域（置信高）：`pathPoint.coordPath.xArray/yArray` 填世界坐标（262100/260900，如官方怪物 74500 与 xArray=[74396,74556] 同域），不是格子 1304；`moveTickOffset` 与 xArray 等长才采用，单位 tick，2 点填 `[0, endTick-startTick]`。
+- 修正（`world.build_march_world_entity`）：`start_tick = startedAt//20`、`end_tick = arriveAt//20`、`now_tick = now_ms//20`；`moveTickOffset=[0, end_tick-start_tick]`；`cur` 覆盖时窗口收窄为 `[now_tick-50, now_tick]`（tick）。**207 `ECT_Common_Move` 改为默认启用**（`CFDG_MARCH_MOVE_COMPONENT=0` 回退 R74）；994 逐秒位置推送改为可选默认关闭（`CFDG_MARCH_POSITION_UPDATES=1` 开启；避免覆盖 endTick=now 触发 OnMoveEnd）。
+
+### 11.2 实机 Run A（207 开 + 修正 tick；`CFDG_MARCH_POSITION_UPDATES=0`；14:08 重启）
+- `14:09:00.637 HeroMarch START(1182) march=9700773876351 target=9100000001 conf=211 cost=12s arriveAt=1798438152635` → `14:09:13.098 tick: march arrived won=True exp=600 copper=3000`。
+- **r820（约 14:09:05.3，+4.7s，图 253）**：3D 蓝甲士兵+骑兵+**BattleHead“本地领主”/1500** 位于右侧（约 preview x≈1480），**绿色虚线行军路线**从部队连向目标点（橙色剑标）；**r823（+8.5s，图 254）** 部队/BattleHead 移到 x≈1210，绿色路线缩短；**r825（+10.6s，图 255）** 移到 x≈1100；**r827（+12.9s，图 256）** 到达目标点（与目标重合、绿色路线消失、BattleHead 仍在部队上方）。
+- 日志仅既有 `COCRaidMgr.lua:224`；无 combatAttr/BattleHead/移动相关 Lua 报错。**位置/路线随多个时间点变化，BattleHead 随部队移动**（Round 76 的“207 隐藏 BattleHead/位置固定”由 tick 域错误导致，已纠正）。
+
+### 11.3 实机 Run B（默认配置：207 开、994 位置推送关；14:11 重启）
+- `14:11:47.955 HeroMarch START(1182) march=9700773949531 cost=12s arriveAt=1798438319953` → `14:12:00.384 tick: march arrived won=True exp=600 copper=3000` → `14:12:01.888 Open PopupBox_GetItem2`。
+- **r830（约 14:11:52.3，+4.5s，图 257）**：部队+BattleHead 在右侧 x≈1460-1480，绿色虚线到目标；**r834（约 14:11:55.8，+9.0s，图 258）** 移到 x≈1200；**r838（约 14:12:00.5，到达时刻）** BattleHead/绿色路线消失、部队位于目标点（相机/坐标 1305,1336），随后奖励弹窗。
+- 行军中右上角出现**头盔+“!”图标**（r810/r820/r830 等；R74/R76 无）→ 疑与 `sceneUserAttr.armies(4)`/`marchInfo(48)` 注册或正确 tick 后的行军 HUD 有关；点 (1821,259) 未打开 UI。
+
+### 11.4 撤回/回城（Round 77 实现，仅单测）
+- 客户端“回城/撤回”经 **1182 `ChangeEntityAction` actionType=EA_Return(7)**（`EA_Retreat=5` 同义），`entityList[{1:entityId=marchId, 2:presetTeamId}]`（`Float_ArmyOptionBtn` L729-942/L1235-1530 `ArmyReturn`；`Register_MapEntityInfo` → `ChangeArmiesAction(ids, EA_Return)`）；272 RecallMarch/533 ReturnMarch 在 1.28 Lua 业务层零调用，仅 ReqResFunc 自动生成表项，schema 缺失。
+- 服务端：`hero_hunt.cancel_marches(player, uid, march_ids)` 移除 pending march（落盘，不结算/不杀怪/不发奖励）；`game_logic` 1182 `action_type in (7,5)` → 回 `1183[resultList:{entityId=marchId, presetTeamId, ret=0}]` + `994 deleteInfo(marchId)` + `1415`（去 marchId）+ `552`（marchInfo/armies 清空）；无匹配 pending 时回 `1183 ret=0 noop`。`test_protocol.test_change_entity_action_1182_recall_cancels_march` 覆盖（含到达时刻不结算、无经验/无奖励）。
+- 实机触发未完成：两次行军中点选移动部队均未命中（14:15:06 点 (1640,560) 为 +8s 时已移走的位置；14:17:20/22 点 (1620,400)/(1480,400) 亦偏移）→ 无 `Cant find army`、无 UI、无 1182 action 7 请求；**撤回/回城 UI 实机未验收（仅单测）**；回城行军动画未做（瞬间删除部队实体）。
+
+### 11.5 结论与残留
+- 已实机（G4）：正确 tick + 207 下部队沿路线移动、绿色路线随移动更新、BattleHead/3D 部队随行、到达后消失+结算+奖励正常（图 253–258）。
+- 仅单测：撤回/回城 1182 EA_Return 处理（取消 pending、1183/994/1415/552、不结算、noop）；位置插值函数与实体 cur 覆盖（115→116 项）。
+- 残留（G4 仍 ⚠️）：撤回/回城 UI 实机未通（点选部队未命中/整条 UI 链路未验证）；回城行军动画/return march 未做；行军倒计时/“前往…”文案未验证；`CreateMarch2 982` 其它 action 未做；多路径点/弯道未测。

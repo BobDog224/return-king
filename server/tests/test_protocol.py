@@ -1650,6 +1650,87 @@ class EconomyTests(unittest.TestCase):
                 del_ntf = next(n for n in notes if n.msg_type == 994)
                 self.assertIn(proto.varint(monster_id), del_ntf.body)
 
+    def test_change_entity_action_1182_recall_cancels_march(self):
+        """Round 77（G4）：撤回/回城 = 1182 actionType=EA_Return(7) → 取消 pending march，
+        不结算/不杀怪/不发奖励，推 1183 + 994 deleteInfo + 1415 + 552（清空 marchInfo/armies）。"""
+        import os as _os
+        import tempfile
+        from unittest import mock
+        import hero_hunt
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            login = proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)
+            game_logic.handle_message(state, make_frame(108, 1, login))
+            p = state.player
+            hstore = hero_hunt.HuntStore(_os.path.join(tmp, "hunt_state.json"))
+            monster_id = 9_100_000_000
+            body = (
+                proto.message(6, proto.vint(1, 0) + proto.vint(2, 1))
+                + proto.message(
+                    3,
+                    proto.vint(1, hero_hunt.ACTION_FIGHT_ENTITY)
+                    + proto.message(2, proto.vint(1, monster_id)),
+                )
+                + proto.vint(7, 0)
+                + proto.string(8, "v1:0;0;0;0;0;0")
+            )
+            with mock.patch.object(hero_hunt, "default_store", return_value=hstore):
+                replies = game_logic.handle_message(state, make_frame(1182, 10, body))
+                self.assertEqual([r.msg_type for r in replies], [1183, 552, 994, 1415])
+                march_id = proto.first_varint(
+                    proto.as_dict(proto.first_bytes(proto.as_dict(replies[0].body), 4) or b""),
+                    1,
+                    0,
+                )
+                self.assertTrue(hero_hunt.pending_marches(hstore.get(state.uid)))
+                before = {
+                    int(h["id"]): (int(h.get("level", 1)), int(h.get("exp", 0)))
+                    for h in p.heroes
+                }
+                # 客户端“回城/撤回”按钮：1182 actionType=EA_Return(7)，entityList entityId=marchId
+                recall = (
+                    proto.message(6, proto.vint(1, march_id) + proto.vint(2, 1))
+                    + proto.message(3, proto.vint(1, 7))
+                    + proto.vint(7, 0)
+                    + proto.string(8, "v1:0;0;0;0;0;0")
+                )
+                rr = game_logic.handle_message(state, make_frame(1182, 11, recall))
+                self.assertEqual(
+                    [r.msg_type for r in rr], [1183, 994, 1415, 552], [r.note for r in rr]
+                )
+                res = proto.as_dict(proto.first_bytes(proto.as_dict(rr[0].body), 4) or b"")
+                self.assertEqual(
+                    (proto.first_varint(res, 1, 0), proto.first_varint(res, 3, 0)), (march_id, 0)
+                )
+                # 取消后：pending 清空、怪物未死、无奖励、无经验、到达时刻不结算
+                self.assertEqual(hero_hunt.pending_marches(hstore.get(state.uid)), [])
+                self.assertNotIn(monster_id, hero_hunt.dead_entity_ids(hstore.get(state.uid)))
+                self.assertEqual(
+                    hero_hunt.advance_due_marches(p, state.uid, now_ms=10**13), []
+                )
+                after = {
+                    int(h["id"]): (int(h.get("level", 1)), int(h.get("exp", 0)))
+                    for h in p.heroes
+                }
+                self.assertEqual(before, after)
+                # 552 已清空 marchInfo(48) / sceneUserAttr.armies(4)
+                root = proto.as_dict(proto.first_bytes(proto.as_dict(rr[3].body), 1) or b"")
+                ua = proto.as_dict(proto.first_bytes(root, 1) or b"")
+                mi = proto.as_dict(proto.first_bytes(ua, 48) or b"")
+                self.assertTrue(bool(proto.first_varint(mi, 4001, 0)))
+                self.assertEqual(mi.get(1, []), [])
+                sa = proto.as_dict(proto.first_bytes(root, 9) or b"")
+                self.assertTrue(bool(proto.first_varint(sa, 4004, 0)))
+                self.assertEqual(sa.get(4, []), [])
+                # 994 是 deleteInfo 且含 marchId
+                self.assertIn(proto.varint(march_id), rr[1].body)
+                # 再次撤回（无 pending）→ 仅 1183 ret=0 noop
+                rr2 = game_logic.handle_message(state, make_frame(1182, 12, recall))
+                self.assertEqual([r.msg_type for r in rr2], [1183])
+                self.assertEqual(rr2[0].note, "change-entity-action+recall-noop")
+
     def test_hero_equip_skill_protocol(self):
         """英雄技能装配/卸下协议：1018/1019、1020/1021、1842/1843（服务器状态+存档）。"""
         import tempfile

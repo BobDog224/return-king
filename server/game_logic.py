@@ -534,6 +534,74 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             team_id,
             player.uid,
         )
+        # Round 77（G4）：撤回/回城 —— 客户端“回城/撤回”按钮经 1182 ChangeEntityAction 发送
+        # actionType=EA_Return(7)（EA_Retreat=5 同义），entityList[{1:entityId=marchId,
+        # 2:presetTeamId}]。取消该 pending march（不结算/不杀怪/不发奖励）→ 1183[resultList]
+        # + 994 deleteInfo(marchId) + 1415 列表 + 552（marchInfo/armies 清空）。
+        # 注：当前为瞬间回城（部队实体删除、回城行军动画未做）。
+        if action_type in (7, 5):
+            eids: list[int] = []
+            for raw_item in fields.get(6, []):
+                if isinstance(raw_item, (bytes, bytearray)):
+                    item = proto.as_dict(bytes(raw_item))
+                    eid = proto.first_varint(item, 1, 0)
+                    if eid:
+                        eids.append(eid)
+            cancelled = hero_hunt.cancel_marches(player, state.uid, eids)
+            mids = [int(m.get("marchId", 0) or 0) for m in cancelled]
+            if cancelled:
+                log.info(
+                    "HeroMarch RECALL(1182) actionType=%d entities=%s cancelled=%s",
+                    action_type,
+                    eids,
+                    mids,
+                )
+                replies = []
+                for m in cancelled:
+                    mid = int(m.get("marchId", 0) or 0)
+                    res = (
+                        proto.vint(1, mid)
+                        + proto.vint(2, int(m.get("presetTeamId", team_id or 1) or 1))
+                        + proto.vint(3, 0)
+                    )
+                    replies.append(
+                        Reply(
+                            1183,
+                            proto.message(4, res),
+                            note="change-entity-action+recall march %d" % mid,
+                        )
+                    )
+                replies.append(
+                    Reply(
+                        world.WORLD_ENTITY_NTF,
+                        hero_hunt.build_world_entity_delete_ntf(mids, hero_hunt.MOCR_DEFAULT),
+                        ntf=True,
+                        note="WorldEntityNtf(delete recalled march %s)" % mids,
+                    )
+                )
+                hunt_state = hero_hunt.default_store().get(state.uid)
+                entities = list(hero_hunt.alive_world_entities(player, hunt_state))
+                replies.append(
+                    Reply(
+                        world.IN_VIEW_ENTITY_LIST_NTF,
+                        world.build_in_view_entity_list_ntf([eid for eid, _e in entities]),
+                        ntf=True,
+                        note="InViewEntityListNtf(recall)",
+                    )
+                )
+                replies.append(
+                    Reply(
+                        ROOT_ATTR_NTF,
+                        player_data.build_root_attr_ntf(player),
+                        ntf=True,
+                        note="RootAttrNtf(march cancelled)",
+                    )
+                )
+                return replies
+            log.info("HeroMarch RECALL(1182) no pending march for entities=%s", eids)
+            eid0 = eids[0] if eids else 0
+            res = proto.vint(1, eid0) + proto.vint(2, int(team_id or 1)) + proto.vint(3, 0)
+            return [Reply(1183, proto.message(4, res), note="change-entity-action+recall-noop")]
         # Round 53：1182 是本客户端“出征/攻怪”的最终提交（不再发 982）。把 1182 的
         # target.entityId + presetTeamId 转成等价 CreateMarch2 请求，复用
         # hero_hunt.resolve_hunt 做真实结算，并推送 1028 奖励 / 994 删除+1415 列表 /

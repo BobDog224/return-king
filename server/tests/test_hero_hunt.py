@@ -915,6 +915,57 @@ class TimedMarchTests(unittest.TestCase):
             else:
                 _os.environ["CFDG_HUNT_MARCH_SECONDS"] = prev
 
+    def test_round77_march_position_interpolates_and_entity_carries_current_pos(self):
+        """Round 77（G4）：逐秒位置插值 + tick 994 更新实体的当前坐标。"""
+        body = build_create_march2_body(target_entity_id=MONSTER_0)
+        with mock.patch.object(hero_hunt, "default_store", return_value=self.store):
+            entry = hero_hunt.start_attack_march(self.player, 7, body, now_ms=NOW)
+        self.assertIsNotNone(entry)
+        st, ar = int(entry["startedAt"]), int(entry["arriveAt"])
+        sx, sy = int(entry["srcX"]), int(entry["srcY"])
+        dx, dy = int(entry["targetX"]), int(entry["targetY"])
+        # 未开始 → None；到达/之后 → 目标点；中间按比例线性插值
+        self.assertIsNone(world.march_current_position(entry, st))
+        self.assertEqual(world.march_current_position(entry, ar), (dx, dy))
+        self.assertEqual(world.march_current_position(entry, ar + 5000), (dx, dy))
+        for frac in (0.25, 0.5, 0.75):
+            t = st + int((ar - st) * frac)
+            f = (t - st) / float(ar - st)
+            self.assertEqual(
+                world.march_current_position(entry, t),
+                (int(round(sx + (dx - sx) * f)), int(round(sy + (dy - sy) * f))),
+            )
+        # cur=(x,y) 覆盖：posAttr / moveAttr.dstPoint / 206 position 均为当前点
+        cur = (sx + 300, sy + 200)
+        ent = world.build_march_world_entity(self.player, entry, now_ms=st + 4000, cur=cur)
+        top = proto.as_dict(ent)
+        compat = proto.as_dict(proto.first_bytes(top, 51) or b"")
+        army = proto.as_dict(proto.first_bytes(compat, 4) or b"")
+        pos_attr = proto.as_dict(proto.first_bytes(army, 27) or b"")
+        pos = proto.as_dict(proto.first_bytes(pos_attr, 3) or b"")
+        self.assertEqual((proto.first_varint(pos, 3), proto.first_varint(pos, 4)), cur)
+        move = proto.as_dict(proto.first_bytes(army, 4) or b"")
+        dst = proto.as_dict(proto.first_bytes(move, 2) or b"")
+        self.assertEqual((proto.first_varint(dst, 3), proto.first_varint(dst, 4)), cur)
+        p206 = proto.as_dict(proto.first_bytes(compat, 206) or b"")
+        p206pos = proto.as_dict(proto.first_bytes(p206, 3) or b"")
+        self.assertEqual((proto.first_varint(p206pos, 3), proto.first_varint(p206pos, 4)), cur)
+        # 未传 cur 时保持原行为：dstPoint=目标点、206 position=起点
+        ent0 = world.build_march_world_entity(self.player, entry, now_ms=st + 4000)
+        compat0 = proto.as_dict(proto.first_bytes(proto.as_dict(ent0), 51) or b"")
+        army0 = proto.as_dict(proto.first_bytes(compat0, 4) or b"")
+        dst0 = proto.as_dict(
+            proto.first_bytes(proto.as_dict(proto.first_bytes(army0, 4) or b""), 2) or b""
+        )
+        self.assertEqual((proto.first_varint(dst0, 3), proto.first_varint(dst0, 4)), (dx, dy))
+        # Round 77：moveAttr tick 域 = epoch 毫秒 // 20（客户端 gameTick=serverUTCTsInMs/20）
+        move0 = proto.as_dict(proto.first_bytes(army0, 4) or b"")
+        self.assertEqual(proto.first_varint(move0, 10), st // 20)  # startTick
+        self.assertEqual(proto.first_varint(move0, 11), ar // 20)  # endTick
+        p2060 = proto.as_dict(proto.first_bytes(compat0, 206) or b"")
+        pos0 = proto.as_dict(proto.first_bytes(p2060, 3) or b"")
+        self.assertEqual((proto.first_varint(pos0, 3), proto.first_varint(pos0, 4)), (sx, sy))
+
 
 if __name__ == "__main__":
     unittest.main()
