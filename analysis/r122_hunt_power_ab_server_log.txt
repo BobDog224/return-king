@@ -1,0 +1,16 @@
+2026-12-28 22:34:59,340 INFO cfdg.game: client #4 CSHeader type=260(cmd260) seq=2604 err=0 body=6 088d8c031000
+2026-12-28 22:34:59,340 INFO cfdg.logic: SetSkillGroup rejected skill=50701 isFull=False err=POINTS_NOT_ENOUGH
+2026-12-28 22:36:11,240 INFO cfdg.game: client #4 CSHeader type=260(cmd260) seq=2747 err=0 body=6 08c58a031000
+2026-12-28 22:36:11,243 INFO cfdg.logic: SetSkillGroup skill=50501 isFull=False -> learned (total=8)
+2026-12-28 22:36:58,788 INFO cfdg.game: client #4 CSHeader type=260(cmd260) seq=2760 err=0 body=6 08f1d7031000
+2026-12-28 22:36:58,790 INFO cfdg.logic: SetSkillGroup skill=60401 isFull=False -> learned (total=9)
+2026-12-28 22:38:38,388 INFO cfdg.game: client #4 CSHeader type=1326(cmd1326) seq=2812 err=0 body=20 0a010110043a01001a0a12060881f69bf3210802
+2026-12-28 22:38:38,389 INFO cfdg.game: client #4 sent ? S2C type=1327 (81 bytes) note=forecast-monster hex=001408af0a10fc1528d09cdbe8ab3430b49edbe8ab340a1c080c15002edb461d008203462500803b452801400148015000c83e00120a0d00803b46100118dc0b20002a0d08f508100118a4f60f2088a910
+2026-12-28 22:40:05,752 INFO cfdg.game: client #4 CSHeader type=1182(cmd1182) seq=2838 err=0 body=32 1a0a12060881f69bf321080232021001420c76313a303b303b303b303b303800
+2026-12-28 22:40:05,755 INFO cfdg.logic: HeroMarch START(1182) march=9700773927533 target=9100000001 conf=211 cost=12s arriveAt=1798468817753 heroes=[14, 18, 16] power=28055
+2026-12-28 22:40:18,142 INFO cfdg.game: tick: march 9700773927533 arrived target=9100000001 won=True heroes=[14, 18, 16] exp=600 items={2020: 500, 2021: 500, 7003: 30} first=False copper=3000
+2026-12-28 22:45:35,287 INFO cfdg.game: client #6 CSHeader type=1326(cmd1326) seq=78 err=0 body=20 1a0a080212060881f69bf3210a01013a01001004
+2026-12-28 22:45:35,288 INFO cfdg.game: client #6 sent ? S2C type=1327 (80 bytes) note=forecast-monster hex=001308af0a104e28f7d5f4e8ab3430b7d7f4e8ab340a1c080c150072ed461d9a770e462500803b452801400148015000c83e00120a0d00803b46100118dc0b20002a0d08f508100118a4f60f2088a910
+2026-12-28 22:46:18,240 INFO cfdg.game: client #6 CSHeader type=1182(cmd1182) seq=94 err=0 body=32 320210011a0a080212060881f69bf3213800420c76313a303b303b303b303b30
+2026-12-28 22:46:18,242 INFO cfdg.logic: HeroMarch START(1182) march=9700773952405 target=9100000001 conf=211 cost=12s arriveAt=1798469190240 heroes=[14, 18, 16] power=30393
+2026-12-28 22:46:30,650 INFO cfdg.game: tick: march 9700773952405 arrived target=9100000001 won=True heroes=[14, 18, 16] exp=600 items={2020: 500, 2021: 500, 7003: 30} first=False copper=3000

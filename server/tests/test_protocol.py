@@ -2565,6 +2565,63 @@ class EconomyTests(unittest.TestCase):
                 hero_hunt.team_power(p, hero_ids, 1500),
             )
 
+    def test_lord_skill_more_attack_nodes_boost_hunt_power(self):
+        """Round 122（H11 效果接入·续）：可适用的「士兵攻击增加」节点一并计入打野有效战力。
+
+        自建规则：60401 背水一战（21200，本服无免战系统 → 恒生效）、60601 独立作战（20200，本服打野
+        为单人出征 → 生效）、61001 力量训练（20000，通用士兵攻击 → 生效）；60602 合击（20400，组队）、
+        50101 攻城掠地（20600，攻打资源点）、防御类（50402/60402/60901/60902/50102）不参与攻击加成。
+        """
+        import tempfile
+        import hero_hunt
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            p = state.player
+            hero_ids = [14, 18, 16]
+            base = hero_hunt.team_power(p, hero_ids, 1500)
+            self.assertGreater(base, 0)
+
+            # 50401 野性呼唤 +20% 与 60401 背水一战 +10% 叠加 → ×1.3
+            p.lord_skill_learned = {"50401": 1, "60401": 1}
+            self.assertEqual(
+                hero_hunt.effective_attack_power(p, hero_ids, 1500),
+                int(round(base * 1.3)),
+            )
+            # 再叠加 60601 独立作战 +10% 与 61001 力量训练 +10% → ×1.5
+            p.lord_skill_learned = {"50401": 1, "60401": 1, "60601": 1, "61001": 1}
+            self.assertEqual(
+                hero_hunt.effective_attack_power(p, hero_ids, 1500),
+                int(round(base * 1.5)),
+            )
+            # 不参与攻击加成的节点：60602 合击（组队）、50101 攻城掠地（资源点）、防御类
+            for sid in ("60602", "50101", "50402", "60402", "60901", "60902", "50102"):
+                p.lord_skill_learned = {sid: 1}
+                self.assertEqual(
+                    hero_hunt.effective_attack_power(p, hero_ids, 1500),
+                    base,
+                    sid,
+                )
+            # 结算使用叠加后的有效战力，且 60401 可单独让弱队翻盘：Lv30 conf211 怪 12000 战力
+            spawns = hero_hunt.monster_spawns()
+            target = next(s for s in spawns if int(s[1]) == 211)
+            hstate = hero_hunt.empty_state()
+            req = {
+                "target_entity_id": int(target[0]),
+                "main_hero_id": 14,
+                "deputy_hero_ids": [18, 16],
+                "soldiers": [(101001003, 1500)],
+            }
+            p.lord_skill_learned = {"50401": 1, "60401": 1, "60601": 1, "61001": 1}
+            out = hero_hunt.resolve_hunt(p, hstate, 7116277387, req)
+            self.assertTrue(out.ok, out.error)
+            self.assertGreaterEqual(out.team_power, int(round(base * 1.5)))
+            self.assertTrue(out.won)
+
     def test_active_collector_hero_1812_sets_flag_attr_and_persists(self):
         """Round 98（D18）：ActiveCollectorHero 1812{1:heroId} → 1813 + 552；
         已拥有英雄 is_collector_hero=True（proto_Hero field 34）、首次激活 attr_point +10；

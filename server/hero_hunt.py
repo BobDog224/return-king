@@ -469,19 +469,31 @@ def team_power(player: Any, hero_ids: Sequence[int], soldiers: int = 0) -> int:
 
 
 # Round 121（H11 效果接入）：50401 野性呼唤（attr 20800，value 0.2）——“攻打大地图蛮族时士兵攻击增加”。
-# 自建规则：本服大地图怪物战斗（打野）均视为攻打蛮族，攻击方有效战力 = 队伍战力 × (1 + 加成)；
-# 用于战斗结算（resolve_hunt）、出征预估（forecast）与行军 teamPower。50402 蛇行走位（attr 20830，
-# “被蛮族攻击时士兵防御增加”）因本服怪物不主动进攻玩家，暂不接线。
-LORD_SKILL_BRUTE_ATTACK_ATTR = 20800
+# 自建规则：本服大地图怪物战斗（打野）均视为攻打蛮族，攻击方有效战力 = 队伍战力 × (1 + 加成之和)；
+# 用于战斗结算（resolve_hunt）、出征预估（forecast）与行军 teamPower。
+#
+# Round 122（H11 效果接入·续）：把其余在打野场景可适用的「士兵攻击增加」节点一并接入：
+#   - 60401 背水一战（attr 21200，+10%）：“如城池不处于免战状态，则士兵攻击增加”——本服无免战系统，
+#     城池恒不处于免战状态 → 生效；
+#   - 60601 独立作战（attr 20200，+10%）：“当玩家以单人形式参与战斗时，则士兵攻击增加”——本服打野为
+#     玩家单人出征（无组队玩法）→ 生效；
+#   - 61001 力量训练（attr 20000，+10%）：“使得士兵攻击增加”——通用攻击加成 → 生效。
+# 不接入（如实）：60602 合击（20400，组队形式，本服无组队）、50101 攻城掠地（20600，攻打大地图资源点，
+# 本服未实现资源点攻打）、防御类 50402 蛇行走位/60402 战时守备/60901 独立防护/60902 联防/50102 伪装
+# （本服怪物不主动进攻玩家，无防守战斗结算）、50801/50802（配置描述为空，语义不明）。
+LORD_SKILL_BRUTE_ATTACK_ATTR = 20800  # 50401 野性呼唤：攻打蛮族时士兵攻击 +20%
+LORD_SKILL_HUNT_ATTACK_ATTRS: tuple[int, ...] = (20800, 21200, 20200, 20000)
 
 
 def effective_attack_power(player: Any, hero_ids: Sequence[int], soldiers: int = 0) -> int:
-    """攻打蛮族时的有效战力：team_power × (1 + 50401 野性呼唤 attr20800 加成)。"""
+    """打野有效战力：team_power × (1 + 可适用「士兵攻击增加」节点加成之和)。"""
     base = team_power(player, hero_ids, soldiers)
-    try:
-        bonus = float(player_data.lord_skill_attr_sum(player, LORD_SKILL_BRUTE_ATTACK_ATTR))
-    except Exception:
-        bonus = 0.0
+    bonus = 0.0
+    for attr in LORD_SKILL_HUNT_ATTACK_ATTRS:
+        try:
+            bonus += float(player_data.lord_skill_attr_sum(player, attr))
+        except Exception:
+            pass
     if bonus <= 0:
         return base
     return int(round(base * (1.0 + bonus)))
