@@ -3717,6 +3717,9 @@ def _client_buffer_cache(p: Player) -> bytes:
     The client computes maxQueueNumber from the extra build-queue buffer; with
     no buffer item the build queue appears full ("建造队列已满")."""
     out = bytearray()
+    # buffer 为 repeated（按 id 合并会保留旧值）：先发 buffer_is_cleared(4001)=true 清旧缓存，
+    # 再写当前全部 buffer（否则发展方略学 60102 后 3012 仍为旧 6000，训练面板屯兵上限不刷新）。
+    out += proto.boolean(4001, True)
     storage_cap = float(resource_cap(p))
     entries = [
         (BUFFER_ID_CITY_EXTRA_BUILDING_QUEUE, 2.0),
@@ -3752,6 +3755,13 @@ def _client_buffer_cache(p: Player) -> bytes:
         value = node.get("value")
         if isinstance(attr, int) and isinstance(value, (int, float)):
             buf[int(attr)] = buf.get(int(attr), 0.0) + float(value)
+    # 60102 空间管理（attr 3012 屯兵上限 +1000）：实机训练面板文案“士兵总数已达当前屯兵上限：N”
+    # 只随累积士兵上限 buffer 1253 变化（3012 的 7000 不改变该文案）→ 同额同步到 1253。
+    cap_bonus = lord_skill_attr_sum(p, BUFFER_ID_ARMY_TRAININGCAPACITY)
+    if cap_bonus:
+        buf[BUFFER_ID_ACCUMULATESOLDIERS_LIMIT] = (
+            buf.get(BUFFER_ID_ACCUMULATESOLDIERS_LIMIT, 0.0) + float(cap_bonus)
+        )
     for buffer_id, value in buf.items():
         out += proto.message(1, proto.vint(1, buffer_id) + proto.double(2, value))
     return bytes(out)

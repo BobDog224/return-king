@@ -2394,6 +2394,7 @@ class EconomyTests(unittest.TestCase):
             p.resources["2"]["stock"] = 5_000_000.0
             p.lord_skill_learned = {"60102": 1}
             self.assertEqual(buffers().get(3012), 7000.0)
+            self.assertEqual(buffers().get(1253), 7000.0)  # 训练面板“屯兵上限”文案绑定 1253
             r = game_logic.handle_message(
                 state,
                 make_frame(155, 2, proto.vint(1, 101001003) + proto.vint(2, 5) + proto.vint(3, 7)),
@@ -2404,6 +2405,7 @@ class EconomyTests(unittest.TestCase):
             # 无 60102 → 上限 6000：6995+5 超限
             p.lord_skill_learned = {}
             self.assertEqual(buffers().get(3012), 6000.0)
+            self.assertEqual(buffers().get(1253), 6000.0)
             r = game_logic.handle_message(
                 state,
                 make_frame(155, 3, proto.vint(1, 101001003) + proto.vint(2, 5) + proto.vint(3, 7)),

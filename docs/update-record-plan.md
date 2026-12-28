@@ -1608,3 +1608,11 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 实机（20:56–21:00；pid 59234；服务端 20:56/20:58 重启）：50201 农耕弹窗（图 419/r1651）→ 260 089988031000 → learned(total=2)（图 420/r1652）；存档 tick 对账（last_settle 差 60096ms）：食物 +253.8（≈15200/时）、木材/石料/黄金各 +120.1（≈7200/时）→ +8000/时 生效；HUD 文案仍 +7200（图 421/r1655，客户端本地计算，不读 efficiencyPerSec/buffer 1089/4003）。
 - 残留：HUD 产量文案对应未明；60101/60102 缺训练面板实机对照（未定位兵营）；战力 +1000 UI 展示位未定位；其余 attr 未接入。
 - 存档：lord_skill_learned={'50101':1,'50201':1}、lord_skill_points 各 19500、coins['15']=1000001644；证据 analysis/h11_national_strategy_evidence.md §8；图 419–421；README §88；清单 §CJ。
+
+## 114. Round 118（2026-12-28）：H11 训练面板实机对照——60102 屯兵上限 → buffer 1253 修复 + 155 入队 1000；HUD 产量根因定位（144 项测试）
+
+- 入口：冷启动→剑士营(1000,625)→建筑面板（图 422/r1660）→训练(1307,554)→Menu_SoldierTraining（图 423/r1661：已达当前屯兵上限 6000 + 提升屯兵上限）。
+- 60102 空间管理（260 08c6d5031000→learned total=3，图 424/r1663）后仅发 3012=7000 时冷启动仍 6000（图 425/r1674）→ 根因：面板文案绑定 buffer 1253（累积士兵上限）；修复 _client_buffer_cache：attr3012 加成同额加 1253（6000→7000）+ buffer_is_cleared(4001)=true；单测补 1253 断言（144 项全绿）。
+- 修复后（21:12 冷启动 pid 64741）：面板解锁 数量 1000/消耗 10万/01:23:20（图 426/r1675）→ 155 10e80718072000280008abce9430 → SoldierTraining queued number=1000 single_ms=5000、食物 1528814→1428814、主城训练中 01:23:02（图 427/r1677）。
+- HUD 产量根因：Pan_TopNCommonL 0x3b5207b5480 汇总 resources[].efficiencyPerSec；PlayerResCtrl 0x3b51cd82780 城内输出=commonEfficiency+efficiencyPerSec×GetPeasantWorkCnt+buildingEfficiency+raidResourceLandEfficiency；仍 +7200 待续。
+- 未实机：60101 训练速度（与 60102 互斥+兵力满 6000，仅单测）；战力 +1000 展示位未定位。存档：learned {'50101':1,'50201':1,'60102':1}、coins['15']=1000001644、soldier_train_queue 1000 精锐剑士 single_ms=5000、食物≈142.9 万；证据 analysis/h11_national_strategy_evidence.md §9；图 422–427；README §89；清单 §CK。

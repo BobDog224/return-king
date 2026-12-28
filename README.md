@@ -1283,3 +1283,13 @@ python -m unittest discover -s server\tests -v
 - **实机（20:56–21:00；客户端 pid 59234；服务端 20:56/20:58 重启）**：技术改良第 2 层 50201 农耕弹窗（图 419/r1651：每小时食物产量 +8000、战斗力 +1000）→ 260 `089988031000` → `learned (total=2)`、存档 `{'50101':1,'50201':1}`（图 420/r1652）；**存档 tick 对账**（last_settle 差 60096ms）：食物 +253.8 ≈ **15200/时**、木材/石料/黄金各 +120.1 ≈ 7200/时 → +8000/时 真实生效。
 - **边界（如实）**：主城 HUD “+N/h” 文案仍 +7200（图 421/r1655）——客户端本地计算，不读服务端 `efficiencyPerSec`，也不随 buffer 1089/4003 清缓存变化；60101 训练速度、60102 屯兵上限缺训练面板实机对照（本轮尝试点主城建筑开 `Menu_SoldierTraining` 未命中兵营）；战斗力 +1000 已计入 totalPower（单测）但 UI 展示位未定位；其余节点 attr（资源点/蛮族攻防、治疗、理财、采集、全产量% 等）未接入对应系统。
 - 证据 [h11_national_strategy_evidence.md](</D:/Codes/重返帝国测试服/analysis/h11_national_strategy_evidence.md>) §8；清单页眉/H11/I1/I3 + §CJ；截图 419–421；update-record §113。
+
+## 89. Round 118（2026-12-28）：H11 训练面板实机对照——60102 屯兵上限 → buffer 1253 修复 + 155 入队 1000；HUD 产量根因定位（144 项测试）
+
+- **训练面板入口**：冷启动 → 主城点剑士营 (1000,625) → 建筑面板（升级/训练/改造/移动，图 422/r1660）→ 点「训练」(1307,554) → `Menu_SoldierTraining`（图 423/r1661）：已有 3600 精锐剑士 + 800×3 = 6000 满编，显示“士兵总数已达当前屯兵上限：6000”+「提升屯兵上限」。（从发展方略返回后镜头偏移/单击不响应；坐标仅冷启动稳定。）
+- **60102 失效→修复**：学 60102 空间管理（260 `08c6d5031000` → learned total=3，图 424/r1663）后，仅发 `3012=7000`（含 `buffer_is_cleared(4001)`）时冷启动面板仍 6000（图 425/r1674）。**根因：面板“屯兵上限”绑定累积士兵上限 buffer 1253**（基础 6000），非 3012。修复：`_client_buffer_cache` 把 attr3012 加成同额同步到 1253（1253 6000→7000、3012=7000），并加 `buffer_is_cleared(4001)=true` 清缓存；单测补 1253 断言（144 项全绿）。
+- **修复后实机（21:12 冷启动 pid 64741）**：面板解锁——数量 1000、消耗 10万食物、「01:23:20 训练」（图 426/r1675；1000×5000ms=5000s）→ `155 10e80718072000280008abce9430` → `SoldierTraining queued queue=5 building=7 soldier=101001003 number=1000 cost={2: 100000} single_ms=5000`；食物 1528814→1428814；主城剑士营气泡「训练中 01:23:02」（图 427/r1677）。
+- **HUD 产量根因（mem22 反汇编）**：`UI/Pan_TopNCommonL.lua 0x3b5207b5480` 从 `resources[].efficiencyPerSec` 汇总输出；`Module/PlayerBaseInfo/PlayerResCtrl.lua 0x3b51cd82780` 城内输出 = `commonEfficiency + efficiencyPerSec×GetPeasantWorkCnt + buildingEfficiency + raidResourceLandEfficiency`（铜币 `GetCopperEfficiencyPerSec_City`，城外 `0x3b51cd82800`）。服务端发 760 且结算 15200/时，HUD 仍 +7200 → 客户端取数/缓存待续。
+- **未实机**：60101 训练速度（+10%→4545ms）因与 60102 同级互斥且兵力满 6000 无法 A/B（仅单测）；战斗力 +1000 展示位未定位。
+- 存档：`lord_skill_learned={'50101':1,'50201':1,'60102':1}`、`coins['15']=1000001644`、`soldier_train_queue=[{queue_type:5, soldier_id:101001003, soldier_num:1000, single_ms:5000}]`、食物 ≈142.9 万。
+- 证据 [h11_national_strategy_evidence.md](</D:/Codes/重返帝国测试服/analysis/h11_national_strategy_evidence.md>) §9；清单页眉/H11/I1/I3 + §CK；截图 422–427；update-record §114。

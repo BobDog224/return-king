@@ -102,3 +102,29 @@
 
 ### 8.4 存档状态
 - `lord_skill_learned={'50101':1,'50201':1}`；`lord_skill_points={'techSkillPoints':19500,'cultureSkillPoints':19500}`；`coins['15']=1000001644`；食物库存约 152.5 万（增长中）。
+
+## 9. Round 118：训练面板实机对照（60102 屯兵上限 → buffer 1253 修复）+ HUD 产量文案根因定位
+
+### 9.1 剑士营训练面板入口（实机确认）
+- 冷启动后主城点击 **剑士营 (1000,625)** → 建筑面板（`剑士营` Lv10：升级/训练/改造/移动，图 422/r1660）→ 点「训练」(1307,554) → `Menu_SoldierTraining`（图 423/r1661）。
+- 注意：从发展方略等界面返回后镜头会偏移/单击不响应，坐标 (1000,625) 仅在冷启动默认镜头下稳定；本轮多次尝试后确定「冷启动→(1000,625)→(1307,554)」为可靠路径。
+- 基线（已有 3600 精锐剑士 + 800×3 其他兵种 = 6000）：训练面板显示 **“士兵总数已达当前屯兵上限：6000”** + 黄色按钮「提升屯兵上限」，无数量滑块/训练按钮（图 423/r1661、图 425/r1674）。
+
+### 9.2 60102 空间管理（attr 3012 +1000）实机失效与修复
+- 21:04:53 实机学 60102 空间管理（`PopupBox_NationalStgyLearn` 图 424/r1663：全兵种训练数量 +1000、战斗力 +1000）→ `260 08c6d5031000` → `SetSkillGroup skill=60102 isFull=False -> learned (total=3)`、存档 `{'50101':1,'50201':1,'60102':1}`。
+- 但 21:07/21:09 冷启动后训练面板仍显示 **6000**（图 425/r1674）——服务端 `_client_buffer_cache` 已发 `3012=7000` 且加了 `buffer_is_cleared(4001)=true`（服务端解码 `_client_buffer_cache` 确认 3012=7000、4001 清缓存），客户端仍 6000。
+- **根因**：训练面板“士兵总数已达当前屯兵上限”文案绑定的是 **累积士兵上限 buffer 1253**（`BUFFER_ID_ACCUMULATESOLDIERS_LIMIT`，服务端基础值 6000），不是 3012；3012 只影响 `GetTrainLimitNum` 另一路。
+- **修复**：`_client_buffer_cache` 把 `attr3012` 的加成同额加到 **1253**（3012 仍 7000、1253 6000→7000）；同时保留 `4001 is_cleared` 清缓存。单测补断言 `buffers().get(1253)==7000`（60102）/`6000`（无）→ **144 项全绿**。
+- **修复后实机（21:12 冷启动 pid 64741）**：训练面板不再显示“已达上限”，出现完整训练区：**数量 1000、消耗 10万食物、按钮「01:23:20 训练」**（图 426/r1675；1000×5000ms=5000s=01:23:20，基础速度无 60101）。点「训练」→ **`155 body=14 10e80718072000280008abce9430`** → `SoldierTraining queued queue=5 building=7 soldier=101001003 number=1000 cost={2: 100000} single_ms=5000 oneclick=0 barrack=0`（21:12:23）；存档 `soldier_train_queue=[{queue_type:5, soldier_id:101001003, soldier_num:1000, single_ms:5000}]`、食物 1528814→1428814（-10万）；主城剑士营气泡「训练中 01:23:02」（图 427/r1677）。
+
+### 9.3 HUD “+N/h” 产量文案根因（mem22 反汇编，仍未变）
+- `./UI/Pan_TopNCommonL.lua.bytes` `0x3b5207b5480` L28-51：遍历 `sceneUserAttr.resourceAttr.resources`，按资源 id 汇总 `efficiencyPerSec(+shadowArmyPerSec / resourceLandEfficiency)` 构成输出缓存（`_previousResourceOutput`）。
+- `./Module/PlayerBaseInfo/PlayerResCtrl.lua.bytes` `0x3b51cd82780` L283-309（城内 `GetResOutputPerHour` 类函数）：`commonEfficiency + efficiencyPerSec * GetPeasantWorkCnt(resType) + buildingEfficiency + raidResourceLandEfficiency`；铜币走 `GetCopperEfficiencyPerSec_City`；城外走 `0x3b51cd82800`（resourceLandEfficiency/allianceAddEfficiency/innerResourceLandEfficiency）。
+- 服务端对 50201 已下发食物 `efficiencyPerSec=760`（360+400）且结算 15200/时（R117 存档对账），但冷启动后 HUD 仍 “+7200”（图 427/r1677 等）→ 客户端该文案可能另有取数/缓存（如 peasant 工作量或 resources 合并缓存未刷新）；本轮的 `resources_is_cleared(4003)` 也未改变。留待后续继续定位（下一步可验证 GetPeasantWorkCnt 与资源缓存刷新时机）。
+
+### 9.4 本轮未实机项
+- 60101 野外集训（训练速度 +10% → single_ms 4545）：与 60102 同级互斥，而当前兵力已满 6000——只有学 60102 才能解锁训练面板，故无法在“60101 已学”状态下从 UI 发起训练做时长对照；60101 仍为服务端+单测验证（`test_lord_skill_effects_training_production_power_and_buffers` 覆盖 single_ms 4545 vs 5000）。
+- 战斗力 +1000 UI 展示位仍未定位（`_power_info.totalPower` 已含）。
+
+### 9.5 存档状态（Round 118 结束）
+- `lord_skill_learned={'50101':1,'50201':1,'60102':1}`；`lord_skill_points={'techSkillPoints':19500,'cultureSkillPoints':19500}`；`coins['15']=1000001644`；`soldier_train_queue=[{queue_type:5, soldier_id:101001003, soldier_num:1000, single_ms:5000, ...}]`（训练中，21:12:23 开始）；食物 ≈142.9 万（-10 万训练消耗），铜币 349513。
