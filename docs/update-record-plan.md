@@ -1518,3 +1518,11 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 数据：`analysis/patch_s1004_probdesc.py` 为 119 行补 f21 自建规则文案；1379 73975B；设备 overlay 89082B；mem20 可见 119 份文案。
 - 结果：补数据后冷启动重登仍无弹窗 → 回调链/ShowYes 仍有未通层；D8c 未闭环，D8 保持 功能✅/官方概率⚠️。证据 analysis/d8c_probability_evidence.md；图 352/353；README §76；清单 §BX。
 - 测试 135 项保持全绿（无逻辑/测试变更）。
+
+
+## 102. Round 106（2026-12-28）：D8c 定性为官方外链（非游戏内弹窗）；135 项测试
+
+- mem20（base 0x25462000000）：Pan_HeroLotteryRewardCell 类 proto children 数组 child[15]=0x254653b6580（L464-469）→ UIUtil.OpenDropRatePage()；OnClickProBtn 的 CLOSURE Bx=15 → 按钮实为 OpenDropRatePage（非 probabilityDesc 回调）。
+- UIUtil_Other 0x254628e6480 L141-155：IsGlobal() 真→toast Text_ProvinceSelect_NotOpen_Des；假→MiscConf(1).platformJumpConf.urlDropRatePage（MiscConf.pbin 行1 field36 = 官方 https://dg.qq.com/webplat/.../900062.shtml）→ OpenWebUrl。
+- 实机 18:51 点击立即截屏无 toast（IsGlobal=false）、无浏览器 Intent、无报错/无 C2S → 模拟器外链不可达；D8c=环境边界，不再补弹窗；R105 f21 保留无害；D8 保持 功能✅/官方概率⚠️。
+- 无逻辑/测试变更，135 项全绿；证据 analysis/d8c_probability_evidence.md §7；图 354；README §77；清单 §BY。

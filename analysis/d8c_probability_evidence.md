@@ -62,3 +62,33 @@
 - 无 Python 逻辑/测试改动；`python -m unittest discover -s server\tests` 仍 **135 项 OK**。
 - 新增：`analysis/patch_s1004_probdesc.py`、`server/hotfix/HeroRecruitGeneralPool_replace.pbin`（更新，119 行 f21）；
   证据本文档；截图 352（预览页概率详情按钮，点击无弹窗）、353（补数据后招募页）。
+
+## 7. Round 106（2026-12-28）：真正根因——「概率详情」是官方外链，不是游戏内弹窗
+
+在 mem20（base 0x25462000000，预览页打开时抓取）继续追 `Pan_HeroLotteryRewardCell` 的子 proto：
+
+- 类 proto（0x254653b5480，L0-0）的 children 数组（ptrs[2]=0x254694d3720，索引 1..18）中：
+  - child[15] = **0x254653b6580（L464-469）**：`UIUtil.OpenDropRatePage()`（无参）；
+  - 类 proto `SETFIELD ... key='OnClickProBtn'`（instr 118）绑定的是 children[15]（CLOSURE instr 117, Bx=15）→
+    **OnClickProBtn → UIUtil.OpenDropRatePage()**。之前的 `clickProCall` 回调（MenuReward L83-86/L92-95 读 `probabilityDesc`）
+    并非本按钮路径（应为其它入口/遗留回调）；R105 补的 f21 `probabilityDesc` 数据对当前按钮不起作用（保留无损，后续可支持其它回调）。
+- `UIUtil.OpenDropRatePage`（`./Util/UI/UIUtil_Other.lua.bytes` 0x254628e6480 L141-155）：
+  - `if SysUtil.IsGlobal() then UIUtil.ShowMsg('Text_ProvinceSelect_NotOpen_Des'); return end`
+    （Text_ProvinceSelect_NotOpen_Des = “此处暂不开放，请领主大人换一处试试吧。”）；
+  - 否则 `local row = mgr.cfg:GetMiscConfById(1)`；`url = 'https://dg.qq.com/webplat/info/news_version3/58876/58877/m22333/202109/900062.shtml'`；
+    若 `row.platformJumpConf.urlDropRatePage` 存在则用它；
+  - `OpenWebUrl(url)`（C#/SDK 外部浏览器/Jump 能力；其它 PlatformAbility 工具同用）。
+- 配置核对：`MiscConf.pbin` 行 1 的 field **36**（platformJumpConf）内即含
+  `urlDropRatePage = https://dg.qq.com/webplat/info/news_version3/58876/58877/m22333/202109/900062.shtml`
+  （官方概率公示页）。
+- 实机（18:51）：点「概率详情」后**立即截屏**（r1382）无“此处暂不开放”toast → `SysUtil.IsGlobal()==false`；
+  logcat 无浏览器/Intent/URL 相关记录、`topResumedActivity` 仍为游戏 → `OpenWebUrl` 在模拟器（无默认浏览器/无外网）静默失败；
+  全程无 Lua 报错、无 C2S。
+
+### 结论（D8c 定性）
+
+- 「概率详情」在官方客户端就是**跳转官方概率公示网页的外链**，客户端内不渲染概率文本/弹窗；
+  离线私服/模拟器无法打开展示属**环境边界**，不是缺少 `probabilityDesc` 数据、也不是服务端可修复的弹窗。
+- 因此 D8c 不再按“补弹窗数据”推进；若未来要提供概率说明，只能在客户端内自建界面（属新增自建 UI，需另立项并标注），
+  或保持外链边界。D8 状态：**功能（预览/列表/已有数量）✅ / 内容准确性（官方概率为外链不可达 + 自建映射）⚠️**。
+- R105 的 f21 热更数据保留（对当前按钮无效但无害，供其它 `probabilityDesc` 回调/后续使用）。

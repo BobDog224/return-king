@@ -1180,3 +1180,12 @@ python -m unittest discover -s server\tests -v
 - **热更数据**：`analysis/patch_s1004_probdesc.py` 给 119 行补 f21（按 `hero_recruit.py` 自建规则如实写文案并标注【本服自建规则】：700 必得未拥有英杰/2055×1/+10 技能点；1 池 12/50/38；缺组池 10% UP+预览权重+5/10 保底；其它 10/22/36/32）。登录 1379 73975B；设备 overlay 89082B 含 119 处文案；内存可见。
 - **仍未闭环**：18:36 / 18:46（冷启动重登后）点击「概率详情」仍无弹窗 → f21 已到位，但点击回调链/`ShowYes`/`lotteryId` 仍有一层未通；D8 仍 功能✅/官方概率⚠️，D8c 不得记闭环。证据 `analysis/d8c_probability_evidence.md`；图 352–353。
 - **测试**：无逻辑/测试变更 → **135 项全绿**。
+
+
+## 77. Round 106（2026-12-28）：D8c 定性——概率详情 = 官方外链（OpenDropRatePage→OpenWebUrl），非游戏内弹窗（135 项测试保持）
+
+- **子 proto 映射（mem20，base 0x25462000000）**：`Pan_HeroLotteryRewardCell` 类 proto children[15]=0x254653b6580（L464-469）→ `UIUtil.OpenDropRatePage()`；类 proto `SETFIELD key='OnClickProBtn'` 的 CLOSURE Bx=15 → **OnClickProBtn → OpenDropRatePage()**（不读 probabilityDesc）。
+- **OpenDropRatePage（UIUtil_Other 0x254628e6480 L141-155）**：`SysUtil.IsGlobal()` 真 → toast `Text_ProvinceSelect_NotOpen_Des`；假 → `MiscConf(1).platformJumpConf.urlDropRatePage`（MiscConf.pbin 行1 field36 = 官方 `https://dg.qq.com/webplat/info/news_version3/58876/58877/m22333/202109/900062.shtml`）→ `OpenWebUrl(url)`。
+- **实机（18:51）**：点「概率详情」立即截屏无 toast（IsGlobal=false）、无浏览器 Intent、`topResumedActivity` 仍为游戏、无 Lua 报错、无 C2S → 模拟器无浏览器/外网，外链静默失败。
+- **结论**：D8c 的“点击无弹窗”= 官方外链环境边界（非游戏内弹窗、非缺 `probabilityDesc`）；D8c 不再按补弹窗推进；R105 的 f21 热更数据保留无害；D8 仍 功能✅ / 官方概率⚠️。证据 `analysis/d8c_probability_evidence.md` §7；图 354。
+- **测试**：无逻辑/测试变更 → **135 项全绿**。
