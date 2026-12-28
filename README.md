@@ -1042,3 +1042,11 @@ python -m unittest discover -s server\tests -v
 - **仍待定位**：`A21 := HeroDataCtrl:GetSkillLevelInMax(...)`（`GetHeroSkillNetDataBySlotId`/`GetHeroTalentFirstOnType(HTET_SkillUnlock)`/`GetTalantActive`/`skillQuality`，返回 `equipSkillIndex`/`tuPoIndex` 或 nil）、`GetSkillStatus`、候选数据 `heroSkillSlot(21)`/`category(5)`；1024/1025 仍未实机。
 - **测试**：新增 `test_hero_skill_equip_hero_field_sent` → **121 项全绿**；`analysis/d12_skill_upgrade_evidence.md`；图 300。
 - 其余未变：D18 招募券兑换（R89 实机 ✅；英杰激活/前往招募未做）；+0/+20 差异保留；D13 490/1031/244 未通；G4 撤回仅单测/模拟器边界；F3 仅队伍加成自建；D7/D8c/H 未做。
+
+## 62. Round 91（2026-12-28）：D12/D13/D18 入口排查（负结果+新线索；无代码改动）
+
+- **D12（仍 ⚠️）**：`HeroDataCtrl.GetHeroSkillSlot(heroId, index)`（0x402b0e4a080 L3166-3191）按配置取 主将/固有 槽位，其余槽位遍历 `heroData.heroSkillSlot(21)`（repeated int32）；服务端未下发 `heroSkillSlot(21)`（现有英雄仅 2 技能=主将+固有，暂未改）。`equipHero(6)` 已补发仍不显示升级按钮；`m_BtnR` 隐藏原因仍待定位（`R14=GetHeroSkillNetDataByTeamType(...)` 是否 nil / `A21:=GetSkillLevelInMax(...)` 为真）。1024/1025 未实机；`analysis/d12_skill_upgrade_evidence.md` §7。
+- **D13（仍 ⚠️）**：曹操面板右上两图标——(1753,161) 显示「兵种专精 - 剑士、弓兵」tooltip（图 302/r1041，按同兵种专精人数全属性 +5%/+10%/+15%）；(1837,161) 无新 UI；均非升红/一键升星入口，490/1031/244 仍未通。
+- **D18（⚠️）**：传奇殿堂「前往招募」→ `Menu_HeroLotteryMain_UGUI` 常规点将台英雄招募（图 303/r1044），无专属“传奇英杰”池；英杰激活仍需 `isCollectorHero=true` 收藏英雄（CollectorHero 配置未解密，未伪造）；招募券(2055) 背包计数 1；`analysis/legend_hall_exchange_evidence.md` §5。
+- **观察**：`Menu_HeroSkillListN` 带英雄上下文（图 301/r1040）：可装配 0/1 / 已装配（避芒击惰·曹操）/推荐阵容/详情，数据正常。
+- 无代码改动；**121 项测试保持全绿**；图 301–303。

@@ -40,3 +40,9 @@
 ## 6. 截图
 
 - 300 `r1030`：补发 equipHero 后曹操技能弹窗（仍无升级按钮）。
+
+## 7. Round 91（2026-12-28）补充排查
+
+- `HeroDataCtrl.GetHeroSkillSlot(heroId, index)`（0x402b0e4a080 L3166-3191）：先按配置 `GetHeroSKillSlotId(cfg, generaIndex/inherentIndex)` 匹配 主将/固有 槽位；其余槽位遍历 **`heroData.heroSkillSlot(21)`**（repeated int32，槽位 id 列表）匹配返回。服务端未下发 `heroSkillSlot(21)`；已有英雄每名仅 2 个技能（主将+固有），未下发该字段与“仅主将/固有”一致，暂未改动。
+- 结论不变：`equipHero(6)` 已补发（R90）仍不显示升级按钮；`m_BtnR` 隐藏原因仍待定位（`R14 = GetHeroSkillNetDataByTeamType(...)` 是否为 nil、或 `A21:=GetSkillLevelInMax(...)` 返回真）。1024/1025 未实机；D12 ⚠️。
+- `Menu_HeroSkillListN`（技能管理界面，图 301/r1040）：带英雄上下文时显示“可装配 0/1 / 已装配”（避芒击惰已装配·曹操）、查看推荐阵容、详情；数据刷新正常。

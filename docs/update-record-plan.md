@@ -1404,3 +1404,10 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 实机 15:46 曹操技能弹窗仍无升级按钮（图 300/r1030），无 Lua 报错 → equipHero 非唯一条件；已排除技能点/等级显示问题。
 - 仍待定位 `A21:=GetSkillLevelInMax(...)`/`GetSkillStatus`/`heroSkillSlot(21)`/`category(5)`；1024/1025 未实机；D12 ⚠️。
 - 新增 `test_hero_skill_equip_hero_field_sent` → **121 项全绿**；`analysis/d12_skill_upgrade_evidence.md`。
+
+## 87. Round 91（2026-12-28）：D12/D13/D18 入口排查（负结果+新线索，无代码改动）
+
+- D12：GetHeroSkillSlot（0x402b0e4a080）按配置取主将/固有槽位，其余遍历 heroData.heroSkillSlot(21)（服务端未下发）；equipHero 补发仍不显示升级按钮；1024/1025 未实机，D12 ⚠️。
+- D13：曹操面板右上图标 = 兵种专精 tooltip（图 302/r1041）与另一无响应图标；升红/一键升星/合成入口仍未找到，D13 ⚠️。
+- D18：前往招募 → Menu_HeroLotteryMain_UGUI（常规点将台，图 303/r1044），无专属传奇英杰池；英杰激活未做，D18 ⚠️（兑换已实机）。
+- 技能管理界面带英雄上下文正常（图 301/r1040）；121 项测试保持全绿；图 301–303。
