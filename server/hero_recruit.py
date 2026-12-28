@@ -512,11 +512,14 @@ def build_recruit_season(player: Any, now: int | None = None) -> bytes:
     package_id = int(st.get("packageId", cfg["packageId"]) or cfg["packageId"]) if selected else int(cfg["packageId"])
     select_pools = [int(x) for x in (st.get("selectPools") or list(SEASON_POOLS.keys()))]
     end_ms = (now + SEASON_PACKAGE_TTL_SECONDS) * 1000
-    # 剩余免费次数 / 剩余总次数（客户端“剩余免费普通招募次数：N 次”“剩余招募次数 a/b”）
+    # 计数字段语义（实机反推，Round 45 修正）：
+    #  - freeTimes(field3)  = 剩余免费次数（客户端显示“剩余免费普通招募次数：N 次”）
+    #  - totalCount(field7) = 该赛季卡包**总次数上限**（常量：问鼎/割据 20，群雄 10），
+    #    不是“剩余次数”。客户端自己用 `totalCount - 该池累计招募次数(recruitLimit.poolTotal)`
+    #    得到“剩余招募次数 a/b”的 a；之前把 totalCount 递减下发导致 b 越来越小、a 出现 -1。
     used_free = int(st.get("usedFree", 0) or 0)
-    used_total = int(st.get("usedTotal", 0) or 0)
     free_remaining = max(0, int(cfg["freeTimes"]) - used_free)
-    total_remaining = max(0, int(cfg["totalCount"]) - used_total)
+    total_cap = int(cfg["totalCount"])
     out = (
         proto.vint(1, pool_id)  # poolId（0=尚未选池）
         + proto.vint(2, int(cfg["rewardLevel"]))  # rewardLevel
@@ -524,7 +527,7 @@ def build_recruit_season(player: Any, now: int | None = None) -> bytes:
         + proto.vint(4, SEASON_PROCESS_STAGE)  # seasonProcess（荣耀之路阶段）
         + proto.vint(5, end_ms)  # seasonPoolEndTime（毫秒）
         + proto.vint(6, 0)  # extraAddCount
-        + proto.vint(7, total_remaining)  # totalCount
+        + proto.vint(7, total_cap)  # totalCount = 总次数上限（常量）
         + proto.vint(8, package_id)  # packageId
         + proto.packed_varints(9, select_pools)  # selectPools（可选卡池）
     )
@@ -629,7 +632,14 @@ def build_time_limit_pool_s2c(now: int | None = None, player: Any = None) -> byt
             + proto.packed_varints(5, [int(x) for x in pool_ids])
         )
         out += proto.message(5, card)
-    if player is not None:
+    # 注意：field7 packageWaitSelect / field8 packageInfo 属于「自选卡包」选池流程
+    # （对应 heroRecruit.recruitSeason 的 packageId/selectPools 待选池包）；赛季卡包页
+    # 只应由 field5 seasonCardInfo（3 条：问鼎/割据/群雄）驱动。之前同时下发 field5+7/8
+    # 导致客户端左侧出现 6 条重复赛季条目（监督验收 8b13f1d 指出）。默认不再下发 7/8；
+    # 仅当显式开启自选卡包流程时（CFDG_SEASON_PACKAGE_SELECT=1）才下发。
+    import os as _os
+
+    if player is not None and str(_os.environ.get("CFDG_SEASON_PACKAGE_SELECT", "") or "").strip() not in ("", "0"):
         # field 7: 待选池卡包（packageWaitSelect）
         for entry in build_package_wait_select(player, now):
             out += proto.message(7, entry)

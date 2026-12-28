@@ -726,3 +726,10 @@ python -m unittest discover -s server\tests -v
 - **实机**（重启带 env）：世界地图主城左侧出现蛮族小队+等级标记（图 `150-world-map-near-city-monster.png`）；点击怪物 → 弹出怪物信息面板（普通蛮族/枪兵/描述/奖励预览/“攻击 8”体力，图 `151-monster-info-panel.png`）；点“攻击” → 打开 `Menu_MarchFloat` 出征面板（孙武队、1,749/24,000 兵、体力 50+50、出征按钮，图 `152-march-panel-from-monster.png`）。
 - **新卡点**：出征面板报 `ListItem_MarchFloatTeam.lua:74 nil cfg`、`Menu_MarchFloat.lua:604 nil cfg`、`Menu_MarchFloat.lua:950 nil teamData`；队伍显示“空闲编队/复活中”，点“出征”无 C2S → 未发 990/1326/982。下一轮需补 `proto_PresetTeam`/队伍配置数据后重试，再打通 990→1326→982→奖励/经验→怪物消失。
 - **测试**：新增 `test_monster_entity_uses_official_monster_and_troop_fields`；`test_hero_hunt.py` 31 项，全量 **103 项**。
+
+## 18. Round 45（2026-12-28）：D7 收尾推进（条目去重、计数字义修正、D7 口径改 ⚠️）
+- **清单口径**：D7 由 🧪 改为 **⚠️**，明确“依赖本地测试客户端 story-1004 表补丁，不算最终完成”；D6 写明与 D7 关系（活动池完成、赛季卡包未闭环 → D6 不标全绿）；页眉/I1 统一 **103 项**；G8/J/I3 同步；新增 §R。
+- **重复条目修复**：`field7 packageWaitSelect`/`field8 packageInfo`（1288）与 `heroRecruit.recruitPackageInfo(42)` 属自选卡包流程，默认不再下发（`CFDG_SEASON_PACKAGE_SELECT=1` 才开启）。实机新状态左侧赛季条目 **6 → 3**：问鼎卡包/群雄卡包/割据卡包（活动标签；图 153）。选中态仍多 1 条“群雄卡包”（4 条）待继续去重。
+- **计数字义修复**：实机反推 `剩余招募次数 a/b`：`b=recruitSeason.totalCount`（**总次数上限常量**：问鼎/割据 20、群雄 10），`a=b-recruitLimit.poolTotal[pool]`；`剩余免费普通招募次数=recruitSeason.freeTimes`（剩余免费次数）。此前把 totalCount 当剩余次数递减 → a 变负（-1/5）。改为常量上限 + freeTimes=上限-已用免费后，实机显示“剩余普通招募次数：4 次 / 剩余招募次数 4/10”（不再 -1；图 154）；单测同步（抽后 totalCount 仍为 20）。
+- **未闭环**：①选中态 4 条赛季条目（重复群雄）；②快速招募点击无反应 → 高级招募 2000/5 连与 10 连实机入口未通；③选池/复刻弹窗确定 2644/2645 实机未通；④入口依赖客户端 story-1004 表补丁，CDN/hotfix/官方 story 方案未验证（D7 保持 ⚠️）。
+- **测试**：`run-tests.cmd` → **103 项全绿**。

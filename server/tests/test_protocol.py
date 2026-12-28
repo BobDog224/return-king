@@ -2214,7 +2214,14 @@ class EconomyTests(unittest.TestCase):
         SelectRecruitPackagePool 2644→2645 / 492 单抽 398 与 10 连 4000 帝国币 /
         10 连 featured 保底。
         """
+        import os as _os
         import tempfile
+
+        # 自选卡包选池流程（field7/8、recruitPackageInfo、2644/2645）需显式开启；
+        # 默认关闭以避免赛季卡包页出现重复条目（见 Round 45 修复）。
+        _prev_env = _os.environ.get("CFDG_SEASON_PACKAGE_SELECT")
+        _os.environ["CFDG_SEASON_PACKAGE_SELECT"] = "1"
+        self.addCleanup(lambda: _os.environ.pop("CFDG_SEASON_PACKAGE_SELECT", None) if _prev_env is None else _os.environ.__setitem__("CFDG_SEASON_PACKAGE_SELECT", _prev_env))
 
         def unpack(raw: bytes) -> list[int]:
             out: list[int] = []
@@ -2324,7 +2331,8 @@ class EconomyTests(unittest.TestCase):
             # 抽后 recruitSeason 记录当前池 201 与已用次数
             season = season_of(p)
             self.assertEqual(proto.first_varint(season, 1), 201)
-            self.assertEqual(proto.first_varint(season, 7), 20 - 1 - 10)  # 剩余总次数 9
+            # totalCount 是总次数上限常量（20），剩余次数由客户端 totalCount-poolTotal 计算
+            self.assertEqual(proto.first_varint(season, 7), 20)
             self.assertEqual(proto.first_varint(season, 3), 5)  # 未用免费次数
 
 

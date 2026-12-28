@@ -1086,3 +1086,13 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - **新卡点**：点攻击后 `ListItem_MarchFloatTeam.lua:74 nil cfg`、`Menu_MarchFloat.lua:604 nil cfg`、`Menu_MarchFloat.lua:950 nil teamData`；队伍栏显示“1 空闲编队/复活中”，点“出征”无 C2S → 未捕捉 990/1326/982。推测 `proto_PresetTeam`/队伍配置缺字段（cfg 为编队/队伍配置，teamData 为空）；下一轮修 `_preset_team`/队伍数据后重试完整链路。
 - 说明：奖池预览（D8）本轮未继续；上轮已确认 1042/1043 搜索链路与 reqLevel=30，但“当前最高可挑战”文本仍空，待继续找绑定字段（候选 2039 ForecastAutoFightMonster / RootAttr）。
 - 测试：`test_hero_hunt.py` 31 项（新增怪物 attr/troop 断言）；全量 **103 项** 全绿。
+
+## 43. Round 45（2026-12-28）：D7 计数字义/条目去重修复 + 补丁口径确认
+
+监督验收（8b13f1d）要求：①计费/次数显示对齐、核对 6 条重复条目；②高级招募 2000/5 连与 10 连实机入口、选池 2644/2645 实机；③客户端配置补丁口径（能否由服务端/CDN 提供官方 hotfix replace 表或切官方 story）；④清单口径统一、D7 改 ⚠️。
+
+- **计数字义（实机反推）**：`剩余招募次数 a/b`：`b = recruitSeason.totalCount`（总上限常量），`a = b - recruitLimit.poolTotal[pool]`；`剩余免费普通招募次数 = recruitSeason.freeTimes`。之前把 totalCount 递减下发导致 b 渐小、a 出现 -1（-1/5）。修正 `build_recruit_season`：`totalCount=cfg.totalCount` 常量、`freeTimes=cfg.freeTimes-usedFree`。实机复测显示 **4/10**（cap10 - poolTotal6），不再负数（图 154）。单测更新（抽后 totalCount 仍 20）。
+- **重复条目**：1288 field7/field8 与 `recruitPackageInfo(42)` 是自选卡包流程，默认关闭（env `CFDG_SEASON_PACKAGE_SELECT=1` 才开，测试用同开关）。实机新状态赛季条目 **6→3**（问鼎卡包/群雄卡包/割据卡包，图 153）；**选中态仍 4 条**（多一条群雄）待续修。
+- **口径**：D7 改 ⚠️；D6/D7 关系写明；依赖 story-1004 客户端表补丁（追加 201–203）不算纯服务端完成；CDN/hotfix replace 表或切官方 story 方案未验证（story 65535 尝试进修复弹窗已回滚）。
+- **未闭环**：高级招募 2000/5 连与 10 连实机（快速招募点击无反应）、选池确定 2644/2645 实机、选中态重复条目、补丁替代方案。
+- **测试**：103 项全绿。

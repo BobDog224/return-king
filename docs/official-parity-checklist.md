@@ -2,7 +2,7 @@
 
 > 权威验收清单 · 目标 `goal-aebfb24c-a975-4b9d-9d57-ec80bd1955fd`（active，自动续行）
 > 规格来源：官方正版 1.28.0.66 客户端、真实抓包（`analysis/official_*`）、可读官方配置表（`analysis/decrypted_pbin`）、
-> 更新记录与客户端 UI 实测。最后核对：**Round 44（2026-12-28）**：打野实机重大进展——修复怪物实体 `troopComponent(205)` 后，**近城主城镜头内已渲染并可点击普通蛮族**；点怪弹出怪物信息面板（普通蛮族/枪兵/攻击/奖励），点“攻击”打开出征面板（孙武队/1,749 兵/体力 50+50/出征按钮），但出征面板报 `ListItem_MarchFloatTeam/Menu_MarchFloat cfg nil`、队伍显示“空闲编队/复活中”，尚未发 990/1326/982。清单 103 项测试。详见 §Q。
+> 更新记录与客户端 UI 实测。最后核对：**Round 45（2026-12-28）**：D7 由 🧪 改 **⚠️**（依赖本地测试客户端 story-1004 表补丁，不算纯服务端完成）；赛季页计数字义已修（`totalCount` 改为总次数上限常量，显示 4/10 不再 -1，图 154）；去掉 1288 field7/8 与 recruitPackageInfo(42) 后新状态赛季条目 6→3（问鼎/群雄/割据卡包，图 153）；选中态仍多一条“群雄卡包”（4 条）待续查。103 项测试。详见 §R。
 >
 > 状态图例：✅ 实机验收通过（有截图/日志证据） · 🧪 自动化测试通过/后台已实现但缺实机 · ⚠️ 部分完成/有已知缺口 ·
 > ❌ 未实现或实机不可用 · 🧱 外部硬阻塞。**只有全部 ✅ 才可把目标标记 complete。**
@@ -57,8 +57,8 @@
 | D3 | 英雄进阶/升星 246/247（信物；4★→5★ 满阶） | ✅ | 实机 r87_a（曹操 4→5★ 进阶成功 +20 属性点）；单测 | 将印(270xx) 优先消耗未验 |
 | D4 | 技能升阶 1026/1027（技能信物；1→2 阶） | ✅ | 实机 r115_a（避芒击惰 1→2 阶进阶成功）；单测 | — |
 | D5 | 技能装配/卸下 1018/1020/1842（第三槽显示未生效） | ⚠️ | 实机 r106_a/r116_b 技能列表/装配；单测 | 第三槽仍显示“+”，需 2000xx 槽位配置 |
-| D6 | 英雄招募（活动/限定池） | ⚠️ | 活动池完成：17 活动池（普通池隐藏，图 136/137）、万里江山实机抽卡扣江山画令/技能点+10（图 138）；单测 24 池 | **赛季卡包（问鼎/割据/群雄）另见 D7，尚未闭环 → 本行不得标全绿**；D8/D9 未做 |
-| D7 | 问鼎/割据/群雄赛季卡包入口 | 🧪 | **实机已出现**赛季群雄/赛季割据/赛季问鼎条目（`recruitSeason(31)`+1288 field5/7/8 驱动；图 142）；免费抽卡 `492 pool=203` 出兰陵王新 5★（图 144）、无 Lua 报错；付费单抽 398 帝国币实扣（999999999→999999601→999999203，图 145）；单测 `test_season_card_package_entry_and_selection`（2644/2645 选池、398/4000、10 连 featured 19） | **未闭环**：①实机仅露出普通招募(398)单抽，未找到高级招募(2000/5 连)→10 连仅协议级验证；②选池/复刻弹窗“确定”无 C2S，实机选池切换未达成；③客户端“剩余普通招募次数/剩余招募次数”计数与服务器 freeTimes/totalCount 不一致（出现 -1）；④依赖本地测试客户端 story-1004 配置补丁（追加 201/202/203 行，见 README §15） |
+| D6 | 英雄招募（活动/限定池） | ⚠️ | 活动池完成：17 活动池（普通池隐藏，图 136/137）、万里江山实机抽卡扣江山画令/技能点+10（图 138）；单测 24 池 | **与 D7 关系**：D6 仅指 17 个活动/限定池；问鼎/割据/群雄赛季卡包另见 D7（⚠️ 依赖客户端表补丁、选池/高级招募 10 连/条目去重未闭环），故 D6 不能标全绿；D8/D9 未做 |
+| D7 | 问鼎/割据/群雄赛季卡包入口与抽卡 | ⚠️ | **实机已出现并被选中**：去重后新状态左侧 3 条“问鼎卡包/群雄卡包/割据卡包”（活动标签，图 153），点选问鼎/群雄后显示 398 帝国币普通招募、20 技能点/抽；`recruitSeason(31)+1288 field5+2644/2645` 已实现；免费单抽 `492 pool=203` 出兰陵王新 5★（图 144）、398 实扣×2（999999999→999999203，图 145）；**计数字义修正**：`totalCount` 改总上限常量、`freeTimes` 为剩余免费 → 显示“剩余普通招募次数 4 次 / 剩余招募次数 4/10”不再 -1（图 154）；单测 `test_season_card_package_entry_and_selection`（默认关闭 7/8，env 开启选池流程） | **未最终完成（依赖客户端表补丁）**：①本地测试客户端 story-1004 `HeroRecruitGeneralPool_replace.pbin` 被追加 201–203 行才显示入口，**不算纯服务端效果**；需查 CDN/hotfix replace 表或切官方含 201–203 的 story/赛季配置，否则不得标 ✅；②选中态仍出现重复“群雄卡包”（4 条赛季条目）需继续去重（可能选中后不再下发对应 seasonCardInfo）；③高级招募 2000/5 连与 10 连实机入口未通（快速招募点击无反应），10 连 featured 仅单测；④选池弹窗确定 2644/2645 实机未通 |
 | D8 | 奖池预览（奖池预览/奖励按钮） | ❌ | 点击报 `Menu_HeroLotteryMain_UGUI.lua:2679 nil (field 'milestoneInfo')`；已试 userAttr.milestoneInfo(62)+4 处候选字段，均无效 | 未定位 Lua 2679 真实数据源；需提取/反编译热更 Lua 或 Frida 读取 |
 | D9 | 招募豪礼 / 英雄图鉴（Menu_HeroCollect） | ❌ | 点“招募豪礼”报 `Menu_HeroCollect.lua:260 nil (local 'netInfo')`，面板未打开（r175_a） | 需定位 HeroCollect 所需 netInfo（可能为图鉴/收藏数据或活动数据） |
 | D10 | 招聘扩展：连续招募滑块/自动分解/心愿/奖池推荐/复刻日历/招募豪礼 | ⚠️ | 复刻日历弹窗可开（r173_a，3 个复刻池+日期+奖池预览/推荐按钮）；自动分解下拉可点 | 连续招募/自动分解/心愿/奖池推荐/招募豪礼未做 |
@@ -122,7 +122,7 @@
 
 | # | 项目 | 状态 | 证据 | 缺口/下一步 |
 |---|---|---|---|---|
-| I1 | 自动化回归测试 | ✅ | 停止编辑后 `run-tests.cmd`（空输入跳过 pause）→ **Ran 103 tests … OK / All tests passed.**；`python -m unittest discover -s server\tests` 同样 103 项 OK | 随功能持续补 |
+| I1 | 自动化回归测试 | ✅ | 停止编辑后 `run-tests.cmd`（空输入跳过 pause）→ **Ran 103 tests … OK / All tests passed.**；`python -m unittest discover -s server\tests` 同样 103 项 OK | 随功能持续补；旧“99/101/102 项”口径已废弃 |
 | I2 | 实机可复现证据（截图/日志/抓包） | ✅ | `docs/screenshots/` 1–146；`server/logs/`；官方抓包 `analysis/official_*` | 每轮补；局部缺口见对应行 |
 | I3 | 文档/对照表/缺口报告同步 | ✅ | README §1–§15；update-record-plan §1–§40；blockers-report；本清单 A–P | 每轮补；陈旧数字已统一为 101 项 |
 | I4 | 客户端资源完整性（头像/模型/图标/场景） | ⚠️ | 头像/技能/天赋图标+英雄模型+16 场景已补（225 文件/820MB，图 132）；玩家头像恢复 | 招募演出视频 heroCompose_*.mp4、`icon_n_heroskill` bundle 未推 |
@@ -162,7 +162,7 @@
 | 复刻日历 | 招募页左下；复刻池/自选池 | ⚠️ | 弹窗可开（r173_a：3 个复刻池+日期+奖池预览/推荐）；点赛季条目会开 `Menu_HeroesRallyRemake`（定策王姬/卡池选择 1/3，图 143），确定无 C2S，未完成选池/复刻抽卡 |
 | 招募豪礼 | 招募页左下宝箱；Menu_HeroCollect | ❌ | 报 `Menu_HeroCollect.lua:260 nil (local 'netInfo')`（D9） |
 | 奖池预览 | 招募页右上；1337/1480/1802 | ❌ | 报 `Menu_HeroLotteryMain_UGUI.lua:2679 nil field 'milestoneInfo'`（D8，未解） |
-| 赛季卡包（问鼎/割据/群雄） | 招募页左侧列表；recruitSeason(31)+1288 field5/7/8+2644/2645 | 🧪 | 见 D7：入口出现、免费抽兰陵王、398 实扣；选池/10 连/计数未闭环（依赖 story-1004 沙盒配置补丁） |
+| 赛季卡包（问鼎/割据/群雄） | 招募页左侧列表；recruitSeason(31)+1288 field5+2644/2645 | ⚠️ | 见 D7：3 条赛季卡包（图 153）、398 实扣、计数修正（图 154）；选中态重复条目、高级招募/10 连实机、选池确定未通；依赖客户端表补丁 |
 | 打野搜索/托管 | 世界地图左下放大镜；SearchMapEntity 1042/1043、ForecastAutoFightMonster 2039/2051 | ⚠️ | 搜索发 1042 回 1043（610B，推荐怪/reqLevel=30，镜头移动）；“当前最高可挑战”仍空白；打野托管 2039 未触发；怪物 attr/ troop 组件已修，怪物可见可点（图 150） |
 | 出征面板 | 世界地图右上“+” / 点怪→攻击；ForecastMarch 1326/CreateMarch2 982 | ⚠️ | 面板可开（图 141/152：孙武队、1,749/24,000 兵、体力 50+50、出征按钮）；**报 `ListItem_MarchFloatTeam.lua:74/Menu_MarchFloat.lua:604 cfg nil`、`:950 teamData nil`**，队伍栏显示“空闲编队/复活中”，点出征无 C2S；未发 1326/982 |
 
@@ -235,3 +235,15 @@
 - **实机结果**：重启（带 env）→ 进世界地图（图 150 `150-world-map-near-city-monster.png`）：主城左侧渲染出蛮族小队 + 绿色等级标记；**点击怪物**成功 → 弹出 `MapFloatUI_Monster`（普通蛮族、枪兵、描述、奖励预览、顶部“攻击 8（体力）”，图 151 `151-monster-info-panel.png`）；点“攻击”→ 打开 `Menu_MarchFloat` 出征面板（孙武队、1,749/24,000 兵、体力 50+50、出征按钮，图 152 `152-march-panel-from-monster.png`）。
 - **新卡点（明确可复现）**：点“攻击”后日志报 `ListItem_MarchFloatTeam.lua:74 attempt to index nil (local 'cfg')`、`Menu_MarchFloat.lua:604 nil cfg`、`Menu_MarchFloat.lua:950 nil (local 'teamData')`；队伍栏显示“1 空闲编队 / 复活中 / 00:00”，点“出征”无任何 C2S（未发 990/1326/982）。推测 `proto_PresetTeam`/队伍数据缺字段或队伍配置（cfg=队伍配置/编队配置）不匹配，需下一轮对照 `Menu_MarchFloat` 所需字段补齐后重试。
 - **测试**：`test_hero_hunt.py` 新增 `test_monster_entity_uses_official_monster_and_troop_fields`（31 项）；全量 **103 项**。
+
+## R. Round 45 实机记录（2026-12-28，D7 收尾推进）
+
+- **清单**：D7 由 🧪 改为 **⚠️** 并明确“依赖本地客户端 story-1004 表补丁，不算最终完成”；D6 写明与 D7 关系（活动池完成、赛季卡包未完成，D6 不标全绿）；页眉/I1 统一 **103 项**；G8、J、I3 同步；§N 赛季卡包行更新。
+- **修复 1（重复条目）**：1288 的 `field7 packageWaitSelect`/`field8 packageInfo` 与 `heroRecruit.recruitPackageInfo(42)` 属于「自选卡包」流程，默认不再下发（env `CFDG_SEASON_PACKAGE_SELECT=1` 才开启，测试用同一开关）。实机：新状态左侧赛季条目由 6 条降为 **3 条**：问鼎卡包/群雄卡包/割据卡包（活动标签，图 153 `153-season-pools-3-entries.png`）。
+- **修复 2（计数字义）**：实机反推客户端公式：`剩余招募次数 a/b`：`b = recruitSeason.totalCount`，`a = b - recruitList.poolTotal[pool]`；`剩余免费普通招募次数 = recruitSeason.freeTimes`。此前把 `totalCount` 当“剩余次数”递减下发，导致 b 越来越小、a 出现 -1（-1/5）。已改为 `totalCount = 总次数上限常量`（问鼎/割据 20、群雄 10）、`freeTimes = freeTimes - usedFree`。实机复测：选中群雄池显示 **“剩余普通招募次数：4 次 / 剩余招募次数 4/10”**（cap 10 - poolTotal 6 = 4），不再出现负数（图 154 `154-season-counters-fixed.png`）。单测同步更新（抽后 totalCount 仍为 20 上限）。
+- **仍存在/未闭环（如实）**：
+  1. 选中态（recruitSeason.poolId=203 已选）时左侧仍出现 **4 条赛季条目**（群雄/问鼎/群雄/割据）——可能是选中池额外插入一条 + field5 仍含 203；下一轮改为选中后不再下发/对齐对应赛季条目。
+  2. 点击“快速招募”（右下 diamond）无反应、无 C2S → **高级招募 2000/5 连与 10 连实机入口仍未通**；10 连 featured 仅协议/单测。
+  3. 选池/复刻弹窗“确定”仍无 C2S → 2644/2645 实机未达。
+  4. **客户端表补丁口径**：入口依赖本地 story-1004 `HeroRecruitGeneralPool_replace.pbin` 追加 201–203；尚未验证 CDN/hotfix replace 表或切官方 story 使未修改客户端显示入口（Round 42 试过 story 65535，客户端进修复弹窗已回滚）。因此 D7 保持 ⚠️，不作为纯服务端已解决。
+- **测试**：`run-tests.cmd` → **103 项全绿**。

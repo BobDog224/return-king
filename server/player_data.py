@@ -2404,7 +2404,12 @@ def _hero_recruit_attr(p: Player) -> bytes:
         season_pools = list(_hr.SEASON_POOLS.items())
     except Exception:
         season_pools = []
-    if season_pools:
+    import os as _os_season
+
+    # 自选/待选池卡包上架信息在「自选卡包」流程才需要；默认不下发，避免客户端把
+    # seasonCardInfo(3 条)+recruitPackageInfo(3 条) 渲染成 6 条重复赛季条目。
+    _season_pkg_enabled = str(_os_season.environ.get("CFDG_SEASON_PACKAGE_SELECT", "") or "").strip() not in ("", "0")
+    if season_pools and _season_pkg_enabled:
         # 注意：招募 package/赛季卡包时间戳按**毫秒**（官方 recruitSeason.seasonPoolEndTime 为 ms）
         pkg = proto.vint(1, now * 1000)  # onShelfTime (ms)
         for pid, package_id in season_pools:
