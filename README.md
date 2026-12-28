@@ -808,3 +808,9 @@ python -m unittest discover -s server\tests -v
 - 映射：`HeroRecruitGeneralPool.f50`=总池 id；`HeroRecruitTotalPool_1_replace`（story-1004）按 f2 分组、f3.field1=奖励 ID（2000003=凯撒等）。改动 `server/hero_recruit.py`：内嵌 7 组奖励 ID 常量、`pool_preview_reward_ids()`、`build_pool_preview_s2c()` 返回真实 `package` 列表（600/201/202/203 回退 group 1001 的 55 个；有配置的池精确）。
 - 实机：1338(600)→1337(461B)→英雄列表图 173 + 技能 tab 图 174；1338(203)→群雄卡包列表图 175；1338(201)→问鼎卡包列表图 176；无 milestoneInfo 报错。D8a+D8b 合并 **D8 ✅**。
 - 如实：无官方 1337 抓包，600/201-203 为回退组、非各池专属；D14 仍 ⚠️（缺背包 UI 截图）；G3a ✅/G3b ⚠️；D7 ⚠️。测试 106 项全绿。
+
+## 31. Round 60（2026-12-28）：D14 收口——背包 UI 实机确认 2020/2021/7003
+- 入口：主城右下展开箭头（`m_TogArrow`）→ 下拉菜单「背包」→ `Menu_Package`（`Hud_Common_Bottom` 的 `ShowStackUI(UIName.Menu_Package)`）。
+- 实机：10:31:40 `Open stack UI, UIName: Menu_Package`；背包总览图 177，点选详情：2020 技术点数 600/600（图 178）、2021 文化点数 600/600（图 179）、7003 1帝国币 15/15（图 180），与存档 600/600/15 与 Round 53 奖励一致。
+- **D14 ✅**（英雄面板图 170–172、奖励弹窗 165、怪消失/铜币图 166、背包 UI 177–180）。G3b ⚠️（默认世界/当前最高可挑战）；D7 ⚠️。测试 106 项全绿。
+
