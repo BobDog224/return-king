@@ -886,3 +886,8 @@ python -m unittest discover -s server\tests -v
 - **根因**：`OutsideNormalArmyEntity.OnRefresh_combatState`（0x48867dff500）`combatAttr=StaticCombatArmy(GetCombatDataWrap(mapEntityData)).combatAttr`；`OutsideArmyDataBase.RefreshByEntityAttr` 按 `EntityComponentType` 取组件 → `combatAttr` 来自 `ECT_Common_BaseCombat=201`（proto_CombatAttr），并非 army(4) 内字段。
 - **修正**：WET_Army 实体 compat 增 `201 baseCombat{combatState=0}`、`205 troop`（真实主将 14/等级/士兵 101001003×1500）、`207 move`。实机 12:46:16.912 1182 → `HeroMarch START march=9700773939121 cost=12s` → `12:46:29.027 tick arrived won=True exp=600 copper=3000` → `12:46:32.246 PopupBox_GetItem2` 奖励（图 235/r671）；**`combatAttr nil` 与 BattleHead 相关 Lua 报错全部消除**（仅剩无关既有 `COCRaidMgr.lua:224`）。
 - **残留（G4 ⚠️）**：行军中 r670 未见部队头像/路线（R70 可见时有报错；图 234）→ BattleHead 可见性/位置条件待对照定位；铭牌真实数据、路线/移动插值、撤回 533/回城、982 其它 action 未完成。G5/D7/D8c 未变；测试 112 项全绿。
+
+## 43. Round 72（2026-12-28）：G4 对照实验——保留 201 baseCombat+205 troop、去 207 move → BattleHead 可见（真实玩家名“本地领主”）+ Lua 报错消除（G4 仍 ⚠️）
+- 实验：WET_Army 实体 compat = `4 army` + `201 baseCombat{combatState=0}` + `205 troop`（真实主将 14/等级、士兵 101001003×1500）+ `206 position`，去掉 `207 move`；112 项单测全绿。
+- 实机（12:49 重启客户端，默认 12s）：`12:50:26.339 1182` → `HeroMarch START march=9700773933391 target=9100000001 conf=211 cost=12s` → `ENTITY push WET_Army MS_Moving`；行军中 **r681（约 +3s，图 236）世界地图出现部队 BattleHead + 真实玩家名“本地领主”**，`combatAttr nil` 与 BattleHead Lua 报错全部消失；**r682（约 +8s，图 237）头像不再显示**（可见性短暂）。到达 `12:50:39.339 tick arrived won=True exp=600 copper=3000` → `12:50:42.612` 奖励弹窗 → 确认后 r684（图 238）怪物+部队消失；存档 heroes 30/30/30、coins['2']=237805。
+- 残留（G4 ⚠️）：头像可见性不持久（r681 可见 → r682 不可见）；无路线描边/移动插值/“前往驾乘中”行军文案；撤回 533/回城、982 其它 action 未做。G5/D7/D8c 未变。

@@ -1271,3 +1271,9 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 
 - D11 拆分：D11a 经验自动升级 ✅（图 226/227、日志 exp=600、存档 heroes 27/27/22）；D11b 材料/手动升级（HeroLevelUp 248/6007、AddHeroExp 2897）⚠️ 仅后台+单测、本地无经验道具、面板无手动入口，无实机证据；清单/证据/README/更新记录同步。
 - G4：`CFDG_HUNT_MARCH_SECONDS=120` 下抓 mem8（base 0x4885c000000，行军 march=9700773957291 期间）；反汇编 `OutsideNormalArmyEntity.OnRefresh_combatState` 与 `OutsideArmyDataBase.RefreshByEntityAttr`：combatAttr 来自组件 ECT_Common_BaseCombat=201（proto_CombatAttr），非 army(4) 内字段。WET_Army 实体补 201 baseCombat、205 troop（真实主将/士兵）、207 move 后实机 12:46:16.912 1182 → march=9700773939121 cost=12s → 12:46:29.027 tick arrived → 12:46:32 奖励；`combatAttr nil`/BattleHead Lua 报错全部消失；但行军中 r670 未见部队头像（可见性/位置条件待对照定位）。G4 保持 ⚠️；G5/D7/D8c 未变；测试 112 项全绿。
+
+## 68. Round 72（2026-12-28）：G4 对照实验（201+205、去 207）→ BattleHead 可见+真实玩家名，Lua 报错消除
+
+- 实验：WET_Army compat 保留 4 army + 201 baseCombat + 205 troop + 206 position，去掉 207 move；单测 112 项全绿。
+- 实机：12:50:26.339 1182 → HeroMarch START march=9700773933391 cost=12s → ENTITY push；r681（+3s，图 236）BattleHead 头像 + 真实名“本地领主”，无 combatAttr/BattleHead 报错（仅既有 COCRaidMgr）；r682（+8s，图 237）头像不再显示；12:50:39.339 tick arrived won exp=600 copper=3000 → 12:50:42.612 奖励弹窗 → 确认后 r684（图 238）怪+部队消失，heroes 30/30/30、coins['2']=237805。
+- 残留：头像可见性短暂/间歇、无路线/移动插值/行军文案、撤回 533/回城、982 其它 action；G4 保持 ⚠️；G5/D7/D8c 未变。

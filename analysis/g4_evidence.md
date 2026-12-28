@@ -98,3 +98,16 @@
 - **已实机**：`combatAttr` 来源已由 mem8 反汇编确认并修复，`combatAttr nil` 与 BattleHead 相关 Lua 报错消除；军马到达结算/奖励正常（图 235）。
 - **未解决（G4 仍 ⚠️）**：行军中部队可见表现（r670 无头像/路线）、行军路线描边与位置插值、真实铭牌（需 troop/hero 与 name 映射验证）、撤回 533/回城、982 其它 action。
 - 证据图：234 `docs/screenshots/234-g4-r71-mid-march-errors-clean-no-head.png`（r670）、235 `docs/screenshots/235-g4-r71-arrival-reward.png`（r671）；R70 可见 BattleHead 图见 229–233。
+
+
+## 8. Round 72：对照实验——保留 `201 baseCombat + 205 troop`、去掉 `207 move`：BattleHead 可见（真实玩家名）+ 报错消除
+
+- 假设：R71 补 `207 move` 后客户端 `OnRefresh_moveComponent`/位置/UI 状态改变了实体表现（R71 r670 未见头像；R70 无 201 时可见但有报错）。
+- 实验：`world.build_march_world_entity` 的 compat 只保留 `4 army` + `201 baseCombat{combatState=0}` + `205 troop`（真实主将 14/等级、士兵 101001003×1500）+ `206 position`，**去掉 `207 move`**（army(4) 内仍带 moveAttr/posAttr）。单测 112 项全绿（1182 断言仅校验 4/206）。
+- 实机（默认 12s；清 hunt_state；12:49:3x 重启客户端；pid 47833）：
+  - `12:50:00.731 1326→1327`、`Menu_MarchFloat`；出征 (12:50:10) → 确定出征（12:50:13 关闭 MarchConfirm）→ 强行出征（12:50:20.533 弹出）→ 坚持出征（12:50:27.5 关闭）→ `12:50:26.339 CSHeader 1182`（自动计时 3s 生效）→ `12:50:26.341 HeroMarch START march=9700773933391 target=9100000001 conf=211 cost=12s arriveAt=1798433438339 heroes=[14,18,16] power=23169` → `12:50:26.342 HeroMarch ENTITY push ... WET_Army armyState=MS_Moving` → `1183/994(full=54+march)/1415(54+march)`。
+  - **行军中 r681（图 236，约 1182 后 3s）**：世界地图 (1304,1337) 怪物处出现 **部队 BattleHead**：圆形头像（红环）+ 下方 **真实玩家名“本地领主”**；**logcat 无 `combatAttr nil`、无 BattleHeadItemNamePreIcon/BattleHeadItemBase 报错**（仅既有无关 `COCRaidMgr.lua:224 playerRaidScene nil`）。
+  - **r682（图 237，约 1182 后 8s / 到达前 ~5s）**：该 BattleHead 不再显示（画面只有怪物/资源与玩家城）；→ 行军中头像可见性是**短暂/间歇**的（约 3s 时可见、8s 时不可见），需继续定位（可能是 `ArmyUIState.Name`/刷新节流或 `moveAttr` 缺失导致的状态切换；R70 有 moveAttr 时“前往驾乘中”铭牌可长期显示但有报错）。
+  - **到达**：`12:50:39.339 tick: march 9700773933391 arrived won=True heroes=[14,18,16] exp=600 items={2020:500,2021:500,7003:30} first=True copper=3000` → `12:50:42.612 Open PopupBox_GetItem2` 奖励弹窗 → 确认（`12:51:06.279 Close`）→ r684（图 238）：怪物消失、无部队图标残留；存档 `heroes 14:(30,0) 18:(30,0) 16:(30,0)`、`coins['2']=237805`（+3000）。
+- 结论：**去掉 207 后 BattleHead 可见且带真实玩家名“本地领主”、无 Lua 报错、到达结算/删除正常**（相对 R71 的“报错消除但不可见”与 R70 的“可见但报错”均有改善）；但可见性仅短暂（r681 可见 → r682 不可见）、无路线描边/移动插值、无“前往驾乘中”等行军文案、撤回 533/回城未做 → **G4 保持 ⚠️**。
+- 证据图：236（r681 可见+真实名）、237（r682 稍后不可见）、238（r684 确认后怪/部队消失、英雄 30 级）。

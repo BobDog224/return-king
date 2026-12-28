@@ -605,7 +605,6 @@ def build_march_world_entity(p: Any, march: dict[str, Any], *, now_ms: int | Non
         + proto.message(201, proto.vint(6, 0))  # ECT_Common_BaseCombat → proto_CombatAttr{combatState=0}
         + proto.message(205, troop)  # ECT_Common_Troop → 主将/士兵
         + proto.message(206, pos_attr)  # ECT_Common_Position
-        + proto.message(207, move)  # ECT_Common_Move
     )
     out = bytearray()
     out += proto.vint(1, mid)  # entityId = marchId
