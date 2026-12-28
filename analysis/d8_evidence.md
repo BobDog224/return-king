@@ -153,3 +153,34 @@ logcat：
 - 监督验收意见：D8 不能整体标 ✅。拆为 **D8a 弹窗+无报错 ✅** / **D8b 列表渲染 ✅** / **D8c 各池预览内容/概率/已有数量与官方同池一致 ⚠️**。
 - 现状（如实）：600/201/202/203 的 f50（1052/1019/1020/1021）在 story-1004 与 story-65535 的 `HeroRecruitTotalPool_1_replace` 均无分组；当前仍回退 group 1001 的 55 个奖励包 → 万里江山(600) 与群雄卡包(203) 等显示相同英雄/技能列表，与各池抽取规则不一致。`HeroRecruitPosterData`/`HeroRecruitGeneralConfig` 无 600/201-203 的 pool 映射；`GameSeasonRewardConfData` 的 1020/1021/1052 是赛季奖励条目（非 1337 奖励包）。
 - 待办：①为 600/201/202/203 分配与各自抽取（featured/up 英雄与技能）一致的专属奖励包（或取得官方 1337 抓包逐项对照）；②实机点开「概率详情」「显示已有数量」验证内容；完成前不得写“D8 完整闭环”。
+
+---
+
+# Round 62（D8c 自建映射）：缺组奖池专属预览 + 抽取一致（仍 ⚠️，不称完整闭环）
+
+## 1. 为什么是“自建映射”
+- `HeroRecruitTotalPool_1_replace`（story-1004/65535）只有 group 1001..1007；600→f50=1052、201/202/203→1019/1020/1021 均无分组；base `HeroRecruitTotalPool_1..4` 的 39 组也无这些 group。`HeroRecruitPosterData`/`HeroRecruitGeneralConfig`/`GameSeasonRewardConfData`/`RecruitPoolPackageConfig` 亦无对应的 1337 奖励包列表。
+- 真实可读配置：`AdvancedHeroRecruitPool.pbin` = 67 个奖励包（10 英雄：2000001/2/3/5/6/7/8/9/15/17；57 技能分 f7 档位 5/4/3/2；权重见 `ADVANCED_POOL_REWARD_WEIGHTS`）。featured 英雄 = `HeroRecruitGeneralPool.f16`（600=52 芈月、201=19 大流士一世、202=20 李舜臣、203=21 亚瑟王）。
+
+## 2. 映射与实现（`server/hero_recruit.py`）
+- 缺组池：`MISSING_GROUP_POOL_IDS=(4,8,9,10,11,12,13,15,16,19,414,512,600,201,202,203)`。
+- 预览列表 `_missing_group_reward_ids(pool)` = `[2000000+featured]` + 10 个 Advanced 英雄包 + 技能（201 全档 57；202 档 5/4/3=51；203 档 5/4=45；600 及其它缺组池全档 57）→ 600=68、201=68、202=62、203=56 个包。有分组池（1/2/3/5/6/7/17/18）仍用配置分组精确映射。
+- 抽取 `_draw_pool_specific`：10% featured 卡；余下按 `AdvancedHeroRecruitPool` 权重从同一列表抽：英雄包→`_apply_hero_card`（已拥有转 19000+heroId 信物）；技能包 2020nnn→道具 2000n（奖励包本身发放的道具）。5 连保底 `_ensure_card(p, featured, allowed=_pool_hero_ids(pool))` 优先池内未拥有英雄；10 连保底必得 featured。
+- 原型证据：技能包 2020005 → RewardConfData f5 解出 item 20005 ×1 → ItemConfData 20005 f5='200005'（怒火猛攻）；英雄包 2000052 → item 1052（芈月）；2020019→item 1019（大流士）等。
+
+## 3. 单测（110 项全绿）
+- `RecruitPreviewTests.test_pool_preview_1337_returns_reward_packages`：600=68、首位 2000052；2=[2000006,2000002]；201/202/203=68/62/56、首位 2000019/2000020/2000021；600≠203、202≠203。
+- `RecruitPoolPreviewContentTests.test_previews_are_distinct_and_include_featured_hero`：技能数 600/201/202/203 = 57/57/51/45 且 202≠203；英雄集合含各池 featured。
+- `test_draws_stay_within_preview`：每池 300 次 `_draw_one` + 5 连/10 连整包（含保底），所有结果映射回 2000000+heroId（卡/信物）或 2020nnn（技能道具）均在预览集合内。
+
+## 4. 实机证据（默认世界；11:09–11:12）
+- 600：`11:09:10 1338 body=08d804 → 1337 565B`；图 185 英雄首位 **芈月**（顺序：芈月/贞德/影武者/凯撒/关羽/亨利/项楚/康斯坦丁/花木兰/女帝/弗德里希）；图 186 打开「显示已有数量」：贞德/影武者/凯撒/亨利 拥有1，芈月/关羽/项楚/康斯坦丁/花木兰/女帝/弗德里希 未拥有；图 187 技能 tab（怒火猛攻/风卷残云/天地无双斩/毁灭的预示/正义裁决/光明护佑… 部分带拥有数）。
+- 203：`11:09:41 1338 08cb01 → 1337 469B`；图 188 英雄首位 **亚瑟王** + 赛季标识；图 192 技能 tab。
+- 201：`11:10:22 1338 08c901 → 1337 565B`；图 189 英雄首位 **大流士一世** + 赛季标识。
+- 202：`11:10:54 1338 08ca01 → 1337 517B`；图 190 英雄首位 **李舜臣** + 赛季标识；图 191 技能 tab（首屏与 203 相同；202 多 6 个三档技能，总数 51 vs 45）。
+- 四池 1337 长度 565/565/517/469B，不再相同；全程无 Lua 报错。
+
+## 5. 仍 ⚠️ 的剩余项
+- **官方对照**：缺官方 1337 抓包与 1019-1021/1052 分组；当前为自建映射（真实配置高级池奖励包+权重），不能宣称“与官方同池逐项一致”。
+- **概率详情**：预览面板「概率详情」按钮点击后无弹窗、无 C2S、无 Lua 报错。反汇编 `Menu_HeroLotteryReward`（mem6：0x4c9ec231080 / 0x4c9ec231100，L83-86/L92-95）显示 handler = `UIUtil.ShowYes(cfg.probabilityDesc, true)`，`cfg = mgr.cfg:GetHeroRecruitGeneralPoolById(lotteryId)`。本地 story-1004/65535 的 201-203/600 行仅 600 f39=「1. 每5次招募必得传奇英雄。」（201-203 无规则/概率文本）；`probabilityDesc` 的字段映射/数据源待确认。
+- **显示已有数量**：已实机生效（图 186、r515）。

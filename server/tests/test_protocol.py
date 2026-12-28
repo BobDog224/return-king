@@ -2606,19 +2606,27 @@ class WorldEntityWireTests(unittest.TestCase):
 
 
 class RecruitPreviewTests(unittest.TestCase):
-    """Round 59（D8b）：1337 奖池预览返回真实奖励包 ID 列表（packageId=RewardConfData id）。"""
+    """Round 59（D8b）+ Round 62（D8c）：1337 奖池预览返回真实奖励包 ID 列表。
+
+    D8c：缺 TotalPool 分组的池（600/201/202/203 等）改用各池专属映射
+    （featured 英雄 + AdvancedHeroRecruitPool 10 英雄 + 分档技能），不再回退 group 1001。
+    """
 
     def test_pool_preview_1337_returns_reward_packages(self):
         body = hero_recruit.build_pool_preview_s2c(600)
         f = proto.as_dict(body)
         pkgs = [proto.as_dict(x) for x in f.get(2, [])]
-        # 万里江山(600) 回退 total pool 1001：55 个英雄/技能奖励包
-        self.assertEqual(len(pkgs), 55)
-        self.assertEqual(proto.first_varint(pkgs[0], 1), 2000003)  # 凯撒
-        self.assertEqual(proto.first_varint(pkgs[0], 2), 1)
+        ids600 = [proto.first_varint(x, 1) for x in pkgs]
+        # 600 万里江山：featured 芈月(2000052) + Advanced 10 英雄 + 全档 57 技能 = 68
+        self.assertEqual(len(ids600), 68)
+        self.assertEqual(ids600[0], 2000052)  # 芈月
         self.assertEqual(
-            [proto.first_varint(x, 1) for x in pkgs],
-            list(hero_recruit.RECRUIT_TOTAL_POOL_REWARD_IDS[1001]),
+            ids600[:11],
+            [2000052, 2000001, 2000002, 2000003, 2000005, 2000006,
+             2000007, 2000008, 2000009, 2000015, 2000017],
+        )
+        self.assertEqual(
+            [proto.first_varint(x, 2) for x in pkgs][:3], [1, 2, 3]
         )
         # pool 2(传奇现世) 使用 total pool 1002：2 个奖励包
         ids2 = [
@@ -2626,10 +2634,92 @@ class RecruitPreviewTests(unittest.TestCase):
             for x in proto.as_dict(hero_recruit.build_pool_preview_s2c(2)).get(2, [])
         ]
         self.assertEqual(ids2, [2000006, 2000002])
-        # 问鼎/割据/群雄(201/202/203) 与 600 一样回退 total pool 1001，不应为空
-        for pid in (201, 202, 203):
+        # 赛季卡包 201/202/203：featured 大流士/李舜臣/亚瑟王 + 分档技能（68/62/56）
+        expected = {201: (2000019, 68), 202: (2000020, 62), 203: (2000021, 56)}
+        got = {}
+        for pid, (first_reward, n) in expected.items():
             ps = proto.as_dict(hero_recruit.build_pool_preview_s2c(pid)).get(2, [])
-            self.assertEqual(len(ps), 55, pid)
+            self.assertEqual(len(ps), n, pid)
+            ids = [proto.first_varint(proto.as_dict(x), 1) for x in ps]
+            self.assertEqual(ids[0], first_reward, pid)
+            got[pid] = set(ids)
+        # 600 与 203 预览内容不再相同（旧实现都回退 group 1001）
+        self.assertNotEqual(set(ids600), got[203])
+        self.assertNotEqual(got[201], got[202])
+        self.assertNotEqual(got[202], got[203])
+
+
+class RecruitPoolPreviewContentTests(unittest.TestCase):
+    """Round 62（D8c）：缺组池预览内容专属且与抽取结果一致。
+
+    覆盖 600（万里江山）/201（问鼎）/202（割据）/203（群雄）：
+    - 预览首项/英雄集合含各池 featured 英雄（芈月/大流士/李舜臣/亚瑟王）；
+    - 不同池英雄/技能列表不同（赛季包技能按档位分层）；
+    - `_draw_one` 与 5 连/10 连整包结算得到的所有英雄/技能都落在该池预览列表内。
+    """
+
+    POOLS = (600, 201, 202, 203)
+
+    def test_previews_are_distinct_and_include_featured_hero(self):
+        ids = {pid: hero_recruit.pool_preview_reward_ids(pid) for pid in self.POOLS}
+        for pid, hero in ((600, 52), (201, 19), (202, 20), (203, 21)):
+            self.assertEqual(ids[pid][0], 2000000 + hero)
+            heroes = [rid - 2000000 for rid in ids[pid] if 2000000 <= rid < 2020000]
+            self.assertIn(hero, heroes)
+        self.assertNotEqual(set(ids[600]), set(ids[201]))
+        self.assertNotEqual(set(ids[202]), set(ids[203]))
+        # 技能分层：600/201 全档 57；202 五/四/三档 51；203 五/四档 45
+        skills = {
+            pid: [rid for rid in ids[pid] if rid >= 2020000] for pid in self.POOLS
+        }
+        self.assertEqual(
+            {pid: len(skills[pid]) for pid in self.POOLS},
+            {600: 57, 201: 57, 202: 51, 203: 45},
+        )
+        self.assertNotEqual(set(skills[202]), set(skills[203]))
+
+    def test_draws_stay_within_preview(self):
+        import random
+
+        def fresh():
+            return player_data.Player(
+                uid=7116277387,
+                openid="cfdg_x",
+                name="本地领主",
+                castle_level=4,
+                power=166998,
+                civil_age=1,
+                civil_type=1,
+            )
+
+        def reward_of(iid: int) -> int:
+            if 1000 <= iid < 2000:  # 英雄卡
+                return 2000000 + (iid - 1000)
+            if 19000 <= iid < 20000:  # 英雄信物
+                return 2000000 + (iid - 19000)
+            if 20000 <= iid < 21000:  # 技能道具（奖励包 2020nnn 发放 2000n）
+                return 2020000 + (iid - 20000)
+            return 0
+
+        for pid in self.POOLS:
+            preview = set(hero_recruit.pool_preview_reward_ids(pid))
+            q = fresh()
+            rng = random.Random(1000 + pid)
+            for _ in range(300):
+                for iid, _n in hero_recruit._draw_one(q, pid, rng):
+                    rid = reward_of(int(iid))
+                    self.assertIn(rid, preview, f"pool {pid} 抽到 {iid} (rid {rid}) 不在预览")
+            for recruit_type in (2, 3):  # 5 连 / 10 连（含保底）
+                q2 = fresh()
+                info = hero_recruit.recruit_hero(
+                    q2, {1: [pid], 2: [recruit_type], 7: [0], 8: [1]}
+                )
+                for pull in info["pulls"]:
+                    for iid, _n in pull:
+                        rid = reward_of(int(iid))
+                        self.assertIn(
+                            rid, preview, f"pool {pid} 保底抽到 {iid} 不在预览"
+                        )
 
 
 class MilestoneNtfTests(unittest.TestCase):

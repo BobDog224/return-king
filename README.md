@@ -821,3 +821,10 @@ python -m unittest discover -s server\tests -v
 - 实机 B（默认）：10:56:13 `1056→1057: maxMonsterLevel=30`；图 183「**30级**」「30/30级」；图 184 定位同一怪。
 - **D8 按监督意见拆分**：D8a 弹窗+无报错 ✅ / D8b 列表真实渲染 ✅ / **D8c 各池预览内容/概率/已有数量与官方同池一致 ⚠️**（600/201/202/203 仍回退 group 1001 的 55 个奖励包；不同池预览相同、与各池抽取不一致；概率详情/已有数量未点开验证）。D14 ✅；G3b 搜索/定位/等级显示 ✅；G3b-kill（默认世界完整击杀）⚠️；D7 ⚠️。
 - 测试：新增 `test_batch_get_grid_point_info_1056_returns_1057`、`test_monster_max_level_env_override_official_value`；干净环境 `run-tests.cmd` **108 项全绿**。证据 181–184、`analysis/g3b_evidence.md`。
+
+## 33. Round 62（2026-12-28）：D8c——缺组奖池专属预览 + 抽取一致（自建映射；官方对照仍 ⚠️）
+- 背景：D8 拆 D8a ✅/D8b ✅/D8c ⚠️；600/201/202/203 的 f50（1052/1019/1020/1021）在 TotalPool 配置无分组，旧实现全部回退 group 1001 → 各池预览相同。
+- 实现：`hero_recruit.py` 新增 `MISSING_GROUP_POOL_IDS`、`ADVANCED_HERO_REWARD_IDS`、`ADVANCED_SKILL_TIERS`、`ADVANCED_POOL_REWARD_WEIGHTS`、`SEASON_SKILL_TIERS`、`_missing_group_reward_ids()`；缺组池预览 = 各池 featured 英雄（600 芈月 / 201 大流士一世 / 202 李舜臣 / 203 亚瑟王）+ AdvancedHeroRecruitPool 10 英雄 + 分档技能（600/201 全档 57、202 51、203 45）。`_draw_pool_specific` 从同一列表抽取（10% featured + 按权重英雄/技能；技能包→2000n 道具），`_ensure_card(allowed=_pool_hero_ids)` 让 5 连保底也落在池内；有分组池保持原配置映射与沙盒抽取。
+- 单测：`RecruitPreviewTests` 更新（600=68 首位 2000052；2→[2000006,2000002]；201/202/203=68/62/56 首位 2000019/2000020/2000021）；新增 `RecruitPoolPreviewContentTests`（预览互异/含 featured/技能分层；每池 300 次单抽+5/10 连结果全部映射回预览）→ **110 项全绿**。
+- 实机：1337 600(565B)/201(565B)/202(517B)/203(469B)；图 185 600 芈月首位、图 186 显示已有数量（贞德/影武者/凯撒/亨利 拥有1）、图 187 技能 tab；图 188 203 亚瑟王、图 189 201 大流士一世、图 190 202 李舜臣、图 191/192 202/203 技能 tab；无 Lua 报错。
+- 如实：官方 1337 与 1019-1021/1052 分组不可得，属**自建映射**（配置真实高级池奖励包+权重），不能称“与官方同池逐项一致”；「概率详情」点击无弹窗（handler 读 `cfg.probabilityDesc`，本地池行无该字段/仅 600 f39 规则文本），数据源待确认 → **D8c 仍 ⚠️**。D14 ✅；G3b 搜索/定位/等级显示 ✅；G3b-kill ⚠️；D7 ⚠️。证据 185–192、`analysis/d8_evidence.md` Round 62。

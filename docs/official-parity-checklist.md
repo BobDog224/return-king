@@ -2,7 +2,7 @@
 
 > 权威验收清单 · 目标 `goal-aebfb24c-a975-4b9d-9d57-ec80bd1955fd`（active，自动续行）
 > 规格来源：官方正版 1.28.0.66 客户端、真实抓包（`analysis/official_*`）、可读官方配置表（`analysis/decrypted_pbin`）、
-> 更新记录与客户端 UI 实测。最后核对：**Round 61（2026-12-28）**：**G3b 搜索/定位/等级显示闭环 ✅**——根因是 `1056 BatchGetGridPointInfo_C2S` 被通用空 `1057` 应付，客户端 `outsideMap` 无 `gridInfoArray/maxMonsterLevel` → 搜索面板等级提示空白/滑条失效；已实现 `1057 BatchGetGridPointInfo_S2C`（回显请求格、`belongCityId=200380`、`belongProvinceConfId=10`、`maxMonsterLevel=当前最高可挑战`、`maxResourceLevel=15`）。官方同值 `CFDG_MONSTER_MAX_LEVEL=3`：图 181 显示「当前最高可挑战：3级」「搜索等级 3/3级」，点搜索 1042→1043(775B) → 镜头定位 (1304,1337)+怪详情「攻击」（图 182）；默认 30 级：图 183/184；清空 `hunt_state.json` 可复现。**D8 按监督意见拆分：D8a ✅ / D8b ✅ / D8c ⚠️（内容准确性未达：600/201/202/203 仍回退 group 1001，各池专属奖励/概率详情/已有数量未做，不得称完整闭环）**；D14 ✅；D7 ⚠️；G3b-kill（默认世界完整击杀）⚠️。**108 项测试全绿**。
+> 更新记录与客户端 UI 实测。最后核对：**Round 62（2026-12-28）**：**D8c 部分达成（自建映射）⚠️**——缺 TotalPool 分组的池（600/201/202/203 等）改用各池专属映射：featured 英雄（600 芈月 / 201 大流士一世 / 202 李舜臣 / 203 亚瑟王）+ `AdvancedHeroRecruitPool.pbin` 10 英雄 + 分档技能（问鼎全档 57 / 割据 5-4-3 计 51 / 群雄 5-4 计 45）；抽取 `_draw_pool_specific` 与预览共用同一列表（110 项单测）；实机图 185–192 显示四池预览内容互不相同（1337 分别 565/565/517/469B）；「显示已有数量」实机生效（图 186：芈月未拥有、贞德/影武者/凯撒/亨利拥有1）。**仍 ⚠️**：官方 1337/池分组不可得，无法逐项对照官方；“概率详情”按钮点击未弹出（handler 读 `cfg.probabilityDesc`，本地配置行无该字段；201-203 无规则文本）。“D8 完整闭环”口径仍未使用。G3b 搜索/定位/等级显示 ✅（Round 61）；G3b-kill ⚠️；D14 ✅；D7 ⚠️；**110 项测试全绿**。
 >
 > 状态图例：✅ 实机验收通过（有截图/日志证据） · 🧪 自动化测试通过/后台已实现但缺实机 · ⚠️ 部分完成/有已知缺口 ·
 > ❌ 未实现或实机不可用 · 🧱 外部硬阻塞。**只有全部 ✅ 才可把目标标记 complete。**
@@ -59,7 +59,7 @@
 | D5 | 技能装配/卸下 1018/1020/1842（第三槽显示未生效） | ⚠️ | 实机 r106_a/r116_b 技能列表/装配；单测 | 第三槽仍显示“+”，需 2000xx 槽位配置 |
 | D6 | 英雄招募（活动/限定池） | ⚠️ | 活动池完成：17 活动池（普通池隐藏，图 136/137）、万里江山实机抽卡扣江山画令/技能点+10（图 138）；单测 24 池 | **与 D7 关系**：D6 仅指 17 个活动/限定池；问鼎/割据/群雄赛季卡包另见 D7（⚠️ 依赖客户端表补丁、选池/高级招募 10 连/条目去重未闭环），故 D6 不能标全绿；D8/D9 未做 |
 | D7 | 问鼎/割据/群雄赛季卡包入口与抽卡 | ⚠️ | **实机已出现并被选中**：去重后新状态左侧 3 条“问鼎卡包/群雄卡包/割据卡包”（活动标签，图 153），点选问鼎/群雄后显示 398 帝国币普通招募、20 技能点/抽；`recruitSeason(31)+1288 field5+2644/2645` 已实现；免费单抽 `492 pool=203` 出兰陵王新 5★（图 144）、398 实扣×2（999999999→999999203，图 145）；**计数字义修正**：`totalCount` 改总上限常量、`freeTimes` 为剩余免费 → 显示“剩余普通招募次数 4 次 / 剩余招募次数 4/10”不再 -1（图 154）；单测 `test_season_card_package_entry_and_selection`（默认关闭 7/8，env 开启选池流程） | **未最终完成（依赖客户端表补丁）**：①本地测试客户端 story-1004 `HeroRecruitGeneralPool_replace.pbin` 被追加 201–203 行才显示入口，**不算纯服务端效果**；需查 CDN/hotfix replace 表或切官方含 201–203 的 story/赛季配置，否则不得标 ✅；②选中态仍出现重复“群雄卡包”（4 条赛季条目）需继续去重（可能选中后不再下发对应 seasonCardInfo）；③高级招募 2000/5 连与 10 连实机入口未通（快速招募点击无反应），10 连 featured 仅单测；④选池弹窗确定 2644/2645 实机未通 |
-| D8 | 奖池预览：D8a 弹窗打开+无报错 ✅ / D8b 列表渲染 ✅ / **D8c 各池预览内容/概率/已有数量与官方同池一致 ⚠️** | **⚠️（功能✅ / 内容准确性⚠️）** | **D8a（Round 57 `32d3230`）**：缺 `MilestoneNtf(682)` → `mgr.playerBaseInfo.milestoneInfo` nil 已修复，实机 `Menu_HeroLotteryReward` 打开且无报错（图 168/169）。**D8b（Round 59 `7950265`）**：反汇编确认 `ShowLotterRewardView→GetAllRewardIdByType→RequestGetHeroRecruitPoolPreview`（1338→1337）；1337 `packageId` 改为 RewardConfData 奖励包 ID 后列表真实渲染（图 173 英雄/174 技能、175 群雄、176 问鼎）。**D8c（Round 61 按监督意见拆分，⚠️ 未通过）**：600/201/202/203 的 f50（1052/1019/1020/1021）在 TotalPool 配置无分组，当前仍回退 group 1001 的 55 个奖励包 → 不同池预览内容相同、与各池抽取不一致；“概率详情”“显示已有数量”未点开验证。详见 §AC 与 `analysis/d8_evidence.md` | **D8c**：补齐 600/201/202/203 专属奖励包（或官方 1337 抓包逐项对照），使各池预览不同且与抽取一致；点开概率详情/已有数量验证。未达前 D8 不得写完整闭环 |
+| D8 | 奖池预览：D8a 弹窗打开+无报错 ✅ / D8b 列表渲染 ✅ / **D8c 各池预览内容/概率/已有数量与官方同池一致 ⚠️** | **⚠️（功能✅ / 内容准确性：自建映射✅ 官方对照⚠️）** | **D8a（Round 57 `32d3230`）**：`MilestoneNtf(682)` → `mgr.playerBaseInfo.milestoneInfo` 修复，实机弹窗无报错（图 168/169）。**D8b（Round 59 `7950265`）**：1337 `packageId` 改为 RewardConfData 奖励包 ID，列表真实渲染（图 173–176）。**D8c（Round 62 进展，仍 ⚠️）**：缺组池改用 `_missing_group_reward_ids` 专属映射：featured 英雄 + `AdvancedHeroRecruitPool` 10 英雄 + 分档技能（600/201 全档 57、202 51、203 45）；`_draw_pool_specific` 从同一列表按配置权重抽取（10% featured；英雄→卡/信物；技能→2000n 道具），5/10 连保底亦落在预览内；实机 600=芈月首位、203=亚瑟王、201=大流士一世、202=李舜臣（图 185–192），1337 分别 565/565/517/469B；`显示已有数量` 生效（图 186、r515）；单测 `RecruitPreviewTests`、`RecruitPoolPreviewContentTests`。**仍缺**：官方同池分组/1337 抓包逐项对照不可得（自建映射已在代码/文档明确标注）；「概率详情」点击无弹窗——客户端 handler 读 `GetHeroRecruitGeneralPoolById(lotteryId).probabilityDesc`，story-1004/65535 的 201-203/600 行无该字段（仅 600 f39 有保底规则文本，仍未显示） | **D8c 剩余**：补概率详情数据源（确认 `probabilityDesc` 映射/行字段或官方概率表）并实机弹出内容；若能取得官方 1337 则替换自建映射逐项对照。未达前 D8 仍不得写完整闭环 |
 | D9 | 招募豪礼 / 英雄图鉴（Menu_HeroCollect） | ❌ | 点“招募豪礼”报 `Menu_HeroCollect.lua:260 nil (local 'netInfo')`，面板未打开（r175_a） | 需定位 HeroCollect 所需 netInfo（可能为图鉴/收藏数据或活动数据） |
 | D10 | 招聘扩展：连续招募滑块/自动分解/心愿/奖池推荐/复刻日历/招募豪礼 | ⚠️ | 复刻日历弹窗可开（r173_a，3 个复刻池+日期+奖池预览/推荐按钮）；自动分解下拉可点 | 连续招募/自动分解/心愿/奖池推荐/招募豪礼未做 |
 | D11 | 英雄升级（经验）/ HeroLevelUp 248、6007、AddHeroExp 2897 | ⚠️ | 后台已实现+单测；打野给经验（D14）；`ItemConfData` 无经验道具 | **实机 UI 无升级按钮/升级流程未实机验证**；需靠打野或战斗经验触发 |
@@ -124,9 +124,9 @@
 
 | # | 项目 | 状态 | 证据 | 缺口/下一步 |
 |---|---|---|---|---|
-| I1 | 自动化回归测试 | ✅ | 停止编辑后 `run-tests.cmd`（干净环境，不设 `CFDG_HUNT_NEAR_CITY`/`CFDG_MONSTER_MAX_LEVEL`）→ **Ran 108 tests … OK / All tests passed.**；`python -m unittest discover -s server\tests` 同样 **108 项 OK**（Round 61 新增 `test_batch_get_grid_point_info_1056_returns_1057`、`test_monster_max_level_env_override_official_value`；此前 106 项见 §AC–§AD） | 每轮保持全绿 |
+| I1 | 自动化回归测试 | ✅ | 停止编辑后 `run-tests.cmd`（干净环境，不设 `CFDG_HUNT_NEAR_CITY`/`CFDG_MONSTER_MAX_LEVEL`）→ **Ran 110 tests … OK / All tests passed.**；`python -m unittest discover -s server\tests` 同样 **110 项 OK**（Round 62 新增 `RecruitPoolPreviewContentTests.test_previews_are_distinct_and_include_featured_hero`、`test_draws_stay_within_preview`；Round 61 两项见 §AE） | 每轮保持全绿 |
 | I2 | 实机可复现证据（截图/日志/抓包） | ✅ | `docs/screenshots/` 1–146；`server/logs/`；官方抓包 `analysis/official_*` | 每轮补；局部缺口见对应行 |
-| I3 | 文档/对照表/缺口报告同步 | ✅ | README §1–§32；update-record-plan §1–§57；blockers-report；本清单 A–AE；页眉/I1/I3/当前行测试数统一为 **108 项**（Round 61 核对） | 每轮补；陈旧数字已统一为 108 项 |
+| I3 | 文档/对照表/缺口报告同步 | ✅ | README §1–§33；update-record-plan §1–§58；blockers-report；本清单 A–AF；页眉/I1/I3/当前行测试数统一为 **110 项**（Round 62 核对） | 每轮补；陈旧数字已统一为 110 项 |
 | I4 | 客户端资源完整性（头像/模型/图标/场景） | ⚠️ | 头像/技能/天赋图标+英雄模型+16 场景已补（225 文件/820MB，图 132）；玩家头像恢复 | 招募演出视频 heroCompose_*.mp4、`icon_n_heroskill` bundle 未推 |
 | I5 | 稳定性/长时间运行/内存/存档损坏恢复 | ⚠️ | 单测/多轮重启稳定；player-42 旧档损坏自动备份 | 长稳验收未做 |
 | I6 | 数据驱动/可配置/无硬编码假数据 | ⚠️ | 多数表来自官方 pbin；概率/消耗/奖励/经验为沙盒值并标注 | 逐步替换为官方可读值 |
@@ -390,3 +390,20 @@
 - **可复现**：先 `Set-Content server/data/hunt_state.json '{}'`（或删除后让服务端重建），默认世界直接走 主城→世界→放大镜→搜索；`1056` 不再回空包。
 - **测试**：`test_batch_get_grid_point_info_1056_returns_1057`（回显 4 字段、belongCityId=200380、province 10/7、maxMonster 3/30、maxResource 15）、`test_monster_max_level_env_override_official_value`（curMaxLevel=3 且 1043.reqLevel=3）；干净环境 `run-tests.cmd` **108 项全绿**。
 - **残留/如实**：①默认世界「点攻击→出征确认→1182→结算/奖励/怪消失」整链本轮未复跑（两次点「攻击」仅关闭面板，未进入 1326/1182；记入 G3b-kill，下一轮随 G4/G5 做）；②`PlayerAndAllianceShortInfoMgr.lua.bytes:126 requestNetCallback` 在进世界时仍报一条 `data nil` Lua 异常（ShortInfo 响应字段待补，非“当前最高可挑战”根因）；③D8c ⚠️（600/201/202/203 仍回退 group 1001，各池专属/概率详情/已有数量未做）；④D7 ⚠️。证据截图 181–184。
+
+
+## AF. Round 62（2026-12-28）D8c：缺组奖池专属预览 + 抽取一致（自建映射；官方对照仍 ⚠️）
+
+- **背景/监督要求**：D8 拆 D8a ✅ / D8b ✅ / D8c ⚠️；D8c 需使 600/201/202/203 等缺组池预览内容不同且与该池抽取一致，并验证「概率详情」「显示已有数量」。
+- **配置事实**：`HeroRecruitTotalPool_1_replace`（story-1004/65535）仅有 group 1001..1007；600(f50=1052)/201(1019)/202(1020)/203(1021) 无分组；`HeroRecruitPosterData`/`HeroRecruitGeneralConfig`/`GameSeasonRewardConfData` 无对应奖励包列表。真实存在 `AdvancedHeroRecruitPool.pbin`（67 个奖励包 = 10 英雄 + 57 技能，f2 权重：英雄 30/37/12/7、技能 5/75/333/467；技能 f7 档位 5/4/3/2）。featured 英雄取 `HeroRecruitGeneralPool.f16`（600=52 芈月、201=19 大流士一世、202=20 李舜臣、203=21 亚瑟王）。
+- **实现（`server/hero_recruit.py`）**：
+  - `MISSING_GROUP_POOL_IDS=(4,8,9,10,11,12,13,15,16,19,414,512,600,201,202,203)`；`_missing_group_reward_ids(pool)` = `[2000000+featured]` + `ADVANCED_HERO_REWARD_IDS`(10) + 技能按 `SEASON_SKILL_TIERS`（201 全档 57 / 202 五·四·三 51 / 203 五·四 45；600 及其它缺组池全档 57）。600=68、201=68、202=62、203=56 个奖励包；有分组池（1/2/3/5/6/7/17/18）仍用配置分组精确映射。
+  - `_draw_pool_specific(p,pool,rng)`：10% featured 卡；其余从同一预览列表按 Advanced 权重抽取——英雄包 → `_apply_hero_card`（已拥有转 19000+heroId 信物）；技能包 2020nnn → 道具 2000n（即奖励包本身发放的道具）。`_ensure_card(..., allowed=_pool_hero_ids(pool))` 使 5 连保底优先给池内未拥有英雄；10 连保底仍必得 featured。
+- **单测（110 项全绿）**：`RecruitPreviewTests.test_pool_preview_1337_returns_reward_packages`（600=68 首位 2000052、2→[2000006,2000002]、201/202/203→68/62/56 首位 2000019/2000020/2000021、600≠203、202≠203）；`RecruitPoolPreviewContentTests`：①预览首项/英雄集合含各池 featured，技能数 57/57/51/45 且 202≠203；②每池 300 次 `_draw_one` + 5 连/10 连整包结果全部可映射回预览奖励包（英雄卡 1000+id / 信物 19000+id / 技能道具 20000+n）。
+- **实机（默认世界，客户端重启后）**：
+  - 600 万里江山：11:09:10 `1338 body=08d804 → 1337(565B)`；图 185 英雄列表首位 **芈月** + 贞德/影武者/凯撒/关羽/亨利/项楚/康斯坦丁/花木兰/女帝/弗德里希；打开「显示已有数量」→ 图 186（贞德/影武者/凯撒/亨利 拥有1，芈月等未拥有）；技能 tab 图 187（怒火猛攻/风卷残云/天地无双斩/毁灭的预示/正义裁决/光明护佑…，部分带拥有数）。
+  - 203 群雄卡包：11:09:41 `1338 08cb01 → 1337(469B)`；图 188 首位 **亚瑟王** + 赛季标识；技能 tab 图 192。
+  - 201 问鼎卡包：11:10:22 `1338 08c901 → 1337(565B)`；图 189 首位 **大流士一世** + 赛季标识。
+  - 202 割据卡包：11:10:54 `1338 08ca01 → 1337(517B)`；图 190 首位 **李舜臣** + 赛季标识；技能 tab 图 191（首屏与 203 相同，尾部少 6 个三档技能，总数 51 vs 45 由 1337 长度与单测验证）。
+  - 全过程无 Lua 报错；四池 1337 长度 565/565/517/469B，不再相同。
+- **未达/如实**：①官方 1337 抓包与 1019-1021/1052 分组不可得，以上为**自建映射**（配置真实存在的高级池奖励包+权重），不能宣称与官方同池逐项一致；②「概率详情」：客户端 `Menu_HeroLotteryReward` 脚本 handler（0x4c9ec231080/0x4c9ec231100）为 `UIUtil.ShowYes(cfg.probabilityDesc, true)`；本地 story-1004/65535 池行只有 600 f39 有规则文本（“1. 每5次招募必得传奇英雄。”），201-203 无规则/概率文本；实机点击 600 的「概率详情」无弹窗、无 C2S、无 Lua 报错 → `probabilityDesc` 字段映射/数据源待确认。③「显示已有数量」已实机生效（图 186/r515）。④D8 仍不得写“完整闭环”；D7 ⚠️；G3b-kill ⚠️。

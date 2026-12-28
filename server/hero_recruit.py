@@ -21,6 +21,12 @@ hero sacred items / skill sacred items; 5-pull guarantees a hero card and
 10-pull guarantees the pool's featured hero card (already-owned heroes convert
 to their sacred item, matching the item description).  Skill points per pull
 use the pool's readable config value (10, or 20 for season packs).
+
+Round 62 (D8c): pools without a HeroRecruitTotalPool group (600/201/202/203 and
+other limited pools) draw from **the same per-pool reward list that the 1337
+preview returns** — featured hero (f16) + `AdvancedHeroRecruitPool.pbin`
+heroes/skills by config weight (season packs use tiered skill subsets).  Pools
+with a real TotalPool group (1/2/3/5/6/7/17/18) keep the generic sandbox below.
 """
 from __future__ import annotations
 
@@ -217,6 +223,8 @@ def _owned_skill_ids(p: Any) -> list[int]:
 
 def _draw_one(p: Any, pool_id: int, rng: random.Random) -> list[tuple[int, int]]:
     pool_id = int(pool_id)
+    if pool_id in MISSING_GROUP_POOL_IDS:
+        return _draw_pool_specific(p, pool_id, rng)
     featured = _featured_hero(pool_id)
     roll = rng.random()
     if pool_id == 1:  # 精锐招募（基础池）：偏信物/技能信物，小概率英雄卡
@@ -236,9 +244,50 @@ def _draw_one(p: Any, pool_id: int, rng: random.Random) -> list[tuple[int, int]]
     return [(22000 + (sid % 100000), rng.choice((1, 1, 2)))]
 
 
-def _ensure_card(p: Any, preferred: int) -> list[tuple[int, int]]:
+def _draw_pool_specific(p: Any, pool_id: int, rng: random.Random) -> list[tuple[int, int]]:
+    """Draw for pools without a HeroRecruitTotalPool group (D8c).
+
+    抽取集合与 ``pool_preview_reward_ids(pool_id)`` **完全一致**：
+    - 10%：该池 featured 英雄（与其它池一致；10 连保底也必得 featured）；
+    - 其余：从池内奖励包（AdvancedHeroRecruitPool 的 10 英雄 + 技能，按配置权重）中
+      加权抽取：英雄奖励包 → 英雄卡（已拥有转信物 19000+heroId）；技能奖励包
+      2020nnn → 技能道具 2000n（即该奖励包本身发放的道具）。
+    """
+    featured = _featured_hero(pool_id)
+    if rng.random() < 0.10:
+        return [_apply_hero_card(p, featured)]
+    featured_reward = 2000000 + featured
+    reward_ids = [
+        rid for rid in pool_preview_reward_ids(pool_id) if rid != featured_reward
+    ]
+    if not reward_ids:
+        return [_apply_hero_card(p, featured)]
+    weights = [max(1, int(ADVANCED_POOL_REWARD_WEIGHTS.get(rid, 1))) for rid in reward_ids]
+    rid = int(rng.choices(reward_ids, weights=weights, k=1)[0])
+    if rid >= 2020000:  # 技能奖励包 2020nnn -> 道具 2000n（reward 2020005 -> item 20005）
+        return [(20000 + (rid - 2020000), 1)]
+    return [_apply_hero_card(p, rid - 2000000)]
+
+
+def _pool_hero_ids(pool_id: int) -> tuple[int, ...]:
+    """该池预览中出现的英雄 ID（用于 5 连保底优先从池内英雄中选未拥有者）。"""
+    out: list[int] = []
+    for rid in pool_preview_reward_ids(pool_id):
+        rid = int(rid)
+        if 2000000 <= rid < 2020000:
+            hero_id = rid - 2000000
+            if hero_id not in out:
+                out.append(hero_id)
+    return tuple(out)
+
+
+def _ensure_card(p: Any, preferred: int, allowed: tuple[int, ...] = ()) -> list[tuple[int, int]]:
     """Guarantee a hero card: prefer the featured hero, else any unowned one."""
-    for hero_id in (int(preferred),) + RECRUIT_HERO_IDS:
+    order: list[int] = []
+    for hero_id in (int(preferred),) + tuple(int(x) for x in allowed) + RECRUIT_HERO_IDS:
+        if hero_id not in order:
+            order.append(hero_id)
+    for hero_id in order:
         if not any(int(h.get("id", 0)) == int(hero_id) for h in p.heroes):
             return [_apply_hero_card(p, int(hero_id))]
     return [_apply_hero_card(p, int(preferred))]
@@ -279,7 +328,9 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
     # 5 抽保底（单抽累计也生效）：连续 5 抽未出英雄 → 必得未拥有英雄。
     # 对应 5 连“必得传奇英雄”、万里江山/潜龙出渊“每 5 次必得传奇英雄”。
     if not has_new_hero() and (pity_before + count) >= 5:
-        pulls[-1] = _ensure_card(p, _featured_hero(pool_id))
+        pulls[-1] = _ensure_card(
+            p, _featured_hero(pool_id), allowed=_pool_hero_ids(pool_id)
+        )
     if count >= 10:
         featured = _featured_hero(pool_id)
         featured_card = 1000 + featured
@@ -691,8 +742,9 @@ def build_all_pool_info_s2c(now: int | None = None) -> bytes:
 # 奖池 -> 总池 f50 -> HeroRecruitTotalPool_1/2/3/4 的 f2 分组 -> f3.field1 奖励 ID。
 # 以下由 story-1004 的 HeroRecruitTotalPool_1_replace.pbin 生成（仅真机可读，
 # 故内嵌为常量）：group 1001=55、1002=2、1003=6、1005=4、1006=48、1007=8。
-# pool 600/201/202/203 等较新奖池在 TotalPool_1..4 无对应分组，回退默认 group 1001
-# （与官方 1337 无法抓包对照，作为已知近似；见 docs/d8_evidence.md Round 59）。
+# pool 600/201/202/203 等较新奖池在 TotalPool_1..4 无对应分组；Round 62（D8c）
+# 起改由 ``_missing_group_reward_ids`` 提供各池专属映射（见下方 MISSING_GROUP_POOL_IDS），
+# 不再全部回退 group 1001（与官方 1337 无法抓包逐项对照，规则已在文档明确标注）。
 RECRUIT_TOTAL_POOL_REWARD_IDS: dict[int, tuple[int, ...]] = {
     1001: (2000003, 2000007, 2000001, 2000009, 2000008, 2000017, 2000002, 2000006, 2000011, 2000031, 2000201, 2000202, 2000207, 2000208, 2020061, 2020060, 2020047, 2020042, 2020041, 2020009, 2020019, 2020007, 2020011, 2020138, 2020001, 2020002, 2020003, 2020004, 2020014, 2020015, 2020017, 2020020, 2020021, 2020024, 2020025, 2020026, 2020027, 2020030, 2020032, 2020034, 2020035, 2020039, 2020040, 2020043, 2020044, 2020045, 2020062, 2020069, 2020070, 2020048, 2020049, 2020050, 2020051, 2020052, 2020053),
     1002: (2000006, 2000002),
@@ -708,18 +760,94 @@ POOL_TOTAL_POOL_ID: dict[int, int] = {
     1: 1001, 2: 1002, 3: 1003, 5: 1005, 6: 1006, 7: 1007, 17: 1007, 18: 1006,
 }
 DEFAULT_PREVIEW_TOTAL_POOL_ID = 1001
+#: 没有 TotalPool 分组的奖池（D8c）：使用 pool-specific 自建映射。
+#: 官方 1.28.0.66 的 story-1004 / story-65535 `HeroRecruitTotalPool_1_replace`
+#: 只有 group 1001..1007（另 base 表有 2001/5001/8001 等）；1017/1019/1020/1021/
+#: 1039/1044/1052 等新池分组缺失，官方 1337 亦无抓包可逐项对照。因此这里以配置中
+#: 真实存在的 `AdvancedHeroRecruitPool.pbin`（67 个奖励包 = 10 英雄 + 57 技能，
+#: 含权重与技能档位）作为该池可抽内容，并叠加该池 featured 英雄（f16 →
+#: 2000000+heroId）；抽取 `_draw_pool_specific` 与预览共用同一列表，保证“预览 =
+#: 可抽内容”。各池差异：featured 英雄不同（600=芈月、201=大流士、202=李舜臣、
+#: 203=亚瑟王…），赛季卡包技能档位不同（见 SEASON_SKILL_TIERS）。
+MISSING_GROUP_POOL_IDS: tuple[int, ...] = (
+    4, 8, 9, 10, 11, 12, 13, 15, 16, 19, 414, 512, 600, 201, 202, 203,
+)
+#: AdvancedHeroRecruitPool.pbin hero rows (f9=Text_HeroRecruit_Type_Hero).
+ADVANCED_HERO_REWARD_IDS: tuple[int, ...] = (
+    2000001, 2000002, 2000003, 2000005, 2000006,
+    2000007, 2000008, 2000009, 2000015, 2000017,
+)
+#: AdvancedHeroRecruitPool.pbin skill rows by f7 tier (5=高 … 2=低).
+ADVANCED_SKILL_TIERS: dict[int, tuple[int, ...]] = {
+    5: (2020005, 2020006, 2020007, 2020008, 2020009, 2020011, 2020012, 2020013,
+        2020014, 2020016, 2020018, 2020019, 2020022, 2020023, 2020027, 2020029,
+        2020031, 2020033, 2020034, 2020036, 2020037, 2020038, 2020041, 2020042,
+        2020044, 2020045, 2020046, 2020047, 2020028),
+    4: (2020001, 2020002, 2020003, 2020004, 2020015, 2020017, 2020020, 2020021,
+        2020024, 2020026, 2020030, 2020032, 2020035, 2020039, 2020040, 2020043),
+    3: (2020048, 2020049, 2020050, 2020051, 2020052, 2020053),
+    2: (2020054, 2020055, 2020056, 2020057, 2020058, 2020059),
+}
+#: AdvancedHeroRecruitPool.pbin 的 {rewardId: weight}（自建抽取权重）。
+ADVANCED_POOL_REWARD_WEIGHTS: dict[int, int] = {
+    2000001: 30, 2000002: 37, 2000003: 37, 2000005: 12, 2000006: 37, 2000007: 37,
+    2000008: 37, 2000009: 37, 2000015: 7, 2000017: 37,
+    2020005: 5, 2020006: 5, 2020007: 5, 2020008: 5, 2020009: 5, 2020011: 5,
+    2020012: 5, 2020013: 5, 2020014: 5, 2020016: 5, 2020018: 5, 2020019: 5,
+    2020022: 5, 2020023: 5, 2020027: 5, 2020029: 5, 2020031: 5, 2020033: 5,
+    2020034: 5, 2020036: 5, 2020037: 5, 2020038: 5, 2020041: 5, 2020042: 5,
+    2020044: 5, 2020045: 5, 2020046: 5, 2020047: 5, 2020028: 5,
+    2020001: 75, 2020002: 75, 2020003: 75, 2020004: 75, 2020015: 75, 2020017: 75,
+    2020020: 75, 2020021: 75, 2020024: 75, 2020026: 75, 2020030: 75, 2020032: 75,
+    2020035: 75, 2020039: 75, 2020040: 75, 2020043: 75,
+    2020048: 333, 2020049: 333, 2020050: 333, 2020051: 333, 2020052: 333, 2020053: 333,
+    2020054: 467, 2020055: 467, 2020056: 467, 2020057: 467, 2020058: 467, 2020059: 467,
+}
+#: 赛季卡包（201/202/203）技能档位（自建分层：问鼎全档、割据 5/4/3、群雄 5/4，
+#: 使三池技能列表互不相同；官方分组缺失，规则在此明确标注）。
+SEASON_SKILL_TIERS: dict[int, tuple[int, ...]] = {
+    201: (5, 4, 3, 2),
+    202: (5, 4, 3),
+    203: (5, 4),
+}
+#: 万里江山(600) 与其它活动池：全档技能。
+ACTIVITY_SKILL_TIERS: tuple[int, ...] = (5, 4, 3, 2)
+
+
+def _missing_group_reward_ids(pool_id: int) -> tuple[int, ...]:
+    """缺组奖池的专属预览列表：featured 英雄 + Advanced 英雄 + 分档技能。"""
+    featured_reward = 2000000 + _featured_hero(pool_id)
+    ids: list[int] = [featured_reward]
+    for rid in ADVANCED_HERO_REWARD_IDS:
+        if rid not in ids:
+            ids.append(rid)
+    tiers = SEASON_SKILL_TIERS.get(pool_id, ACTIVITY_SKILL_TIERS)
+    for tier in tiers:
+        for rid in ADVANCED_SKILL_TIERS.get(tier, ()):
+            if rid not in ids:
+                ids.append(rid)
+    return tuple(ids)
 
 
 def pool_preview_reward_ids(pool_id: int) -> tuple[int, ...]:
-    """奖池预览的奖励包 ID 列表（1337 package[].packageId）。"""
+    """奖池预览的奖励包 ID 列表（1337 package[].packageId）。
+
+    - 有 TotalPool 分组的池（1/2/3/5/6/7/17/18）：使用 story-1004 配置分组（精确）；
+    - 缺组池（含 600/201/202/203）：使用 ``_missing_group_reward_ids`` 的专属映射
+      （featured 英雄不同、赛季包技能档位不同；与 ``_draw_pool_specific`` 抽取一致）。
+    """
     try:
         pool = int(pool_id)
     except Exception:
         pool = 0
-    total = POOL_TOTAL_POOL_ID.get(pool, DEFAULT_PREVIEW_TOTAL_POOL_ID)
-    return RECRUIT_TOTAL_POOL_REWARD_IDS.get(
-        total, RECRUIT_TOTAL_POOL_REWARD_IDS[DEFAULT_PREVIEW_TOTAL_POOL_ID]
-    )
+    if pool in POOL_TOTAL_POOL_ID:
+        total = POOL_TOTAL_POOL_ID[pool]
+        return RECRUIT_TOTAL_POOL_REWARD_IDS.get(
+            total, RECRUIT_TOTAL_POOL_REWARD_IDS[DEFAULT_PREVIEW_TOTAL_POOL_ID]
+        )
+    if pool in MISSING_GROUP_POOL_IDS:
+        return _missing_group_reward_ids(pool)
+    return RECRUIT_TOTAL_POOL_REWARD_IDS[DEFAULT_PREVIEW_TOTAL_POOL_ID]
 
 
 def build_pool_preview_s2c(pool_id: int, now: int | None = None) -> bytes:
