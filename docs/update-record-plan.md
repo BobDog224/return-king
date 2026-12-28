@@ -1221,3 +1221,10 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 去重：field5 SeasonCardInfo singular 语义修正（on_shelf 单条 + field1 其余 2 赛季池）→ 实机 3 条（图 199），选池页 398/20 技能点（图 200–202）；单测更新。
 - 5/10 连：反汇编确认赛季页隐藏五连(right)/十连(3)按钮，仅单抽 398 + “每10次必赠传奇”累计保底；492 的 5/10 连服务端支持仍由单测覆盖。
 - 2644 选池实机未触发（env 下无弹窗/无 2644，图 206）；D7 仍 ⚠️。测试 110 项全绿。
+
+## 61. Round 65（2026-12-28）：D7——高级招募 5 连实机通过 + 2644 选池弹窗已能打开（确定灰显待解）
+
+- 高级招募 5 连：千机绝妙 pool 7，点「高级招募 928」（图 211）→ `PopupBox_CommonDiamondConfirm_UGUI`（图 212）→ 确定 → 服务端 `11:57:18 492` → `RecruitHero pool=7 x5 free=False spentSilver=928 newHeroes=[7,9]` → `S2C 493 (108 bytes)`；客户端 `PopupBox_NewHeroN`/`Menu_HeroLotteryVideo` → `PopupBox_HeroLotteryShowReward` 结果页：项楚、花木兰（5 星新英雄）、获得技能点 50（图 213）；存档 `coins['15']` 999999999→999999071（-928）、`poolTotal['7']=5`、`poolDaily['7']=5`。
+- 2644 选池弹窗：根因为存档 `season.selected=true,poolId=203`（R53 遗留）使 1288 field7/8 为空；重置为未选池后 1288 为 391B（field7=3/field8=3）→ 3 条 SelectPackage 条目（图 207/208）→ 点「赛季问鼎」→ `Menu_HeroesRallyRemake`（图 209）；但“卡池选择 1/3”无选项、确定灰显无响应、无 2644 C2S/2645（图 210）。
+- `_season_package_select_enabled()`：env `CFDG_SEASON_PACKAGE_SELECT=1` 或 `server/data/season_package_select.flag`；默认关；flag 可免重启实时生效。测试 110 项全绿（无新增）。
+- 残留：弹窗数据源/确定启用条件待查（新内存 dump）；高级招募 10 连实机未核对；D7 仍 ⚠️。

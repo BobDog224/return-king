@@ -840,3 +840,9 @@ python -m unittest discover -s server\tests -v
 - **5/10 连确认**：客户端脚本对 `HRPT_SeasonCardPackage` 隐藏 `m_BtnLotteryRight`、`m_BtnLottery3` 默认隐藏 → 赛季页仅单抽 398 + 累计 10 抽保底文案；服务端 492 支持 5/10 连（单测）。
 - **2644 选池实机仍 ⚠️**：`CFDG_SEASON_PACKAGE_SELECT=1` 下点赛季条目仍直接进抽卡页、无弹窗/无 2644（图 206）；2644→2645 单测通过。
 - 测试：更新登录断言（1379）与赛季 1288 断言；`run-tests.cmd` **110 项全绿**。证据 199–206、`analysis/d7_evidence.md`。D7 仍 ⚠️（2644 实机/高级池 5/10 实机）；D8c ⚠️；D14/G3b/G3b-kill ✅。
+
+## 36. Round 65（2026-12-28）：D7——高级招募 5 连实机通过（928 帝国币）+ 2644 选池弹窗已能打开（确定灰显待解）
+- **高级招募 5 连实机**：千机绝妙（pool 7）页底部「普通招募 198」/「高级招募 928」（图 211）；点 928 → `PopupBox_CommonDiamondConfirm_UGUI`（“是否消耗 928帝国币 开始招募？”，图 212）→ 确定：服务端 `11:57:18.689 CSHeader type=492 ...` → `RecruitHero pool=7 x5 free=False spentSilver=928 newHeroes=[7,9]` → `S2C 493 (108 bytes)`；客户端 `PopupBox_NewHeroN` → `Menu_HeroLotteryVideo` → 跳过全部 → `PopupBox_HeroLotteryShowReward`「招募结果」：**项楚、花木兰**（5 星，“新”）、获得技能点 50、顶栏 9999071（图 213）。存档 `coins['15']` 999999999→999999071（-928）、`poolTotal['7']=5`、`poolDaily['7']=5`。
+- **2644 选池弹窗根因与打开**：此前 env 下仍无 SelectPackage 条目，真因是存档 `hero_recruit.season={selected:true,packageId:10203,poolId:203}`（Round 53 抽取遗留）；`build_package_wait_select/info` 在已选池时返回空。重置 `season={selected:false,packageId:10201,poolId:0,selectPools:[201,202,203]}` 后 1288 变为 391B（field1=19、field3、field5=1、field7=3、field8=3）→ 列表顶部出现 3 条 SelectPackage 条目（带红点，图 207/208）→ 点击「赛季问鼎」→ logcat `Open stack UI, UIName: Menu_HeroesRallyRemake`（图 209）。“定策王姬”弹窗显示奖池预览/奖池推荐 tab、“卡池选择 1/3”、“剩余复刻时间 29天23:58:00”、确定灰显；点确定无反应、无 2644 C2S/2645；back 关闭（图 210）。
+- **field7/8 开关**：`_season_package_select_enabled()`：env `CFDG_SEASON_PACKAGE_SELECT=1` 或 `server/data/season_package_select.flag` 存在启用，**默认关**（保持 3 条赛季卡包；开启时 3 条赛季卡 + 3 条 SelectPackage 共 6 条）；flag 每次 1287 实时读取，免重启。
+- 测试：**110 项全绿**；证据图 199–213、`analysis/d7_evidence.md` §7。D7 仍 ⚠️（弹窗确定灰显/无 2644；10 连实机未核对）；D8c ⚠️；D14/G3b/G3b-kill ✅。

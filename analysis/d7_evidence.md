@@ -1,4 +1,4 @@
-# D7 证据（Round 64，2026-12-28）：1379 热更、赛季条目去重、5/10 连确认、2644 残留
+# D7 证据（Round 64–65，2026-12-28）：1379 热更、赛季条目去重、5/10 连确认、高级招募 5 连实机、2644 选池弹窗已开（确定灰显）
 
 ## 1. 客户端热更机制（反汇编 + 官方抓包）
 - `ActivityConfigureUpdateConfData.pbin`（227 行）：可热更配置清单，含 `HeroRecruitGeneralPool.pbin → HeroRecruitGeneralPool_replace.pbin`、`HeroRecruitGeneralConfig.pbin → _replace` 等。
@@ -38,3 +38,36 @@
 ## 6. 测试与残留
 - 测试：110 项全绿（登录回复断言含 1379、e2e 收 1379、赛季 1288 断言、D8c/G3b 单测）。
 - 残留：① 2644/2645 实机；② 官方高级招募（隐藏普通池）5/10 连按钮实机；③ 热更为 overlay 机制（不写主配置），删除 overlay 回退；④ D8c ⚠️（概率详情/官方对照），D14/G3b/G3b-kill ✅。
+
+
+## 7. Round 65：高级招募 5 连实机 + 2644 选池弹窗已能打开（确定灰显）
+
+### 7.1 高级招募 5 连（千机绝妙 pool 7）实机通过
+- 入口：招募页左侧「千机绝妙」（列表滚动后点击，图 211），底部两个按钮：「普通招募 198」「高级招募 928」；顶部“2 次普通招募内必得传奇（仅限1次）”“今日招募次数上限 200”。
+- 点「高级招募 928」actual≈(1281,1000) → `PopupBox_CommonDiamondConfirm_UGUI`“是否消耗 928帝国币 开始招募？”（图 212，取消≈(719,809)、确定≈(1146,809)）。
+- 点确定 → 客户端：`Close PopupBox_CommonDiamondConfirm_UGUI` → `Open PopupBox_NewHeroN` → `Open Menu_HeroLotteryVideo`；服务端：
+  - `11:57:18.689 CSHeader type=492 body=28 200110021804500038000807400148002a04100208022a0410020803`
+  - `11:57:18.692 RecruitHero pool=7 x5 free=False spentSilver=928 spentGold=0 spentItem={...} newHeroes=[7, 9]`
+  - `11:57:18.694 S2C 493 (108 bytes) note=recruit pool=7 x5`
+- 跳过演出（「跳过全部」actual≈(1770,78)，多段演出需连点）→ `PopupBox_HeroLotteryShowReward`「招募结果」（图 213）：新英雄**项楚、花木兰**（5 星、均带“新”角标）、**获得技能点 50**、顶栏资源 9999071（= 9999999 − 928）、底部仍为「普通招募 198 / 高级招募 928」。
+- 存档核对：`hero_recruit.poolTotal` 新增 `'7': 5`、`poolDaily['7']=5`、`newHeroes=[7,9]`；`coins['15']` 999999999→999999071（-928）。五连确认能力实机成立。
+
+### 7.2 2644 选池弹窗（Menu_HeroesRallyRemake）
+- 真因：存档 `hero_recruit.season={selected:true,packageId:10203,poolId:203}`（R53 抽取遗留）→ `build_package_wait_select/info` 已选池返回空 → 1288 仅 301B、无 field7/8 → 无 SelectPackage 条目。
+- 重置 `season={selected:false,packageId:10201,poolId:0,selectPools:[201,202,203]}` + `server/data/push_root_attr.flag` 重载 → `11:54:20 S2C 1288 (391 bytes)`（field1=19、field5=1、field7=3、field8=3）。
+- 列表顶部 3 条 SelectPackage（赛季群雄/割据/问鼎，带红点）+ 3 条赛季卡包（图 207/208）。点「赛季问鼎」SelectPackage actual≈(225,273) → `11:56:01.262 Open stack UI, UIName: Menu_HeroesRallyRemake`（图 209）。
+- 弹窗内容：标题“定策王姬”、必选标签、奖池预览/奖池推荐 tab、“卡池选择 1/3”、“剩余复刻时间 29天23:58:00”、确定按钮灰显；点确定 actual≈(955,910) 无反应、无 2644 C2S；back 关闭。
+- 源码定位：`HeroLotteryMgr` 0x4c9e2dfdc00 L742-765 把 field7 `packageWaitSelect`（packageId~=0 且 `GetRecruitPoolPackageConfigById` 命中）生成 `listItemType=SelectPackage`；`Menu_HeroLotteryMain_UGUI` 0x4c9e2eb1b00 L2851-2887 点击该类型 → `ShowStackUI(Menu_HeroesRallyRemake, data)`。`Menu_HeroesRallyRemake` 脚本未在现有 mem6 dump、设备 `find` 无结果 → 需弹窗打开时新 dump。
+- 协议：`needToSelectPackageInfo{1:packageId,2:endTimeSec,3:forbidPoolId}`、`PackagePoolInfo{1:packageId,2:poolInfo}`。
+
+### 7.3 开关
+- `server/hero_recruit.py::_season_package_select_enabled()`：env `CFDG_SEASON_PACKAGE_SELECT=1` 或 `server/data/season_package_select.flag` 存在即启用；默认关；flag 每次 1287 实时读取（免重启）。Round 65 提交前清理 probe 调试日志并删除 flag，干净测试 110 项全绿。
+
+### 7.4 证据图
+- 207 `docs/screenshots/207-d7-select-pool-6-entries.png`
+- 208 `docs/screenshots/208-d7-select-package-entries-top.png`
+- 209 `docs/screenshots/209-d7-select-pool-popup-opened.png`
+- 210 `docs/screenshots/210-d7-select-pool-confirm-grey.png`
+- 211 `docs/screenshots/211-d7-activity-pool-198-928-buttons.png`
+- 212 `docs/screenshots/212-d7-senior-928-confirm.png`
+- 213 `docs/screenshots/213-d7-senior-5pull-result.png`

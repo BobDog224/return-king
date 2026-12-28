@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import random
 import time
+from pathlib import Path
 from typing import Any
 
 import hero_data
@@ -733,9 +734,7 @@ def build_time_limit_pool_s2c(now: int | None = None, player: Any = None) -> byt
     # 只应由 field5 seasonCardInfo（3 条：问鼎/割据/群雄）驱动。之前同时下发 field5+7/8
     # 导致客户端左侧出现 6 条重复赛季条目（监督验收 8b13f1d 指出）。默认不再下发 7/8；
     # 仅当显式开启自选卡包流程时（CFDG_SEASON_PACKAGE_SELECT=1）才下发。
-    import os as _os
-
-    if player is not None and str(_os.environ.get("CFDG_SEASON_PACKAGE_SELECT", "") or "").strip() not in ("", "0"):
+    if player is not None and _season_package_select_enabled():
         # field 7: 待选池卡包（packageWaitSelect）
         for entry in build_package_wait_select(player, now):
             out += proto.message(7, entry)
@@ -743,6 +742,23 @@ def build_time_limit_pool_s2c(now: int | None = None, player: Any = None) -> byt
         for entry in build_package_info(player, now):
             out += proto.message(8, entry)
     return bytes(out)
+
+
+def _season_package_select_enabled() -> bool:
+    """自选卡包选池流程（1288 field7/8）开关：env 或 `server/data/season_package_select.flag`。
+
+    flag 文件便于实机调试时免重启切换（每次 1287 请求实时读取）。
+    Round 65：开启后 1288 增发 field7/8，客户端列表顶部出现 3 条 SelectPackage 条目，
+    点击打开 `Menu_HeroesRallyRemake` 选池弹窗；默认关闭，保持已验证的 3 条赛季卡包列表。
+    """
+    import os as _os
+
+    if str(_os.environ.get("CFDG_SEASON_PACKAGE_SELECT", "") or "").strip() not in ("", "0"):
+        return True
+    try:
+        return (Path(__file__).resolve().with_name("data") / "season_package_select.flag").is_file()
+    except Exception:
+        return False
 
 
 def build_all_pool_info_s2c(now: int | None = None) -> bytes:
