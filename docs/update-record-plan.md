@@ -1534,3 +1534,10 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 服务端：hero_recruit parse_auto_decompose/apply_auto_decompose（信物/技能卡入包；自动分解扣 50 铜币或 5 帝国币、加技能点、卡不入包；货币不足入包）；493 field3/4/5/13；player_data.lord_settings + userAttr.settingInfo(45)；game_logic 502→503 echo+552；RecruitHero 日志扩展。
 - 实机：19:14–19:15 铜币 q2 铁壁（+20）/q3 冲击（+30）图 356/357；19:15:43 发现 502 generic-empty 致勾选不生效；19:18 重启后 19:20 切二星帝国币 → 20054 激怒（-5 帝国币、+20 分解/+30 总、图 359）；19:21 关闭 → 20059 铁壁入包、未设置自动分解、+10（图 360/362）；19:22 重登保持（图 361）；最终存档 技能点 580、铜币 297562、帝国币 1000002084、lord_settings 78/79=0、20059:1 入包、20048/20054/20056/20058 不在背包。
 - 测试 137 项全绿（新增 2 项；调整 test_hero_recruit_and_growth 固定随机信物）；证据 analysis/e4b_auto_decompose_evidence.md；图 355–362；README §78；清单 §BZ。
+
+## 104. Round 108（2026-12-28）：E4c 手动分解技能卡实机闭环（1211 扩展 SKILL_ITEM_QUALITY + 1022/1023 协议补齐）；138 项测试
+
+- 入口/抓包：背包点技能卡→「转换技能点」→PopupBox_HeroSkillResolve→选卡（铁壁 q2 可获得 10、5/50；剑盾突击 q4 可获得 40、5/50）→ 客户端发 1211 `{1:{1:20059,2:1},2:2}`；修复前 `NOT_SACRED_OBJECT` → 弹 `protoId:1211 errorCode:1`（图 363–366）。
+- 服务端：player_data.trans_sacred_to_skill_point 品质 fallback 到 SKILL_ITEM_QUALITY（85 张，ItemConfData type70）；game_logic 新增 1022 DecomposeHeroSkill→1023（只收技能卡；单测；客户端未走）。
+- 实机：19:36:23 铁壁×1 帝国币分解 → coin=15 cost=5 gain=20 consumed={20059:1} skillPoints=600；信物背包 8→7、铁壁消失；顶栏 600 / 帝国币 1000002084→1000002079（图 367–368）。19:36:51 未设置自动分解单抽得 4★ 剑盾突击 20043 入包（图 369）。19:38:41 剑盾突击×1 铜币分解（史诗确认，图 371）→ coin=2 cost=50 gain=40 consumed={20043:1} skillPoints=650；顶栏 650 / 铜币 297562→297512（图 370–372）。最终存档 skill_points=650、copper=297512、silver=1000002079、20043/20059 不在背包。
+- 单测 138 项（新增 test_skill_card_convert_to_skill_points_1211_and_1022）；证据 analysis/e4c_manual_skill_card_resolve_evidence.md；图 363–372；README §79；清单 §CA。

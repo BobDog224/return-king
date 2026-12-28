@@ -1917,10 +1917,16 @@ def sacred_skill_point_value(quality: int, coin_type: int) -> int:
 def trans_sacred_to_skill_point(
     p: Player, sacred_objects: list[tuple[int, int]], coin_type: int
 ) -> tuple[bool, str, dict[str, Any]]:
-    """1211 TransSacredObject2SkillPoint_C2S：信物 → 技能点。
+    """1211 TransSacredObject2SkillPoint_C2S：信物/技能卡 → 技能点。
 
-    ``sacred_objects``: [(sacredObjectId=信物道具 id, num)]；``coin_type``: 2 铜币 / 15 帝国币。
-    校验全部通过后才扣信物/货币并发技能点；失败不改档。返回 (ok, err, info)。
+    ``sacred_objects``: [(itemId, num)]；``coin_type``: 2 铜币 / 15 帝国币。
+    可分解两类道具：
+      - 信物（SACRED_ITEM_QUALITY：19000+/22000+，R104 已实机）；
+      - **技能卡（2000n，ItemConfData type=70，SKILL_ITEM_QUALITY；R108 实机）**——
+        背包点技能卡→右侧「转换技能点」→ PopupBox_HeroSkillResolve 选择「按帝国币/按铜币」，
+        客户端发 1211 `{1:{1:20059,2:1},2:2}`（不是 1022）。
+    两类同表：基础技能点 5*2^(q-1)（q2=10/q3=20）；每张消耗铜币 50 / 帝国币 5，帝国币分解 ×2。
+    校验全部通过后才扣道具/货币并发技能点；失败不改档。返回 (ok, err, info)。
     """
     import hero_collect_data as _hcd
 
@@ -1936,6 +1942,9 @@ def trans_sacred_to_skill_point(
         if num <= 0:
             return False, "NUM_INVALID", {"itemId": item_id, "num": num}
         quality = _hcd.SACRED_ITEM_QUALITY.get(item_id)
+        if quality is None:
+            # Round 108：技能卡道具（2000n，type=70）同样走 1211 转换技能点
+            quality = _hcd.SKILL_ITEM_QUALITY.get(item_id)
         if quality is None:
             return False, "NOT_SACRED_OBJECT", {"itemId": item_id}
         need[item_id] = need.get(item_id, 0) + num

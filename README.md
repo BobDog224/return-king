@@ -1198,3 +1198,12 @@ python -m unittest discover -s server\tests -v
 - **服务端**：`hero_collect_data.SKILL_ITEM_QUALITY`（85 技能卡）；`hero_recruit.parse_auto_decompose/apply_auto_decompose`（信物/未分解技能卡入包；自动分解扣 50 铜币或 5 帝国币、加技能点、卡不入包；货币不足入包）；`player_data.lord_settings` + userAttr settingInfo(45)；`game_logic` 502→503 echo+552。
 - **实机**：铜币 q2 铁壁（图 356）/q3 冲击（图 357）「分解消耗 铜币 50、获得技能点 20/30、已分解」；帝国币 q2 激怒（图 359）「分解消耗 帝国币 5 + 铜币 0、获得技能点 30、已分解、帝国币 1000002089→1000002084」；关闭（图 360）「未设置自动分解、获得技能点 10、铁壁无已分解、入包」；背包 铁壁×1（图 362）；重登后未设置/帝国币保持（图 361）；最终存档 技能点 420→580、铜币 -150、帝国币 -5、20059:1 入包、20048/20054/20056/20058 不在背包。
 - **测试**：新增 `test_recruit_auto_decompose_492_493`、`test_lord_setting_502_503_persists_and_user_attr_setting_info`；调整 `test_hero_recruit_and_growth` 固定随机信物数 → **137 项全绿**。证据 `analysis/e4b_auto_decompose_evidence.md`；图 355–362；清单 §BZ。
+
+## 79. Round 108（2026-12-28）：E4c 手动分解技能卡实机闭环（1211 扩展 SKILL_ITEM_QUALITY + 1022/1023 补齐；138 项测试）
+
+- **入口**：背包→点技能卡（铁壁 20059 / 剑盾突击 20043）→右侧「转换技能点」→ `PopupBox_HeroSkillResolve`（默认筛选「稀有信物以下」，4★/5★ 需切「全部信物」）。
+- **修复前根因**：客户端「铜币分解」发 **1211** `{1:{1:20059,2:1},2:2}`，服务端 `trans_sacred_to_skill_point` 只认 `SACRED_ITEM_QUALITY`（19000+/22000+）→ `NOT_SACRED_OBJECT` → 客户端弹 `protoId: 1211 errorCode: 1`（图 366/r1453）。
+- **数值**：与 R104 信物同表：每张铜币 50 / 帝国币 5；技能点 `5*2^(q-1)`（q2=10/q3=20/q4=40/q5=80）；帝国币 ×2。实机读数：铁壁 q2 可获得 10、5/50；剑盾突击 q4 可获得 40、5/50；帝国币确认“5帝国币 分解信物”（图 367）；q4 铜币先弹史诗确认（图 371）。
+- **服务端**：`trans_sacred_to_skill_point` 品质 fallback 到 `SKILL_ITEM_QUALITY`（85 张）；`game_logic` 新增 `1022 DecomposeHeroSkill→1023`（只收技能卡；单测，客户端未走）。
+- **实机**：19:36:23 铁壁×1 帝国币分解 → `coin=15 cost=5 gain=20 consumed={20059:1} skillPoints=600`，信物背包 8→7、铁壁消失、顶栏 600 / 帝国币 1000002084→1000002079（图 368）；19:38:41 剑盾突击×1 铜币分解 → `coin=2 cost=50 gain=40 consumed={20043:1} skillPoints=650`，顶栏 650 / 铜币 297562→297512（图 370–372）；存档 `skill_points=650, coins['2']=297512, coins['15']=1000002079`，20043/20059 不在背包。
+- **测试**：新增 `test_skill_card_convert_to_skill_points_1211_and_1022`（1211 铜/银、拒绝不改档、1022 正反例、存档重载）→ **138 项全绿**。证据 `analysis/e4c_manual_skill_card_resolve_evidence.md`；图 363–372；清单 §CA。

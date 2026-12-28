@@ -2,7 +2,7 @@
 
 > 权威验收清单 · 目标 `goal-aebfb24c-a975-4b9d-9d57-ec80bd1955fd`（active，自动续行）
 > 规格来源：官方正版 1.28.0.66 客户端、真实抓包（`analysis/official_*`）、可读官方配置表（`analysis/decrypted_pbin`）、
-> 更新记录与客户端 UI 实测。最后核对：**Round 107（2026-12-28）**：**E4b 招募自动分解实机闭环（492 field4/5 → 493 autoCost/decomposeNum/newDecomposeItems；每张技能卡 铜币 50 / 帝国币 5；q2 +10 / q3 +20，帝国币 ×2；未设置自动分解时卡片入包）；同时补 502/503 领主设置持久化 + 552 userAttr.settingInfo(45)；137 项测试全绿**——① 客户端读取规则（mem21，base 0x25462000000）：`PopupBox_HeroLotteryShowReward` RefreshUI 0x254689c5600 L726-858：`m_LabNumSkill=gainedSkillPoint`；遍历 `autoCost` 按 `coinType` 累加显示「分解消耗」（CT_Copper→m_LabNumCoin、CT_Silver→m_LabNumCoin2），显隐由 `GetHeroLotterDecompositionSetting()` 本地设置决定（都未勾选→m_LabHintGroup “未设置自动分解”）；`ListItem_HeroLotteryShowRewardCell` InitSkill 0x254689c9a00 L92-178 遍历 `newDecomposeItems{itemId,index}` 匹配（0 基）→ `m_PicResolve`“已分解”印章；② 数值：`MiscConf.pbin` 行1 field11 `heroConf`（`ResMisc.pb` `HeroConf` f10/f11）= `heroRecruitAutoCopperCost` **50** / `heroRecruitAutoSilverCost` **5**（r1412 下拉「每张消耗 铜币x50 / 帝国币x5 双倍获取」与 r1423 确认弹窗“2星技能卡 … 帝国币 x5”印证）；技能点沿用 R104 自建还原 `5*2^(q-1)`（q2=10/q3=20，帝国币 ×2，官方表 AOEPBIN 不可读）；技能卡品质 `ItemConfData` type70→85 张（q2×6 20054-20059 / q3×6 20048-20053 / q4×25 / q5×48）；③ 服务端：`hero_collect_data.SKILL_ITEM_QUALITY`（85）；`hero_recruit.parse_auto_decompose/apply_auto_decompose`（抽到的信物/技能卡真实入包；自动分解扣 50 铜币或 5 帝国币并加技能点、卡不入包；货币不足不分解入包）、493 autoCost(4)/decomposeNum(5)/newDecomposeItems(13)/gainedSkillPoint 总量(3)；`player_data.Player.lord_settings` + userAttr settingInfo(45)，`game_logic` 502→503 echo+552；④ 实机（19:14–19:23，服务端 19:12/19:18 重启、客户端 19:19:5x 冷启动）：铜币 q2 铁壁（图 356）/q3 冲击（图 357）「分解消耗 铜币 50、获得技能点 20/30、已分解」；帝国币 q2 激怒（图 359）「分解消耗 帝国币 5 + 铜币 0、获得技能点 30、已分解、帝国币 1000002089→1000002084」；关闭自动分解（图 360）「未设置自动分解、获得技能点 10、卡片无已分解、入包（图 362 背包铁壁×1）」；重登后下拉未设置与帝国币 1000002084 保持（图 361）；最终存档 技能点 420→580、铜币 -150、帝国币 -5、20059:1 入包，20048/20054/20056/20058 不在背包；⑤ 证据 `analysis/e4b_auto_decompose_evidence.md`；图 355–362；README §78；update-record §103；清单 §BZ。
+> 更新记录与客户端 UI 实测。最后核对：**Round 108（2026-12-28）**：**E4c 手动分解技能卡实机闭环（背包技能卡→右侧「转换技能点」→ `PopupBox_HeroSkillResolve` → 1211 `{1:{1:itemId=2000n,2:num},2:coinType}`）；服务端 1211 扩展接受技能卡（`SKILL_ITEM_QUALITY` 85 张），与信物同表（铜币 50 / 帝国币 5；q2=10/q4=40，帝国币 ×2）；另补齐 1022 DecomposeHeroSkill→1023（单测，客户端未走）；138 项测试全绿**——① 入口与修复前根因：背包点技能卡（铁壁 20059）→详情「转换技能点」→选卡→铜币分解，客户端发 1211 `0a0608db9c0110011002`（itemId=20059,coinType=2）；原 `SACRED_ITEM_QUALITY` 不含 2000n → `NOT_SACRED_OBJECT` → 客户端弹 `protoId: 1211 errorCode: 1`（图 366/r1453）；② 客户端读数：`PopupBox_HeroSkillResolve` 调 1211（与信物同一协议）：铁壁 q2 可获得 10、帝国币分解 5（双倍获取）/铜币分解 50（图 365/r1452）；剑盾突击 q4 可获得 40、5/50（图 370/r1471，需切「全部信物」筛选）；帝国币确认弹窗“是否消耗 5帝国币 分解信物?”（图 367/r1462）；q4/q5 铜币分解先弹“传说信物和史诗信物十分珍贵…”（图 371/r1472）；③ 服务端：`player_data.trans_sacred_to_skill_point` 品质查找 fallback 到 `SKILL_ITEM_QUALITY`（20059/20043 等，20000/6003 仍 `NOT_SACRED_OBJECT`）；`game_logic` 新增 1022 `DecomposeHeroSkill_C2S{1:{1:skillItemId,2:cnt},2:coinType}` → [552,1023]，只收技能卡（`NOT_SKILL_ITEM`/`EMPTY`/`COIN_TYPE_INVALID`）；④ 实机：19:36:23 铁壁×1 帝国币分解 → `TransSacredObject2SkillPoint coin=15 cost=5 gain=20 consumed={20059:1} skillPoints=600`，信物背包 8→7、铁壁消失、顶栏 获得技能点 600 / 帝国币 1000002084→1000002079（图 367–368）；19:36:51 未设置自动分解单抽得 4★ 剑盾突击 20043 入包（图 369）；19:38:41 剑盾突击×1 铜币分解 → `coin=2 cost=50 gain=40 consumed={20043:1} skillPoints=650`，顶栏 650 / 铜币 297562→297512（图 370–372）；存档 `skill_points=650, coins['2']=297512, coins['15']=1000002079`，20043/20059 不在背包；⑤ 单测 138 项（新增 `test_skill_card_convert_to_skill_points_1211_and_1022`：1211 铜/银 q2/q3/q4、拒绝与不改档、1022 正反例、存档重载）；证据 `analysis/e4c_manual_skill_card_resolve_evidence.md`；图 363–372；README §79；update-record §104；清单 §CA。
 >
 > 状态图例：✅ 实机验收通过（有截图/日志证据） · 🧪 自动化测试通过/后台已实现但缺实机 · ⚠️ 部分完成/有已知缺口 ·
 > ❌ 未实现或实机不可用 · 🧱 外部硬阻塞。**只有全部 ✅ 才可把目标标记 complete。**
@@ -81,7 +81,7 @@
 | E1 | 背包展示 userAttr.itemInfo(67)、道具数量同步 | ✅ | 实机 r140_a 等；单测 `test_hero_items_starup_stageup` | 背包容量/整理未做 |
 | E2 | 帝国币/金币/铜币/专用招募券（接近无限） | ✅ | 实机 r140_0/r170_a：帝国币 999999999、金币 999999999、券 9999；`Player.__post_init__`；单测 | 沙盒设定 |
 | E3 | 通用道具使用（经验书/礼包/自选箱/加速道具） | ⚠️（R97 货币类道具实机；R100 训练加速服务端+单测，UI 入口被 C4 拦截；其余类型待做） | **Round 97 实机**：`178 UseItem_C2S{1:id,2:number}` → `179 UseItem_S2C{1:id,2:number}` + 552；背包「1帝国币」×1095（16:29:08）→ `UseItem id=7003 number=1095 -> ok`，背包条目消失、顶部帝国币 1000000999→1000002094、存档/16:29:32 重登保持（图 318–320）；配置 `ItemConfData` type=19 共 12 种（7000/7001 宝石、7002–7006 帝国币、7025/7103/7104/7105/7127 玩法货币）；单测 `test_use_item_178_coin_item_consumes_and_adds_currency`、`test_use_item_178_partial_and_rejections`；证据 `analysis/e3_item_use_evidence.md` **Round 100**：`TRAIN_SPEEDUP_ITEMS`（ItemConfData type=11；6003=60s、6040=300s、6041–6045=1/2/8/12/24h）接入 UseItem 178：有进行中训练队列时取 end_ms 最早者，`speed_up_ms += 秒×数量×1000`、`last_gather_ms -= 同值` 并 `advance_soldier_training(now)` 立即结算；无队列 `NO_TRAINING_QUEUE` 不扣、不足 `ITEM_NOT_ENOUGH`；detail=`train-speedup`，note=`use-item-train-speedup`；单测 `test_use_item_178_training_speedup_reduces_queue_and_gathers`（6003×2 → gather 2 人/存档保持/无队列与不足拒绝）；实机：训练 559 剑士（155→156，r1183）后背包训练加速×12 无“使用”按钮（图 332/r1185）；建筑/训练面板「加速」命中客户端每日额度守卫只弹“今日可用加速不足，无法加速”（图 335/r1195）→ 训练加速**无实机入口**，仅单测。 | 训练加速服务端就绪但被 C4 每日额度守卫拦截（无 UI 入口），待 C4 定位后实机；建造/科技/治疗加速（6020–6025/6002,6030–6035/6050–6055）未实现；经验书/礼包/自选箱未做；E3 ⚠️ |
-| E4 | 信物兑换技能点 / 招募自动分解（TransSacredObject2SkillPoint 1211/1212、DecomposeHeroSkill 1022/1023） | ✅ 功能实机（E4a R104 ✅；E4b R107 ✅）/ 官方对照 ⚠️（自建技能点表） | **Round 104 实机（E4a）**：英雄页顶部技能点「+」→ `PopupBox_HeroSkillResolve`（兑换技能点）；信物背包选信物 →「帝国币分解」/「铜币分解」→ 高品确认/货币确认 → 1211 `{1:SacredObject{1:id,2:num},2:coinType}` → 1212 + 552；铜币分解 22065×1：-50 铜币 +80 技能点（310→390，背包 8→7）；帝国币分解 22054×1：-5 帝国币 +20 技能点（390→410，背包 7→6，帝国币 -5）；重登 410 保持（图 344–351）。表值由 UI 读数还原：每枚 50 铜币/5 帝国币，基础 q5=80/q4=40/q3=20/q2=10，帝国币 ×2 **Round 107 实机（E4b）**：492 field4 `ifAutomaticDecomposition` + field5 `[{1:quality,2:coinType}]`（默认 `[{2,2},{3,2}]`；改二星帝国币后 `[{2,15},{3,2}]`；关闭时 field4=0/无 field5）→ 服务端按技能卡品质自动分解：铜币 50 或帝国币 5 /张，技能点 q2=10、q3=20（帝国币 ×2），`493` 回 `gainedSkillPoint` 总量（20/30）、`autoCost(4)`、`decomposeNum(5)`、`newDecomposeItems(13)`；结果页显示「已分解」印章、分解消耗与获得技能点；未勾选时卡片入包（背包 铁壁×1，图 362）；重登设置/货币保持；另补 `502 LordSettingInfoSet→503 echo + 552 settingInfo(45)` 使勾选持久；证据 `analysis/e4b_auto_decompose_evidence.md`；图 355–362 | E4b 自动分解已实机（铜币 q2/q3、帝国币 q2、未设置入包、重登保持）；**仍缺**：`DecomposeHeroSkill 1022/1023` 手动分解、自动进阶 `isBlue/PurpleAutoStageUp`（492 field9/10）、连续招募铜币不足自动停止（D10）；货币不足不分解入包为自建规则（仅单测）；官方 `SacredObjectTransferSkillPointConfData`（AOEPBIN）可解后校对 q2/q3=10/20 与帝国币 ×2 公式 |
+| E4 | 信物兑换技能点 / 招募自动分解（TransSacredObject2SkillPoint 1211/1212、DecomposeHeroSkill 1022/1023） | ✅ 功能实机（E4a R104 信物兑换 ✅；E4b R107 自动分解 ✅；E4c R108 手动分解技能卡 ✅）/ 官方对照 ⚠️（自建技能点表） | **Round 104 实机（E4a）**：英雄页顶部技能点「+」→ `PopupBox_HeroSkillResolve`（兑换技能点）；信物背包选信物 →「帝国币分解」/「铜币分解」→ 高品确认/货币确认 → 1211 `{1:SacredObject{1:id,2:num},2:coinType}` → 1212 + 552；铜币分解 22065×1：-50 铜币 +80 技能点（310→390，背包 8→7）；帝国币分解 22054×1：-5 帝国币 +20 技能点（390→410，背包 7→6，帝国币 -5）；重登 410 保持（图 344–351）。表值由 UI 读数还原：每枚 50 铜币/5 帝国币，基础 q5=80/q4=40/q3=20/q2=10，帝国币 ×2 **Round 107 实机（E4b）**：492 field4 `ifAutomaticDecomposition` + field5 `[{1:quality,2:coinType}]`（默认 `[{2,2},{3,2}]`；改二星帝国币后 `[{2,15},{3,2}]`；关闭时 field4=0/无 field5）→ 服务端按技能卡品质自动分解：铜币 50 或帝国币 5 /张，技能点 q2=10、q3=20（帝国币 ×2），`493` 回 `gainedSkillPoint` 总量（20/30）、`autoCost(4)`、`decomposeNum(5)`、`newDecomposeItems(13)`；结果页显示「已分解」印章、分解消耗与获得技能点；未勾选时卡片入包（背包 铁壁×1，图 362）；重登设置/货币保持；另补 `502 LordSettingInfoSet→503 echo + 552 settingInfo(45)` 使勾选持久；证据 `analysis/e4b_auto_decompose_evidence.md`；图 355–362 **Round 108 实机（E4c 手动分解技能卡）**：背包点技能卡（20059 铁壁/20043 剑盾突击）→右侧「转换技能点」→`PopupBox_HeroSkillResolve`（默认筛选「稀有信物以下」不含 4★，可切「全部信物」）；选卡后 可获得=5*2^(q-1)（q2=10/q4=40）、帝国币分解 5（双倍获取）/铜币分解 50；客户端发 **1211** `{1:SacredObject{1:itemId=2000n,2:num},2:coinType}`（修复前技能卡不在信物表 → `NOT_SACRED_OBJECT` → 弹 `protoId:1211 errorCode:1`，图 366）；服务端扩展 `SKILL_ITEM_QUALITY` 后：铁壁 q2 帝国币 → -5 帝国币 +20 技能点（580→600，银 1000002084→1000002079，图 367–368）；剑盾突击 q4 铜币（史诗确认，图 371）→ -50 铜币 +40 技能点（610→650，铜 297562→297512，图 370–372）；卡从背包移除（信物背包 8→7）；另补齐 `1022 DecomposeHeroSkill→1023`（只收技能卡，单测；客户端入口走 1211）；证据 `analysis/e4c_manual_skill_card_resolve_evidence.md`；图 363–372 | E4a/E4b/E4c 已实机；**仍缺**：自动进阶 `isBlue/PurpleAutoStageUp`（492 field9/10）、连续招募铜币不足自动停止（D10）；`1022/1023 DecomposeHeroSkill` 已实现但客户端已加载脚本未见调用（仅单测，未实机）；手动分解实机覆盖 q2×帝国币/q4×铜币，其余品质×币种与「全部放入」多张由同公式/单测覆盖；货币不足不分解入包（自动分解）为自建规则（仅单测）；官方 `SacredObjectTransferSkillPointConfData`（AOEPBIN）可解后校对公式 |
 | E5 | 装备分解/锻造/熔火石 | ❌ | — | 未做 |
 
 ## F. 邮件 / 战报 / 通知
@@ -129,10 +129,10 @@
 
 | # | 项目 | 状态 | 证据 | 缺口/下一步 |
 |---|---|---|---|---|
-| I1 | 自动化回归测试 | ✅ | 停止编辑后 `run-tests.cmd`（干净环境，不设 `CFDG_HUNT_NEAR_CITY`/`CFDG_MONSTER_MAX_LEVEL`/`CFDG_SEASON_PACKAGE_SELECT`）→ **Ran 137 tests … OK / All tests passed.**；`python -m unittest discover -s server\tests` 同样 **137 项 OK**（Round 107 新增 `test_recruit_auto_decompose_492_493`、`test_lord_setting_502_503_persists_and_user_attr_setting_info`；Round 104 新增 `test_trans_sacred_to_skill_point_1211`；Round 103 新增 `test_hero_atlas_task_1466_grants_reward`；Round 101 新增 `test_yingjie_pool_five_pull_with_five_tickets_unit`；Round 100 新增训练加速单测；Round 99 新增 2 项英杰池；Round 98 新增 2 项；Round 97 新增 2 项 E3 道具） | 每轮保持全绿 |
+| I1 | 自动化回归测试 | ✅ | 停止编辑后 `run-tests.cmd`（干净环境，不设 `CFDG_HUNT_NEAR_CITY`/`CFDG_MONSTER_MAX_LEVEL`/`CFDG_SEASON_PACKAGE_SELECT`）→ **Ran 138 tests … OK / All tests passed.**；`python -m unittest discover -s server\tests` 同样 **138 项 OK**（Round 108 新增 `test_skill_card_convert_to_skill_points_1211_and_1022`；Round 107 新增 `test_recruit_auto_decompose_492_493`、`test_lord_setting_502_503_persists_and_user_attr_setting_info`；Round 104 新增 `test_trans_sacred_to_skill_point_1211`；Round 103 新增 `test_hero_atlas_task_1466_grants_reward`；Round 101 新增 `test_yingjie_pool_five_pull_with_five_tickets_unit`；Round 100 新增训练加速单测；Round 99 新增 2 项英杰池；Round 98 新增 2 项；Round 97 新增 2 项 E3 道具） | 每轮保持全绿 |
 
 | I2 | 实机可复现证据（截图/日志/抓包） | ✅ | `docs/screenshots/` 1–146；`server/logs/`；官方抓包 `analysis/official_*` | 每轮补；局部缺口见对应行 |
-| I3 | 文档/对照表/缺口报告同步 | ✅ | README §1–§78；update-record-plan §1–§103；blockers-report；本清单 A–BZ；`analysis/e4b_auto_decompose_evidence.md`（R107）、`analysis/d8c_probability_evidence.md`（R105–R106，含 §7 外链定性）、`analysis/e4_skillpoint_resolve_evidence.md`（R104）、`analysis/d9_herocollect_evidence.md`（R103）、`analysis/d7_evidence.md`、`analysis/g4_evidence.md`、`analysis/d11_evidence.md`、`analysis/d12_skill_upgrade_evidence.md`、`analysis/d13_star_up_evidence.md`、`analysis/legend_hall_evidence.md`、`analysis/star_up_refresh_evidence.md`、`analysis/legend_hall_exchange_evidence.md`、`analysis/event_center_recon.md`、`analysis/h10_shortinfo_evidence.md`、`analysis/f5_marquee_evidence.md`、`analysis/e3_item_use_evidence.md`、`analysis/d18_collector_evidence.md`（含 §7 R101 口径纠正/边界）、`analysis/c4_training_speedup_evidence.md`、`analysis/f3_battle_report_evidence.md`、`analysis/task_reward_evidence.md`；页眉/I1/当前行测试数保持 **137 项** | 每轮补；测试数随新增单测更新（当前 137） |
+| I3 | 文档/对照表/缺口报告同步 | ✅ | README §1–§79；update-record-plan §1–§104；blockers-report；本清单 A–CA；`analysis/e4c_manual_skill_card_resolve_evidence.md`（R108）、`analysis/e4b_auto_decompose_evidence.md`（R107）、`analysis/d8c_probability_evidence.md`（R105–R106，含 §7 外链定性）、`analysis/e4_skillpoint_resolve_evidence.md`（R104）、`analysis/d9_herocollect_evidence.md`（R103）、`analysis/d7_evidence.md`、`analysis/g4_evidence.md`、`analysis/d11_evidence.md`、`analysis/d12_skill_upgrade_evidence.md`、`analysis/d13_star_up_evidence.md`、`analysis/legend_hall_evidence.md`、`analysis/star_up_refresh_evidence.md`、`analysis/legend_hall_exchange_evidence.md`、`analysis/event_center_recon.md`、`analysis/h10_shortinfo_evidence.md`、`analysis/f5_marquee_evidence.md`、`analysis/e3_item_use_evidence.md`、`analysis/d18_collector_evidence.md`（含 §7 R101 口径纠正/边界）、`analysis/c4_training_speedup_evidence.md`、`analysis/f3_battle_report_evidence.md`、`analysis/task_reward_evidence.md`；页眉/I1/当前行测试数保持 **138 项** | 每轮补；测试数随新增单测更新（当前 138） |
 
 | I4 | 客户端资源完整性（头像/模型/图标/场景） | ⚠️ | 头像/技能/天赋图标+英雄模型+16 场景已补（225 文件/820MB，图 132）；玩家头像恢复 | 招募演出视频 heroCompose_*.mp4、`icon_n_heroskill` bundle 未推 |
 | I5 | 稳定性/长时间运行/内存/存档损坏恢复 | ⚠️ | 单测/多轮重启稳定；player-42 旧档损坏自动备份 | 长稳验收未做 |
@@ -1129,3 +1129,52 @@
 `DecomposeHeroSkill 1022/1023` 手动分解；自动进阶 `isBlue/PurpleAutoStageUp`（492 field9/10，本轮实机均 OFF）；
 连续招募 `continueRecruitNum` 铜币不足自动停止；货币不足不分解入包仅单测；多张卡（10 连）`newDecomposeItems.index` 未实机逐卡核对；
 493 `decomposeItems(7)`/`extraItems(11)` 未用；官方技能点表可解后校对 q2/q3=10/20 与帝国币 ×2。
+
+## CA. Round 108（2026-12-28）E4c 手动分解技能卡实机闭环（1211 扩展 SKILL_ITEM_QUALITY + 1022/1023 协议补齐；138 项测试）
+
+### 1. 结论
+
+- **手动分解技能卡功能实机 ✅**：入口是 **背包→技能卡→右侧「转换技能点」→ `PopupBox_HeroSkillResolve`**；客户端发 **1211**（不是 1022）。
+- 修复前根因：`trans_sacred_to_skill_point` 只认 `SACRED_ITEM_QUALITY`（19000+/22000+ 信物），技能卡 2000n 被判 `NOT_SACRED_OBJECT`；
+  实机 `1211 body=10 0a0608db9c0110011002`（铁壁 20059 ×1, coinType=2）被拒 → 客户端弹 `protoId: 1211 errorCode: 1`（图 366/r1453）。
+- 修复：品质查找 fallback 到 `SKILL_ITEM_QUALITY`（ItemConfData type=70，85 张）；与信物同表：每张铜币 50 / 帝国币 5；q2=10、q3=20、q4=40、q5=80；帝国币 ×2。
+- 另补齐 `1022 DecomposeHeroSkill_C2S → 1023`（只收技能卡；单测；客户端已加载脚本未见调用，实机入口走 1211）。
+
+### 2. 客户端入口/读数（实机）
+
+- 背包点技能卡 → 详情文案“获得后，将解锁技能X。如果已经解锁，将获得X信物。”+ 按钮「转换技能点」（图 363/r1450）。
+- `PopupBox_HeroSkillResolve`：左侧信物背包默认筛选「稀有信物以下」（4★/5★ 需切「全部信物」）；选中卡后：
+  - 铁壁 q2：可获得 **10**，帝国币分解 **5**（双倍获取）/ 铜币分解 **50**（图 365/r1452）；
+  - 剑盾突击 q4：可获得 **40**，帝国币分解 5 / 铜币分解 50（图 370/r1471）。
+- 确认弹窗：帝国币 → `PopupBox_CommonDiamondConfirm_UGUI`“是否消耗 [帝国币] 5帝国币 分解信物?”（图 367/r1462）；
+  q4 铜币 → “传说信物和史诗信物十分珍贵，可用于激活英雄天赋。是否确认分解?”（图 371/r1472）。
+
+### 3. 服务端改动
+
+- `player_data.trans_sacred_to_skill_point`：`quality = SACRED_ITEM_QUALITY.get(id) or SKILL_ITEM_QUALITY.get(id)`；其余校验/扣费/技能点逻辑不变（20000 技能点道具、6003 仍 `NOT_SACRED_OBJECT`）。
+- `game_logic`：新增 `t == 1022` 处理器：`{1: repeated SkillItemInfo{1:skillItemId,2:cnt}, 2:coinType}` → 校验币种/技能卡 → `trans_sacred_to_skill_point` → 保存 → `[552, 1023]`；错误 `COIN_TYPE_INVALID`/`NOT_SKILL_ITEM`/`EMPTY`/`ITEM_NOT_ENOUGH`/`COIN_NOT_ENOUGH`。
+- 1211 路径不改协议，仅扩展可分解品质表。
+
+### 4. 单测（138）
+
+新增 `test_skill_card_convert_to_skill_points_1211_and_1022`：
+1211 铜币 q2（20059：+10/-50 铜币）、帝国币 q3（20048：+40/-5）、帝国币 q2（20054：+20/-5）；拒绝 20000/6003、数量不足、货币不足（不改档）；
+1022 铜币 q2（+10/-50）、非技能卡 `NOT_SKILL_ITEM`、空 `EMPTY`、非法币种 `COIN_TYPE_INVALID`；存档重载 `sp0+80`、三卡为 0、铜币 `cu0-100`。
+`python -m unittest discover -s server\tests` → **Ran 138 tests … OK**（连跑 3 次）。
+
+### 5. 实机（2026-12-28 19:33–19:39）
+
+- 19:33:42 修复前：铁壁 20059 铜币分解 → 1211 → `NOT_SACRED_OBJECT` → 报错弹窗（图 366/r1453）。
+- 19:34:47 服务端重启（含修复）；19:35:46 客户端冷启动（pid 51267）。
+- 19:36:23 铁壁 q2 帝国币分解（图 367/r1462 确认）：`1211 coin=15 count=1 cost=5 gain=20 consumed={20059:1} skillPoints=600`；
+  信物背包 8→7、铁壁消失、可获得 0；顶栏 获得技能点 **600**、帝国币 **1000002079**（图 368/r1463）；存档 `skill_points=600, silver=1000002079, 20059 不在背包`。
+- 19:36:51 未设置自动分解单抽（池 600）：抽到 4★ **剑盾突击 20043**，`autoDecompose=[] autoCost={}`、`skillPoint+10`；结果页「未设置自动分解 / 获得技能点 10 / 新」（图 369/r1464）；顶栏 610；20043 入包。
+- 19:38:41 剑盾突击 q4 铜币分解（图 371/r1472 史诗确认）：`1211 coin=2 count=1 cost=50 gain=40 consumed={20043:1} skillPoints=650`；
+  信物背包 7/800（卡消失）、可获得 0；顶栏 获得技能点 **650**（图 372/r1473）；存档 `skill_points=650, copper=297512 (-50), silver=1000002079 不变, 20043 不在背包`。
+- 最终存档：`skill_points=650`、`coins['2']=297512`、`coins['15']=1000002079`、`lord_settings={78:0,79:0,128:0,129:0}`；20043/20059 不在背包；19003 信物仍在。
+
+### 6. 剩余缺口
+
+自动进阶 `isBlue/PurpleAutoStageUp`（492 field9/10）；连续招募铜币不足自动停止；`1022/1023` 未实机（客户端走 1211）；
+手动分解实机覆盖 q2×帝国币、q4×铜币，其余品质×币种与「全部放入」多张/混合信物一次分解由同公式与单测覆盖；
+官方技能点表可解后校对公式；自动分解货币不足入包仍为自建规则（仅单测）。

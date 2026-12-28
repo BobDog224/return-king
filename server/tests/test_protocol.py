@@ -2742,6 +2742,121 @@ class EconomyTests(unittest.TestCase):
             p2 = player_data.Player(**saved)
             self.assertEqual(p2.lord_settings, {"78": 2, "79": 1})
 
+    def test_skill_card_convert_to_skill_points_1211_and_1022(self):
+        """Round 108（E4b 手动分解）：背包技能卡「转换技能点」→ PopupBox_HeroSkillResolve → 1211。
+
+        客户端 C2S：`{1: SacredObject{1:itemId=2000n,2:num}, 2:coinType}`（实机 20059 铁壁 → 1211）；
+        技能卡（ItemConfData type=70）与信物同表：每张铜币 50 → q2=10/q3=20；帝国币 5 → ×2。
+        另补齐独立协议 1022 DecomposeHeroSkill（{1: SkillItemInfo{1:skillItemId,2:cnt},2:coinType}）
+        → 1023 + 552（只接受技能卡；已加载脚本未见调用，仅单测）。
+
+        校验失败（非信物/非技能卡、数量不足、币种非法、货币不足）不改档。
+        """
+        import json
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state,
+                make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)),
+            )
+            p = state.player
+            player_data.add_item(p, 20059, 2)  # q2 铁壁 ×2
+            player_data.add_item(p, 20048, 1)  # q3 冲击
+            player_data.add_item(p, 20054, 1)  # q2 激怒
+            sp0 = int(p.skill_points)
+            cu0 = int(p.coins.get("2", 0))
+            ag0 = int(p.coins.get("15", 0))
+            stock0 = float(p.resources["7"]["stock"])
+
+            def trans_body(pairs, coin):
+                inner = b""
+                for iid, num in pairs:
+                    inner += proto.message(1, proto.vint(1, iid) + proto.vint(2, num))
+                return inner + proto.vint(2, coin)
+
+            # 1211 铜币：20059 q2 ×1 → +10 技能点；铜币/资源 #7 -50；卡 2→1
+            r = game_logic.handle_message(
+                state, make_frame(1211, 2, trans_body([(20059, 1)], 2))
+            )
+            self.assertEqual([x.msg_type for x in r], [552, 1212], [x.note for x in r])
+            self.assertEqual(int(p.skill_points), sp0 + 10)
+            self.assertEqual(player_data.item_count(p, 20059), 1)
+            self.assertEqual(int(p.coins.get("2", 0)), cu0 - 50)
+            self.assertAlmostEqual(float(p.resources["7"]["stock"]), stock0 - 50, places=3)
+
+            # 1211 帝国币：20048 q3 ×1 → +40（20×2）；帝国币 -5；卡 1→0；铜币不动
+            r = game_logic.handle_message(
+                state, make_frame(1211, 3, trans_body([(20048, 1)], 15))
+            )
+            self.assertEqual([x.msg_type for x in r], [552, 1212], [x.note for x in r])
+            self.assertEqual(int(p.skill_points), sp0 + 10 + 40)
+            self.assertEqual(player_data.item_count(p, 20048), 0)
+            self.assertEqual(int(p.coins.get("15", 0)), ag0 - 5)
+            self.assertEqual(int(p.coins.get("2", 0)), cu0 - 50)
+
+            # 1211 帝国币 q2：20054 → +20；帝国币再 -5
+            r = game_logic.handle_message(
+                state, make_frame(1211, 4, trans_body([(20054, 1)], 15))
+            )
+            self.assertEqual([x.msg_type for x in r], [552, 1212], [x.note for x in r])
+            self.assertEqual(int(p.skill_points), sp0 + 70)
+            self.assertEqual(player_data.item_count(p, 20054), 0)
+            self.assertEqual(int(p.coins.get("15", 0)), ag0 - 10)
+
+            # 1211 拒绝：20000（技能点道具 f4=69，非技能卡）/ 6003 → NOT_SACRED_OBJECT
+            for seq, iid in ((5, 20000), (6, 6003)):
+                r = game_logic.handle_message(
+                    state, make_frame(1211, seq, trans_body([(iid, 1)], 2))
+                )
+                self.assertEqual([x.msg_type for x in r], [1212])
+                self.assertEqual((r[0].error_code, r[0].note), (1, "NOT_SACRED_OBJECT"))
+            # 数量不足 / 货币不足 → 不改档
+            r = game_logic.handle_message(
+                state, make_frame(1211, 7, trans_body([(20059, 5)], 2))
+            )
+            self.assertEqual((r[0].error_code, r[0].note), (1, "ITEM_NOT_ENOUGH"))
+            p.coins["2"] = 10
+            p.resources["7"]["stock"] = 10.0
+            r = game_logic.handle_message(
+                state, make_frame(1211, 8, trans_body([(20059, 1)], 2))
+            )
+            self.assertEqual((r[0].error_code, r[0].note), (1, "COIN_NOT_ENOUGH"))
+            self.assertEqual(player_data.item_count(p, 20059), 1)
+            self.assertEqual(int(p.skill_points), sp0 + 70)
+            # 恢复货币供 1022 使用
+            p.coins["2"] = cu0 - 50
+            p.resources["7"]["stock"] = stock0 - 50
+
+            # 1022 DecomposeHeroSkill（独立协议）：20059 q2 ×1 铜币 → +10；-50 铜币；卡 1→0
+            body1022 = proto.message(1, proto.vint(1, 20059) + proto.vint(2, 1)) + proto.vint(2, 2)
+            r = game_logic.handle_message(state, make_frame(1022, 9, body1022))
+            self.assertEqual([x.msg_type for x in r], [552, 1023], [x.note for x in r])
+            self.assertEqual(int(p.skill_points), sp0 + 80)
+            self.assertEqual(player_data.item_count(p, 20059), 0)
+            self.assertEqual(int(p.coins.get("2", 0)), cu0 - 100)
+            # 1022 拒绝：非技能卡 / 空 / 非法币种
+            body_non = proto.message(1, proto.vint(1, 19014) + proto.vint(2, 1)) + proto.vint(2, 2)
+            r = game_logic.handle_message(state, make_frame(1022, 10, body_non))
+            self.assertEqual([x.msg_type for x in r], [1023])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "NOT_SKILL_ITEM"))
+            r = game_logic.handle_message(state, make_frame(1022, 11, proto.vint(2, 2)))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "EMPTY"))
+            body_badcoin = proto.message(1, proto.vint(1, 20059) + proto.vint(2, 1)) + proto.vint(2, 99)
+            r = game_logic.handle_message(state, make_frame(1022, 12, body_badcoin))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "COIN_TYPE_INVALID"))
+
+            # 存档保持：技能点 sp0+80；技能卡 20059 已用完；铜币 cu0-100
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            p2 = player_data.Player(**saved)
+            self.assertEqual(int(p2.skill_points), sp0 + 80)
+            self.assertEqual(player_data.item_count(p2, 20059), 0)
+            self.assertEqual(player_data.item_count(p2, 20048), 0)
+            self.assertEqual(player_data.item_count(p2, 20054), 0)
+            self.assertEqual(int(p2.coins.get("2", 0)), cu0 - 100)
+
     def test_hero_star_up_sends_root_attr_before_247_and_clears_item_cache(self):
         """Round 88：246 成功回复顺序 [552 RootAttrNtf, 247]；552.itemInfo.item_is_cleared(4001)=true
         且已消耗信物不在全量列表里（修复升星后进阶面板仍显示旧信物数量/旧星级）。"""

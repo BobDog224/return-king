@@ -2610,6 +2610,43 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             Reply(1212, b"", note=f"trans-sacred-to-skillpoint gain={info['gain']}"),
         ]
 
+    if t == 1022:  # DecomposeHeroSkill_C2S -> 1023（空 S2C）
+        # Round 108（E4b）：DecomposeHeroSkill_C2S {1: repeated SkillItemInfo{1:skillItemId,2:cnt},
+        # 2: coinType} -> DecomposeHeroSkill_S2C（空）+ 552。只接受技能卡（2000n，type=70）；
+        # 与 1211 共用 trans_sacred_to_skill_point（50 铜币/5 帝国币每张；q2=10/q3=20，帝国币 ×2）。
+        # 注：客户端「背包→技能卡→转换技能点」实机走的是 1211；1022 在已加载脚本中未见调用，
+        # 本条为协议补齐（仅单测，未实机）。
+        import hero_collect_data as _hcd
+
+        fields = proto.as_dict(body)
+        coin_type = int(proto.first_varint(fields, 2, 0) or 0)
+        items: list[tuple[int, int]] = []
+        for raw in fields.get(1, []) or []:
+            m = proto.as_dict(raw)
+            items.append((proto.first_varint(m, 1, 0), proto.first_varint(m, 2, 0)))
+        if coin_type not in (player_data.COIN_COPPER, player_data.COIN_SILVER):
+            log.info("DecomposeHeroSkill rejected coinType=%s", coin_type)
+            return [Reply(1023, b"", note="COIN_TYPE_INVALID", error_code=1, error_msg="COIN_TYPE_INVALID")]
+        if any(int(iid) not in _hcd.SKILL_ITEM_QUALITY for iid, _n in items):
+            log.info("DecomposeHeroSkill rejected non-skill items=%s", items)
+            return [Reply(1023, b"", note="NOT_SKILL_ITEM", error_code=1, error_msg="NOT_SKILL_ITEM")]
+        player = _ensure_player(state)
+        ok, err, info = player_data.trans_sacred_to_skill_point(player, items, coin_type)
+        if not ok:
+            log.info(
+                "DecomposeHeroSkill rejected items=%s coin=%s: %s %s", items, coin_type, err, info
+            )
+            return [Reply(1023, b"", note=err, error_code=1, error_msg=err)]
+        state.store.save(player)
+        log.info(
+            "DecomposeHeroSkill coin=%s count=%d cost=%d gain=%d consumed=%s skillPoints=%d",
+            coin_type, info["count"], info["cost"], info["gain"], info["consumed"], info["skillPoints"],
+        )
+        return [
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+            Reply(1023, b"", note=f"decompose-hero-skill gain={info['gain']}"),
+        ]
+
     if t == 1445:  # NewBieFlow_C2S_Msg {1:int32 id, 2:int32 state} -> 1446 NewBieFlow_S2C_Msg
         # Round 96：1445/1446 是 NewBieFlow 新手引导流程消息（不是 ShortInfo 订阅）。
         # R94 曾把 1446 当 SubscribeEntity_S2C 回 `{1: bytes}`，客户端按 int32 解码失败，
