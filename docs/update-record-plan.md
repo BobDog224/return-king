@@ -1106,3 +1106,10 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - **打野托管实测**：点“打野托管”→ 打开 `Menu_MarchFloat`（与点怪→攻击同一面板），同样报 `ListItem_MarchFloatTeam.lua:74 cfg nil`/`Menu_MarchFloat.lua:604 cfg nil`/`:950 teamData nil`；**未发 2039**。故 2039/2051 并行链路需先修 `Menu_MarchFloat` 队伍数据。
 - **PresetTeamUnit 编码实验（失败已回退）**：按 registry 重排 `_preset_team`（field3 name、field6 soldierId、field8/9/10 flags、去 field13/加 field16）后，实机队伍栏由“1 孙武/曹操/腓力四世 + 1,749/24,000”变“1 空闲编队/复活中/00:00”→ 判定该 schema 与客户端实际不符，已回退兼容编码（保留新 1423 解析/单测）。`cfg/teamData nil` 根因仍未定位（需对照官方 `sceneUserAttr.presetTeam` 原始字节；官方 552_004 只含 userAttr，无 sceneUserAttr）。
 - 测试：103 项全绿（新增 worldInfo.monsterLevel、sceneUserAttr.monsterInfo 断言）。
+
+## 45. Round 47（2026-12-28）：官方 sceneUserAttr 对齐 + “当前最高可挑战”候选继续排除
+
+- 官方 552_003 的 sceneUserAttr 含 monsterInfo(27)、userSearchMonsterInfo(37)、presetTeam、userSearchResourceInfo 等；本轮对齐下发 monsterInfo(27 commonMonster.curMaxLevel=30) 与 userSearchMonsterInfo(37 {10102,30,102,1})，并补 userAttr.worldInfo(6).monsterLevel=30。
+- 实测（重启+打开打野面板+搜索 1042→1043 775B+重开面板）：**“当前最高可挑战:”仍空白** → 与 1043.reqLevel 一并排除共 4 类候选；真正绑定字段待官方只读抓包 diff。
+- 打野：搜索后镜头移动可见怪（图 156）；怪物可点、点怪面板、攻击/打野托管→Menu_MarchFloat（cfg/teamData nil 仍卡、出征无 C2S）；G3/D14 ⚠️。D8/D11/D12 本轮仍未推进。
+- 测试：103 项全绿（新增 worldInfo/monsterInfo/userSearchMonsterInfo 断言）。注意单测须在未设置 CFDG_HUNT_NEAR_CITY 的干净环境运行。

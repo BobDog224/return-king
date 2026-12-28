@@ -3446,6 +3446,18 @@ def build_scene_user_attr(p: Player) -> bytes:
     # 官方结构：proto_PlayerCommonMonsterInfo{1: dailyLimit[], 2: curMaxLevel, ...}；
     # 这里按最强预设队伍战力 vs 怪物战力计算可挑战的最高怪物等级（默认世界 15/30）。
     out += proto.message(27, _scene_monster_attr(p))
+    # sceneUserAttr.userSearchMonsterInfo(37 repeated proto_SceneUserSearchMonsterInfo)：
+    # 官方 552_003 形状 {rarityWithType:10102, level:3, armyType:102, rarity:1}，
+    # 其中 level 与 monsterInfo.commonMonster.curMaxLevel 一致（当前可挑战等级）。
+    # 打野搜索面板“当前最高可挑战:”读取此搜索怪物信息（此前未下发 → 一直空白）。
+    _lv = int(_monster_max_level(p))
+    out += proto.message(
+        37,
+        proto.vint(1, 10102)  # rarityWithType
+        + proto.vint(2, _lv)  # level
+        + proto.vint(3, 102)  # armyType（枪兵）
+        + proto.vint(4, 1),  # rarity（普通）
+    )
     return bytes(out)
 
 

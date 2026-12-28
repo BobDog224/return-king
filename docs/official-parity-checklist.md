@@ -2,7 +2,7 @@
 
 > 权威验收清单 · 目标 `goal-aebfb24c-a975-4b9d-9d57-ec80bd1955fd`（active，自动续行）
 > 规格来源：官方正版 1.28.0.66 客户端、真实抓包（`analysis/official_*`）、可读官方配置表（`analysis/decrypted_pbin`）、
-> 更新记录与客户端 UI 实测。最后核对：**Round 46（2026-12-28）**：①误导截图 147 已改名 `147-world-map-resource-lands-no-monsters-yet.png`（Round 43 历史图；Round 44 起真正含怪物的截图为 150–152）；②“当前最高可挑战:”数据源排查：已实测排除 1043.reqLevel、sceneUserAttr.monsterInfo(27).commonMonster.curMaxLevel(30)、userAttr.worldInfo(6).monsterLevel(30)（均仍空白），继续找真实绑定字段；③实测“打野托管”→ 打开 `Menu_MarchFloat`（不是直接发 2039），与“攻击”同一面板、同卡在队伍 cfg/teamData nil；④尝试按 registry 重排 PresetTeamUnit 字段后队伍显示“空闲编队”，已回退并记录（Round 44 的“1 孙武/曹操/腓力四世”显示恢复）。D7 保持 ⚠️；103 项测试。详见 §S。
+> 更新记录与客户端 UI 实测。最后核对：**Round 47（2026-12-28）**：对照官方 552_003 的 `sceneUserAttr` 补齐 `monsterInfo(27, commonMonster{dailyLimit,curMaxLevel})` 与 `userSearchMonsterInfo(37){rarityWithType,level,armyType,rarity}` 后，“当前最高可挑战:”仍空白（连同 1043.reqLevel、worldInfo.monsterLevel 共 4 类候选均实测排除）→ 真实绑定需官方只读抓包对照。打野怪物可见可点、点怪/攻击/打野托管→`Menu_MarchFloat`（队伍 cfg/teamData nil 仍卡、出征无 C2S）状态不变，G3/D14 保持 ⚠️。D7 保持 ⚠️；103 项测试。详见 §T。
 >
 > 状态图例：✅ 实机验收通过（有截图/日志证据） · 🧪 自动化测试通过/后台已实现但缺实机 · ⚠️ 部分完成/有已知缺口 ·
 > ❌ 未实现或实机不可用 · 🧱 外部硬阻塞。**只有全部 ✅ 才可把目标标记 complete。**
@@ -65,7 +65,7 @@
 | D11 | 英雄升级（经验）/ HeroLevelUp 248、6007、AddHeroExp 2897 | ⚠️ | 后台已实现+单测；打野给经验（D14）；`ItemConfData` 无经验道具 | **实机 UI 无升级按钮/升级流程未实机验证**；需靠打野或战斗经验触发 |
 | D12 | 技能等级升级 1024/1025（技能点+铜钱） | ⚠️ | 后台已实现+单测（1→2 级扣 10 技能点+5000 铜钱） | **实机 UI 未定位“升级”按钮** |
 | D13 | 一键升星 490、升红/指定道具进阶 1031、合成 244 | ⚠️ | 后台已实现+单测 | UI 入口未实机验证 |
-| D14 | 打野给经验/道具/铜币 + 英雄升级（982/990/1326） | ⚠️ | `hero_hunt.py`+31 项单测；全量 **103 项**；实机：怪物可见可点（Round 44，`troopComponent(205)`+MonsterAttr 8/10+`CFDG_HUNT_NEAR_CITY`，图 150）、点怪弹 `MapFloatUI_Monster`（图 151）、点“攻击”/“打野托管”开 `Menu_MarchFloat`（图 152/155） | **未闭环**：`Menu_MarchFloat` 报 `ListItem_MarchFloatTeam:74/Menu_MarchFloat:604 cfg nil`、`:950 teamData nil`，队伍显示“空闲编队/复活中”，点“出征”无 C2S → 未发 990/1326/982；尝试重排 PresetTeamUnit 字段失败已回退；未完成奖励/经验/升级/怪物消失 |
+| D14 | 打野给经验/道具/铜币 + 英雄升级（982/990/1326） | ⚠️ | `hero_hunt.py`+31 项单测；全量 **103 项**；实机：怪物可见可点（图 150）、点怪面板（图 151）、攻击/打野托管→`Menu_MarchFloat`（图 152/155）；搜索后镜头移动且地图可见怪（图 156） | **未闭环**：`Menu_MarchFloat` cfg/teamData nil + 队伍“空闲编队/复活中”→ 出征无 C2S，未发 990/1326/982；“当前最高可挑战:”仍空白（已排除 1043.reqLevel、sceneUserAttr.monsterInfo(27).curMaxLevel、userAttr.worldInfo(6).monsterLevel、sceneUserAttr.userSearchMonsterInfo(37).level）；未完成战斗/奖励/经验/升级/怪物消失 |
 | D15 | 英雄天赋 837/1213/841-844、天赋核心、觉醒 | ❌ | 界面可见“尚天赋/30级解锁/25级解锁” | 未实现（AOEPBIN 天赋表未解密，条件 185/187/191 里程碑有关） |
 | D16 | 英雄装备/武器/将印/皮肤/坐骑/传承 | ❌ | 将印 item 270xx(IT_HeroGoldenSeal) 已识别 | 未实现 |
 | D17 | 英雄重置/技能重置/无损重置 | ❌ | 文本有重置说明 | 未实现（1333/1900/1219 等） |
@@ -96,7 +96,7 @@
 |---|---|---|---|---|
 | G1 | 世界地图场景/相机/实体（1 城+4 怪+48 资源地）、s1004 坐标/格子 | ✅ | 实机截图 123–125；`world.py`；单测 | 资源地等级数字/图标、部分 WET 实体未做 |
 | G2 | 怪物实体（conf 12 Lv15 / 211 Lv30，move/behavior 组件） | ✅ | 实机截图 123–125；单测 | 当前镜头下怪物未明确辨认 |
-| G3 | 打野链路：搜索 1042/1043 + 点怪面板 + 出征面板 + 990 详情/1326 预览/982 结算/1028/994/1415/552 | ⚠️ | 搜索 1042→1043 已通；怪物可见可点（图 150）、点怪面板（图 151）、攻击/打野托管→Men​u_MarchFloat（图 152/155）；`hero_hunt.py` 31 项单测 | **未闭环**：`Menu_MarchFloat` cfg/teamData nil、队伍“空闲编队/复活中”→ 出征无 C2S；未捕捉 990/1326/982；未完成战斗/奖励/经验/怪物消失；“当前最高可挑战:”仍空白（已排除 1043.reqLevel / sceneUserAttr.monsterInfo.curMaxLevel / userAttr.worldInfo.monsterLevel）；“打野托管”经实测不开 2039 而是打开 MarchFloat 面板（需先修队伍数据） |
+| G3 | 打野链路：搜索 1042/1043 + 点怪面板 + 出征面板 + 990 详情/1326 预览/982 结算/1028/994/1415/552 | ⚠️ | 搜索 1042→1043（610/775B）、镜头移动；怪物可见可点（图 150/156）、点怪面板（图 151）、攻击/打野托管→`Menu_MarchFloat`（图 152/155）；`hero_hunt.py` 31 项单测 | **未闭环**：`Menu_MarchFloat` cfg/teamData nil、队伍“空闲编队/复活中”→ 出征无 C2S；未捕捉 990/1326/982；未完成战斗/奖励/经验/怪物消失；“当前最高可挑战:”仍空白（4 类候选实测排除；官方 552_003 sceneUserAttr 含 monsterInfo(27)+userSearchMonsterInfo(37) 已对齐仍空）；“打野托管”实测未发 2039 而是打开 MarchFloat 面板 |
 | G4 | 真实行军（行军实体/计时/路线/撤回 533/回城） | ❌ | 打野目前即时结算 | 未实现；`CreateMarch2 982` 其它 action 未做 |
 | G5 | 真实战斗/战报/CSBattleResult/观战/多队 | ⚠️ | `server/battle.py` 沙盒 + 战报概览；打野即时判胜 | 真实战斗协议、战报、动画回放未接 |
 | G6 | 资源地占领/采集/驻扎/放弃/资源点战斗 | ❌ | 48 资源地仅渲染 | 未实现协议 |
@@ -122,7 +122,7 @@
 
 | # | 项目 | 状态 | 证据 | 缺口/下一步 |
 |---|---|---|---|---|
-| I1 | 自动化回归测试 | ✅ | 停止编辑后 `run-tests.cmd`（空输入跳过 pause）→ **Ran 103 tests … OK / All tests passed.**；`python -m unittest discover -s server\tests` 同样 103 项 OK | 随功能持续补 |
+| I1 | 自动化回归测试 | ✅ | 停止编辑后 `run-tests.cmd`（干净环境，不设 `CFDG_HUNT_NEAR_CITY`）→ **Ran 103 tests … OK / All tests passed.**；`python -m unittest discover -s server\tests` 同样 103 项 OK | 随功能持续补 |
 | I2 | 实机可复现证据（截图/日志/抓包） | ✅ | `docs/screenshots/` 1–146；`server/logs/`；官方抓包 `analysis/official_*` | 每轮补；局部缺口见对应行 |
 | I3 | 文档/对照表/缺口报告同步 | ✅ | README §1–§15；update-record-plan §1–§40；blockers-report；本清单 A–P | 每轮补；陈旧数字已统一为 101 项 |
 | I4 | 客户端资源完整性（头像/模型/图标/场景） | ⚠️ | 头像/技能/天赋图标+英雄模型+16 场景已补（225 文件/820MB，图 132）；玩家头像恢复 | 招募演出视频 heroCompose_*.mp4、`icon_n_heroskill` bundle 未推 |
@@ -261,3 +261,14 @@
 - **测试**：`run-tests.cmd` → **103 项全绿**（新增 worldInfo.monsterLevel 与 sceneUserAttr.monsterInfo 断言；PresetTeam 测试同步兼容编码）。
 
 > 注：单测须在未设置 `CFDG_HUNT_NEAR_CITY` 的干净环境运行（该 env 仅用于实机近城刷怪场景）；`run-tests.cmd` 干净环境 **103 项全绿**。
+
+## T. Round 47 实机记录（2026-12-28，官方 sceneUserAttr 对齐 + 挑战等级候选继续排除）
+
+- **官方 552_003 对照**：`official_rootattr_big/552_003.json` 的 `rootAttr.sceneUserAttr`（官方登录后下发）含：
+  - `monsterInfo(27 proto_PlayerMonsterInfo).commonMonster{ dailyLimit[{rarity:1,cnt:3,rewardCount:3}], curMaxLevel:3, ... }`
+  - `userSearchMonsterInfo(37 repeated proto_SceneUserSearchMonsterInfo){ rarityWithType:10102, level:3, armyType:102, rarity:1 }`
+  - `presetTeam{teamCnt:1, presetTeamData{id:1, hero:[108], soldierNum:4000, soldierId:101001001, autoUseHeroSkill:1, autoReturnHome:1, ...}}`
+- **已对齐下发并实测**：`player_data.build_scene_user_attr` 新增 `monsterInfo(27)`（commonMonster.curMaxLevel=30）与 `userSearchMonsterInfo(37)`（rarityWithType=10102, level=30, armyType=102, rarity=1），并把 `monsterLevel=30` 写入 `userAttr.worldInfo(6)`。重启后打开打野面板、点搜索（1042→1043 775B）、重开面板：**“当前最高可挑战:”仍为空白**。
+- **结论（可复现新事实）**：已实测排除 4 类候选：①`1043.reqLevel=30`；②`sceneUserAttr.monsterInfo(27).commonMonster.curMaxLevel=30`；③`userAttr.worldInfo(6).monsterLevel=30`；④`sceneUserAttr.userSearchMonsterInfo(37).level=30`。真正绑定字段仍未找到，下一步只能对照官方点搜索的完整 1043/552/994/1415 抓包逐字段 diff。
+- **其它**：搜索后地图镜头移动到推荐怪附近，实机可见另一只普通蛮族+资源点（图 156 `156-hunt-search-result-monsters-visible.png`）。`Menu_MarchFloat` 队伍 cfg/teamData nil 仍未解（Round 46 试排 PresetTeamUnit 字段失败已回退）；出征无 C2S；G3/D14 保持 ⚠️。
+- **测试**：103 项全绿（新增 sceneUserAttr.monsterInfo(27)/userSearchMonsterInfo(37)/worldInfo.monsterLevel 断言）。

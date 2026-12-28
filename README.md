@@ -742,3 +742,9 @@ python -m unittest discover -s server\tests -v
 - **测试**：`run-tests.cmd` → **103 项全绿**（新增 worldInfo.monsterLevel / sceneUserAttr.monsterInfo 断言；PresetTeam 测试适配兼容编码）。D7 保持 ⚠️（依赖客户端表补丁）；D8/D11/D12 未推进。
 
 > 注意：`CFDG_HUNT_NEAR_CITY=1` 仅供实机近城刷怪场景；**跑单测时不要设置该 env**（默认世界坐标断言如 263300 会与场景坐标冲突）。`run-tests.cmd` 在未设置该 env 的干净进程下为 103 项全绿。
+
+## 20. Round 47（2026-12-28）：官方 sceneUserAttr 对齐；挑战等级候选继续排除
+- 对照官方 `552_003.json` 补齐 `sceneUserAttr.monsterInfo(27)`（commonMonster.curMaxLevel）与 `userSearchMonsterInfo(37)`（rarityWithType/level/armyType/rarity），并写 `userAttr.worldInfo(6).monsterLevel`。
+- 实测：上述 + `1043.reqLevel` 共 4 类候选全部下发后，“当前最高可挑战:”仍空白 → 已逐一排除，不再盲猜；需官方点搜索完整 1043/552/994/1415 抓包 diff。
+- 打野：怪物可见可点（Round 44）、搜索后镜头移动且可见怪（图 156）；`Menu_MarchFloat` cfg/teamData nil 未解、出征无 C2S；G3/D14 ⚠️。D7 保持 ⚠️。
+- 测试 103 项全绿（干净环境，不设 `CFDG_HUNT_NEAR_CITY`）。

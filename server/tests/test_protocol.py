@@ -1417,6 +1417,11 @@ class EconomyTests(unittest.TestCase):
         # userAttr.worldInfo(6).monsterLevel(2)：同一数值也写入 worldInfo（官方 552 含 worldInfo）
         winfo = proto.as_dict(proto.first_bytes(ua, 6) or b"")
         self.assertEqual(proto.first_varint(winfo, 2, 0), expected)
+        # sceneUserAttr.userSearchMonsterInfo(37)：打野搜索面板“当前最高可挑战:”候选源
+        smi = proto.as_dict(proto.first_bytes(scene, 37) or b"")
+        self.assertEqual(proto.first_varint(smi, 2, 0), expected)  # level
+        self.assertEqual(proto.first_varint(smi, 4, 0), 1)  # rarity Normal
+        self.assertEqual(proto.first_varint(smi, 3, 0), 102)  # armyType
 
     def test_hero_equip_skill_protocol(self):
         """英雄技能装配/卸下协议：1018/1019、1020/1021、1842/1843（服务器状态+存档）。"""
