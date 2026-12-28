@@ -785,3 +785,8 @@ python -m unittest discover -s server\tests -v
 - 实机：`HeroHunt WIN(1182) entity=9100000000 conf=12 Lv15 exp=300`；孙武 20→21、曹操 20→21、腓力四世 15→16；道具 2020×500/2021×500/7003×10（首胜 100/100/5）；铜币 +1500。
 - 推送：1183 → 1028(80B) → 994 delete=[9100000000] → 1415 InView(52) → 552(6281B)；客户端“恭喜获得”弹窗（图 165）→ 确认后地图怪物消失、铜币 21.5万→21.6万（图 166），无 Lua 报错。
 - G3/D14 标 ✅；G4 真实行军动画/战报仍未做；`CFDG_HUNT_NEAR_CITY=1` 仅测试场景。测试 104 项全绿。
+
+## 27. Round 54（2026-12-28）：D8 专项——milestoneInfo 逐字段复刻官方 552_004 后仍 nil
+- 已按官方 552_004 精确复刻 userAttr.milestoneInfo（18 challengeInfo 含 IDs/映射/condType/confVal、16 allianceChallengeInfo、readMilestoneId=0、zone count=14），proto_decode 对比完全一致。
+- 重启实机点击“奖池预览”仍报 `Menu_HeroLotteryMain_UGUI:2679 OnClickRewardBtn nil (field 'milestoneInfo')` → 排除形状不一致；该 UI 读的 milestoneInfo 很可能不是 userAttr.milestoneInfo。
+- 官方登录 S2C 差集启动（2594/1890/634/1535/770/682/1336/1914/2893/1446/1325/1691/1379 等），下一步逐条解码 682/770/634/2594/1890 并补齐。未达 A/B；104 项测试全绿。

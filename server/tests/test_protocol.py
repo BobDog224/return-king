@@ -1276,12 +1276,20 @@ class EconomyTests(unittest.TestCase):
             for iid in (2005, 2025, 39002, 39003):
                 self.assertEqual(player_data.item_count(p, iid), 9999)
 
-            # userAttr.milestoneInfo(62)：19 个成长里程碑挑战（奖池预览/奖励按钮读取）
+            # userAttr.milestoneInfo(62)：按官方 552_004 形状：18 challengeInfo + 16 allianceChallengeInfo
             ua = proto.as_dict(player_data.build_user_attr(p))
             self.assertIn(62, ua)
             mi = proto.as_dict(proto.first_bytes(ua, 62) or b"")
             infos = [proto.as_dict(x) for x in mi.get(6, [])]
-            self.assertEqual(len(infos), 19)
+            self.assertEqual(len(infos), 18)
+            self.assertEqual(
+                [proto.first_varint(x, 1) for x in infos],
+                [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 40, 41, 50, 51],
+            )
+            self.assertEqual(
+                [proto.first_varint(x, 2) for x in infos],
+                [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 7, 7, 13, 13],
+            )
             self.assertEqual(
                 (proto.first_varint(infos[0], 1), proto.first_varint(infos[0], 2)), (1, 1)
             )
@@ -1289,6 +1297,24 @@ class EconomyTests(unittest.TestCase):
             cond0 = proto.as_dict(proto.first_bytes(group0, 2) or b"")
             self.assertEqual(proto.first_varint(cond0, 2), 185)
             self.assertEqual(proto.first_varint(group0, 7), 1)
+            # challenge 14: conditionType 187 / confValue 3（官方 552_004 特例）
+            grp14 = proto.as_dict(proto.first_bytes(infos[13], 3) or b"")
+            cond14 = proto.as_dict(proto.first_bytes(grp14, 2) or b"")
+            self.assertEqual(proto.first_varint(cond14, 2), 187)
+            self.assertEqual(proto.first_varint(cond14, 12), 3)
+            # readMilestoneId=0；zoneChallengeCanClaimRewardCount=14；allianceChallengeInfo 16 条
+            self.assertEqual(proto.first_varint(mi, 7, 0), 0)
+            self.assertEqual(proto.first_varint(mi, 9, 0), 14)
+            allies = [proto.as_dict(x) for x in mi.get(10, [])]
+            self.assertEqual(len(allies), 16)
+            self.assertEqual(
+                [proto.first_varint(x, 1) for x in allies],
+                [101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 129, 135, 139],
+            )
+            self.assertEqual(
+                [proto.first_varint(x, 2) for x in allies],
+                [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 13, 7, 13],
+            )
 
             # 1288：17 个活动池 + 3 个赛季卡包；durationTime 以“小时”下发（避免显示 215999 天）
             r = game_logic.handle_message(state, make_frame(1287, 2, b""))
@@ -1401,9 +1427,10 @@ class EconomyTests(unittest.TestCase):
             ),
             (10087, 6003, 10087),
         )
-        # milestoneInfo(62) 仍保留 19 条
+        # milestoneInfo(62)：18 challengeInfo + 16 allianceChallengeInfo（官方 552_004 形状）
         mi = proto.as_dict(proto.first_bytes(ua, 62) or b"")
-        self.assertEqual(len(mi.get(6, [])), 19)
+        self.assertEqual(len(mi.get(6, [])), 18)
+        self.assertEqual(len(mi.get(10, [])), 16)
         # sceneUserAttr.monsterInfo(27).commonMonster.curMaxLevel：打野搜索面板
         # “当前最高可挑战:” 的真实数据源（不是 1043.reqLevel）。按最强队伍战力计算。
         import hero_hunt

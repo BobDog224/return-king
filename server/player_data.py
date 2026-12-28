@@ -3319,18 +3319,29 @@ def delete_all_mails(p: Player, tab: int = 0) -> list[dict[str, Any]]:
 # 成长里程碑（MilestoneChallengeConfData.pbin 19 行）：(challengeId, milestoneId, conditionType).
 # userAttr.milestoneInfo(62) 此前未下发，导致英雄招募页“奖池预览/奖励”按钮
 # （Menu_HeroLotteryMain_UGUI.lua:2679 OnClickRewardBtn）报 "nil (field 'milestoneInfo')"。
-MILESTONE_CHALLENGES: tuple[tuple[int, int, int], ...] = (
-    (1, 1, 185), (2, 2, 187), (3, 3, 187), (4, 4, 185), (5, 5, 191),
-    (6, 6, 185), (7, 7, 191), (8, 8, 187), (9, 9, 191), (10, 10, 191),
-    (11, 11, 185), (12, 12, 185), (13, 13, 187), (14, 14, 185), (15, 15, 185),
-    (40, 7, 185), (41, 7, 187), (50, 12, 185), (51, 12, 187),
+#: 官方 552_004 userAttr.milestoneInfo 的 18 条 challengeInfo：
+#: (challengeId, milestoneId, conditionType, confValue)；无 15；50/51→13；14 的 confValue=3。
+MILESTONE_CHALLENGES: tuple[tuple[int, int, int, int], ...] = (
+    (1, 1, 185, 0), (2, 2, 187, 0), (3, 3, 185, 0), (4, 4, 185, 0),
+    (5, 5, 191, 0), (6, 6, 185, 0), (7, 7, 191, 0), (8, 8, 187, 0),
+    (9, 9, 191, 0), (10, 10, 191, 0), (11, 11, 185, 0), (12, 12, 185, 0),
+    (13, 13, 185, 0), (14, 14, 187, 3), (40, 7, 185, 0), (41, 7, 187, 0),
+    (50, 13, 185, 0), (51, 13, 187, 0),
 )
+#: 官方 552_004 allianceChallengeInfo 16 条：(challengeId, milestoneId)
+MILESTONE_ALLIANCE_CHALLENGES: tuple[tuple[int, int], ...] = (
+    (101, 1), (102, 2), (103, 3), (104, 4), (105, 5), (106, 6), (107, 7),
+    (108, 8), (109, 9), (110, 10), (111, 11), (112, 12), (113, 13),
+    (129, 13), (135, 7), (139, 13),
+)
+#: 官方 552_004 zoneChallengeCanClaimRewardCount
+MILESTONE_ZONE_CLAIMABLE = 14
 
 
 def _milestone_info(p: Player) -> bytes:
     """proto_MilestoneInfo (proto_UserAttr field 62): 成长里程碑挑战列表."""
     out = bytearray()
-    for challenge_id, milestone_id, cond_type in MILESTONE_CHALLENGES:
+    for challenge_id, milestone_id, cond_type, conf_value in MILESTONE_CHALLENGES:
         cond = (
             proto.vint(1, 0)  # id
             + proto.vint(2, int(cond_type))  # conditionType
@@ -3339,7 +3350,7 @@ def _milestone_info(p: Player) -> bytes:
             + proto.vint(6, 0)  # canFinishCount
             + proto.vint(10, 0)  # value
             + proto.vint(11, 0)  # preFinishCount
-            + proto.vint(12, 0)  # confValue
+            + proto.vint(12, int(conf_value))  # confValue
         )
         group = (
             proto.vint(1, 0)  # conditionRelation
@@ -3356,7 +3367,15 @@ def _milestone_info(p: Player) -> bytes:
         )
         out += proto.message(6, entry)  # challengeInfo
     out += proto.vint(7, 0)  # readMilestoneId
-    out += proto.vint(9, 0)  # zoneChallengeCanClaimRewardCount
+    out += proto.vint(9, MILESTONE_ZONE_CLAIMABLE)  # zoneChallengeCanClaimRewardCount=14
+    # allianceChallengeInfo(10)：官方 552_004 共 16 条，每条仅 {1:challengeId,2:milestoneId,4:rewardStatus=0}
+    for challenge_id, milestone_id in MILESTONE_ALLIANCE_CHALLENGES:
+        out += proto.message(
+            10,
+            proto.vint(1, int(challenge_id))
+            + proto.vint(2, int(milestone_id))
+            + proto.vint(4, 0),
+        )
     return bytes(out)
 
 

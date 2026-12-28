@@ -2,7 +2,7 @@
 
 > 权威验收清单 · 目标 `goal-aebfb24c-a975-4b9d-9d57-ec80bd1955fd`（active，自动续行）
 > 规格来源：官方正版 1.28.0.66 客户端、真实抓包（`analysis/official_*`）、可读官方配置表（`analysis/decrypted_pbin`）、
-> 更新记录与客户端 UI 实测。最后核对：**Round 53（2026-12-28）打野全链路实机闭环**：出征面板正常（presetTeam S2C 修复，图 161）→ 点怪/攻击 → 1326→1327 预览 → 出征确认链 → **1182 ChangeEntityAction**（真实最终提交）→ 1183(返回 march id 9700773874931) → **1028 MonsterRewardNtf**（2020×500/2021×500/7003×10 + 首胜 100/100/5）→ **994 delete=[9100000000]** → **1415 InView(52)** → **552**（英雄经验/等级/道具/铜币）→ 客户端“恭喜获得”奖励弹窗（图 165）→ 确认后地图怪物消失、铜币 21.5万→21.6万（+1500，图 166）；logcat 无 Lua 报错。G3/D14 标 ✅（实机链路；`CFDG_HUNT_NEAR_CITY=1` 仅用于把怪刷到近城便于点击；战斗为服务端即时结算，真实行军动画/战报仍属 G4/G5）。104 项测试。D7 ⚠️；D8 未达 A/B（Round 52 证据）。详见 §Z。
+> 更新记录与客户端 UI 实测。最后核对：**Round 54 D8 专项**：按官方 552_004 逐字段复制 milestoneInfo（18 challengeInfo+16 allianceChallengeInfo+zone count14）并与官方逐字段对比完全一致，重启点击“奖池预览”仍报同样的 milestoneInfo nil（09:36:24）→ 排除形状不一致；官方登录 S2C 差集（2594/1890/634/1535/770/682/1336/1914/2893/1446/1325/1691/1379 等）待逐条解码补齐。未达 A/B。104 项测试。详见 §AA。
 >
 > 状态图例：✅ 实机验收通过（有截图/日志证据） · 🧪 自动化测试通过/后台已实现但缺实机 · ⚠️ 部分完成/有已知缺口 ·
 > ❌ 未实现或实机不可用 · 🧱 外部硬阻塞。**只有全部 ✅ 才可把目标标记 complete。**
@@ -59,7 +59,7 @@
 | D5 | 技能装配/卸下 1018/1020/1842（第三槽显示未生效） | ⚠️ | 实机 r106_a/r116_b 技能列表/装配；单测 | 第三槽仍显示“+”，需 2000xx 槽位配置 |
 | D6 | 英雄招募（活动/限定池） | ⚠️ | 活动池完成：17 活动池（普通池隐藏，图 136/137）、万里江山实机抽卡扣江山画令/技能点+10（图 138）；单测 24 池 | **与 D7 关系**：D6 仅指 17 个活动/限定池；问鼎/割据/群雄赛季卡包另见 D7（⚠️ 依赖客户端表补丁、选池/高级招募 10 连/条目去重未闭环），故 D6 不能标全绿；D8/D9 未做 |
 | D7 | 问鼎/割据/群雄赛季卡包入口与抽卡 | ⚠️ | **实机已出现并被选中**：去重后新状态左侧 3 条“问鼎卡包/群雄卡包/割据卡包”（活动标签，图 153），点选问鼎/群雄后显示 398 帝国币普通招募、20 技能点/抽；`recruitSeason(31)+1288 field5+2644/2645` 已实现；免费单抽 `492 pool=203` 出兰陵王新 5★（图 144）、398 实扣×2（999999999→999999203，图 145）；**计数字义修正**：`totalCount` 改总上限常量、`freeTimes` 为剩余免费 → 显示“剩余普通招募次数 4 次 / 剩余招募次数 4/10”不再 -1（图 154）；单测 `test_season_card_package_entry_and_selection`（默认关闭 7/8，env 开启选池流程） | **未最终完成（依赖客户端表补丁）**：①本地测试客户端 story-1004 `HeroRecruitGeneralPool_replace.pbin` 被追加 201–203 行才显示入口，**不算纯服务端效果**；需查 CDN/hotfix replace 表或切官方含 201–203 的 story/赛季配置，否则不得标 ✅；②选中态仍出现重复“群雄卡包”（4 条赛季条目）需继续去重（可能选中后不再下发对应 seasonCardInfo）；③高级招募 2000/5 连与 10 连实机入口未通（快速招募点击无反应），10 连 featured 仅单测；④选池弹窗确定 2644/2645 实机未通 |
-| D8 | 奖池预览（奖池预览/奖励按钮） | ❌ | **Round 52 D8 专项证据**（`analysis/d8_evidence.md`）：①实机复现 `Menu_HeroLotteryMain_UGUI.lua.bytes:2679 OnClickRewardBtn: attempt to index a nil value (field 'milestoneInfo')`（09:29:06 logcat）；②点击前后 server.log 对照：09:28:56 开页 1287→1288 后，09:29:06 点击时**无任何新 C2S**（仅 1416/心跳）→ 纯客户端本地读取；③全量 8268 条 proto 中 milestoneInfo 仅 `proto_UserAttr.62`，服务端已下发 19 条 challengeInfo 且 552 正常；④Frida：attach 后 347 模块无 lua 模块，数秒后进程 SIGSEGV @ `0xdead1007`（人为反调试哨兵，可复现）；⑤脚本/字符串在混淆 tba（`modbundle_hero__ui.tba` 等），grep 不到明文 milestoneInfo | 尚未拿到 OnClickRewardBtn 中 milestoneInfo 的真实对象/字段来源；下一步：绕过反调试（或在异常前 hook）/解混淆 tba 字符串/官方只读对照点击“奖池预览”完整包；未达 A 或完整 B |
+| D8 | 奖池预览（奖池预览/奖励按钮） | ❌ | **Round 54**：已把 `userAttr.milestoneInfo` **逐字段复制官方 552_004**：18 条 challengeInfo（IDs 1–14,40,41,50,51；无15；50/51→13；challenge14 conditionType187/confValue3）、16 条 allianceChallengeInfo（101–113,129,135,139）、readMilestoneId=0、zoneChallengeCanClaimRewardCount=14；用 `proto_decode` 与官方对象**逐字段对比完全一致**（challengeInfo[0]/alliance[0]/计数均 equal）。重启实机点击“奖池预览”仍报 `Menu_HeroLotteryMain_UGUI.lua:2679 OnClickRewardBtn nil (field 'milestoneInfo')`（09:36:24）→ **排除“milestoneInfo 形状不一致”**。官方登录 S2C 清单对比启动：官方登录含 2594/1890/634/1535/770/682/1336/1914/2893/1446/1325/1691/1379 等本地未实现消息（1379 为 56KB 活动配置清单，682/770/634/2594/1890 待解码）→ 候选初始化来源 | 未达 A/B：OnClickRewardBtn 的 milestoneInfo 很可能不是 userAttr.milestoneInfo（官方形状已一致仍 nil）；下一步解码/补齐官方登录 S2C（682/770/634/2594/1890 等）或解混淆 tba/绕过反调试 |
 | D9 | 招募豪礼 / 英雄图鉴（Menu_HeroCollect） | ❌ | 点“招募豪礼”报 `Menu_HeroCollect.lua:260 nil (local 'netInfo')`，面板未打开（r175_a） | 需定位 HeroCollect 所需 netInfo（可能为图鉴/收藏数据或活动数据） |
 | D10 | 招聘扩展：连续招募滑块/自动分解/心愿/奖池推荐/复刻日历/招募豪礼 | ⚠️ | 复刻日历弹窗可开（r173_a，3 个复刻池+日期+奖池预览/推荐按钮）；自动分解下拉可点 | 连续招募/自动分解/心愿/奖池推荐/招募豪礼未做 |
 | D11 | 英雄升级（经验）/ HeroLevelUp 248、6007、AddHeroExp 2897 | ⚠️ | 后台已实现+单测；打野给经验（D14）；`ItemConfData` 无经验道具 | **实机 UI 无升级按钮/升级流程未实机验证**；需靠打野或战斗经验触发 |
@@ -340,3 +340,15 @@
 - **英雄等级/经验**：孙武 20→21、曹操 20→21、腓力四世 15→16（各 +300 exp），由 552 下发；待下轮可截英雄面板等级条（已有日志/552 证据）。
 - **验收口径**：G3/D14 标记 ✅（实机点怪→详情面板→出征预览 1326→出征确认→1182→奖励/经验/等级/怪物消失，截图+日志+包齐全）。`CFDG_HUNT_NEAR_CITY=1` 仅测试场景（默认世界怪物在 263300 等原位，最终需默认世界也能搜索/找到，待办）；战斗即时结算，无真实行军动画/战报（G4/G5 仍未做）。
 - **测试**：新增 `test_change_entity_action_1182_hunt_settlement`（1183/1028/994/1415/552、march id≠怪物 id、怪物 dead、英雄等级/经验变化、奖励）；全量 **104 项**全绿。
+
+## AA. Round 54 D8 专项记录（2026-12-28，官方 milestoneInfo 形状逐字段对齐后仍 nil）
+
+- **官方 552_004 milestoneInfo 精确复刻**：
+  - challengeInfo 18 条：IDs [1..14,40,41,50,51]（无 15）；milestoneId [1..14,7,7,13,13]；conditionType per official（1:185,2:187,3:185,4:185,5:191,6:185,7:191,8:187,9:191,10:191,11:185,12:185,13:185,14:187(confValue=3),40:185,41:187,50:185,51:187）；nested ConditionGroup{1 relation,2 conditions,5 status,6 completeNum=0,7 confNum=1}，Condition{1 id=0,2 conditionType,4 status=0,5 finish=0,6 canFinish=0,10 value=0,11 preFinish=0,12 confValue}，rewardStatus=0。
+  - allianceChallengeInfo 16 条：[101..113,129,135,139] → milestone [1..13,13,7,13]，仅 {1,2,4:0}。
+  - readMilestoneId=0、zoneChallengeCanClaimRewardCount=14。
+  - 用 `proto_decode.Registry.decode('proto_MilestoneInfo', raw)` 与官方 JSON 对比：keys、challengeInfo[0]、allianceChallengeInfo[0]、计数/常量**完全一致**。
+- **实机复测**：重启 server/client，09:36:16 打开招募页 → 09:36:24 点“奖池预览”→ 仍 `Menu_HeroLotteryMain_UGUI.lua.bytes:2679 OnClickRewardBtn: attempt to index a nil value (field 'milestoneInfo')`；server.log 点击前后仍无新 C2S。
+  → **已排除“milestoneInfo 数据形状/条数不一致”**；该 UI 读取的 milestoneInfo 很可能不是 userAttr.milestoneInfo（或该字段在客户端某层被丢弃/来自另一数据源）。
+- **官方登录 S2C 差集（启动）**：`official_capture_big/summary.json` 官方登录 S2C 含 552、2594、1890、634、182、1535、770、682、1336、1914、432、2893、1446、1325、1379、1691、328、292、304、1898、507、1732、560、937、184、1417。本地未实现/未下发：2594(8B gbody)、1890(2B)、634(27B)、1535(79B, strings quitAllianceCount/specialJoinAllianceStartMs)、770(288B)、682(629B)、1379(56KB, 活动配置清单 data_story_65535/CommonMall...)、1336/1914/2893/1446/1325/1691/328/1898/507/1732/560/937 中部分仅 generic-empty。下一步逐条解码 682/770/634/2594/1890（最可能为英雄/招募/UI 初始化数据）并补齐实机验证。
+- 测试：104 项全绿（新增 milestoneInfo 18+16 条断言）。
