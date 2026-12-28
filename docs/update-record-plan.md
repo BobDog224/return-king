@@ -1367,3 +1367,10 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - mem11/mem12：`PopupBox_HeroSkillLevelUp` 的 `m_BtnR`→`OnClickLevelUpBtn`→`CheckStrengThen`→`OnLevelUpClick`；`HeroUtil.RequestHeroSkillLevelUp` → `Req_HeroSkillLevelUp_A2S`（250/251；1024/1025 HeroLvUpSkill 服务端已实现）；`m_BtnR` 当前隐藏 → D12 仍 ⚠️。
 - G4：R76–R85 实机+静态结论 → 回城/撤回操作入口在 Android 模拟器不可达（边界）；服务端撤回/回城仅单测；G4 仍 ⚠️。
 - 新增 `test_sacred_exchange_skill_open_1743_replies_reset_timestamp` → **118 项测试全绿**；图 275–278。
+
+## 82. Round 86（2026-12-28）：D13 升星/进阶面板实机（腓力四世 3★→4★ 246）；属性点 +0/+20 来源定位；一键升星/升红 UI 仍未定位
+
+- 实机 15:16 英雄面板选腓力四世（星 3）→ `Menu_HeroUpStarN`（四阶选中、属性点 +20、信物 2/2，图 279/r972）→ 点进阶 → `246 body 08101004` → `HeroStarUp hero=16 star=3->4 item=19016 cost=2 left=0` → 247+552 → `PopupBox_HeroStageUpSuccess_UGUI` 进阶成功（属性点 +0、战力 7070，图 280/r973）；存档 star=4、19016 2→0；继续后五阶选中+提示（图 281/r974）。
+- mem13：成功弹窗按旧阶配置 `giveAttrPoint` 取 +N（旧阶 3→0），预览按目标阶（4→+20）；服务端 246 不改 attr_point；官方是否升星发属性点待核对。
+- 一键升星 490 无已加载 UI 调用（仅 net 绑定/单测）；升红 1031 UI 未实机；合成 244 未实机；D13 仍 ⚠️。
+- 无代码改动；118 项测试全绿；图 279–281、`analysis/d13_star_up_evidence.md`。

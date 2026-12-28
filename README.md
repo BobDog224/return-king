@@ -1002,3 +1002,10 @@ python -m unittest discover -s server\tests -v
   - `RefreshUI` 按 `not GetSkillLevelInMax(...)` 控制 `m_BtnR` 显示，当前隐藏（r962）→ 升级按钮条件/数据仍待定位；技能列表按钮仅 查看/学习/替换/重置/刷新；详情“+”是升阶。
 - **G4 回城/撤回入口边界（不再空转）**：综合 R76–R85——多选/操控 HUD（`Hud_Common_Army` `m_TogSelect`/`m_BtnRecall`；`OnClickBtnRecall` 不在 mem8–mem12 已加载脚本）、右侧部队列表未出现、WorldBtnConfig 16 召回行（id275 全部回城 funType3 / id206 快速召回 funType831）不在自队按钮 funType 集、F/F2 快捷键模拟器未启用（R80/R81）、`NFUE_TroopsRecall=140` 不充分（R78）→ **回城/撤回操作入口在 Android 模拟器/当前官方客户端不可达（外部限制）**；撤回/回城服务端仅单测；G4 仍 ⚠️（回城动画、行军文案、982 其它 action、多路径点未做）。
 - **测试**：新增 `test_sacred_exchange_skill_open_1743_replies_reset_timestamp` → **118 项全绿**；图 275–278；`analysis/d11_evidence.md`（Round 85）、`analysis/g4_evidence.md` §17。
+
+## 57. Round 86（2026-12-28）：D13 升星/进阶面板 + 单步进阶 246 实机（腓力四世 3★→4★）；“属性点 +0/+20”来源定位；一键升星/升红 UI 仍未定位
+
+- **实机**：英雄面板选腓力四世（星 3）→ 星级“+”(1821,270) → `Menu_HeroUpStarN`（图 279/r972：一~三阶金星、四阶选中、五阶白星；进阶效果“属性点 +20”；需求“腓力四世信物 2/2”）。点“进阶”(1434,978) → `CSHeader type=246 body=4 08101004` → 服务端 `HeroStarUp hero=16 star=3->4 item=19016 cost=2 left=0` → `247(21B)`+`552(6777B)` → `PopupBox_HeroStageUpSuccess_UGUI`“进阶成功”（图 280/r973：属性点 **+0**、战力 7070）；存档 `star_level=4`、`items['19016'] 2→0`、`attr_point` 30 不变；继续后进阶面板五阶选中、提示“请先进阶到四阶”（图 281/r974）。
+- **“属性点 +0/+20”定位（mem13，base 0x20f16000000）**：`PopupBox_HeroStageUpSuccess_UGUI.InitUIWithParam{_starClassLvOld=oldLv,_starClassLvNew=newLv}`；`RefreshUI` 的 +N 取 `GetStarCfgDataByKey(_starClassLvOld).giveAttrPoint`（旧阶=3→0）；调用方 `Menu_HeroUpStarN` 传 `{newLv=selectIndex, oldLv=starLevel}`；预览取 `GetStarCfgDataByKey(selectIndex).giveAttrPoint`（目标阶=4→+20）。→ +0/+20 是客户端旧/新阶配置取值差异，**非服务端字段缺失**；服务端 246 不改 attr_point；官方是否升星发属性点属未解密 HeroStar 配置，待核对（暂不臆造）。
+- **D13 其余**：一键升星 490（`HeroOneKeyStarUp`/`Req_HeroOneKeyStarUp_A2S`）在已加载 UI 脚本中无调用，`m_BtnStar`→`OnClickStarBtn` 打开进阶面板（按钮 进阶/详情/前往/信物来源），无一键升星/升红 → 490 入口未定位（仅单测）；升红 1031（`Req_HeroSurmount_A2S`）UI 未实机；合成 244 未实机 → **D13 仍 ⚠️**。
+- 无代码改动；118 项测试保持全绿；图 279–281；`analysis/d13_star_up_evidence.md`。
