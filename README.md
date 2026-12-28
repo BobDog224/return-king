@@ -861,3 +861,9 @@ python -m unittest discover -s server\tests -v
 - **高级招募 10 连（脚本级结论）**：`Menu_HeroLotteryMain_UGUI.InitBtnUI`（mem7 0x3836eeb0d80）instr 12-15 无条件 `m_BtnLottery3:SetVisible(false)`；全脚本 `m_BtnLottery3` 仅 3 处引用（初始字段配置/OnCreate 监听/InitBtnUI 隐藏+GID），无 `SetVisible(true)`；无 `m_BtnLotteryTen`/`BtnTen`/`LotteryTen` 常量 → 客户端无 10 连入口。可见 `m_BtnLotteryLeft`（单抽 198）与 `m_BtnLotteryRight`（HRT_Five，高级招募 928，5 连实机通过）；服务端 492 仍支持 10 连（单测）。
 - **选池弹窗可选项**：图 215 显示「必选」标签 + “卡池选择 1/1” + “确定”高亮可点；本地 `poolInfo` 项缺 `bgAtlas/bgSprite_h/bgSprite_v`（2/3/4）与 `textAtlas/textSprite_h/v`（7/8/9），卡片底图/文字不渲染，仅「必选」标签可见；无赛季专用文字 sprite，不伪造 → 记 ⚠️ 残留。
 - 结论：D7 保持 ⚠️（2644→2645→落盘→重登保持已通；自建规则与候选卡片美术待官方对照）；D8c ⚠️ 未变；测试 110 项全绿。
+
+## 39. Round 68（2026-12-28）：G4 真实行军第一步——服务端计时行军→到达结算（112 项测试全绿）
+- **改动**：`hero_hunt` 新增 pending march（`marches` 存 hunt_state；`march_cost_time` 与 1327 `costTime` 共用；`start_attack_march`/`advance_due_marches`）；`HuntStore.get` 恢复 `marches`；`game_logic` 1182 活怪改为 `start_attack_march` → 回 `1183 resultList{marchId,teamId,ret}`，不再立即推奖励；`game.py` `_tick_loop` 1s 唤醒条件加 `pending_march_count`，`_tick_once` 到达时推 1028/994/1415+552。
+- **单测 112 项全绿**：1182 测试改为两阶段（仅 1183 → 早到不结算 → 到达结算）；新增 `TimedMarchTests` 2 项（持久化/新 Store 恢复/早到不结算/到期结算清空+杀怪+升级；1327 cost==march cost + `CFDG_HUNT_MARCH_SECONDS` 覆盖）。
+- **实机**：`12:22:30 1326→1327`（行军时间 00:00:12，图 219）→ 出征/强行出征/舰船提醒（图 220/221）→ `12:23:17.609 1182` → `HeroMarch START march=9700773946101 target=9100000001 conf=211 cost=12s` → `S2C 1183 (35 bytes) march-started(in 12s)` → 行军中 r618/r619 怪物仍在、无可见行军实体/路线（图 222/223）→ `12:23:30.432 tick: march arrived won=True exp=600 items=2020:500/2021:500/7003:30 copper=3000` → `12:23:33 Open PopupBox_GetItem2` 奖励（图 224）→ 确认后怪物消失、铜币 21.9万→22.2万（图 225）；存档 heroes 25/25/20、items 2020=2000/2021=2000/7003=95、hunt_state kills{211:1}/dead/marches[]。
+- **结论**：G4 ❌→⚠️（服务端计时与到达结算已实机；客户端行军实体/路线/动画、撤回 533/回城、982 其它 action 未做）；G3b/G3b-kill 复验 ✅；G5 ⚠️、D7 ⚠️、D8c ⚠️ 未变。证据图 219–225、`analysis/g4_evidence.md`。

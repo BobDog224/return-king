@@ -1,0 +1,34 @@
+# G4 证据（Round 68，2026-12-28）：服务端计时行军 → 到达时刻结算（打野）
+
+## 1. 改动摘要
+- `server/hero_hunt.py`：
+  - 新增 `MARCH_KEY="marches"`、`MARCH_SPEED=120.0`；`empty_state()` 增加 `"marches": []`；`HuntStore.get` 恢复 `marches` 持久化（重连/重启可恢复 pending march）。
+  - `march_cost_time(spawn)`：与 `ForecastMarch(1327)` 的 `costTime` 共用；env `CFDG_HUNT_MARCH_SECONDS` 可覆盖（测试/演示）。
+  - `start_march(...)` / `start_attack_march(player, uid, body)`：校验活怪/可用英雄 → 生成 marchId=`_next_march_id` → 写 entry `{marchId,targetEntity,confId,teamPower,heroIds,req,costTime,startedAt,arriveAt,srcX/Y,targetX/Y}` → 落盘 hunt_state；不结算、不杀怪、不给经验。
+  - `pending_marches/pending_march_count`；`advance_marches/advance_due_marches`：`arriveAt<=now` 才调用 `resolve_hunt` 结算（经验/道具/首胜/铜币/怪物 dead/kills），生成 `1028/994/1415/552` 通知。
+- `server/game_logic.py`（1182 handler）：活怪攻击改为 `start_attack_march` → 立即回 `1183 resultList{1:marchId,2:presetTeamId,3:0}`，不再立即推送 1028/994/1415/552；目标已死/无英雄仍回退即时 `handle_create_march2` 以返回错误应答。
+- `server/game.py`：`_tick_loop` 的 1s 唤醒条件增加 `hero_hunt.pending_march_count(uid)>0`；`_tick_once` 调 `advance_due_marches` → 先推通知帧（1028/994/1415），再推 552；日志 `tick: march <id> arrived target=... won=... heroes=... exp=... items=... first=... copper=...`。
+
+## 2. 单测（112 项全绿）
+- `test_protocol.EconomyTests.test_change_entity_action_1182_hunt_settlement` 重写为两阶段：1182→仅 `[1183]`（marchId≠monsterId、presetTeam=1、ret=0）；`hunt_state.marches` 1 条（marchId/targetEntity/costTime/arriveAt-startedAt=costTime*1000）；早期调用 `advance_due_marches(arriveAt-1)==[]` 且无经验变化；到达时刻 `advance_due_marches(arriveAt)` → outcome.won、march_id 一致、通知含 1028/994/1415/552、怪 dead、marches 清空、经验变化、1028 含 2020/2021/7003、994 含怪物 id。
+- 新增 `test_hero_hunt.TimedMarchTests` 2 项：
+  - `test_start_march_persists_and_arrival_resolves`（新 HuntStore 实例仍读到 pending march；到期前不结算；到期结算清空/杀怪/通知/升级）；
+  - `test_forecast_cost_matches_march_cost_and_env_override`（1327 costTime == march costTime；`CFDG_HUNT_MARCH_SECONDS=3` 同步覆盖）。
+
+## 3. 实机（默认配置；`hunt_state.json={}`；重启服务端+客户端 12:21:5x 登录）
+- 世界入口 (112,985) → 跳过视频 (1725,40) → 放大镜 (225,883) → 搜索 (686,688) → `12:22:19.413 1042` → `S2C 1043 (775 bytes)` → 镜头定位 (1304,1337)、怪详情「稀有蛮族 0/5」+「攻击 15」（r613）。
+- 点攻击 (1343,284) → `12:22:30.457 1326` → `S2C 1327 (80 bytes)` → `Menu_MarchFloat`（r614：行军时间 **00:00:12**、消耗体力 15、战斗后自动回城、优势明显）。
+- 点出征 (1620,1000) → `PopupBox_MarchConfirm`（r615）→ 点确定出征 (719,809) → `PopupBox_Common2_h`“士兵数量差距悬殊…确定强行出征吗？”（r616）→ 点强行出征 (718,794) → 再弹“舰船装配提醒”（r617）→ 点坚持出征 (718,794)。
+- **行军开始**：`12:23:17.609 CSHeader type=1182 body=32` → `12:23:17.611 HeroMarch START(1182) march=9700773946101 target=9100000001 conf=211 cost=12s arriveAt=1798431809610 heroes=[14, 18, 16] power=18969` → `12:23:17.612 S2C 1183 (35 bytes) note=change-entity-action+march-started(in 12s)`。
+- **行军中**：客户端 `12:23:18.813 Close PopupBox_Common2_h`、`12:23:18.828 Close Menu_MarchFloat`；r618（+2s）、r619（+5s）世界画面停留在 (1304,1337)，怪物仍在、**无可见行军实体/路线/进度动画**（仅服务端计时）。
+- **到达结算**：`12:23:30.432 tick: march 9700773946101 arrived target=9100000001 won=True heroes=[14, 18, 16] exp=600 items={2020: 500, 2021: 500, 7003: 30} first=True copper=3000`（tick 在 arriveAt 后 ~0.8s 内命中，1s 唤醒生效）。
+- **客户端结果**：`12:23:33.713 Open stack UI, UIName: PopupBox_GetItem2`「恭喜获得」奖励弹窗（首胜 10/30、200/200/500/500，r621）→ 点确认 (955,820) → `12:23:51.896 Close PopupBox_GetItem2` → 怪物从 (1304,1337) 消失、铜币 21.9万→**22.2万**（r622）。
+- **存档核验**：`heroes 14:(25,0) 18:(25,0) 16:(20,0)`（+600 exp 各升 2 级，来自 R67 后 23/23/18）；`items 2020=2000, 2021=2000, 7003=95`；`coins['2']=222805`（+3000）；`hunt_state.json`：`kills {211:1}`、`first_kill [211]`、`dead {9100000001:{conf_id:211, respawn_at_ms:...}}`、`marches []`、`march_seq 2`。
+
+## 4. 结论与残留
+- **已实机**：1182 不再即时结算；服务端登记 pending march、12s 倒计时、tick 到达时刻结算、奖励弹窗与怪物消失/资源变化在到达后出现；重登/重启 `marches` 可恢复（单测覆盖持久化）。G3b/G3b-kill 打野闭环在计时行军下复验通过（图 219–225）。
+- **仅单测**：`TimedMarchTests`（cost 公式一致、env 覆盖、持久化/早到不结算/到期结算）；`_tick_loop` 的 1s 唤醒逻辑本身无单测（实机验证）。
+- **未解决（G4 仍 ⚠️）**：客户端行军中无可行的部队实体/行军路线/行军动画（1183 仅回 resultList{marchId,teamId,ret}，未推 MarchInfo/WorldEntity/路线/进度数据）；`撤回 533`、回城行军（回城倒计时/回城实体）、`CreateMarch2 982` 其它 action（采集等）未做；行军路线描边/到达特效未做。G5（真实战斗/战报/多队）未变。
+
+## 5. 复现
+`Set-Content server\data\hunt_state.json '{}'` → 默认启动服务端 → 重启客户端 → 主城→世界→跳过视频→放大镜→搜索→攻击→出征→确定出征→强行出征→坚持出征；观察 `server/logs/server.log` 的 `HeroMarch START(1182)`、`S2C 1183 ... march-started(in 12s)`、`tick: march ... arrived`，及客户端在 ~+16s 后弹出奖励弹窗。

@@ -836,5 +836,85 @@ class HuntHandlerTests(unittest.TestCase):
         self.assertNotIn("openid", json.dumps(data))
 
 
+class TimedMarchTests(unittest.TestCase):
+    """Round 68（G4）：真实行军——pending march 登记/持久化/到达时刻结算。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix="cfdg-march-")
+        self.store = hero_hunt.HuntStore(os.path.join(self.tmp.name, "hunt_state.json"))
+        self.player = make_player(7)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_start_march_persists_and_arrival_resolves(self):
+        from unittest import mock
+
+        body = build_create_march2_body(target_entity_id=MONSTER_0)
+        with mock.patch.object(hero_hunt, "default_store", return_value=self.store):
+            entry = hero_hunt.start_attack_march(self.player, 7, body, now_ms=NOW)
+            self.assertIsNotNone(entry)
+            self.assertEqual(int(entry["targetEntity"]), MONSTER_0)
+            self.assertGreaterEqual(int(entry["costTime"]), 1)
+            self.assertEqual(
+                int(entry["arriveAt"]) - int(entry["startedAt"]), int(entry["costTime"]) * 1000
+            )
+            self.assertEqual(hero_hunt.pending_march_count(7), 1)
+            # 持久化：新 Store 实例（模拟重连/重启）仍能读到 pending march
+            fresh = hero_hunt.HuntStore(self.store.path)
+            self.assertEqual(len(hero_hunt.pending_marches(fresh.get(7))), 1)
+            # 未到 arriveAt 不结算、不杀怪、不给经验
+            early = hero_hunt.advance_due_marches(
+                self.player, 7, now_ms=int(entry["arriveAt"]) - 1
+            )
+            self.assertEqual(early, [])
+            self.assertEqual(hero_hunt.pending_march_count(7), 1)
+            before = {int(h["id"]): int(h.get("level", 1)) for h in self.player.heroes}
+            # 到达时刻结算：清空 pending、杀怪、发奖励通知
+            arrived = hero_hunt.advance_due_marches(self.player, 7, now_ms=int(entry["arriveAt"]))
+            self.assertEqual(len(arrived), 1)
+            march, outcome, notes = arrived[0]
+            self.assertEqual(int(march["marchId"]), int(entry["marchId"]))
+            self.assertTrue(outcome.ok and outcome.won)
+            self.assertEqual(int(outcome.march_id), int(entry["marchId"]))
+            self.assertEqual(hero_hunt.pending_march_count(7), 0)
+            self.assertIn(MONSTER_0, hero_hunt.dead_entity_ids(self.store.get(7)))
+            types = [n.msg_type for n in notes]
+            for need in (1028, 994, 1415, 552):
+                self.assertIn(need, types, types)
+            after = {int(h["id"]): int(h.get("level", 1)) for h in self.player.heroes}
+            self.assertNotEqual(before, after)
+
+    def test_forecast_cost_matches_march_cost_and_env_override(self):
+        import os as _os
+        from unittest import mock
+
+        spawn = hero_hunt.find_monster(MONSTER_0)
+        self.assertIsNotNone(spawn)
+        body = build_create_march2_body(target_entity_id=MONSTER_0)
+        with mock.patch.object(hero_hunt, "default_store", return_value=self.store):
+            entry = hero_hunt.start_attack_march(self.player, 7, body, now_ms=NOW)
+        self.assertIsNotNone(entry)
+        forecast = hero_hunt.build_forecast_march_response(self.player, spawn, [1])
+        f = proto.as_dict(forecast)
+        first = proto.as_dict(f[1][0])
+        self.assertEqual(proto.first_varint(first, 1), int(entry["costTime"]))
+        # env 覆盖：CostTime 与 Forecast 同步生效
+        prev = _os.environ.get("CFDG_HUNT_MARCH_SECONDS")
+        _os.environ["CFDG_HUNT_MARCH_SECONDS"] = "3"
+        try:
+            with mock.patch.object(hero_hunt, "default_store", return_value=self.store):
+                entry2 = hero_hunt.start_attack_march(
+                    self.player, 7, build_create_march2_body(target_entity_id=MONSTER_0), now_ms=NOW
+                )
+            self.assertEqual(int(entry2["costTime"]), 3)
+            self.assertEqual(hero_hunt.march_cost_time(spawn), 3)
+        finally:
+            if prev is None:
+                _os.environ.pop("CFDG_HUNT_MARCH_SECONDS", None)
+            else:
+                _os.environ["CFDG_HUNT_MARCH_SECONDS"] = prev
+
+
 if __name__ == "__main__":
     unittest.main()

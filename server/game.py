@@ -18,6 +18,7 @@ from typing import Any
 import gcloud
 import game_logic
 import game_protocol
+import hero_hunt
 import player_data
 
 
@@ -98,6 +99,9 @@ class GameServer:
                         ):
                             active = True
                             break
+                        if _state.uid > 0 and hero_hunt.pending_march_count(_state.uid) > 0:
+                            active = True
+                            break
                     if active:
                         break
                 await self._tick_once()
@@ -117,9 +121,37 @@ class GameServer:
             trained = player_data.advance_peasant_training(player, now)
             soldier_trained = player_data.advance_soldier_training(player, now)
             castle_done = player_data.advance_castle_tech(player, now)
-            if not changed and not completed and not trained and not soldier_trained and not castle_done:
+            # Round 68（G4）：到期行军结算（打野）→ 先推送 1028/994/1415，再推 552（含新经验/道具/铜币）。
+            arrived = hero_hunt.advance_due_marches(player, state.uid, now_ms=now)
+            if (
+                not changed
+                and not completed
+                and not trained
+                and not soldier_trained
+                and not castle_done
+                and not arrived
+            ):
                 continue
             self.player_store.save(player)
+            for march, outcome, notes in arrived:
+                log.info(
+                    "tick: march %d arrived target=%d won=%s heroes=%s exp=%d items=%s first=%s copper=%d",
+                    int(march.get("marchId", 0) or 0),
+                    int(outcome.entity_id),
+                    bool(outcome.won),
+                    outcome.hero_ids,
+                    outcome.hero_exp,
+                    outcome.items,
+                    outcome.first_kill,
+                    outcome.copper,
+                )
+                for n in notes:
+                    nframe = game_protocol.encode_game_frame(n.msg_type, 0, n.body)
+                    try:
+                        writer.write(session.data(nframe))
+                        await writer.drain()
+                    except Exception:
+                        break
             frame = game_protocol.encode_game_frame(
                 game_logic.ROOT_ATTR_NTF, 0, player_data.build_root_attr_ntf(player)
             )

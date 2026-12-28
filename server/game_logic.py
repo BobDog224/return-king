@@ -541,6 +541,7 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
         # march id（玩家部队实体），不是怪物目标 id。
         outcome = None
         notes = []
+        march_entry = None
         result_entity = target_id
         if action_type == hero_hunt.ACTION_FIGHT_ENTITY and target_id:
             try:
@@ -565,12 +566,43 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
                 )
                 synth += proto.message(8, act)
                 synth += proto.vint(9, int(team_id or 1))
-                outcome, notes = hero_hunt.handle_create_march2(
-                    player, None, state.uid, bytes(synth)
-                )
+                # Round 68（G4）：真实行军——登记 pending march（此时不结算/不杀怪），
+                # 由 tick 在 arriveAt 到达时刻结算并推送 1028/994/1415/552。
+                march_entry = hero_hunt.start_attack_march(player, state.uid, bytes(synth))
+                if march_entry is None:
+                    # 目标已死/无英雄等：回退即时结算以产生正确的错误应答（无奖励推送）
+                    outcome, notes = hero_hunt.handle_create_march2(
+                        player, None, state.uid, bytes(synth)
+                    )
             except Exception as exc:  # pragma: no cover - 防御性
                 log.warning("ChangeEntityAction hunt resolve failed: %s", exc)
                 outcome, notes = None, []
+        if march_entry is not None:
+            result_entity = int(march_entry["marchId"])
+            log.info(
+                "HeroMarch START(1182) march=%d target=%d conf=%d cost=%ds arriveAt=%d "
+                "heroes=%s power=%d",
+                result_entity,
+                march_entry["targetEntity"],
+                march_entry["confId"],
+                march_entry["costTime"],
+                march_entry["arriveAt"],
+                march_entry["heroIds"],
+                march_entry["teamPower"],
+            )
+            action_res = (
+                proto.vint(1, int(result_entity))
+                + proto.vint(2, int(team_id))
+                + proto.vint(3, 0)
+            )
+            return [
+                Reply(
+                    1183,
+                    proto.message(4, action_res),
+                    note="change-entity-action+march-started(in %ds)"
+                    % int(march_entry["costTime"]),
+                )
+            ]
         if outcome is not None:
             state.store.save(player)
             if outcome.ok and outcome.march_id:

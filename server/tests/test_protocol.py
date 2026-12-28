@@ -1508,7 +1508,7 @@ class EconomyTests(unittest.TestCase):
         self.assertEqual(proto.first_varint(smi, 3, 0), 102)  # armyType
 
     def test_change_entity_action_1182_hunt_settlement(self):
-        """1182 ChangeEntityAction 作为最终攻怪提交：1183(march id)+1028+994+1415+552。"""
+        """1182 ChangeEntityAction 真实行军（Round 68）：1183(march id) 立即回；到达时刻才结算 1028+994+1415+552。"""
         import os as _os
         import tempfile
         from unittest import mock
@@ -1536,27 +1536,51 @@ class EconomyTests(unittest.TestCase):
             )
             with mock.patch.object(hero_hunt, "default_store", return_value=hstore):
                 replies = game_logic.handle_message(state, make_frame(1182, 10, body))
-            types = [r.msg_type for r in replies]
-            self.assertEqual(types[0], 1183)
-            for need in (1028, 994, 1415, 552):
-                self.assertIn(need, types, types)
-            # 1183.resultList{1:entityId,2:presetTeamId,3:ret}：entityId 是行军/部队 id（非怪物 id）
-            res = proto.as_dict(proto.first_bytes(proto.as_dict(replies[0].body), 4) or b"")
-            march_entity = proto.first_varint(res, 1, 0)
-            self.assertGreater(march_entity, 0)
-            self.assertNotEqual(march_entity, monster_id)
-            self.assertEqual(proto.first_varint(res, 2, 0), 1)  # presetTeamId
-            self.assertEqual(proto.first_varint(res, 3, 0), 0)  # ret=0
-            # 怪物标记死亡（994 delete + InView 列表移除）
-            self.assertIn(monster_id, hero_hunt.dead_entity_ids(hstore.get(state.uid)))
-            del_ntf = next(r for r in replies if r.msg_type == 994)
-            self.assertIn(proto.varint(monster_id), del_ntf.body)
-            # 英雄经验/等级变化 + 奖励（2020/2021/7003）在 1028 / 552 中
-            after = {int(h["id"]): (int(h.get("level", 1)), int(h.get("exp", 0))) for h in p.heroes}
-            self.assertNotEqual(before, after)
-            reward = next(r for r in replies if r.msg_type == 1028)
-            for iid in (2020, 2021, 7003):
-                self.assertIn(proto.varint(iid), reward.body)
+                # 阶段 1：只回 1183（行军被接受），不立即结算/不给奖励、不杀怪
+                self.assertEqual([r.msg_type for r in replies], [1183])
+                res = proto.as_dict(proto.first_bytes(proto.as_dict(replies[0].body), 4) or b"")
+                march_entity = proto.first_varint(res, 1, 0)
+                self.assertGreater(march_entity, 0)
+                self.assertNotEqual(march_entity, monster_id)
+                self.assertEqual(proto.first_varint(res, 2, 0), 1)  # presetTeamId
+                self.assertEqual(proto.first_varint(res, 3, 0), 0)  # ret=0
+                saved = hstore.get(state.uid)
+                marches = hero_hunt.pending_marches(saved)
+                self.assertEqual(len(marches), 1)
+                m = marches[0]
+                self.assertEqual(int(m["marchId"]), march_entity)
+                self.assertEqual(int(m["targetEntity"]), monster_id)
+                self.assertGreaterEqual(int(m["costTime"]), 1)
+                self.assertEqual(int(m["arriveAt"]) - int(m["startedAt"]), int(m["costTime"]) * 1000)
+                self.assertNotIn(monster_id, hero_hunt.dead_entity_ids(saved))
+                after_start = {
+                    int(h["id"]): (int(h.get("level", 1)), int(h.get("exp", 0))) for h in p.heroes
+                }
+                self.assertEqual(before, after_start)
+                # 阶段 2：未到 arriveAt 前不结算
+                early = hero_hunt.advance_due_marches(p, state.uid, now_ms=int(m["arriveAt"]) - 1)
+                self.assertEqual(early, [])
+                # 阶段 3：到达时刻结算 → 1028 奖励 / 994 删除 / 1415 列表 / 552
+                arrived = hero_hunt.advance_due_marches(p, state.uid, now_ms=int(m["arriveAt"]))
+                self.assertEqual(len(arrived), 1)
+                _m, outcome, notes = arrived[0]
+                self.assertTrue(outcome.ok and outcome.won)
+                self.assertEqual(int(outcome.march_id), march_entity)
+                types = [n.msg_type for n in notes]
+                for need in (1028, 994, 1415, 552):
+                    self.assertIn(need, types, types)
+                # 到达后：怪物死亡、行军列表清空、英雄经验/等级变化、奖励物品
+                saved2 = hstore.get(state.uid)
+                self.assertEqual(hero_hunt.pending_marches(saved2), [])
+                self.assertIn(monster_id, hero_hunt.dead_entity_ids(saved2))
+                after = {int(h["id"]): (int(h.get("level", 1)), int(h.get("exp", 0))) for h in p.heroes}
+                self.assertNotEqual(before, after)
+                reward = next(n for n in notes if n.msg_type == 1028)
+                for iid in (2020, 2021, 7003):
+                    self.assertIn(proto.varint(iid), reward.body)
+                del_ntf = next(n for n in notes if n.msg_type == 994)
+                self.assertIn(proto.varint(monster_id), del_ntf.body)
+
     def test_hero_equip_skill_protocol(self):
         """英雄技能装配/卸下协议：1018/1019、1020/1021、1842/1843（服务器状态+存档）。"""
         import tempfile

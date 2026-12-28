@@ -72,6 +72,10 @@ MOCR_MONSTER_KILLED = 22
 
 HUNT_STATE_FILENAME = "hunt_state.json"
 DEFAULT_RESPAWN_SEC = 300
+#: Round 68（G4）：真实行军——pending march 列表存于 hunt_state.json 的 "marches"。
+#: 行军速度与 ForecastMarch 的 costTime 同公式（world unit/s）；可用 env 覆盖时长。
+MARCH_KEY = "marches"
+MARCH_SPEED = 120.0
 
 # Sandbox tuning (not official values; hero exp is granted directly because no
 # hero-exp item rows exist in ItemConfData):
@@ -281,7 +285,7 @@ def is_attack_request(req: dict[str, Any]) -> bool:
 # Hunt state (kills, first-kill marks, respawn timers)
 # ---------------------------------------------------------------------------
 def empty_state() -> dict[str, Any]:
-    return {"kills": {}, "first_kill": [], "dead": {}}
+    return {"kills": {}, "first_kill": [], "dead": {}, "marches": []}
 
 
 def respawn_ms_from_env() -> int:
@@ -377,6 +381,10 @@ class HuntStore:
             dead = raw.get("dead")
             if isinstance(dead, dict):
                 state["dead"] = {str(k): v for k, v in dead.items() if isinstance(v, dict)}
+            # Round 68（G4）：pending marches 持久化（重连/重启后仍能在到达时刻结算）
+            marches = raw.get("marches")
+            if isinstance(marches, list):
+                state["marches"] = [m for m in marches if isinstance(m, dict)]
             if raw.get("march_seq"):
                 state["march_seq"] = int(raw.get("march_seq", 0) or 0)
         return state
@@ -742,6 +750,27 @@ def _team_for_forecast(player: Any, team_id: int) -> tuple[list[int], int]:
     return heroes, 1500
 
 
+def march_cost_time(
+    spawn: Spawn,
+    *,
+    src_x: int = world.PLAYER_CITY_X,
+    src_y: int = world.PLAYER_CITY_Y,
+) -> int:
+    """行军耗时（秒）：ForecastMarch 的 costTime 与 1182 登记 pending march 共用。
+
+    默认按 120 world units/s（沙盒）；env ``CFDG_HUNT_MARCH_SECONDS`` 可覆盖（测试/演示）。
+    """
+    raw = os.environ.get("CFDG_HUNT_MARCH_SECONDS", "").strip()
+    if raw:
+        try:
+            return max(1, int(float(raw)))
+        except ValueError:
+            pass
+    _entity_id, _conf_id, mx, my = spawn
+    dist = ((int(mx) - int(src_x)) ** 2 + (int(my) - int(src_y)) ** 2) ** 0.5
+    return max(1, int(round(dist / MARCH_SPEED)))
+
+
 def build_forecast_march_response(
     player: Any,
     spawn: Spawn,
@@ -753,8 +782,7 @@ def build_forecast_march_response(
     """``ForecastMarch_S2C``: one ``ForecastMarchResp`` per selected preset team."""
     entity_id, conf_id, mx, my = spawn
     mdef = monster_def(conf_id)
-    dist = ((int(mx) - int(src_x)) ** 2 + (int(my) - int(src_y)) ** 2) ** 0.5
-    cost_time = max(1, int(round(dist / 120.0)))  # ~120 world units/s march speed (sandbox)
+    cost_time = march_cost_time(spawn, src_x=src_x, src_y=src_y)
     ids = [int(t) for t in team_ids if int(t) > 0] or [1]
     resp_list = bytearray()
     for team_id in ids:
@@ -885,6 +913,165 @@ def handle_create_march2(
         return outcome, []
     notes = build_hunt_notifications(player, outcome, now_ms=now_ms, state=state)
     return outcome, notes
+
+
+# ---------------------------------------------------------------------------
+# Round 68（G4）：真实行军（pending march → 客户端倒计时 → 到达时刻结算）
+# ---------------------------------------------------------------------------
+def _hero_ids_for_req(player: Any, req: dict[str, Any]) -> list[int]:
+    ordered: list[int] = []
+    for hero_id in [int(req.get("main_hero_id", 0) or 0)] + [
+        int(h) for h in (req.get("deputy_hero_ids") or [])
+    ]:
+        if hero_id > 0 and hero_id not in ordered:
+            ordered.append(hero_id)
+    owned = _owned_heroes(player)
+    return [hid for hid in ordered if hid in owned]
+
+
+def start_march(
+    player: Any,
+    state: dict[str, Any],
+    uid: int,
+    req: dict[str, Any],
+    *,
+    now_ms: int | None = None,
+    monsters: Sequence[tuple[int, int, int]] | None = None,
+    respawn_ms: int | None = None,
+) -> dict[str, Any] | None:
+    """登记一次攻怪行军（不结算，不消耗/不杀怪）。
+
+    目标不是活怪（不存在/已死/无可用英雄）时返回 None，由调用方回退到即时结算以产生错误应答。
+    返回的 entry 即写入 ``state["marches"]`` 的 pending march（含 marchId/arriveAt/req）。
+    """
+    if now_ms is None:
+        now_ms = int(time.time() * 1000)
+    if not is_attack_request(req):
+        return None
+    spawn = resolve_target(req, monsters)
+    if spawn is None:
+        return None
+    _prune_dead(state, int(now_ms))
+    entity_id, conf_id, mx, my = spawn
+    if str(entity_id) in (state.get("dead") or {}):
+        return None
+    hero_ids = _hero_ids_for_req(player, req)
+    if not hero_ids:
+        return None
+    soldiers = team_soldiers(req.get("soldiers") or [])
+    cost = march_cost_time(spawn)
+    march_id = _next_march_id(uid, int(now_ms), state)
+    entry: dict[str, Any] = {
+        "marchId": int(march_id),
+        "targetEntity": int(entity_id),
+        "confId": int(conf_id),
+        "teamPower": int(team_power(player, hero_ids, soldiers)),
+        "heroIds": [int(h) for h in hero_ids],
+        "req": req,
+        "costTime": int(cost),
+        "startedAt": int(now_ms),
+        "arriveAt": int(now_ms) + int(cost) * 1000,
+        "srcX": int(world.PLAYER_CITY_X),
+        "srcY": int(world.PLAYER_CITY_Y),
+        "targetX": int(mx),
+        "targetY": int(my),
+    }
+    state.setdefault(MARCH_KEY, []).append(entry)
+    return entry
+
+
+def start_attack_march(
+    player: Any,
+    uid: int,
+    body: bytes,
+    *,
+    now_ms: int | None = None,
+    monsters: Sequence[tuple[int, int, int]] | None = None,
+    respawn_ms: int | None = None,
+) -> dict[str, Any] | None:
+    """1182 的统一行军入口：活怪 → 登记 pending march 并落盘 hunt_state；返回 entry 或 None。"""
+    req = parse_create_march2(body or b"")
+    if not is_attack_request(req):
+        return None
+    store = default_store()
+    state = store.get(uid)
+    entry = start_march(
+        player, state, uid, req, now_ms=now_ms, monsters=monsters, respawn_ms=respawn_ms
+    )
+    if entry is None:
+        return None
+    store.save(uid, state)
+    return entry
+
+
+def pending_marches(state: dict[str, Any] | None) -> list[dict[str, Any]]:
+    return list((state or {}).get(MARCH_KEY) or [])
+
+
+def pending_march_count(uid: int) -> int:
+    """tick 循环用：该玩家是否有未抵达行军（读 hunt_state.json）。"""
+    try:
+        return len(pending_marches(default_store().get(uid)))
+    except Exception:
+        return 0
+
+
+def advance_marches(
+    player: Any,
+    state: dict[str, Any],
+    uid: int,
+    *,
+    now_ms: int | None = None,
+    monsters: Sequence[tuple[int, int, int]] | None = None,
+    respawn_ms: int | None = None,
+) -> list[tuple[dict[str, Any], HuntOutcome, list[Notification]]]:
+    """结算到达时刻 <= now 的行军，返回 ``[(march, outcome, notes)]``；提前调用返回 ``[]``。"""
+    if now_ms is None:
+        now_ms = int(time.time() * 1000)
+    marches = pending_marches(state)
+    due = [m for m in marches if int(m.get("arriveAt", 0) or 0) <= int(now_ms)]
+    if not due:
+        return []
+    state[MARCH_KEY] = [m for m in marches if not any(m is d for d in due)]
+    results: list[tuple[dict[str, Any], HuntOutcome, list[Notification]]] = []
+    for m in due:
+        req = m.get("req") or {}
+        outcome = resolve_hunt(
+            player,
+            state,
+            uid,
+            req,
+            now_ms=int(now_ms),
+            monsters=monsters,
+            respawn_ms=respawn_ms,
+        )
+        outcome.march_id = int(m.get("marchId") or outcome.march_id)
+        notes = (
+            build_hunt_notifications(player, outcome, now_ms=int(now_ms), state=state)
+            if (outcome.ok and outcome.won)
+            else []
+        )
+        results.append((m, outcome, notes))
+    return results
+
+
+def advance_due_marches(
+    player: Any,
+    uid: int,
+    *,
+    now_ms: int | None = None,
+    monsters: Sequence[tuple[int, int, int]] | None = None,
+    respawn_ms: int | None = None,
+) -> list[tuple[dict[str, Any], HuntOutcome, list[Notification]]]:
+    """tick 用：结算该玩家到期行军并保存 hunt_state。"""
+    store = default_store()
+    state = store.get(uid)
+    results = advance_marches(
+        player, state, uid, now_ms=now_ms, monsters=monsters, respawn_ms=respawn_ms
+    )
+    if results:
+        store.save(uid, state)
+    return results
 
 
 def handle_get_world_entity_detail(

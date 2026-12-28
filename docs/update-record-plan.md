@@ -1244,3 +1244,11 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 10 连脚本级：`InitBtnUI` 0x3836eeb0d80 instr 12-15 无条件隐藏 `m_BtnLottery3`；全脚本 3 处引用、无 `SetVisible(true)`；可见 `m_BtnLotteryRight`（HRT_Five，5 连实机通过）；服务端 492 支持 10 连（单测）。→ 客户端无十连入口，D7 写明结论。
 - 可选项呈现：图 215「必选」标签 + 1/1 + 确定可点；本地 poolInfo 缺卡片美术字段（2/3/4/7/8/9）→ 卡片不渲染，仅必选标签可见；不伪造，记 ⚠️ 残留。
 - 结论：D7 ⚠️（功能链路已通，自建规则/美术待官方对照）；D8c ⚠️ 未变；测试 110 项全绿。
+
+## 64. Round 68（2026-12-28）：G4 真实行军第一步——服务端计时行军→到达结算（打野）
+
+- `hero_hunt`：pending march（`marches` 入库 hunt_state；`march_cost_time` 与 1327 costTime 共用；`start_attack_march` 登记不结算；`advance_due_marches` 到期结算）；`HuntStore.get` 恢复 marches。
+- `game_logic` 1182：活怪 → `start_attack_march`，立即回 `1183 resultList{1:marchId,2:teamId,3:0}`；死亡/无英雄回退即时错误路径。`game.py`：tick 1s 唤醒条件加 `pending_march_count`，`_tick_once` 推通知帧并记 `tick: march ... arrived`。
+- 单测 112 项全绿：1182 两阶段重写；新增 `TimedMarchTests` 2 项。
+- 实机：12:23:17 1182 → `HeroMarch START(1182) march=9700773946101 target=9100000001 cost=12s` → 1183 (35B)；行军中怪物仍在、无可见实体/路线；12:23:30 tick 到达 won=True exp=600 copper=3000；12:23:33 客户端奖励弹窗；确认后怪消失、铜币 22.2万；存档 heroes 25/25/20、items 2020=2000/2021=2000/7003=95、hunt_state kills/dead/marches[]。
+- 结论：G4 ❌→⚠️（计时/到达结算已实机；客户端行军实体/路线/动画、撤回 533/回城、982 其它 action 未做）；G3b/G3b-kill 复验 ✅；G5/D7/D8c 未变。
