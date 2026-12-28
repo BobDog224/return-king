@@ -874,6 +874,8 @@ def recalc_derived(p: Player) -> None:
     if center is not None:
         p.castle_level = int(center.get("level", 1))
     p.territory_power = sum(int(b.get("level", 0)) * 25 for b in p.buildings)
+    # 注意：p.power 只存建筑基础战力；发展方略每节点 +1000 的加成在 _power_info 发射时叠加
+    # （lord_skill_power_bonus），避免 recalc 覆盖或重复计入。
     p.power = 50_000 + sum(int(b.get("level", 0)) * 7345 for b in p.buildings)
     p.building_power = building_prosperity_total(p)
 
@@ -1127,7 +1129,8 @@ def settle_resources(p: Player, now_ms: int | None = None) -> bool:
         info = p.resources.get(str(rid))
         if not info:
             continue
-        rate = float(info.get("rate", 0.0))
+        # 发展方略产量加成（50201 食物/50202 木材/50501 石头/50502 黄金 +N/小时）计入结算
+        rate = float(info.get("rate", 0.0)) + lord_skill_production_rate_bonus(p, rid)
         old = float(info.get("stock", 0.0))
         new = old + rate * 20.0 * dt_hours
         if rid != COPPER_RESOURCE_ID:
@@ -1258,14 +1261,18 @@ def start_soldier_training(
     ):
         return False, "TRAINING_IN_PROGRESS", {}, None
     # 屯兵上限: total soldiers in city + already queued (not yet gathered) + new.
-    if total_soldiers(p) + _training_remaining(p) + number > int(ARMY_TRAININGCAPACITY):
+    # 发展方略 3012（如 60102 空间管理 +1000）提高屯兵上限（与 client_buffer_cache 同值）。
+    training_cap = int(ARMY_TRAININGCAPACITY + lord_skill_attr_sum(p, BUFFER_ID_ARMY_TRAININGCAPACITY))
+    if total_soldiers(p) + _training_remaining(p) + number > training_cap:
         return False, "SOLDIER_LIMIT_REACHED", {}, None
     cost = {int(k): int(v) * number for k, v in (row.get("cost") or {}).items() if int(v) > 0}
     if not _has_resources(p, cost):
         return False, "RESOURCE_NOT_ENOUGH", cost, None
     _consume_resources(p, cost)
     now = int(time.time() * 1000) if now_ms is None else int(now_ms)
-    single_ms = max(1, int(round(float(row.get("cost_sec", 1)) * 1000)))
+    # 发展方略 3000 训练速度（如 60101 野外集训 +10%）：单兵时长 = 基础时长 / (1 + 加成)
+    speed_bonus = max(0.0, lord_skill_attr_sum(p, LORD_SKILL_TRAINING_SPEED_ATTR))
+    single_ms = max(1, int(round(float(row.get("cost_sec", 1)) * 1000 / (1.0 + speed_bonus))))
     if existing is not None:
         # Another train request while this queue is active extends it (adds
         # soldiers and appends time/cost) instead of failing the click.
@@ -1881,6 +1888,68 @@ def reset_lord_skill_group(p: Player, tree: int) -> tuple[bool, str]:
     return True, "reset"
 
 
+# ---------------------------------------------------------------------------
+# Round 117（H11 效果接入）：发展方略已发展节点的数值效果
+# LordSkillBaseConfigData 每节点的效果 = {attr(buffer id), value, power}：
+#   3000 训练速度（60101 野外集训 +0.10=+10%）；训练单兵时长 = cost_sec*1000/(1+bonus)；
+#   3012 屯兵上限（60102 空间管理 +1000=+1000，与 BUFFER_ID_ARMY_TRAININGCAPACITY 同 id）；
+#   1089 食物 +8000/小时（50201 农耕）、1090 木材 +8000/小时（50202 伐木斧）、
+#   1091 石头 +8000/小时（50501 采石术）、1092 黄金 +8000/小时（50502 淘金术）
+#       → 结算与 build_resource_attr 都把 每小时加成/20 加到 resource rate（HUD +N/h = rate*20）；
+#   power 每节点 +1000 → powerInfo(33).totalPower。
+# 其余 attr（攻城/蛮族攻防、采集、治疗、理财、跨服等，如 20600/3100/1324/…）暂未接入对应系统。
+# ---------------------------------------------------------------------------
+LORD_SKILL_TRAINING_SPEED_ATTR = 3000
+LORD_SKILL_PRODUCTION_ATTRS: dict[int, int] = {
+    1089: 2,  # 食物
+    1090: 1,  # 木材
+    1091: 3,  # 石头
+    1092: 4,  # 黄金
+}
+
+
+def lord_skill_learned_nodes(p: Player) -> list[dict[str, Any]]:
+    """当前已发展（未重置）的方略节点配置列表（跳过未知 id）。"""
+    learned = p.lord_skill_learned if isinstance(getattr(p, "lord_skill_learned", None), dict) else {}
+    out: list[dict[str, Any]] = []
+    for k in learned:
+        try:
+            node = lord_skill_data.lord_skill_node(int(k))
+        except (TypeError, ValueError):
+            node = None
+        if node:
+            out.append(node)
+    return out
+
+
+def lord_skill_attr_sum(p: Player, attr: int) -> float:
+    """已发展节点中效果 attr 命中者的数值之和（同 attr 可叠加）。"""
+    total = 0.0
+    for node in lord_skill_learned_nodes(p):
+        if int(node.get("attr") or 0) != int(attr):
+            continue
+        value = node.get("value")
+        if isinstance(value, (int, float)):
+            total += float(value)
+    return total
+
+
+def lord_skill_power_bonus(p: Player) -> int:
+    """已发展节点战斗力加成（每节点 power，实机面板显示 +1000）。"""
+    return sum(int(node.get("power") or 0) for node in lord_skill_learned_nodes(p))
+
+
+def lord_skill_production_rate_bonus(p: Player, rid: int) -> float:
+    """城市资源产量加成：每小时 +N → resources.rate 单位（÷20）；仅资源 1..4。"""
+    if int(rid) not in RESOURCE_IDS:
+        return 0.0
+    hour = 0.0
+    for attr, res_id in LORD_SKILL_PRODUCTION_ATTRS.items():
+        if int(res_id) == int(rid):
+            hour += lord_skill_attr_sum(p, attr)
+    return hour / 20.0
+
+
 def _lord_info(p: Player) -> bytes:
     return (
         proto.vint(1, p.lord_level)
@@ -2015,7 +2084,9 @@ def _power_info(p: Player) -> bytes:
     # the client's GetBuildingTotalPower() reads exactly this entry.
     prosperity = building_prosperity_total(p)
     module = proto.vint(1, 1003) + proto.vint(2, int(prosperity))
-    return proto.vint(1, p.power) + proto.message(2, module)
+    # 发展方略已发展节点每节点 +power（1000）计入 totalPower（H11 效果接入 Round 117）
+    total_power = int(p.power) + lord_skill_power_bonus(p)
+    return proto.vint(1, total_power) + proto.message(2, module)
 
 
 def hero_attr_adds(h: dict[str, Any]) -> dict[int, int]:
@@ -3670,7 +3741,18 @@ def _client_buffer_cache(p: Player) -> bytes:
         (BUFFER_ID_STABLES_TRAININGNUMBER_INC, ARMY_TRAINING_LIMIT_BONUS),
         (BUFFER_ID_RANGE_TRAININGNUMBER_INC, ARMY_TRAINING_LIMIT_BONUS),
     ]
-    for buffer_id, value in entries:
+    buf: dict[int, float] = {int(bid): float(val) for bid, val in entries}
+    # Round 117（H11 效果接入）：已发展方略节点的效果（attr=buffer id, value）作为额外 buffer 下发。
+    # 实机 HUD “+N/h 产量” 由客户端按 buffer 本地计算（服务端 efficiencyPerSec 不驱动该文案）：
+    # 50201 农耕 attr 1089 +8000 → 食物 HUD +7200→+15200；60102 空间管理 attr 3012 +1000 →
+    # 屯兵上限 6000→7000；60101 野外集训 attr 3000 +0.10 → 训练速度 +10%。
+    # 同 id 在基础值上叠加（3012 基础 6000 + 1000 = 7000）。
+    for node in lord_skill_learned_nodes(p):
+        attr = node.get("attr")
+        value = node.get("value")
+        if isinstance(attr, int) and isinstance(value, (int, float)):
+            buf[int(attr)] = buf.get(int(attr), 0.0) + float(value)
+    for buffer_id, value in buf.items():
         out += proto.message(1, proto.vint(1, buffer_id) + proto.double(2, value))
     return bytes(out)
 
@@ -4738,12 +4820,16 @@ def _castle_tech_info(p: Player) -> bytes:
 
 def build_resource_attr(p: Player) -> bytes:
     out = bytearray()
+    # resources 为 repeated（按 id 合并会保留旧条目）：先清缓存再写当前 5 项，
+    # 保证 rate/efficiencyPerSec 变化（如发展方略产量加成）能在 552 后刷新到 HUD。
+    out += proto.boolean(4003, True)  # resources_is_cleared
     out += proto.vint(2, p.territory_power)  # totalTerritoryPower
     now = int(time.time() * 1000)
     for rid in ALL_RESOURCE_IDS:
         info = p.resources.get(str(rid), {})
         stock = int(info.get("stock", 0))
-        rate = float(info.get("rate", 0.0))
+        # 发展方略产量加成（+N/小时 → rate 单位 ÷20）随 efficiencyPerSec 下发，HUD “+N/h” = rate*20
+        rate = float(info.get("rate", 0.0)) + lord_skill_production_rate_bonus(p, rid)
         res = (
             proto.vint(1, rid)
             + proto.double(3, rate)  # efficiencyPerSec

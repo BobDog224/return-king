@@ -1600,3 +1600,11 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 实机（20:41–20:51；pid 59234；服务端 20:46/20:49/20:50 重启）：60101 野外集训（图 407–409/r1611、r1612、r1624）；60201 战时急救（图 411–412）；重置确认“是否消耗 200帝国币 重置文化？”（图 413/r1632）→ 首实现旧 ✓ 残留（图 414/r1636）→ is_cleared 修复后重连清除（图 415/r1637）、改选 60102（图 416/r1639）、二次重置原地清除且帝国币 1000002044→1000001844→1000001644（图 417/r1640）；技术树 50101 攻城掠地「已改良该技艺」（图 418/r1642）。
 - 残留：节点数值效果未接入公式；isFull 未知；techLevel/cultureLevel 自建；focus 树未做；技术树重置仅单测。
 - 存档：lord_skill_learned={'50101':1}、lord_skill_points 各 19500、coins['15']=1000001644；证据 analysis/h11_national_strategy_evidence.md；图 407–418；README §87；清单 §CI。
+
+## 113. Round 117（2026-12-28）：H11 节点数值效果接入——训练速度/屯兵上限/城市产量/战斗力 + buffer 下发，实机产量对账（144 项测试）
+
+- 效果解码：attr 3000 训练速度（60101 +10%）、3012 屯兵上限（60102 +1000→6000→7000）、1089/1090/1091/1092 城市产量（50201/50202/50501/50502 +8000/时）、power 每节点 +1000（powerInfo.totalPower）。
+- 服务端：lord_skill_learned_nodes/attr_sum/power_bonus/production_rate_bonus；start_soldier_training（single_ms ÷(1+加速) 5000→4545、屯兵上限 6000+attr3012）；settle_resources/build_resource_attr（rate +产量加成/20，食物/石头 360→760；新增 resources_is_cleared(4003)）；_power_info totalPower；_client_buffer_cache 叠加已发展节点 buffer（3012=7000、3000=0.10、1089=8000.0）；单测+1（144 项全绿）。
+- 实机（20:56–21:00；pid 59234；服务端 20:56/20:58 重启）：50201 农耕弹窗（图 419/r1651）→ 260 089988031000 → learned(total=2)（图 420/r1652）；存档 tick 对账（last_settle 差 60096ms）：食物 +253.8（≈15200/时）、木材/石料/黄金各 +120.1（≈7200/时）→ +8000/时 生效；HUD 文案仍 +7200（图 421/r1655，客户端本地计算，不读 efficiencyPerSec/buffer 1089/4003）。
+- 残留：HUD 产量文案对应未明；60101/60102 缺训练面板实机对照（未定位兵营）；战力 +1000 UI 展示位未定位；其余 attr 未接入。
+- 存档：lord_skill_learned={'50101':1,'50201':1}、lord_skill_points 各 19500、coins['15']=1000001644；证据 analysis/h11_national_strategy_evidence.md §8；图 419–421；README §88；清单 §CJ。

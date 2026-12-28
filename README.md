@@ -1274,3 +1274,12 @@ python -m unittest discover -s server\tests -v
 - **测试**：新增 `test_lord_skill_260_learn_tree_exclusivity_and_lord_skill_info`、`test_lord_skill_reset_256_clears_tree_and_costs_silver` → **143 项全绿**。
 - **残留（H11 仍 ⚠️）**：节点数值效果（训练速度/训练数量/治疗速度/资源点攻防/产量/战斗力）已存配置但未接入训练/战斗/产量/势力公式；`isFull` 语义未知（实机恒 0）；techLevel/cultureLevel 自建；focus/传承点数树无配置未做；技术树重置（256{1}）仅单测；“今日不再提醒”为客户端行为。
 - 证据 [h11_national_strategy_evidence.md](</D:/Codes/重返帝国测试服/analysis/h11_national_strategy_evidence.md>)；清单页眉/H11/I1/I3 + §CI；截图 407–418；update-record §112。
+
+## 88. Round 117（2026-12-28）：H11 节点数值效果接入——训练速度/屯兵上限/城市产量/战斗力 + buffer 下发，实机产量对账（144 项测试）
+
+- **效果解码**：`LordSkillBaseConfigData` 每节点效果 = {attr(buffer id), value, power}：3000 训练速度（60101 +0.10）、3012 屯兵上限（60102 +1000，与服务端 `BUFFER_ID_ARMY_TRAININGCAPACITY` 同 id）、1089/1090/1091/1092 城市产量（50201 农耕食物 +8000/时、50202 木材、50501 石头、50502 黄金）、power 每节点 +1000（战斗力）。
+- **服务端**：`lord_skill_learned_nodes/lord_skill_attr_sum/lord_skill_power_bonus/lord_skill_production_rate_bonus`；`start_soldier_training`（single_ms ÷(1+加速)：精锐剑士 5000→4545ms；屯兵上限 6000+attr3012）；`settle_resources`/`build_resource_attr`（rate + 每小时加成/20：食物/石头 360→760；新增 `resources_is_cleared(4003)`）；`_power_info`（totalPower + 每节点 1000）；`_client_buffer_cache`（已发展节点 attr/value 叠加为 buffer：3012=7000、3000=0.10、1089=8000.0 等）。
+- **单测**：`test_lord_skill_effects_training_production_power_and_buffers`（buffer 3012 7000/6000、6995+5 可/不可训练、60101 single_ms 4545 vs 5000、efficiencyPerSec 760/360、结算 1h 食物/石头 +15200 其余 +7200、totalPower +2000、重置归零）→ **144 项全绿**。
+- **实机（20:56–21:00；客户端 pid 59234；服务端 20:56/20:58 重启）**：技术改良第 2 层 50201 农耕弹窗（图 419/r1651：每小时食物产量 +8000、战斗力 +1000）→ 260 `089988031000` → `learned (total=2)`、存档 `{'50101':1,'50201':1}`（图 420/r1652）；**存档 tick 对账**（last_settle 差 60096ms）：食物 +253.8 ≈ **15200/时**、木材/石料/黄金各 +120.1 ≈ 7200/时 → +8000/时 真实生效。
+- **边界（如实）**：主城 HUD “+N/h” 文案仍 +7200（图 421/r1655）——客户端本地计算，不读服务端 `efficiencyPerSec`，也不随 buffer 1089/4003 清缓存变化；60101 训练速度、60102 屯兵上限缺训练面板实机对照（本轮尝试点主城建筑开 `Menu_SoldierTraining` 未命中兵营）；战斗力 +1000 已计入 totalPower（单测）但 UI 展示位未定位；其余节点 attr（资源点/蛮族攻防、治疗、理财、采集、全产量% 等）未接入对应系统。
+- 证据 [h11_national_strategy_evidence.md](</D:/Codes/重返帝国测试服/analysis/h11_national_strategy_evidence.md>) §8；清单页眉/H11/I1/I3 + §CJ；截图 419–421；update-record §113。

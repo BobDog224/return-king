@@ -77,3 +77,28 @@
 - `techLevel/cultureLevel` 为自建规则（按点数门槛推导层数），待官方对照；`focusSkillPoints`（传承点数/2022）无对应节点表（`LordSkillBaseConfigData` 仅有 tech/culture 40 节点），未做。
 - 技术树重置（256 `{1}`）仅单测覆盖，未实机点（流程同文化树）；重置花费固定 200 帝国币（未发现次数/折扣规则）；「今日不再提醒」为客户端行为。
 - 节点前置是否严格要求“逐层”由实机+单测按“层 N 需同树层 N-1”实现；官方若允许跳层需再对照。
+
+## 8. Round 117：节点数值效果接入（训练速度 / 屯兵上限 / 城市产量 / 战斗力 + buffer 下发）
+
+### 8.1 效果字段解码（LordSkillBaseConfigData field2 = {attr(buffer id), value, power}）
+- 3000 训练速度：60101 野外集训 value 0.10（全兵种训练速度 +10%）；
+- 3012 屯兵上限（= 服务端 BUFFER_ID_ARMY_TRAININGCAPACITY）：60102 空间管理 value 1000（全兵种训练数量 +1000）→ 屯兵上限 6000→7000；
+- 1089 食物 +8000/小时（50201 农耕）、1090 木材 +8000/小时（50202 伐木斧）、1091 石头 +8000/小时（50501 采石术）、1092 黄金 +8000/小时（50502 淘金术）；
+- 战力：每节点 power=1000（面板“战斗力 +1000”）；其余 attr（20600/20630 资源点攻防、20800/20830 蛮族攻防、3100 治疗速度、1324/1325 理财、1321/1322 采集、1072 全产量%、…）暂未接入对应系统（G6 资源点战斗/治疗/理财/采集等未做）。
+
+### 8.2 服务端改动（Round 117）
+- `player_data.py` 新增：`LORD_SKILL_TRAINING_SPEED_ATTR=3000`、`LORD_SKILL_PRODUCTION_ATTRS={1089:2,1090:1,1091:3,1092:4}`、`lord_skill_learned_nodes()`、`lord_skill_attr_sum()`、`lord_skill_power_bonus()`、`lord_skill_production_rate_bonus()`。
+- `start_soldier_training`：屯兵上限检查 `ARMY_TRAININGCAPACITY + attr3012 之和`；单兵时长 `round(cost_sec*1000/(1+attr3000 之和))`（精锐剑士 5000ms → 4545ms）。
+- `settle_resources` 与 `build_resource_attr`：资源 rate 加 `每小时产量加成/20`（50201 食物 360→760 → HUD 语义 +15200/h；结算 1h 食物 +15200、其余 +7200）；`build_resource_attr` 增发 `resources_is_cleared(4003)=true` 清 repeated 缓存。
+- `_power_info`：`totalPower(1) = p.power + lord_skill_power_bonus(p)`（每节点 +1000，不写入 p.power，避免 recalc 覆盖）。
+- `_client_buffer_cache`：把已发展节点的 `(attr, value)` 叠加进 buffer 列表（同 id 累加：3012 6000+1000=7000；新增 3000=0.10、1089=8000.0 等）。
+- `game_logic` 260/256 不变；单测 +1 → **144 项全绿**（`test_lord_skill_effects_training_production_power_and_buffers`：buffer 3012 7000/6000、6995+5 可/不可训练、60101 single_ms 4545 vs 5000、efficiencyPerSec 食物/石头 760 与木材/黄金 360、结算 1h 食物/石头 +15200 木材/黄金 +7200 铜币 +1、totalPower +2000、重置后加成归零）。
+
+### 8.3 实机（20:56–21:00；客户端 pid 59234；服务端 20:56/20:58 重启载入效果代码）
+- 20:56:26 技术改良页点第 2 层节点 → `PopupBox_NationalStgyLearn`（图 419/r1651：农耕，“每小时食物产量 +8000、战斗力 +1000”，按钮「改良技术」）→ 20:56:34 `260 body=6 089988031000`（{1:50201,2:0}）→ `SetSkillGroup skill=50201 isFull=False -> learned (total=2)`；存档 `lord_skill_learned={'50101':1,'50201':1}`（图 420/r1652）。
+- **产量效果实测（存档 tick 对账，21:00）**：读 `server/data/players/player-7116277387.json` 两次（间隔 45s；`last_settle_ms` 差 60096ms）：木材/石料/黄金各 +120.1 → **≈7200/小时**（= 360×20）；**食物 +253.8 → ≈15200/小时**（= 7200+8000）→ 50201 农耕 +8000/小时 在真实 tick/结算中生效。
+- **HUD 文案边界**：主城顶栏仍显示 各资源 “+7200”（图 421/r1655；学 50201 后重启重连、含 `resources_is_cleared(4003)` 与 buffer 1089=8000 下发后仍为 +7200）→ “+N/h” 文案由客户端本地计算，不读服务端 `resourceAttr.efficiencyPerSec`，也不随 buffer 1089/4003 变化；服务端侧 `efficiencyPerSec` 已按 760 下发、结算已 +15200/h（存档对账为证）。HUD 文案与官方的对应关系留待后续（可能由建筑/科技等客户端配置驱动）。
+- **未实机项**：60101 训练速度（single_ms 5000→4545）与 60102 屯兵上限（buffer 3012 7000、上限检查 7000）仅单测——本轮尝试点主城建筑开 `Menu_SoldierTraining` 未命中兵营（多次点击候选位置无 UIName/无 C2S），未取得训练面板实机对照；战斗力 +1000 已计入 `powerInfo.totalPower`（单测），UI 展示位置未定位。上述在清单 H11 中如实标注。
+
+### 8.4 存档状态
+- `lord_skill_learned={'50101':1,'50201':1}`；`lord_skill_points={'techSkillPoints':19500,'cultureSkillPoints':19500}`；`coins['15']=1000001644`；食物库存约 152.5 万（增长中）。

@@ -2360,6 +2360,121 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual(reloaded.lord_skill_learned, {})
             self.assertEqual(reloaded.coins.get("15"), 1000000000)
 
+    def test_lord_skill_effects_training_production_power_and_buffers(self):
+        """Round 117（H11 效果接入）：已发展节点数值效果应用到真实公式。
+
+        - 60101（attr 3000 +0.10）：训练单兵时长 5000ms → round(5000/1.1)=4545ms；
+        - 60102（attr 3012 +1000）：client_buffer_cache 的 3012 6000→7000，屯兵上限 6000→7000；
+        - 50201 食物 +8000/h、50501 石头 +8000/h：resourceAttr efficiencyPerSec 360→760，
+          settle 1 小时 → 食物/石头 +15200、木材 +7200、铜币 +1；
+        - power：powerInfo.totalPower = p.power + 1000×节点数；
+        - 重置清空后加成归零。"""
+        import struct
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            p = state.player
+
+            def buffers() -> dict[int, float]:
+                d = proto.as_dict(player_data._client_buffer_cache(p))
+                out: dict[int, float] = {}
+                for e in d.get(1, []):
+                    ed = proto.as_dict(e)
+                    out[int(ed[1][0])] = struct.unpack("<d", ed[2][0])[0]
+                return out
+
+            # ---- 屯兵上限 3012：60102 +1000 → buffer 7000；6995+5 可训练 ----
+            p.soldier_train_queue = []
+            p.soldier_counts = [{"id": 101001003, "in_city": 6995}]
+            p.resources["2"]["stock"] = 5_000_000.0
+            p.lord_skill_learned = {"60102": 1}
+            self.assertEqual(buffers().get(3012), 7000.0)
+            r = game_logic.handle_message(
+                state,
+                make_frame(155, 2, proto.vint(1, 101001003) + proto.vint(2, 5) + proto.vint(3, 7)),
+            )
+            self.assertEqual(r[0].error_code, 0, r[0].note)
+            self.assertEqual(len(p.soldier_train_queue), 1)
+            p.soldier_train_queue = []
+            # 无 60102 → 上限 6000：6995+5 超限
+            p.lord_skill_learned = {}
+            self.assertEqual(buffers().get(3012), 6000.0)
+            r = game_logic.handle_message(
+                state,
+                make_frame(155, 3, proto.vint(1, 101001003) + proto.vint(2, 5) + proto.vint(3, 7)),
+            )
+            self.assertEqual((r[0].error_code, r[0].note), (1, "SOLDIER_LIMIT_REACHED"))
+
+            # ---- 训练速度 3000：60101 +10% → single_ms 5000→4545；无则 5000 ----
+            p.soldier_counts = [{"id": 101001003, "in_city": 3900}]
+            p.lord_skill_learned = {"60101": 1}
+            self.assertEqual(buffers().get(3000), 0.1)
+            r = game_logic.handle_message(
+                state,
+                make_frame(155, 4, proto.vint(1, 101001003) + proto.vint(2, 2) + proto.vint(3, 7)),
+            )
+            self.assertEqual(r[0].error_code, 0, r[0].note)
+            q = p.soldier_train_queue[0]
+            self.assertEqual(q["single_ms"], 4545)
+            self.assertEqual(q["end_ms"] - q["start_ms"], 2 * 4545)
+            self.assertEqual(q["soldier_num"], 2)
+            p.soldier_train_queue = []
+            p.lord_skill_learned = {}
+            r = game_logic.handle_message(
+                state,
+                make_frame(155, 5, proto.vint(1, 101001003) + proto.vint(2, 2) + proto.vint(3, 7)),
+            )
+            self.assertEqual(r[0].error_code, 0, r[0].note)
+            self.assertEqual(p.soldier_train_queue[0]["single_ms"], 5000)
+            p.soldier_train_queue = []
+
+            # ---- 产量：50201 食物 +8000/h、50501 石头 +8000/h → efficiencyPerSec 360→760 ----
+            p.lord_skill_learned = {"50201": 1, "50501": 1}
+            d = proto.as_dict(player_data.build_resource_attr(p))
+            eff: dict[int, float] = {}
+            for x in d.get(3, []):
+                xd = proto.as_dict(x)
+                eff[int(xd[1][0])] = struct.unpack("<d", xd[3][0])[0]
+            self.assertEqual(eff.get(2), 760.0)  # 食物
+            self.assertEqual(eff.get(3), 760.0)  # 石头
+            self.assertEqual(eff.get(1), 360.0)  # 木材（未学 50202）
+            self.assertEqual(eff.get(4), 360.0)  # 黄金（未学 50502）
+            for rid in ("1", "2", "3", "4"):
+                p.resources[rid]["stock"] = 1_000_000.0
+            now = p.last_settle_ms + 3_600_000
+            p.daily_reset_date = time.strftime("%Y-%m-%d", time.localtime(now / 1000))
+            p.lord_skill_learned = {"50201": 1, "50501": 1}
+            copper_before = float(p.resources["7"]["stock"])
+            changed = player_data.settle_resources(p, now)
+            self.assertTrue(changed)
+            self.assertEqual(int(p.resources["2"]["stock"]), 1_000_000 + 15_200)  # 7200+8000
+            self.assertEqual(int(p.resources["3"]["stock"]), 1_000_000 + 15_200)
+            self.assertEqual(int(p.resources["1"]["stock"]), 1_000_000 + 7_200)
+            self.assertEqual(int(p.resources["4"]["stock"]), 1_000_000 + 7_200)
+            self.assertAlmostEqual(float(p.resources["7"]["stock"]) - copper_before, 1.0, places=3)
+
+            # ---- 战斗力：每节点 +1000 计入 powerInfo.totalPower ----
+            base_power = int(p.power)
+            p.lord_skill_learned = {"50101": 1, "60101": 1}
+            self.assertEqual(player_data.lord_skill_power_bonus(p), 2000)
+            pw = proto.as_dict(player_data._power_info(p))
+            self.assertEqual(int(pw[1][0]), base_power + 2000)
+            p.lord_skill_learned = {}
+            self.assertEqual(int(proto.as_dict(player_data._power_info(p))[1][0]), base_power)
+
+            # ---- 重置清空文化树后加成归零 ----
+            p.lord_skill_learned = {"60101": 1}
+            p.coins["15"] = 1000001644
+            ok, err = player_data.reset_lord_skill_group(p, 2)
+            self.assertTrue(ok, err)
+            self.assertEqual(player_data.lord_skill_attr_sum(p, 3000), 0.0)
+            self.assertEqual(player_data.lord_skill_power_bonus(p), 0)
+
     def test_active_collector_hero_1812_sets_flag_attr_and_persists(self):
         """Round 98（D18）：ActiveCollectorHero 1812{1:heroId} → 1813 + 552；
         已拥有英雄 is_collector_hero=True（proto_Hero field 34）、首次激活 attr_point +10；
