@@ -1,0 +1,79 @@
+# H11 领主「发展方略」（技术改良 / 文化发展）证据 — Round 115–116（2026-12-28）
+
+## 1. 背景与入口
+
+- Round 115 由背包使用 2020 技术点数 / 2021 文化点数（UseItem 178，type=80）打通 `lordInfo.lordSkillInfo` 点数池；
+  主城展开菜单（1686,1034）→ **发展方略**(1568,874) → `Menu_NationalStgyMain`（图 403/r1592、图 406/r1599）；
+  左侧两个页签：**技术改良**、**文化发展**；右上「200 帝国币 重置」。
+- Round 115 末探测节点/阈值点击无反应，实为点击坐标未落在节点图标中心（图标约在 (798,369) 等位置）；Round 116 精确点击后打开：
+  - 节点点击 → `PopupBox_NationalStgyLearn`（节点名称/描述/效果：如野外集训 全兵种训练速度 +10%、战斗力 +1000）；
+  - 「发展文化」/「发展技术」→ `PopupBox_Common2_h` 确认框：“是否确认发展【野外集训】，发展该文化后将无法发展同级其他文化”；
+  - 「确定」→ **260 `SetSkillGroup_C2S_Msg`**；「重置」→ `PopupBox_CommonDiamondConfirm_UGUI`：“是否消耗 200帝国币 重置文化？”→「确定」→ **256 `ResetSkillGroup_C2S_Msg`**。
+- 取证说明：本轮尝试在 `Menu_NationalStgyMain` 打开时再抓 1GB Lua 堆（`/proc/59234/mem`），本机 MuMu 上 `dd` 读任意进程 `/proc/<pid>/mem` 均 `I/O error`（连 `/proc/1/mem` 也失败），改用“实机交互抓包 + 配置表/协议描述符”定位；未新增内存 dump。
+
+## 2. 协议（实机 + proto 描述符）
+
+| 协议 | 名称 | 请求体（实机） | 解析 | 应答 |
+|---|---|---|---|---|
+| 260 | `SetSkillGroup_C2S_Msg {1:int32 skillId, 2:bool isFull}` | `08c5d5031000` | {1: 60101 野外集训, 2: 0} | 261 `SetSkillGroup_S2C_Msg`（空）+ 552 |
+| 260 | 同上 | `08a9d6031000` | {1: 60201 战时急救, 2: 0} | 同上 |
+| 260 | 同上 | `08c6d5031000` | {1: 60102 空间管理, 2: 0} | 同上 |
+| 260 | 同上 | `08b587031000` | {1: 50101 攻城掠地, 2: 0} | 同上 |
+| 256 | `ResetSkillGroup_C2S_Msg {1:LordSkillTreeType type}` | `0802` | {1: 2 = LSGT_Culture 文化} | 257 `ResetSkillGroup_S2C_Msg`（空）+ 552 |
+
+- 服务端原对 260 走 generic-empty（只回 261 空 ack、无 552），对 256 无处理（0x10 未配）；客户端点「确定」后无任何变化（r1613/r1633）。
+- 客户端读取 `userAttr.lordInfo(18).lordSkillInfo(3)`：
+  - 点数：`techSkillPoints(6)` / `cultureSkillPoints(7)` / `focusSkillPoints(8)`（`LordDataCtrl 0x3b51cfb1900 L823-837`）；
+  - 已发展节点：`skillTreeGroup(5)` repeated `proto_SkillTreeGroup {1:id enum LordSkillTreeType(1=Tech,2=Culture), 2:skill repeated proto_TechSkill}`；`proto_TechSkill {1:id, 2:level, 3:occupiedQueueID, 4:isEffet, 5:effectLv}`；
+  - 另有 `techLevel(9)` / `cultureLevel(10)`；以及 cleared/deleted 伴随字段 `skillTreeGroup_deleted(2005)`、`skillTreeGroup_is_cleared(4005)`。
+- **关键坑**：552 对 repeated 字段是“按 id 合并追加”，空列表不会清客户端缓存。首次实现 256 重置后只回 552（无 skillTreeGroup），结果顶栏帝国币已扣（1000002044→1000001844）但树上旧 ✓ 仍在（图 414/r1636）。修复：`_lord_skill_info` 先发 `skillTreeGroup_is_cleared(4005)=true` 再写当前已发展节点；重连（图 415/r1637）与二次重置（图 417/r1640）均确认 ✓ 正确清除。
+
+## 3. 配置（`analysis/decrypted_pbin/LordSkillBaseConfigData.pbin` 59 行 → 方略节点 40 行）
+
+- 技术改良（`LSGT_Tech=1`）：50101–51002，10 层 × 2 选 1；文化发展（`LSGT_Culture=2`）：60101–61002，10 层 × 2 选 1。
+- 每层门槛 field16（点数累计、不消耗）：1000 / 3000 / 6000 / 10000 / 15000 / 20000 / 25000 / 30000 / 40000 / 50000。
+- 节点行：`1=id, 7=名称文本, 8=描述文本, 15=树类型, 16=门槛, 13=1(等级), 10/17=图标, 2=效果{1:等级, 6:上限文案, 8:战斗力, 15:属性/增益 id(varint), 16:数值(double)}`。
+  - 60101 野外集训：attr=3000、value=0.1（全兵种训练速度 +10%）、power=1000；
+  - 60102 空间管理：attr=3012、value=1000（全兵种训练数量 +1000）、power=1000；
+  - 60201 战时急救：attr=3100、value=0.2（伤兵治疗速度 +20%）、power=1000；
+  - 50101 攻城掠地：attr=20600、value=0.2（攻打资源点时攻击 +20%）、power=1000。
+- 行数据已固化到 `server/lord_skill_data.py`（`LORD_SKILL_NODES` 40 项、`LORD_SKILL_TIERS`、`LORD_SKILL_TREES`）。
+
+## 4. 服务端实现（Round 116）
+
+- 新增 `server/lord_skill_data.py`：40 节点表（tree/tier/threshold/attr/value/power/name/desc）+ `lord_skill_node()`、`lord_skill_tier_nodes()`。
+- `server/player_data.py`：
+  - `Player.lord_skill_learned: dict[str,int]`（skillId(str)→1）；
+  - `learn_lord_skill(p, skill_id, is_full=False)`：未知节点 `SKILL_NOT_FOUND`；已发展 `ALREADY_LEARNED`；对应点数池 < 门槛 `POINTS_NOT_ENOUGH`；同树同层已有其他节点 `TIER_ALREADY_CHOSEN`；层>1 且同树上一层未发展 `PRE_SKILL_NOT_LEARNED`；成功记入 `lord_skill_learned`（点数不扣）；
+  - `reset_lord_skill_group(p, tree)`：树非 1/2 → `SKILL_TREE_INVALID`；该树无已发展节点 → `NOTHING_TO_RESET`；帝国币(COIN_SILVER=15) < 200 → `COIN_NOT_ENOUGH`；成功扣 200 帝国币并移除该树节点（点数不变）；`LORD_SKILL_RESET_COST=200`；
+  - `_lord_skill_info(p)`：`4005 is_cleared=true` → 6/7/8 点数 → `5 skillTreeGroup`（按树下发 `proto_TechSkill{1:id,2:level=1,4:isEffet=1}`）→ `9 techLevel` / `10 cultureLevel`（自建规则：按点数 ≥ 门槛推导的层数 0..10）。
+- `server/game_logic.py`：`t==256` → `[552, 257]`（note `reset-skill-group:<tree>`；失败回 257 `error_code=1`）；`t==260` → `[552, 261]`（note `set-skill-group:<id>`；失败回 261 `error_code=1`）。
+- 单测（+2 → **143 项全绿**）：
+  - `test_lord_skill_260_learn_tree_exclusivity_and_lord_skill_info`：门槛不足/未知/跨层拒绝；60101→502…（552 skillTreeGroup={2:[60101]}、cultureLevel=5、techLevel=0、点数不扣）；60102 同级互斥；60201/60301 逐层成功；60202 互斥、60101 重复；重载保持；
+  - `test_lord_skill_reset_256_clears_tree_and_costs_silver`：256{2}→清文化留技术、coins[15] 1000→800、`4005 is_cleared=true`、点数不变；空树 NOTHING_TO_RESET；256{1} 清技术；非法树；余额不足 COIN_NOT_ENOUGH 不扣不清；补足后成功并重载保持。
+
+## 5. 实机时间线（20:41–20:51；客户端冷启动 pid 59234；服务端 20:46/20:49/20:50 重启载入新代码）
+
+- 20:42:56 文化发展第 1 层节点 (798,369) → `PopupBox_NationalStgyLearn`（图 407/r1611：野外集训、+10% 训练速度/+1000 战斗力）→ 20:43:05「发展文化」→ `PopupBox_Common2_h`（图 408/r1612：“是否确认发展【野外集训】，发展该文化后将无法发展同级其他文化”）→ 20:43:17「确定」→ **260 `08c5d5031000`**（此时服务端 generic-empty，无 552 → 画面无变化，r1613）。
+- 20:46:50（服务端 20:46 重启含 260 实现后）点 60101 → 发展文化 → 确定 → **260 `08c5d5031000`** → `SetSkillGroup skill=60101 isFull=False -> learned (total=1)` → 552+261；画面：60101 出现绿色 ✓、右侧「已发展该文化」、同级 60102 变灰（图 409/r1624）；点空白关闭面板：树上 ✓、60101 高亮、重置按钮变黄（图 410/r1627）；存档 `lord_skill_learned={'60101':1}`、点数仍各 19500。
+- 20:47:30 点第 2 层节点 (1146,348) → `PopupBox_NationalStgyLearn`（战时急救，图 411/r1628）→ 发展文化 → 确定（20:47:44）→ **260 `08a9d6031000`** → `SetSkillGroup skill=60201 isFull=False -> learned (total=2)`；画面 60101/60201 双 ✓、两处同级备选变灰（图 412/r1630）；存档 `{'60101':1,'60201':1}`。
+- 20:48:19 点「重置」(1560,150) → `PopupBox_CommonDiamondConfirm_UGUI`（图 413/r1632：“是否消耗 200帝国币 重置文化？”）→ 20:48:31 确定 → **256 `0802`**（此时服务端未实现，generic → 无变化）。
+- 20:49:45（服务端 20:49 重启含 256 实现后）重置 → 确定 → **256 `0802`** → `ResetSkillGroup tree=2 -> reset (cost silver=200, silverLeft=1000001844, learnedLeft=0)`；顶栏帝国币 1000002044→1000001844、但树上旧 ✓ 仍在（图 414/r1636，缺 is_cleared 的实机证据）。
+- 20:50:56（服务端 20:50 重启含 `4005 is_cleared` 修复后，重连即清 ✓，图 415/r1637）点同级另一项 60102「空间管理」(787,672) → 发展文化 → 确定 → **260 `08c6d5031000`** → `SetSkillGroup skill=60102 isFull=False -> learned (total=1)`；画面 60102 ✓、60101 变灰、右侧“全兵种训练数量 +1000 / 战斗力 +1000”+「已发展该文化」（图 416/r1639）；存档 `{'60102':1}`。
+- 20:51:15 再次「重置」→ 200 帝国币确认 → **256 `0802`** → `ResetSkillGroup tree=2 -> reset (cost silver=200, silverLeft=1000001644, learnedLeft=0)`；画面 ✓ **原地消失**、重置按钮回灰、顶栏帝国币 1000001644（图 417/r1640）。
+- 20:51:41 切到「技术改良」页签 → 50101「攻城掠地」→ 发展技术 → 确定 → **260 `08b587031000`** → `SetSkillGroup skill=50101 isFull=False -> learned (total=1)`；画面 50101 ✓、右侧“攻打资源点时攻击 +20% / 战斗力 +1000”+「已改良该技艺」（图 418/r1642）；存档 `lord_skill_learned={'50101':1}`。
+
+## 6. 最终存档状态
+
+- `lord_skill_learned={'50101':1}`（技术改良 1 层「攻城掠地」已发展；文化树为空）；
+- `lord_skill_points={'techSkillPoints':19500,'cultureSkillPoints':19500}`；
+- `coins['15']=1000001644`（两次重置各 -200：1000002044→1000001844→1000001644）；`coins['2']≈349513`（铜币）；
+- 其余（英雄/道具/建筑）不变。
+
+## 7. 残留 / 边界（H11 保持 ⚠️）
+
+- **节点数值效果未接入公式**：配置里的 attr/value/power（训练速度、训练数量、治疗速度、资源点攻击/防御、产量、战斗力等）已固化在 `lord_skill_data.LORD_SKILL_NODES` 并随 552 记录，但尚未接入训练时长、战斗结算、资源产量、势力/战斗力等计算；当前效果仅为“已发展状态 + UI 效果文案”。后续逐项接入并实机对照。
+- `isFull` 语义未知（实机请求恒为 0）；未观察到其它取值路径。
+- `techLevel/cultureLevel` 为自建规则（按点数门槛推导层数），待官方对照；`focusSkillPoints`（传承点数/2022）无对应节点表（`LordSkillBaseConfigData` 仅有 tech/culture 40 节点），未做。
+- 技术树重置（256 `{1}`）仅单测覆盖，未实机点（流程同文化树）；重置花费固定 200 帝国币（未发现次数/折扣规则）；「今日不再提醒」为客户端行为。
+- 节点前置是否严格要求“逐层”由实机+单测按“层 N 需同树层 N-1”实现；官方若允许跳层需再对照。

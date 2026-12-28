@@ -1263,3 +1263,14 @@ python -m unittest discover -s server\tests -v
 - **新清单项 H11 发展方略**（⚠️ 仅点数池+展示）：`Menu_NationalStgyMain` 可开、顶栏点数正确；点 1000 阈值节点/标签无 UIName/无 C2S，改良二选一/激活、重置按钮、树效果未做。
 - **存档**：`items` 2020/2021/7008/7213 均为 0；`coins['2']=349513`；`lord_skill_points={'techSkillPoints':19500,'cultureSkillPoints':19500}`；英雄/装备等其余存档不变。
 - 证据 [e3_item_use_evidence.md](</D:/Codes/重返帝国测试服/analysis/e3_item_use_evidence.md>) §7；清单页眉/E3/H11/I1/I3 + §CH；截图 397–406；update-record §111。
+
+## 87. Round 116（2026-12-28）：H11 领主发展方略闭环实机——260 学习（同级互斥/跨层前置）+ 256 重置（200 帝国币）+ is_cleared 修复（143 项测试）
+
+- **协议定位**：精确点节点图标（如 (798,369)）→ `PopupBox_NationalStgyLearn`（图 407/r1611：野外集训 全兵种训练速度 +10%/战斗力+1000）；「发展文化」→ `PopupBox_Common2_h` 确认“发展该文化后将无法发展同级其他文化”（图 408/r1612）；「确定」→ **260 `08c5d5031000`**（{1:60101,2:0}）。「重置」→ `PopupBox_CommonDiamondConfirm_UGUI`“是否消耗 200帝国币 重置文化？”（图 413/r1632）→「确定」→ **256 `0802`**（{1:2 文化}）。对应 `SetSkillGroup_C2S_Msg{1:skillId,2:isFull}` / `ResetSkillGroup_C2S_Msg{1:type}`。
+- **配置**：`LordSkillBaseConfigData.pbin` 59 行中的 40 个方略节点（技术 50101–51002 / 文化 60101–61002，10 层×2 选 1，门槛 1000/3000/6000/10000/15000/20000/25000/30000/40000/50000，点数累计不消耗）；固化 `server/lord_skill_data.py`（含 attr/value/power 与名称/描述）。
+- **服务端**：`Player.lord_skill_learned`；`learn_lord_skill`（SKILL_NOT_FOUND/ALREADY_LEARNED/POINTS_NOT_ENOUGH/TIER_ALREADY_CHOSEN/PRE_SKILL_NOT_LEARNED）；`reset_lord_skill_group`（SKILL_TREE_INVALID/NOTHING_TO_RESET/COIN_NOT_ENOUGH；扣 200 帝国币、清该树节点、点数不变）；`_lord_skill_info` 下发 `skillTreeGroup(5)`（proto_TechSkill id/level/isEffet）+ `techLevel(9)/cultureLevel(10)`（自建：按门槛推导层数）；`game_logic` 新增 256→`[552,257]`、260→`[552,261]`。
+- **552 合并陷阱与修复**：首次 256 重置后顶栏帝国币已扣（1000002044→1000001844）但树上旧 ✓ 仍在（图 414/r1636）——repeated 字段空列表不清缓存。修复：`_lord_skill_info` 先发 `skillTreeGroup_is_cleared(4005)=true` 再写当前节点；重连后 ✓ 清除（图 415/r1637），二次重置 ✓ **原地消失**（图 417/r1640）。
+- **实机闭环（20:41–20:51；客户端 pid 59234；服务端 20:46/20:49/20:50 重启）**：60101 学习 → 60101 ✓、60102 变灰、「已发展该文化」（图 409/r1624）；层 2 60201「战时急救」→ 双 ✓（图 411–412/r1628、r1630）；重置扣 200 帝国币清空（silver 1000002044→1000001844）；改选同级另一项 60102「空间管理」→ ✓（图 416/r1639）；二次重置 → silver 1000001644、✓ 清空；切技术改良页签发展 50101「攻城掠地」→ ✓ +「已改良该技艺」（图 418/r1642）。存档 `lord_skill_learned={'50101':1}`。
+- **测试**：新增 `test_lord_skill_260_learn_tree_exclusivity_and_lord_skill_info`、`test_lord_skill_reset_256_clears_tree_and_costs_silver` → **143 项全绿**。
+- **残留（H11 仍 ⚠️）**：节点数值效果（训练速度/训练数量/治疗速度/资源点攻防/产量/战斗力）已存配置但未接入训练/战斗/产量/势力公式；`isFull` 语义未知（实机恒 0）；techLevel/cultureLevel 自建；focus/传承点数树无配置未做；技术树重置（256{1}）仅单测；“今日不再提醒”为客户端行为。
+- 证据 [h11_national_strategy_evidence.md](</D:/Codes/重返帝国测试服/analysis/h11_national_strategy_evidence.md>)；清单页眉/H11/I1/I3 + §CI；截图 407–418；update-record §112。

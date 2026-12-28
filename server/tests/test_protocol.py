@@ -2196,6 +2196,170 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual(reloaded.lord_skill_points.get("focusSkillPoints"), 5)
             self.assertEqual(reloaded.items.get("2020", 0), 0)
 
+    def test_lord_skill_260_learn_tree_exclusivity_and_lord_skill_info(self):
+        """Round 116（H11）：发展方略 260 SetSkillGroup_C2S {1:skillId, 2:isFull} → 261 + 552。
+
+        - 实机样本 178 之后：260 body=6 08c5d5031000 = {1:60101 野外集训, 2:0}；
+        - 规则：点数累计不消耗（门槛 field16）、同级互斥、高阶需前置层、已发展拒绝；
+        - 552 lordInfo(18).lordSkillInfo(3)：skillTreeGroup(5) 按树下发已发展节点
+          （proto_TechSkill id/level/isEffet），techLevel(9)/cultureLevel(10) 按门槛推导；
+        - 存档/重载保持。"""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            p = state.player
+            p.lord_skill_points = {"techSkillPoints": 500, "cultureSkillPoints": 19500}
+
+            def state_of(ntf_body: bytes) -> dict:
+                root = proto.as_dict(proto.first_bytes(proto.as_dict(ntf_body), 1) or b"")
+                ua = proto.as_dict(proto.first_bytes(root, 1) or b"")
+                li = proto.as_dict(proto.first_bytes(ua, 18) or b"")
+                lsi = proto.as_dict(proto.first_bytes(li, 3) or b"")
+                groups: dict[int, list[int]] = {}
+                for g in lsi.get(5, []):
+                    gd = proto.as_dict(g)
+                    groups[proto.first_varint(gd, 1, 0)] = sorted(
+                        proto.first_varint(proto.as_dict(s), 1, 0) for s in gd.get(2, [])
+                    )
+                return {
+                    "tech": proto.first_varint(lsi, 6, 0),
+                    "culture": proto.first_varint(lsi, 7, 0),
+                    "techLevel": proto.first_varint(lsi, 9, 0),
+                    "cultureLevel": proto.first_varint(lsi, 10, 0),
+                    "groups": groups,
+                }
+
+            # 拒绝：技术点数 500 < 门槛 1000
+            r = game_logic.handle_message(state, make_frame(260, 2, proto.vint(1, 50101) + proto.vint(2, 0)))
+            self.assertEqual([x.msg_type for x in r], [261])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "POINTS_NOT_ENOUGH"))
+            # 拒绝：未知节点
+            r = game_logic.handle_message(state, make_frame(260, 3, proto.vint(1, 99999) + proto.vint(2, 0)))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "SKILL_NOT_FOUND"))
+            # 拒绝：跨层（未发展层 1 直接发展层 2 战时急救 60201）
+            r = game_logic.handle_message(state, make_frame(260, 4, proto.vint(1, 60201) + proto.vint(2, 0)))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "PRE_SKILL_NOT_LEARNED"))
+            self.assertEqual(p.lord_skill_learned, {})
+            # 成功：60101 野外集训（实机样本同一请求）
+            r = game_logic.handle_message(state, make_frame(260, 5, proto.vint(1, 60101) + proto.vint(2, 0)))
+            self.assertEqual([x.msg_type for x in r], [552, 261])
+            self.assertTrue(r[0].ntf)
+            self.assertEqual((r[1].error_code, r[1].note), (0, "set-skill-group:60101"))
+            self.assertEqual(p.lord_skill_learned, {"60101": 1})
+            st = state_of(r[0].body)
+            self.assertEqual(st["groups"], {2: [60101]})
+            self.assertEqual((st["cultureLevel"], st["techLevel"]), (5, 0))  # 19500→层5；500→层0
+            self.assertEqual((st["tech"], st["culture"]), (500, 19500))  # 点数不消耗
+            # 拒绝：同级互斥（已发展 60101 → 60102 空间管理）
+            r = game_logic.handle_message(state, make_frame(260, 6, proto.vint(1, 60102) + proto.vint(2, 0)))
+            self.assertEqual([x.msg_type for x in r], [261])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "TIER_ALREADY_CHOSEN"))
+            self.assertEqual(p.lord_skill_learned, {"60101": 1})
+            # 成功：层 2 60201 战时急救（有层 1 前置）；层 3 60301 英雄理财
+            r = game_logic.handle_message(state, make_frame(260, 7, proto.vint(1, 60201) + proto.vint(2, 0)))
+            self.assertEqual([x.msg_type for x in r], [552, 261])
+            self.assertEqual(p.lord_skill_learned, {"60101": 1, "60201": 1})
+            self.assertEqual(state_of(r[0].body)["groups"], {2: [60101, 60201]})
+            r = game_logic.handle_message(state, make_frame(260, 8, proto.vint(1, 60301) + proto.vint(2, 0)))
+            self.assertEqual([x.msg_type for x in r], [552, 261])
+            self.assertEqual(p.lord_skill_learned, {"60101": 1, "60201": 1, "60301": 1})
+            # 拒绝：同级互斥（60202 军医所）与重复发展（60101）
+            r = game_logic.handle_message(state, make_frame(260, 9, proto.vint(1, 60202) + proto.vint(2, 0)))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "TIER_ALREADY_CHOSEN"))
+            r = game_logic.handle_message(state, make_frame(260, 10, proto.vint(1, 60101) + proto.vint(2, 0)))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "ALREADY_LEARNED"))
+            # 存档保持：重载后已发展节点与点数池一致
+            reloaded = player_data.PlayerStore(tmp).get_or_create(7116277387, "cfdg_x")
+            self.assertEqual(
+                reloaded.lord_skill_learned, {"60101": 1, "60201": 1, "60301": 1}
+            )
+            self.assertEqual(reloaded.lord_skill_points, {"techSkillPoints": 500, "cultureSkillPoints": 19500})
+
+    def test_lord_skill_reset_256_clears_tree_and_costs_silver(self):
+        """Round 116（H11）：发展方略重置 256 ResetSkillGroup_C2S {1:type} → 257 + 552。
+
+        实机样本 body=2 0802（{1:2 文化}）；确认框“是否消耗 200帝国币 重置文化？”
+        → 扣 200 帝国币(CoinType 15)、清空该树已发展节点、点数池不变；
+        无已发展节点 NOTHING_TO_RESET / 帝国币不足 COIN_NOT_ENOUGH / 非法树 SKILL_TREE_INVALID
+        均不扣费；存档/重载保持。"""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            p = state.player
+            p.lord_skill_points = {"techSkillPoints": 19500, "cultureSkillPoints": 19500}
+            p.lord_skill_learned = {"60101": 1, "60201": 1, "50101": 1}
+            p.coins["15"] = 1000
+
+            def groups_of(ntf_body: bytes) -> dict:
+                root = proto.as_dict(proto.first_bytes(proto.as_dict(ntf_body), 1) or b"")
+                ua = proto.as_dict(proto.first_bytes(root, 1) or b"")
+                li = proto.as_dict(proto.first_bytes(ua, 18) or b"")
+                lsi = proto.as_dict(proto.first_bytes(li, 3) or b"")
+                groups: dict[int, list[int]] = {}
+                for g in lsi.get(5, []):
+                    gd = proto.as_dict(g)
+                    groups[proto.first_varint(gd, 1, 0)] = sorted(
+                        proto.first_varint(proto.as_dict(s), 1, 0) for s in gd.get(2, [])
+                    )
+                return {
+                    "groups": groups,
+                    "culture": proto.first_varint(lsi, 7, 0),
+                    "cleared": bool(lsi.get(4005)),
+                }
+
+            # 重置文化树（实机样本 256 body=2 0802）
+            r = game_logic.handle_message(state, make_frame(256, 2, proto.vint(1, 2)))
+            self.assertEqual([x.msg_type for x in r], [552, 257])
+            self.assertTrue(r[0].ntf)
+            self.assertEqual((r[1].error_code, r[1].note), (0, "reset-skill-group:2"))
+            self.assertEqual(p.lord_skill_learned, {"50101": 1})
+            self.assertEqual(p.coins["15"], 800)
+            g = groups_of(r[0].body)
+            self.assertTrue(g["cleared"])  # skillTreeGroup_is_cleared(4005)=true 清旧缓存
+            self.assertEqual(g["groups"], {1: [50101]})  # 只剩技术节点
+            self.assertEqual(g["culture"], 19500)  # 点数不返还/不消耗
+            # 再次重置文化 → NOTHING_TO_RESET，不扣费
+            r = game_logic.handle_message(state, make_frame(256, 3, proto.vint(1, 2)))
+            self.assertEqual([x.msg_type for x in r], [257])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "NOTHING_TO_RESET"))
+            self.assertEqual(p.coins["15"], 800)
+            # 重置技术树 → 清空 50101，再扣 200
+            r = game_logic.handle_message(state, make_frame(256, 4, proto.vint(1, 1)))
+            self.assertEqual([x.msg_type for x in r], [552, 257])
+            self.assertEqual(p.lord_skill_learned, {})
+            self.assertEqual(p.coins["15"], 600)
+            self.assertEqual(groups_of(r[0].body)["groups"], {})
+            # 非法树类型
+            r = game_logic.handle_message(state, make_frame(256, 5, proto.vint(1, 9)))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "SKILL_TREE_INVALID"))
+            # 帝国币不足：有节点但余额 100 < 200 → COIN_NOT_ENOUGH，不扣费/不清节点
+            p.lord_skill_learned = {"60101": 1}
+            p.coins["15"] = 100
+            r = game_logic.handle_message(state, make_frame(256, 6, proto.vint(1, 2)))
+            self.assertEqual([x.msg_type for x in r], [257])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "COIN_NOT_ENOUGH"))
+            self.assertEqual(p.lord_skill_learned, {"60101": 1})
+            self.assertEqual(p.coins["15"], 100)
+            # 补足余额后重置成功；存档/重载保持（帝国币高于 NEAR_INFINITE_COIN 门槛，重载不被拉平）
+            p.coins["15"] = 1000000200
+            r = game_logic.handle_message(state, make_frame(256, 7, proto.vint(1, 2)))
+            self.assertEqual([x.msg_type for x in r], [552, 257])
+            self.assertEqual(p.lord_skill_learned, {})
+            self.assertEqual(p.coins["15"], 1000000000)
+            reloaded = player_data.PlayerStore(tmp).get_or_create(7116277387, "cfdg_x")
+            self.assertEqual(reloaded.lord_skill_learned, {})
+            self.assertEqual(reloaded.coins.get("15"), 1000000000)
+
     def test_active_collector_hero_1812_sets_flag_attr_and_persists(self):
         """Round 98（D18）：ActiveCollectorHero 1812{1:heroId} → 1813 + 552；
         已拥有英雄 is_collector_hero=True（proto_Hero field 34）、首次激活 attr_point +10；

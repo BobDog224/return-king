@@ -23,6 +23,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+import lord_skill_data
 import proto
 import world
 
@@ -518,6 +519,9 @@ class Player:
     # {techSkillPoints(6), cultureSkillPoints(7), focusSkillPoints(8)}；
     # 由背包使用 2020 技术点数 / 2021 文化点数 / 2022 传承点数累加（ItemConfData type=80）。
     lord_skill_points: dict[str, int] = field(default_factory=dict)
+    # Round 116（H11）：发展方略已发展节点（lordSkillInfo(3).skillTreeGroup(5) 的 proto_TechSkill.id）：
+    # {skillId(str): 1}；技术改良 50101–51002 / 文化发展 60101–61002（LordSkillBaseConfigData）。
+    lord_skill_learned: dict[str, int] = field(default_factory=dict)
     # Round 103（D9）：英雄图鉴/招募豪礼任务状态（heroInfo.atlasTask 21）：[{id,cur,num,hasReward}]
     hero_atlas_tasks: list[dict[str, Any]] = field(default_factory=list)
     soldier_counts: list[dict[str, Any]] = field(default_factory=list)
@@ -1749,19 +1753,132 @@ def _money(p: Player) -> bytes:
     return bytes(out)
 
 
+def _lord_skill_tree_level(p: Player, tree: int) -> int:
+    """发展方略某树当前“层等级”：点数 >= 第 N 层门槛的最大 N（0..10，点数累计不消耗）。"""
+    pool_key = lord_skill_data.LORD_SKILL_TREES.get(int(tree), ("", ""))[0]
+    lsp = p.lord_skill_points if isinstance(getattr(p, "lord_skill_points", None), dict) else {}
+    pts = int(lsp.get(pool_key, 0) or 0)
+    lvl = 0
+    for t in lord_skill_data.LORD_SKILL_TIERS:
+        if pts >= int(t):
+            lvl += 1
+        else:
+            break
+    return lvl
+
+
 def _lord_skill_info(p: Player) -> bytes:
-    """proto_LordSkillInfo（userAttr.lordInfo(18).lordSkillInfo(3)）：“发展方略”点数池。
+    """proto_LordSkillInfo（userAttr.lordInfo(18).lordSkillInfo(3)）：“发展方略”点数池 + 已发展节点。
 
     客户端 LordDataCtrl（0x3b51cfb1900 L823-837）读取 techSkillPoints(6) /
     cultureSkillPoints(7) / focusSkillPoints(8)；Round 115 起由背包使用
     2020 技术点数 / 2021 文化点数 / 2022 传承点数（UseItem 178，type=80）累加。
+    Round 116：skillTreeGroup(5) 按树下发已发展节点 proto_TechSkill{1:id,2:level,4:isEffet}；
+    techLevel(9)/cultureLevel(10) = 依据点数门槛推导的层等级（0..10）。
     """
     lsp = p.lord_skill_points if isinstance(getattr(p, "lord_skill_points", None), dict) else {}
-    return (
+    # 552 对 repeated 字段按“合并追加”处理（空列表不会清客户端缓存）：先发
+    # skillTreeGroup_is_cleared(4005)=true 清旧缓存，再写当前已发展节点（R116 实机：
+    # 256 重置后不清理会残留旧 ✓；学习时也保证缓存与当前列表一致）。
+    out = proto.boolean(4005, True) + (
         proto.vint(6, int(lsp.get("techSkillPoints", 0) or 0))
         + proto.vint(7, int(lsp.get("cultureSkillPoints", 0) or 0))
         + proto.vint(8, int(lsp.get("focusSkillPoints", 0) or 0))
     )
+    learned = p.lord_skill_learned if isinstance(getattr(p, "lord_skill_learned", None), dict) else {}
+    learned_ids = sorted(int(k) for k in learned if str(k).isdigit())
+    for tree in (lord_skill_data.LORD_SKILL_TREE_TECH, lord_skill_data.LORD_SKILL_TREE_CULTURE):
+        sids = [
+            sid
+            for sid in learned_ids
+            if (lord_skill_data.lord_skill_node(sid) or {}).get("tree") == tree
+        ]
+        if not sids:
+            continue
+        skills = b"".join(
+            proto.message(
+                2,
+                proto.vint(1, sid) + proto.vint(2, 1) + proto.vint(4, 1),  # id / level=1 / isEffet=true
+            )
+            for sid in sids
+        )
+        out += proto.message(5, proto.vint(1, int(tree)) + skills)
+    out += proto.vint(9, _lord_skill_tree_level(p, lord_skill_data.LORD_SKILL_TREE_TECH))
+    out += proto.vint(10, _lord_skill_tree_level(p, lord_skill_data.LORD_SKILL_TREE_CULTURE))
+    return out
+
+
+def learn_lord_skill(p: Player, skill_id: int, is_full: bool = False) -> tuple[bool, str]:
+    """260 SetSkillGroup_C2S {1:skillId, 2:isFull} → 发展方略「改良/发展」节点（H11）。
+
+    规则来自 LordSkillBaseConfigData + 客户端确认文案：
+    - skillId 必须是方略节点（技术 50101–51002 / 文化 60101–61002）；
+    - 点数为累计阈值（不消耗）：对应点数池 >= 节点 field16 threshold，否则 POINTS_NOT_ENOUGH；
+    - 同级互斥：“发展该文化后将无法发展同级其他文化” → TIER_ALREADY_CHOSEN；
+    - 高阶需前置：层 N>1 需先发展同树层 N-1，否则 PRE_SKILL_NOT_LEARNED；
+    - 已发展 → ALREADY_LEARNED；
+    - 成功：p.lord_skill_learned[str(skillId)] = 1，返回 "learned"。
+    节点数值效果（attr/value/power）暂仅保留配置，未接入训练/战斗/产量公式。
+    """
+    node = lord_skill_data.lord_skill_node(skill_id)
+    if node is None:
+        return False, "SKILL_NOT_FOUND"
+    learned = p.lord_skill_learned if isinstance(getattr(p, "lord_skill_learned", None), dict) else {}
+    if str(int(skill_id)) in learned:
+        return False, "ALREADY_LEARNED"
+    tree = int(node["tree"])
+    tier = int(node["tier"])
+    pool_key = lord_skill_data.LORD_SKILL_TREES.get(tree, ("", ""))[0]
+    lsp = p.lord_skill_points if isinstance(getattr(p, "lord_skill_points", None), dict) else {}
+    if int(lsp.get(pool_key, 0) or 0) < int(node["threshold"]):
+        return False, "POINTS_NOT_ENOUGH"
+    for other_id in lord_skill_data.lord_skill_tier_nodes(tree, tier):
+        if str(int(other_id)) in learned:
+            return False, "TIER_ALREADY_CHOSEN"
+    if tier > 1:
+        has_prev = any(
+            str(int(prev_id)) in learned
+            for prev_id in lord_skill_data.lord_skill_tier_nodes(tree, tier - 1)
+        )
+        if not has_prev:
+            return False, "PRE_SKILL_NOT_LEARNED"
+    learned[str(int(skill_id))] = 1
+    p.lord_skill_learned = learned
+    return True, "learned"
+
+
+# 发展方略重置（256 ResetSkillGroup_C2S {1:type} → 257）：实机确认框“是否消耗 200帝国币 重置文化？”
+LORD_SKILL_RESET_COST = 200
+
+
+def reset_lord_skill_group(p: Player, tree: int) -> tuple[bool, str]:
+    """256 ResetSkillGroup_C2S {1:type} → 257：消耗 200 帝国币清空某树已发展节点（H11）。
+
+    - tree 必须为 LSGT_Tech=1 或 LSGT_Culture=2；
+    - 该树没有已发展节点 → NOTHING_TO_RESET（不扣费）；
+    - 帝国币（COIN_SILVER=15）不足 200 → COIN_NOT_ENOUGH（不扣费）；
+    - 成功：扣 200 帝国币、移除该树所有已发展节点；点数池不变（点数不返还/不消耗）。
+    """
+    tree = int(tree)
+    if tree not in (lord_skill_data.LORD_SKILL_TREE_TECH, lord_skill_data.LORD_SKILL_TREE_CULTURE):
+        return False, "SKILL_TREE_INVALID"
+    learned = p.lord_skill_learned if isinstance(getattr(p, "lord_skill_learned", None), dict) else {}
+    own = [
+        k
+        for k in learned
+        if (lord_skill_data.lord_skill_node(int(k)) or {}).get("tree") == tree
+    ]
+    if not own:
+        return False, "NOTHING_TO_RESET"
+    key = str(COIN_SILVER)
+    have = int(p.coins.get(key, 0) or 0)
+    if have < LORD_SKILL_RESET_COST:
+        return False, "COIN_NOT_ENOUGH"
+    for k in own:
+        learned.pop(k, None)
+    p.lord_skill_learned = learned
+    p.coins[key] = have - LORD_SKILL_RESET_COST
+    return True, "reset"
 
 
 def _lord_info(p: Player) -> bytes:

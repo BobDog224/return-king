@@ -1592,3 +1592,11 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 服务端：player_data.py 新增 COPPER_ITEM_REWARDS/LORD_SKILL_POINT_ITEMS、use_item 两分支、Player.lord_skill_points、_lord_skill_info（lordInfo.lordSkillInfo 6/7/8）；game_logic 178 无需改；单测+2（141 项全绿）。
 - 发展方略交互探测：点 1000 阈值节点(888,438)/标签(776,519) 无 UIName/无 C2S → 改良选择/重置未通，新增清单 H11 ⚠️（点数池+展示 实机）。
 - 存档：items 2020/2021/7008/7213=0、coins['2']=349513、lord_skill_points={'techSkillPoints':19500,'cultureSkillPoints':19500}；证据 analysis/e3_item_use_evidence.md §7；图 397–406；README §86；清单 §CH。
+
+## 112. Round 116（2026-12-28）：H11 领主发展方略闭环——260 学习（同级互斥/跨层前置）+ 256 重置（200 帝国币）+ is_cleared 修复（143 项测试）
+
+- 协议/配置：`SetSkillGroup_C2S{1:skillId,2:isFull}`(260)→261+552；`ResetSkillGroup_C2S{1:type}`(256)→257+552；实机样本 260 body=6 08c5d5031000/08a9d6031000/08c6d5031000/08b587031000、256 body=2 0802。`LordSkillBaseConfigData` 40 个方略节点（技术 50101–51002、文化 60101–61002，10 层×2，门槛 1000..50000）固化 `server/lord_skill_data.py`。
+- 服务端：Player.lord_skill_learned；learn_lord_skill（未知/已学/门槛/同级互斥/跨层前置）；reset_lord_skill_group（扣 200 帝国币、清该树节点、点数不变）；_lord_skill_info 发 skillTreeGroup(5) + techLevel/cultureLevel + skillTreeGroup_is_cleared(4005)；game_logic 256/260；单测+2（143 项全绿）。
+- 实机（20:41–20:51；pid 59234；服务端 20:46/20:49/20:50 重启）：60101 野外集训（图 407–409/r1611、r1612、r1624）；60201 战时急救（图 411–412）；重置确认“是否消耗 200帝国币 重置文化？”（图 413/r1632）→ 首实现旧 ✓ 残留（图 414/r1636）→ is_cleared 修复后重连清除（图 415/r1637）、改选 60102（图 416/r1639）、二次重置原地清除且帝国币 1000002044→1000001844→1000001644（图 417/r1640）；技术树 50101 攻城掠地「已改良该技艺」（图 418/r1642）。
+- 残留：节点数值效果未接入公式；isFull 未知；techLevel/cultureLevel 自建；focus 树未做；技术树重置仅单测。
+- 存档：lord_skill_learned={'50101':1}、lord_skill_points 各 19500、coins['15']=1000001644；证据 analysis/h11_national_strategy_evidence.md；图 407–418；README §87；清单 §CI。

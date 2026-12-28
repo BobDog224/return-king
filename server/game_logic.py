@@ -2773,6 +2773,53 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             Reply(1813, b"", note=f"active-collector-hero:{detail}"),
         ]
 
+    if t == 256:  # ResetSkillGroup_C2S_Msg {1:type} -> 257 ResetSkillGroup_S2C + 552
+        # Round 116（H11）：发展方略重置（实机 20:48:31 样本 body=2 0802 = {1:2 文化}；
+        # 客户端确认框“是否消耗 200帝国币 重置文化？”）。扣 200 帝国币、清空该树已发展节点。
+        fields = proto.as_dict(body)
+        tree = int(proto.first_varint(fields, 1, 0) or 0)
+        player = _ensure_player(state)
+        ok, err = player_data.reset_lord_skill_group(player, tree)
+        if not ok:
+            log.info("ResetSkillGroup rejected tree=%s err=%s", tree, err)
+            return [Reply(257, b"", note=err, error_code=1, error_msg=err)]
+        state.store.save(player)
+        log.info(
+            "ResetSkillGroup tree=%d -> reset (cost silver=%d, silverLeft=%s, learnedLeft=%d)",
+            tree,
+            player_data.LORD_SKILL_RESET_COST,
+            player.coins.get(str(player_data.COIN_SILVER)),
+            len(player.lord_skill_learned),
+        )
+        return [
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+            Reply(257, b"", note=f"reset-skill-group:{tree}"),
+        ]
+
+    if t == 260:  # SetSkillGroup_C2S_Msg {1:skillId, 2:isFull} -> 261 SetSkillGroup_S2C + 552
+        # Round 116（H11）：发展方略「改良/发展」节点（实机 20:43:17 样本 body=6 08c5d5031000 =
+        # {1:60101(野外集训), 2:0}）。校验门槛/同级互斥/前置层后记入 p.lord_skill_learned，
+        # 552 RootAttrNtf 的 lordInfo.lordSkillInfo 下发 skillTreeGroup/techLevel/cultureLevel。
+        fields = proto.as_dict(body)
+        skill_id = int(proto.first_varint(fields, 1, 0) or 0)
+        is_full = bool(proto.first_varint(fields, 2, 0) or 0)
+        player = _ensure_player(state)
+        ok, err = player_data.learn_lord_skill(player, skill_id, is_full=is_full)
+        if not ok:
+            log.info("SetSkillGroup rejected skill=%s isFull=%s err=%s", skill_id, is_full, err)
+            return [Reply(261, b"", note=err, error_code=1, error_msg=err)]
+        state.store.save(player)
+        log.info(
+            "SetSkillGroup skill=%d isFull=%s -> learned (total=%d)",
+            skill_id,
+            is_full,
+            len(player.lord_skill_learned),
+        )
+        return [
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+            Reply(261, b"", note=f"set-skill-group:{skill_id}"),
+        ]
+
     if t == 502:  # LordSettingInfoSet_C2S {1:key, 2:value} -> 503 echo + 552
         # Round 107（E4b/D10）：保存领主设置到 p.lord_settings，并在 552 userAttr.settingInfo(45)
         # 回推给客户端；否则客户端的招募自动分解勾选（78/79：1 铜币 / 2 帝国币）不会生效。
