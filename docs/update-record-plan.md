@@ -1654,7 +1654,7 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 ## 119. Round 123（2026-12-28）：G8 打野体力（lordEnergyInfo）消耗/恢复/不足拦截 实机闭环
 
 - 服务端：player_data 新增 lord_energy/lord_energy_inc_ms + lord_energy_now/spend_lord_energy/add_lord_energy（上限 100=LordLvUpdateConfigData.maxEnergy；恢复 360s/点自建）；_lord_info 下发 energy/lastEnergyIncTime；hero_hunt.monster_energy_cost=ceil(level/2)（Lv15→8、Lv30→15）；game_logic 1182/982 打野扣体力、不足拒绝（1183 ret=1 / 983 error_code=1）、未成立退款；单测 +1 → 148 项全绿。
-- 实机（23:11–23:15；冷启动 pid 12427；服务端 23:10 重启）：1042→1043 775B 4 怪全活（9100000001 被杀 5 分钟后重生）→ 1326→1327 field2=30393 → Menu_MarchFloat（图 452/r1761）→ 1182 → HeroHunt ENERGY spend=15 left=85 → HeroMarch START power=30393 → 23:12:53 arrived won=True（图 455/r1765 怪消失/铜币 35.9万）；存档 lord_energy=85、inc=1798470760766。
+- 实机（23:11–23:15；冷启动 pid 12427；服务端 23:10 重启）：1042→1043 775B 4 怪全活（9100000001 22:46:30 被杀、23:11:56 仅观察到已复活；刷新 300s 为自建规则，边界见 §121）→ 1326→1327 field2=30393 → Menu_MarchFloat（图 452/r1761）→ 1182 → HeroHunt ENERGY spend=15 left=85 → HeroMarch START power=30393 → 23:12:53 arrived won=True（图 455/r1765 怪消失/铜币 35.9万）；存档 lord_energy=85、inc=1798470760766。
 - 体力不足实机：存档 energy=5 → 冷启动搜索 1043 592B（3 怪）→ 面板「攻击 15」置灰（图 453/r1767）→ 点攻击无 1326、不弹 Menu_MarchFloat（图 454/r1768）→ 客户端按服务端 energy 拦截。
 - 恢复数据层：inc+359999ms→85、+360000ms→86、+720000ms→87；封顶 100 清锚点（单测）。
 - 收尾：恢复 lord_energy=85/inc 原值并重启；kills {211:4}、dead ["9100000001"]、items 1500/1500/90、coins['2']=359328。
@@ -1670,3 +1670,12 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 体力恢复实机旁证：ENERGY spend=15 left=72（85→87→72，锚点 1798471480766）。
 - H11 行标注自建规则/官方对照⚠️（60401/60601/61001）。
 - 证据 analysis/r124_lordskill_threshold_evidence.md、analysis/r124_threshold_server_log.txt、图 456–466、README §95、清单 §CQ。
+
+## 121. Round 125（2026-12-28）：G8 刷新边界实机（4:57.5 仍无 / 5:13.3 已恢复）+ 口径更正（300s 自建规则）
+
+- 口径更正：删除“22:46:30 被杀→22:51:30 重生→5 分钟旁证”表述；改为“respawn_at_ms=击杀+300s（自建；DEFAULT_RESPAWN_SEC=300，CFDG_HUNT_RESPAWN_SEC 可覆盖）；23:11:56 观察到已复活（距击杀约 25 分钟），不能证明恰好 300 秒”；g8 证据 §6.1/清单 G8/README §94/本条同步。
+- 边界实机：23:34:48 1182（ENERGY spend=15 left=58，HeroMarch START power=32731）→ 23:35:01.308 击杀（killed_at_ms=1798472101300、respawn_at_ms=1798472401300，delta=300000）→ kill+4:57.5（23:39:58.791）1043 593B=3 怪（primary=9100000003、无 9100000001；图 467/r1799）→ kill+5:13.3（23:40:14.630）1043 776B=4 怪（primary=9100000001 恢复；图 468/r1800）。逐秒 4:59.999/5:00.000 仅单测。
+- 客户端显示边界：复活后 1043 含该怪但场景不自动重绘（图 469/r1794），需刷新视图/重进世界。
+- 单测 +1 → 150 项全绿（test_hunt_respawn_boundary_300s_search_recommend）；本轮无服务端逻辑变更。
+- 顺带：ENERGY spend=15 left=58（72+1 恢复点→58）；到点后存档 items 2500/2500/150、coins['2']=365529、kills {211:6}、energy 59（23:40:48 恢复 1 点）。
+- 证据 analysis/g8_stamina_evidence.md §6、analysis/r125_respawn_boundary_server_log.txt、图 467–469、README §96、清单 §CR。

@@ -1,0 +1,12 @@
+2026-12-28 23:32:04,628 INFO cfdg.game: client #3 CSHeader type=1042(cmd1042) seq=272 err=0 body=18 1a0a0a081000180020010801080110c5a812
+2026-12-28 23:32:04,629 INFO cfdg.game: client #3 sent ? S2C type=1043 (776 bytes) note=search-map-entity(monster recommend)
+2026-12-28 23:34:04,331 INFO cfdg.game: client #6 CSHeader type=1042(cmd1042) seq=73 err=0 body=18 1a0a0a080801180010002001080110c5a812
+2026-12-28 23:34:04,332 INFO cfdg.game: client #6 sent ? S2C type=1043 (775 bytes) note=search-map-entity(monster recommend)
+2026-12-28 23:34:48,322 INFO cfdg.game: client #6 CSHeader type=1182(cmd1182) seq=93 err=0 body=32 3800320210011a0a080212060881f69bf321420c76313a303b303b303b303b30
+2026-12-28 23:34:48,323 INFO cfdg.logic: HeroHunt ENERGY spend=15 left=58 target=9100000001 conf=211
+2026-12-28 23:34:48,325 INFO cfdg.logic: HeroMarch START(1182) march=9700773953231 target=9100000001 conf=211 cost=12s arriveAt=1798472100323 heroes=[14, 18, 16] power=32731
+2026-12-28 23:35:01,308 INFO cfdg.game: tick: march 9700773953231 arrived target=9100000001 won=True heroes=[14, 18, 16] exp=600 items={2020: 500, 2021: 500, 7003: 30} first=False copper=3000
+2026-12-28 23:39:58,791 INFO cfdg.game: client #6 CSHeader type=1042(cmd1042) seq=200 err=0 body=18 1a0a0a080801180010002001080110c5a812
+2026-12-28 23:39:58,792 INFO cfdg.game: client #6 sent ? S2C type=1043 (593 bytes) note=search-map-entity(monster recommend)
+2026-12-28 23:40:14,630 INFO cfdg.game: client #6 CSHeader type=1042(cmd1042) seq=210 err=0 body=18 1a0a0a080801180010002001080110c5a812
+2026-12-28 23:40:14,631 INFO cfdg.game: client #6 sent ? S2C type=1043 (776 bytes) note=search-map-entity(monster recommend)

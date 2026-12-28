@@ -1338,7 +1338,7 @@ python -m unittest discover -s server\tests -v
 - **客户端模型（mem22）**：`LordDataCtrl.GetEnergyNowFloat`（0x3b51cf4fa00 L351-372）= `energy + (serverUTCTsInMs-lastEnergyIncTime)/1000/GetEnergyOnePointCostSecond()` 封顶 `GetEnergyMax()`（`GetLvUpdateConfig(level).maxEnergy`，0x3b51cf4fb00 L378-386）；`LordLvUpdateConfigData` 列 4 `maxEnergy`=100（全等级）；恢复秒数定义不可反汇编 → 360s/点自建；消耗 `ceil(level/2)` 自建（与面板 Lv15→8、Lv30→15 一致；`PlayerMarchConf.consumeEnergyNumber=5` 未采信）。
 - **服务端**：`player_data.Player` 新增 `lord_energy=100`/`lord_energy_inc_ms=0`；`LORD_ENERGY_MAX=100`、`LORD_ENERGY_RECOVER_SEC=360`；`lord_energy_now`/`spend_lord_energy`/`add_lord_energy`；`_lord_info` 下发 `energy` 与 `lastEnergyIncTime`；`hero_hunt.monster_energy_cost`；`game_logic` 1182/982 先扣、不足拒绝（1183 ret=1 / 983 error_code=1）、行军未成立退款（日志 `HeroHunt ENERGY spend/refund/INSUFFICIENT_ENERGY`）。
 - **单测 +1 → 148 项全绿**：`test_lord_energy_spend_recover_and_march_deduction`。
-- **实机（23:11–23:15；冷启动客户端 pid 12427；服务端 23:10 重启）**：`1042→1043 (775B)` 4 怪全活（9100000001 22:46:30 被杀 5 分钟后重生 → 刷新旁证）→ `1326→1327 (80B)` field2=30393.0 → `Menu_MarchFloat`（图 452/r1761：行军 00:00:12、消耗体力 15）→ 确定出征/强行出征/舰船提醒 → 23:12:40.766 `1182` → **`HeroHunt ENERGY spend=15 left=85 target=9100000001 conf=211`** → `HeroMarch START(1182) march=9700773877667 power=30393`；存档 `lord_energy=85`、`inc=1798470760766`；23:12:53.358 `arrived won=True exp=600 items={2020:500,2021:500,7003:30} copper=3000`（图 455/r1765）；items 1500/1500/90、coins['2']=359328、kills {211:4}。
+- **实机（23:11–23:15；冷启动客户端 pid 12427；服务端 23:10 重启）**：`1042→1043 (775B)` 4 怪全活（9100000001 22:46:30 被杀、23:11:56 仅观察到已复活；刷新 300s 为自建规则，边界见 §96）→ `1326→1327 (80B)` field2=30393.0 → `Menu_MarchFloat`（图 452/r1761：行军 00:00:12、消耗体力 15）→ 确定出征/强行出征/舰船提醒 → 23:12:40.766 `1182` → **`HeroHunt ENERGY spend=15 left=85 target=9100000001 conf=211`** → `HeroMarch START(1182) march=9700773877667 power=30393`；存档 `lord_energy=85`、`inc=1798470760766`；23:12:53.358 `arrived won=True exp=600 items={2020:500,2021:500,7003:30} copper=3000`（图 455/r1765）；items 1500/1500/90、coins['2']=359328、kills {211:4}。
 - **体力不足实机**：停服改存档 energy=5 → 重启冷启动 → `1042→1043 (592B)`（3 怪）→ 面板「攻击 15」**置灰**（图 453/r1767）→ 点攻击**无 1326、不弹 Menu_MarchFloat**（图 454/r1768）→ 客户端按服务端 energy 自行拦截；服务端不足拒绝另有单测（1183 ret=1、不发兵、退款）。
 - **恢复**：实机未等满 6 分钟；数据层 `inc+359999ms→85`、`+360000ms→86`、`+720000ms→87`；单测覆盖封顶 100 清锚点。
 - **收尾存档**：恢复 `lord_energy=85`、`lord_energy_inc_ms=1798470760766` 并重启服务端；kills `{211:4}`、dead `["9100000001"]`、marches `[]`、items 1500/1500/90、coins['2']=359328、coins['15']=1000001644、heroes 14/18/16 Lv30、learned 9 节点。
@@ -1357,3 +1357,14 @@ python -m unittest discover -s server\tests -v
 - **未完成（如实）**：防御/组队/资源点/采集/城墙/寻访/领地节点未接（监督项 ③）；「战力 +1000」展示位未定位；其它 `_merge/_replace/_tmerge` 配置未逐一对齐（清单已记录）。
 - **下一批**：D13 490/1031/244、H3 成长里程碑、E3 礼包/自选箱与建造/科技/治疗加速、G5 真实战报/多队、D12 技能升级入口、C4（按监督要求转整服大缺口）。
 - 证据 [r124_lordskill_threshold_evidence.md](</D:/Codes/重返帝国测试服/analysis/r124_lordskill_threshold_evidence.md>)、`analysis/r124_threshold_server_log.txt`；清单页眉/H11/I1/I3 + §CQ；截图 456–466；update-record §120。
+
+## 96. Round 125（2026-12-28）：G8 刷新边界实机（4:57.5 仍无 / 5:13.3 已恢复）+ 口径更正（300s 自建规则）
+
+- **口径更正（监督意见）**：更正“9100000001 22:46:30 被杀、22:51:30 重生 → 5 分钟刷新策略实机旁证”——实际观测点 23:11:56（4 怪全活）距击杀约 25 分钟，只能证明“在该时刻前已重生”；`respawn_at_ms = 击杀 + 300000` 为**自建规则**（`DEFAULT_RESPAWN_SEC=300`、`CFDG_HUNT_RESPAWN_SEC` 可覆盖）。g8 证据 §6.1、G8 行、README §94、update-record §119 同步更正为“respawn_at_ms=击杀+300s（自建）；23:11:56 观察到已复活；未做 5 分钟边界实机观测（本轮补边界）”。
+- **边界实机**：23:34:48 `1182`（`ENERGY spend=15 left=58`、`power=32731`）→ **23:35:01.308 击杀**（`killed_at_ms=1798472101300`、`respawn_at_ms=1798472401300`，delta=300000）→ **kill+4:57.5**（23:39:58.791）`1043 (593B)`=**3 怪**（primary=9100000003、无 9100000001；图 467/r1799）→ **kill+5:13.3**（23:40:14.630）`1043 (776B)`=**4 怪**（primary=9100000001 已恢复；图 468/r1800）；逐秒 4:59.999/5:00.000 仅单测。
+- **客户端显示边界**：复活后 1043 已含该怪但场景不自动重绘（图 469/r1794），需刷新视图/重进世界。
+- **单测 +1 → 150 项全绿**：`test_hunt_respawn_boundary_300s_search_recommend`（+299999ms 仍 3 怪 / +300000ms 恢复 4 怪 / CFDG_HUNT_RESPAWN_SEC=10→10000）；本轮无服务端逻辑变更。
+- **顺带**：`ENERGY spend=15 left=58`（72+1 恢复点=73→58）；到点后存档 items 2500/2500/150、coins['2']=365529、kills {211:6}、energy 59（23:40:48 恢复 1 点）。
+- **未完成（如实）**：体力购买、打野次数限制、营地/活动怪/世界 Boss；恢复速率长等待未实机；服务端“体力不足拒绝”仅单测；C4 ❌。
+- **下一批**：D13 490/1031/244 → H3 成长里程碑 → E3 礼包/自选箱及建造/科技/治疗加速 → G5 真实战报/多队 → D12 技能升级入口 → C4。
+- 证据 [g8_stamina_evidence.md](</D:/Codes/重返帝国测试服/analysis/g8_stamina_evidence.md>) §6、`analysis/r125_respawn_boundary_server_log.txt`；清单页眉/G8/I1/I3 + §CR；截图 467–469；update-record §121。

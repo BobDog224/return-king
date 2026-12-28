@@ -1572,6 +1572,75 @@ class EconomyTests(unittest.TestCase):
         self.assertEqual(proto.first_varint(smi, 4, 0), 1)  # rarity Normal
         self.assertEqual(proto.first_varint(smi, 3, 0), 102)  # armyType
 
+    def test_hunt_respawn_boundary_300s_search_recommend(self):
+        """Round 125（G8 刷新边界，自建规则 300s）：respawn_at_ms = 击杀+300s（DEFAULT_RESPAWN_SEC=300，
+        CFDG_HUNT_RESPAWN_SEC 可覆盖）；+299999ms 搜索 1043 仍无该怪（3 怪，primary 变为下一只），
+        +300000ms 已恢复（4 怪，primary 回到 9100000001）。"""
+        import os as _os
+        import tempfile
+        from unittest import mock
+        import hero_hunt
+
+        self.assertEqual(hero_hunt.DEFAULT_RESPAWN_SEC, 300)
+        self.assertEqual(hero_hunt.respawn_ms_from_env(), 300000)
+        with mock.patch.dict(_os.environ, {"CFDG_HUNT_RESPAWN_SEC": "10"}):
+            self.assertEqual(hero_hunt.respawn_ms_from_env(), 10000)
+
+        def recommend_ids(raw: bytes) -> tuple[int, list[int]]:
+            primary = 0
+            ids: list[int] = []
+            for f, w, v in proto.parse(raw):
+                if f == 2 and w == 0:
+                    primary = v
+                elif f == 3 and w == 2:
+                    for f2, w2, v2 in proto.parse(v):
+                        if f2 == 1 and w2 == 2:
+                            for f3, w3, v3 in proto.parse(v2):
+                                if f3 == 2 and w3 == 2:
+                                    for f4, w4, v4 in proto.parse(v3):
+                                        if f4 == 1 and w4 == 0:
+                                            ids.append(v4)
+            return primary, ids
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            p = state.player
+            hstore = hero_hunt.HuntStore(_os.path.join(tmp, "hunt_state.json"))
+            kill_ms = 1_800_000_000_000
+            respawn_ms = kill_ms + hero_hunt.DEFAULT_RESPAWN_SEC * 1000
+            hs = hstore.get(state.uid)
+            hs["dead"] = {
+                "9100000001": {
+                    "conf_id": 211,
+                    "killed_at_ms": kill_ms,
+                    "respawn_at_ms": respawn_ms,
+                }
+            }
+            hstore.save(state.uid, hs)
+            with mock.patch.object(hero_hunt, "default_store", return_value=hstore):
+                # +4:59.999：仍 dead → 3 怪、无 9100000001、primary=9100000003
+                raw_early = hero_hunt.handle_search_map_entity(
+                    p, state.uid, b"", now_ms=respawn_ms - 1
+                )
+                primary, ids = recommend_ids(raw_early)
+                self.assertEqual(primary, 9100000003)
+                self.assertEqual(sorted(ids), [9100000000, 9100000002, 9100000003])
+                self.assertNotIn(9100000001, ids)
+                # +5:00.000：恢复 → 4 怪、含 9100000001、primary=9100000001
+                raw_due = hero_hunt.handle_search_map_entity(
+                    p, state.uid, b"", now_ms=respawn_ms
+                )
+                primary2, ids2 = recommend_ids(raw_due)
+                self.assertEqual(primary2, 9100000001)
+                self.assertEqual(
+                    sorted(ids2), [9100000000, 9100000001, 9100000002, 9100000003]
+                )
+                self.assertGreater(len(raw_due), len(raw_early))
+
     def test_change_entity_action_1182_hunt_settlement(self):
         """1182 ChangeEntityAction 真实行军（Round 68）：1183(march id) 立即回；到达时刻才结算 1028+994+1415+552。"""
         import os as _os
