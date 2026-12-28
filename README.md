@@ -1170,3 +1170,13 @@ python -m unittest discover -s server\tests -v
 - **实机**：18:18:40 铜币分解 22065×1 → -50 铜币、+80 技能点（310→390，背包 8/800→7/800）；18:18:57 帝国币分解 22054×1 → -5 帝国币、+20 技能点（390→410，背包 7→6，帝国币 1000002094→1000002089）；18:20 重登技能点 410 保持（图 344–351）。
 - **测试**：新增 `test_trans_sacred_to_skill_point_1211` → **135 项全绿**；证据 `analysis/e4_skillpoint_resolve_evidence.md`。
 - **边界**：E4a 实机 ✅；E4b 招募自动分解 1022/1023 未做（「自动分解2星&3星」为客户端本地设置，未抓到 C2S），E4 总状态 ⚠️。
+
+
+## 76. Round 105（2026-12-28）：D8c「概率详情」根因定位 + 热更补 probabilityDesc(field 21)（未闭环；135 项测试保持）
+
+- **现象**：奖池预览 `Menu_HeroLotteryReward` 正常（英杰池 700 等，图 352）；点「概率详情」无弹窗/无报错/无 C2S。
+- **脚本链（mem19，base 0x41a38000000）**：`Pan_HeroLotteryRewardCell` `m_BtnProbability→OnClickProBtn→clickProCall`；`Menu_HeroLotteryReward` 两个 handler：`row=cfg:GetHeroRecruitGeneralPoolById(lotteryId); UIUtil.ShowYes(row.probabilityDesc,true)`。
+- **字段定位**：从 `ResHero.pb` 解析出 `HeroRecruitGeneralPool` **field 21 = probabilityDesc**（optional string）；原 story-1004 热更表 119 行均缺该字段（600 的 f39 为另一字段）。
+- **热更数据**：`analysis/patch_s1004_probdesc.py` 给 119 行补 f21（按 `hero_recruit.py` 自建规则如实写文案并标注【本服自建规则】：700 必得未拥有英杰/2055×1/+10 技能点；1 池 12/50/38；缺组池 10% UP+预览权重+5/10 保底；其它 10/22/36/32）。登录 1379 73975B；设备 overlay 89082B 含 119 处文案；内存可见。
+- **仍未闭环**：18:36 / 18:46（冷启动重登后）点击「概率详情」仍无弹窗 → f21 已到位，但点击回调链/`ShowYes`/`lotteryId` 仍有一层未通；D8 仍 功能✅/官方概率⚠️，D8c 不得记闭环。证据 `analysis/d8c_probability_evidence.md`；图 352–353。
+- **测试**：无逻辑/测试变更 → **135 项全绿**。

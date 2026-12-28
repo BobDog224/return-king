@@ -1509,3 +1509,12 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 实机：18:18 铜币分解 22065×1 → 310→390 技能点、铜币 -50、背包 8→7；帝国币分解 22054×1 → 390→410、帝国币 -5、背包 7→6；18:20 重登 410 保持（图 344–351）。
 - 测试 135 项全绿（新增 test_trans_sacred_to_skill_point_1211）；证据 analysis/e4_skillpoint_resolve_evidence.md；README §75；清单 §BW。
 - 未做：E4b 自动分解 1022/1023（本地设置；未抓到触发 C2S）。
+
+
+## 101. Round 105（2026-12-28）：D8c 概率详情根因 + 热更补 probabilityDesc(field 21)（未闭环）
+
+- 现象与脚本：奖池预览正常；点「概率详情」无弹窗/无报错/无 C2S；`Pan_HeroLotteryRewardCell` m_BtnProbability→OnClickProBtn→clickProCall；`Menu_HeroLotteryReward` handler 读 `row.probabilityDesc` 并 `UIUtil.ShowYes(row.probabilityDesc,true)`（mem19 base 0x41a38000000）。
+- 字段：`ResHero.pb` 中 `HeroRecruitGeneralPool` field 21 = probabilityDesc（optional string）；原 119 行热更表缺该字段。
+- 数据：`analysis/patch_s1004_probdesc.py` 为 119 行补 f21 自建规则文案；1379 73975B；设备 overlay 89082B；mem20 可见 119 份文案。
+- 结果：补数据后冷启动重登仍无弹窗 → 回调链/ShowYes 仍有未通层；D8c 未闭环，D8 保持 功能✅/官方概率⚠️。证据 analysis/d8c_probability_evidence.md；图 352/353；README §76；清单 §BX。
+- 测试 135 项保持全绿（无逻辑/测试变更）。
