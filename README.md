@@ -1240,3 +1240,10 @@ python -m unittest discover -s server\tests -v
 - **实机（20:14–20:17）**：种子 腓力四世(16) `base_star=3, cost_sacred={'19016':2}`、无 2056/2057；英雄简介显示 培养消耗 腓力四世信物×2 + 无损重置(灰)/重置英雄(黄)（图 388/r1542）；点重置英雄 → `1563 -> cdTime=6491` → 弹窗（修正前异常；图 389/r1543）；修正后重登 `cdTime=6378` → 弹窗 **“01:46:14后免费重置”**，冷却中无券：左「重置」券图标 0 禁用、右「免费重置」灰（图 390/r1550）。
 - **1346**：`m_BtnDetail` 位于 IsGlobal/GetHeroUnlockReplaceSkill 分支，实机技能页多个位置点击均未打开 `Menu_HeroSkillDetail`；1346 仍仅单测。
 - **存档**：`hero_reset_info={'heroResetCnt':1,'heroCoolingEnd':1798466599}`、`skill_cost_sacred={'200065':{'22065':1}}`、`skill_points=1230`、`coins['15']=1000002044`、2056/2057 空。证据 `analysis/d17_hero_reset_evidence.md` §8；图 388–390；清单 §CE。
+
+## 84. Round 113（2026-12-28）：D17 收尾——真实 246 写入消耗记录 + 1346 入口最终结论 + D13 进阶面板勘查（139 项测试）
+
+- **真实 246 进阶写入消耗记录（非种子，20:19:22）**：R110 重置后曹操 4★、背包 19018×2；英雄页星级「+」(1832,270) → `Menu_HeroUpStarN`（图 391/r1563：一阶~五阶链、进阶需求 曹操信物 2/2、单个「进阶」按钮）→ 点「进阶」→ **246 `body=10050812`** → `HeroStarUp hero=18 star=4->5 item=19018 cost=2 left=0` → “进阶成功”（图 392/r1564）；存档 `19018` 空、曹操 5★、**`base_star=4, cost_sacred={'19018':2}` 由真实 UI 246 自动写入**；↺ 英雄简介显示 **培养消耗 曹操信物×2（满阶）**（图 393/r1565）→ 246→cost_sacred→英雄简介链路真实可用。
+- **1346 最终结论**：`PopupBox_HeroSkillLevelUp` RefreshUI 中 `m_BtnDetail` 在 IsGlobal=true 时隐藏、IsGlobal=false 仅在可替换技能分支显示；本服英雄不满足 → 实机多点点击无响应、`Menu_HeroSkillDetail` 未打开 → 1346 无真实请求，保持单测；`skill_cost_sacred` 留档。
+- **D13 勘查**：`Menu_HeroUpStarN` 面板仅「进阶」按钮（246）；未见一键升星 490/升红 1031/合成 244 入口 → D13 仍 ⚠️。
+- **存档**：曹操 5★（真实 cost 记录）、孙武/腓力四世 4★、`hero_reset_info={'heroResetCnt':1,'heroCoolingEnd':1798466599}`、`skill_cost_sacred={'200065':{'22065':1}}`、`skill_points=1230`、`coins['15']=1000002044`；本轮无逻辑变更 → **139 项全绿**。证据 `analysis/d17_hero_reset_evidence.md` §9；图 391–393；清单 §CF。

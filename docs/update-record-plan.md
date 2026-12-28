@@ -1570,3 +1570,10 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 实机（20:14–20:17；20:16 重启含修正；pid 56528/57132）：种子 腓力四世(16) base_star=3/cost_sacred={'19016':2}、无 2056/2057；简介（图 388/r1542）→重置英雄→1563→cdTime=6491→修正前异常弹窗（图 389/r1543）；修正后重登 cdTime=6378→“01:46:14后免费重置”；左重置(券0)禁用、右免费重置灰（图 390/r1550）。
 - 1346：m_BtnDetail 位于 IsGlobal/GetHeroUnlockReplaceSkill 分支，实机孙武技能页多点点击未打开 Menu_HeroSkillDetail；1346 仍单测。
 - 测试 139 项全绿；证据 analysis/d17_hero_reset_evidence.md §8；图 388–390；README §83；清单 §CE。
+
+## 109. Round 113（2026-12-28）：D17 收尾——真实 246 写入消耗记录 + 1346 入口最终结论 + D13 进阶面板勘查（139 项测试）
+
+- 真实 246 进阶实机（20:19:22）：英雄页星级+→Menu_HeroUpStarN（图 391/r1563，曹操信物 2/2）→点进阶→246 body=10050812→HeroStarUp hero=18 star=4->5 item=19018 cost=2 left=0→进阶成功（图 392/r1564）；存档自动写入 base_star=4/cost_sacred={'19018':2}（非种子）；↺ 英雄简介显示真实“培养消耗 曹操信物×2（满阶）”（图 393/r1565）。
+- 1346 最终结论：PopupBox_HeroSkillLevelUp RefreshUI 的 m_BtnDetail 在 IsGlobal=true 时隐藏、IsGlobal=false 仅在可替换技能分支显示；本服英雄不可达（多点无响应/Menu_HeroSkillDetail 未打开）→ 1346 无真实请求，保持单测；skill_cost_sacred 留档。
+- D13 勘查：Menu_HeroUpStarN 仅「进阶」按钮(246)；未见 490/1031/244 入口；D13 仍 ⚠️。
+- 存档：19018 空、曹操 5★（真实 cost）、孙武/腓力四世 4★、hero_reset_info={'heroResetCnt':1,'heroCoolingEnd':1798466599}、skill_cost_sacred={'200065':{'22065':1}}、skill_points=1230、coins['15']=1000002044；本轮无逻辑变更 139 项全绿；证据 analysis/d17_hero_reset_evidence.md §9；图 391–393；README §84；清单 §CF。

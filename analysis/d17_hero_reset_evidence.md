@@ -103,3 +103,13 @@
   - 20:17:01 秒修正后重登再开：`GetResetCdTime type=0 resetCnt=2 -> cdTime=6378` → 弹窗显示 **“01:46:14后免费重置”**；左「重置」券图标 **0**（不可用）、右「免费重置」灰（冷却中）；顶栏 2056=0（图 390/r1550）。→ 冷却倒计时 UI 与无券禁用状态实机验证。
 - **1346 入口再调查（mem22）**：`PopupBox_HeroSkillLevelUp` RefreshUI 中 `m_BtnDetail` 在 `SysUtil.IsGlobal()` 分支/`GetHeroUnlockReplaceSkill` 条件下 SetVisible（多处在 IsGlobal 分支；本服 IsGlobal=false）；实机对孙武技能页点击技能槽/描述面板/标题/“主”徽标/↻ 图标均未打开 `Menu_HeroSkillDetail`（无 UIName/无 C2S）；1346 仍未取得真实请求，保持单测。
 - 实机最终存档：`hero_reset_info={'heroResetCnt':1,'heroCoolingEnd':1798466599}`、`skill_cost_sacred={'200065':{'22065':1}}`、曹操/孙武/腓力四世 4★（腓力四世 4★ 为种子历史，未执行重置）、2056/2057 为空；`skill_points=1230`、`coins['15']=1000002044`。
+
+## 9. Round 113：真实 246 进阶写入消耗记录（非种子）+ 1346 入口最终结论 + D13 进阶面板勘查
+
+- **真实 246 进阶实机（20:19:22，图 391–393）**：R113 存档中曹操已由 R110 重置为 4★、背包有返还的 19018×2；英雄页点星级「+」(1832,270) → `Menu_HeroUpStarN` 进阶面板（图 391/r1563：一阶~五阶链、进阶需求 曹操信物 2/2、单个「进阶」按钮）→ 点「进阶」→ **246 `body=10050812`**（field2=5 aimStar、field1=18 heroId）→ 服务端 `HeroStarUp hero=18 star=4->5 item=19018 cost=2 left=0` → `PopupBox_HeroStageUpSuccess_UGUI`“进阶成功”（图 392/r1564）；存档 `19018` 2→0、曹操 5★、**`base_star=4, cost_sacred={'19018':2}` 由真实 UI 246 自动写入**（非种子）。
+- 关闭弹窗/面板后 ↺ 英雄简介（图 393/r1565）：显示 **培养消耗 曹操信物×2（满阶）**（真实记录）、无损重置灰（无 2057）/重置英雄黄 → 证明 246→cost_sacred→英雄简介链路真实可用；此时英雄冷却仍生效且无 2056/2057，点重置英雄将进入冷却/无券禁用态（同 R112 图 390 逻辑）。
+- **1346 入口最终结论**（mem22 `PopupBox_HeroSkillLevelUp` RefreshUI 0x3b52582bd00）：
+  - `SysUtil.IsGlobal()` 为真 → `m_BtnDetail:SetVisible(false)`（instr 662-666）；为假 → 先置 `m_BtnL=false`，再取 `GetHeroUnlockReplaceSkill(heroId, selctIndex)`，`m_BtnDetail` 仅在 `NOT R24`（特定可替换技能分支）为真时显示；
+  - 本服 IsGlobal=false 且孙武/曹操技能不满足可替换条件 → 技能页 `m_BtnDetail` 实际不显示/不可点（实机点击技能槽/描述/标题/“主”/↻ 均无响应），`Menu_HeroSkillDetail` 无法打开 → **1346 无真实请求**，保持协议+单测（`skill_cost_sacred={'200065':{'22065':1}}` 留档）。
+- **D13 入口勘查（20:19:04）**：英雄页星级「+」(1832,270) → `Menu_HeroUpStarN`（进阶面板）可开（图 391/r1563），但面板仅有一个「进阶」按钮（=246，已实机）；**未见“一键升星(490)”“升红(1031)”“合成(244)”按钮/入口**；D13 仍 ⚠️（490/1031/244 UI 未定位）。
+- 存档：`19018` 空、曹操 5★（`base_star=4, cost_sacred={'19018':2}`）、孙武/腓力四世 4★、`hero_reset_info={'heroResetCnt':1,'heroCoolingEnd':1798466599}`、`skill_cost_sacred={'200065':{'22065':1}}`、`skill_points=1230`、`coins['15']=1000002044`。
