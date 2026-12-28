@@ -548,12 +548,17 @@ def build_march_world_entity(p: Any, march: dict[str, Any], *, now_ms: int | Non
         + proto.message(16, b"")  # targetInfo
     )
     pos_attr = proto.vint(1, 3) + proto.message(3, world_position(sx, sy))
+    # Round 74：行军中让客户端保持 BattleHead 可见：给 baseCombat/army.combatAttr 设
+    # CombatState.CS_Fighting(1)+enemyEntityId/firstEnemyEntityId=目标怪（否则 ArmyUIState.Name
+    # 名牌约 3~5s 后自动隐藏，r710 可见→r712 不可见）。
+    enemy_id = int(march.get("targetEntity", 0) or 0)
+    combat = proto.vint(6, 1) + proto.vint(7, enemy_id) + proto.vint(10, enemy_id)
     army = (
         proto.vint(1, mid)  # armyId
         + proto.message(4, move)  # moveAttr
         # combatAttr(5)：客户端 OutsideNormalArmyEntity.lua:1419 / BattleHead 读取；
         # 缺失会报 "attempt to index a nil value (field 'combatAttr')"。
-        + proto.message(5, proto.vint(6, 0))  # proto_CombatAttr{combatState=0}
+        + proto.message(5, combat)  # proto_CombatAttr{combatState=CS_Fighting, enemyEntityId=target}
         + proto.vint(6, start)  # createTime
         + proto.vint(9, MS_MOVING)  # armyState = MS_Moving
         + proto.vint(17, team)  # presetTeamId
@@ -602,7 +607,7 @@ def build_march_world_entity(p: Any, march: dict[str, Any], *, now_ms: int | Non
     common = proto.vint(1, start) + proto.vint(2, 0) + proto.vint(3, now_ms)
     compat = (
         proto.message(4, army)
-        + proto.message(201, proto.vint(6, 0))  # ECT_Common_BaseCombat → proto_CombatAttr{combatState=0}
+        + proto.message(201, combat)  # ECT_Common_BaseCombat → proto_CombatAttr{combatState=CS_Fighting, enemyEntityId=target}
         + proto.message(205, troop)  # ECT_Common_Troop → 主将/士兵
         + proto.message(206, pos_attr)  # ECT_Common_Position
     )

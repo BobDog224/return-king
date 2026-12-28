@@ -1284,3 +1284,10 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 实现：`player_data.build_battle_report_detail`（847/2783 + 1471；PlayerBattleReportStatistic 我方 join1500/kill560/die61/serious56/minor57/left1326、敌方 join1600/kill61/die560/serious520/minor520/left0；BattleReportTeamPerformance 含 soldierResults/heroInfo/profiles/uid/battleTimeMs；两端显式 heroInfo）；`game_logic` 846/2782 → 847/2783 + 1471。单测 `test_battle_report_detail.py` 2 项（114 项全绿）。
 - 实机：12:55:13 首次捕获 846 body=8 0a06180108012000（修复前 generic-empty → reply error 无 UI）；12:58:18 打开 PopupBox_MailBattleAssemblyDetail 但 heroInfo nil（模板占位）；13:02:18 两端 heroInfo → 847(84B)+1471(357B)，UI 正常：图 239（英雄配置 孙武30/孙武30/曹操30，敌方无英雄）、图 240（数据统计 总伤 30000×3/普攻 22000/武力 8000/谋略 2000），战斗时长 00:00:42。
 - 残留：reply error 日志仍出现（UI 已打开）、技能详情/部队加成页签未验收、伤害为自建分配、MVP/兵力曲线/多子报告/观战未做；F3 ❌→⚠️；G5 仍 ⚠️。
+
+## 70. Round 74（2026-12-28）：G4 BattleHead 持续可见 + 白色行军路线（CS_Fighting + enemyEntityId）
+
+- 时序复核：设备时间打点确认 combatState=0 时名牌仅数秒（13:06:28.198 march=9700773951981 cost=12s；r710 +3.1s 可见 → r712 +8.1s 已消失，仍在行军中）。
+- 修正：world.build_march_world_entity 的 4 army.combatAttr(5) 与 201 baseCombat 设 proto_CombatAttr{6:CS_Fighting(1), 7:enemyEntityId=target, 10:firstEnemyEntityId=target}（无 207 move）；客户端 Fighting → CanShowBatttleHead → ArmyUIState.Battle，名牌不再计时隐藏。
+- 实机：Run A 13:09:32.374 1182 → march=9700773893741 cost=12s → 13:09:44.653 tick arrived（exp=600 copper=3000）→ 13:09:47.913 奖励弹窗；r720(+9.1s)/r721(+10.1s) 与 Run B 13:12:08.146 1182 → march=9700773951471 → 13:12:20.938 tick arrived → 13:12:24.214 奖励弹窗 的 r731(+11.2s) 均见 BattleHead（头像+血条 1500+“本地领主”）+ 白色行军路线；到达后 r723 头像/路线消失、部队到达目标点；无 combatAttr/BattleHead Lua 报错。
+- 残留：头部固定目标点无位置插值移动、白色直线路线未用 marchPathPoint、无“前往驾乘中”文案、早期 +1~+8s 未逐秒取证、撤回 533/回城/982 其它 action 未做；G4 保持 ⚠️；114 项测试全绿。

@@ -111,3 +111,35 @@
   - **到达**：`12:50:39.339 tick: march 9700773933391 arrived won=True heroes=[14,18,16] exp=600 items={2020:500,2021:500,7003:30} first=True copper=3000` → `12:50:42.612 Open PopupBox_GetItem2` 奖励弹窗 → 确认（`12:51:06.279 Close`）→ r684（图 238）：怪物消失、无部队图标残留；存档 `heroes 14:(30,0) 18:(30,0) 16:(30,0)`、`coins['2']=237805`（+3000）。
 - 结论：**去掉 207 后 BattleHead 可见且带真实玩家名“本地领主”、无 Lua 报错、到达结算/删除正常**（相对 R71 的“报错消除但不可见”与 R70 的“可见但报错”均有改善）；但可见性仅短暂（r681 可见 → r682 不可见）、无路线描边/移动插值、无“前往驾乘中”等行军文案、撤回 533/回城未做 → **G4 保持 ⚠️**。
 - 证据图：236（r681 可见+真实名）、237（r682 稍后不可见）、238（r684 确认后怪/部队消失、英雄 30 级）。
+
+## 9. Round 74：BattleHead 持续可见 + 白色行军路线（CS_Fighting + enemyEntityId）
+
+### 9.1 精确时序复核（R72 “短暂可见”的结论修正）
+- 用 `date +%H:%M:%S` 打点逐张截图（设备时间）复核 R72 模式（201+205、无 207、combatState=0）：
+  - `13:06:28.198 HeroMarch START march=9700773951981 cost=12s`（arriveAt=13:06:40.198，tick 到达 13:06:40.546）。
+  - r710（约 13:06:31.3，1182+3.1s）：BattleHead 可见（头像+“本地领主”）。
+  - **r712（约 13:06:36.3，1182+8.1s）：BattleHead 已消失**（仍在行军中，到达前 ~4s）。
+  - r715（约 13:06:44，已到达）→ 奖励弹窗（13:06:43.796 Open）。
+  - → 监督判断正确：`ArmyUIState.Name` 状态的名牌只显示数秒（约 3~5s）后自动隐藏；R72 r682 约为 +8s 亦属此现象（非到达后）。
+- 客户端枚举（`ResKeywords.pb`）：`CombatState: CS_None=0, CS_Fighting=1, CS_Defeated=2, CS_Finish=3`。
+
+### 9.2 修正：给行军部队设置战斗态 + 敌方目标
+- `world.build_march_world_entity`：`combat = proto_CombatAttr{6: CS_Fighting(1), 7: enemyEntityId=march.targetEntity, 10: firstEnemyEntityId=march.targetEntity}`，同时放入 `4 army.combatAttr(5)` 与 `201 baseCombat`。
+- 依据 `OutsideNormalArmyEntity.OnRefresh_combatState`：`combatState==CS_Fighting` 时走 `CanShowBatttleHead` → `SwitchUIState(ArmyUIState.Battle)`，不再因 Name 模式定时隐藏；且 `moveAttr` 仍只在 army/posAttr（无 207）。
+- 单测 114 项全绿（1182 断言未变；仅 4/206 兼容断言）。
+
+### 9.3 实机（两次，默认 12s；清 hunt_state；13:08/13:11 重启客户端）
+- **Run A（13:09）**：`13:09:32.374 1182` → `HeroMarch START march=9700773893741 target=9100000001 cost=12s power=23xxx` → `ENTITY push WET_Army MS_Moving` → `13:09:44.653 tick: march arrived won=True exp=600 items={2020:500,2021:500,7003:30} first=True copper=3000` → `13:09:47.913 Open PopupBox_GetItem2`。
+  - r720（约 13:09:41.5，**1182+9.1s**，图 241）：**BattleHead 持续可见**（红环头像 + 血条 **1500** + 名称“本地领主”），并有**白色行军路线**从左侧（城方向）连到部队头部。
+  - r721（约 13:09:42.5，**+10.1s**，图 242）：头像+血条+路线仍在。
+  - r723（约 13:09:45.3，**+12.9s**，到达 tick +0.6s，图 244）：BattleHead 与路线消失（部队到达怪物点，画面中央出现我方部队单位），随后奖励弹窗结算。
+- **Run B（13:12）**：`13:12:08.146 1182` → `HeroMarch START march=9700773951471 cost=12s` → `13:12:20.938 tick arrived won=True exp=600 copper=3000` → `13:12:24.214 Open PopupBox_GetItem2`。
+  - r731（约 13:12:19.3，**1182+11.2s**，到达前 ~1.6s，图 243）：头像+血条 1500+“本地领主”+ 白色路线仍在。
+  - r730（+9.3s）同见；r733 之后（+14s 后）部队/路线消失、奖励弹窗。
+- 日志：仅既有无关 `COCRaidMgr.lua:224 playerRaidScene nil`，无 `combatAttr nil`/BattleHead 报错。
+- 说明：截图 shell 时序使本次最早截图落在 +9.1s；+1~+8s 未逐秒截图（R72 无战斗态在 +3.1s 可见；本模式 +9.1/+10.1/+11.2s 均可见，覆盖行军中后段至到达前）。
+
+### 9.4 结论与残留
+- **已实机**：行军中后段 BattleHead 持续可见（头像+血条 1500+真实玩家名“本地领主”），白色行军路线出现；到达 tick 后头像/路线消失、到达结算与奖励正常；无 `combatAttr` Lua 报错。
+- **残留（G4 仍 ⚠️）**：① 部队头部/图标固定在目标点（r720/r721/r731 位置相同），未见沿路线的位置插值移动动画；② 路线仅为从城方向到部队的白色直线（是否随移动更新/真实路径点未验证，未使用 marchPathPoint）；③ 撤回 533/回城行军、`CreateMarch2 982` 其它 action 未做；④ 早期 +1~+8s 未逐秒取证；⑤ 战斗态标签/“前往驾乘中”行军文案未出现（当前为战斗态 UI 血条 1500）。
+- 证据图：241（r720 +9.1s）、242（r721 +10.1s）、243（r731 +11.2s）、244（r723 到达后）。
