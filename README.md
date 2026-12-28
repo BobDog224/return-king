@@ -773,3 +773,9 @@ python -m unittest discover -s server\tests -v
 - 实机：出征面板正常（1 孙武/枪兵/1,749-24,000/自动回城✓/行军时间 00:00:05/体力 8/优势明显/出征），无 cfg/teamData nil、无复活中、无 `_t` 错位（图 161）。
 - 真实 C2S：点怪→攻击发 `1326`（回 1327 forecast 80B）；出征→风险提示→强行出征→舰船装配提醒→坚持出征→**`1182 ChangeEntityAction_C2S`**（actionType=2,target=9100000000,presetTeam=1），**不是 982**；已实现 1183 resultList；客户端关闭弹窗回地图但未再发 982，怪物未消失/无奖励（图 163）。
 - 下一步：在 1182 上执行打野结算+推送（983/1028/994/1415/552）或核对 1183 期望字段。G3/D14 ⚠️；D8/D7 未推进；103 项全绿。
+
+## 25. Round 52（2026-12-28）：D8 奖池预览专项（未达 A/B；证据见 analysis/d8_evidence.md）
+- 复现：`Menu_HeroLotteryMain_UGUI.lua.bytes:2679 OnClickRewardBtn nil (field 'milestoneInfo')`。
+- 点击前后无新 C2S（纯客户端读取）；proto 全量仅 `userAttr.62 milestoneInfo`（已下发 19 条且 552 正常）。
+- Frida attach 后数秒 SIGSEGV @ `0xdead1007`（反调试哨兵），347 模块无 lua 模块；目标脚本在混淆 tba 中，milestoneInfo 明文 grep 不到。
+- 未拿到 milestoneInfo 真实对象/字段来源；下一步：绕过反调试/异常前 hook、解混淆 tba 字符串、官方只读对照。103 项测试全绿。

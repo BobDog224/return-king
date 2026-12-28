@@ -2,7 +2,7 @@
 
 > 权威验收清单 · 目标 `goal-aebfb24c-a975-4b9d-9d57-ec80bd1955fd`（active，自动续行）
 > 规格来源：官方正版 1.28.0.66 客户端、真实抓包（`analysis/official_*`）、可读官方配置表（`analysis/decrypted_pbin`）、
-> 更新记录与客户端 UI 实测。最后核对：**Round 51（2026-12-28）**：**按监督纠错用 S2C `proto_PresetTeamUnit` 重写 sceneUserAttr.presetTeam（2 name/8 soldierId/9-10 auto/12 autoReturnHome/14 unAssemble/22 teamType）并迁移旧档 team1（soldier_id=101001003、清空 heroOwnerUids）→ 出征面板恢复正常**（图 161：1 孙武/枪兵/1,749/24,000/自动回城✓/行军时间 00:00:05/体力8/优势明显/出征；无 cfg/teamData nil、无“复活中”、无 `_t` 错位）；实机真实 C2S 顺序：打开面板 **1326→1327 forecast-monster(80B)**；点出征→风险提示→强行出征→舰船装配提醒→坚持出征→**1182 ChangeEntityAction_C2S**(actionType=2,target=9100000000,presetTeam=1)→已实现 1183 resultList；客户端关闭弹窗回地图，**未再发 982**、怪物未消失/无奖励 → 下一步在 1182 上接真实打野结算与推送（或核对 1183 期望字段）。G3/D14 仍 ⚠️；D8 仍零进展。103 项测试。详见 §X。
+> 更新记录与客户端 UI 实测。最后核对：**Round 52（2026-12-28）D8 专项**（只做 D8）：实机复现 + 点击前后无 C2S 对照 + proto 全量搜索（milestoneInfo 仅 userAttr.62 且已下发）+ Frida 反调试证据（attach 后 SIGSEGV@0xdead1007）+ 混淆 tba 定位；证据见 `analysis/d8_evidence.md` 与 §Y。**未达 A（修复）或完整 B（确切根因）**：OnClickRewardBtn 内 milestoneInfo 真实对象仍未知。D7 ⚠️；G3/D14 ⚠️；103 项测试。
 >
 > 状态图例：✅ 实机验收通过（有截图/日志证据） · 🧪 自动化测试通过/后台已实现但缺实机 · ⚠️ 部分完成/有已知缺口 ·
 > ❌ 未实现或实机不可用 · 🧱 外部硬阻塞。**只有全部 ✅ 才可把目标标记 complete。**
@@ -59,7 +59,7 @@
 | D5 | 技能装配/卸下 1018/1020/1842（第三槽显示未生效） | ⚠️ | 实机 r106_a/r116_b 技能列表/装配；单测 | 第三槽仍显示“+”，需 2000xx 槽位配置 |
 | D6 | 英雄招募（活动/限定池） | ⚠️ | 活动池完成：17 活动池（普通池隐藏，图 136/137）、万里江山实机抽卡扣江山画令/技能点+10（图 138）；单测 24 池 | **与 D7 关系**：D6 仅指 17 个活动/限定池；问鼎/割据/群雄赛季卡包另见 D7（⚠️ 依赖客户端表补丁、选池/高级招募 10 连/条目去重未闭环），故 D6 不能标全绿；D8/D9 未做 |
 | D7 | 问鼎/割据/群雄赛季卡包入口与抽卡 | ⚠️ | **实机已出现并被选中**：去重后新状态左侧 3 条“问鼎卡包/群雄卡包/割据卡包”（活动标签，图 153），点选问鼎/群雄后显示 398 帝国币普通招募、20 技能点/抽；`recruitSeason(31)+1288 field5+2644/2645` 已实现；免费单抽 `492 pool=203` 出兰陵王新 5★（图 144）、398 实扣×2（999999999→999999203，图 145）；**计数字义修正**：`totalCount` 改总上限常量、`freeTimes` 为剩余免费 → 显示“剩余普通招募次数 4 次 / 剩余招募次数 4/10”不再 -1（图 154）；单测 `test_season_card_package_entry_and_selection`（默认关闭 7/8，env 开启选池流程） | **未最终完成（依赖客户端表补丁）**：①本地测试客户端 story-1004 `HeroRecruitGeneralPool_replace.pbin` 被追加 201–203 行才显示入口，**不算纯服务端效果**；需查 CDN/hotfix replace 表或切官方含 201–203 的 story/赛季配置，否则不得标 ✅；②选中态仍出现重复“群雄卡包”（4 条赛季条目）需继续去重（可能选中后不再下发对应 seasonCardInfo）；③高级招募 2000/5 连与 10 连实机入口未通（快速招募点击无反应），10 连 featured 仅单测；④选池弹窗确定 2644/2645 实机未通 |
-| D8 | 奖池预览（奖池预览/奖励按钮） | ❌ | 点击报 `Menu_HeroLotteryMain_UGUI.lua:2679 nil (field 'milestoneInfo')`；已试 userAttr.milestoneInfo(62)+4 处候选字段，均无效 | 未定位 Lua 2679 真实数据源；需提取/反编译热更 Lua 或 Frida 读取 |
+| D8 | 奖池预览（奖池预览/奖励按钮） | ❌ | **Round 52 D8 专项证据**（`analysis/d8_evidence.md`）：①实机复现 `Menu_HeroLotteryMain_UGUI.lua.bytes:2679 OnClickRewardBtn: attempt to index a nil value (field 'milestoneInfo')`（09:29:06 logcat）；②点击前后 server.log 对照：09:28:56 开页 1287→1288 后，09:29:06 点击时**无任何新 C2S**（仅 1416/心跳）→ 纯客户端本地读取；③全量 8268 条 proto 中 milestoneInfo 仅 `proto_UserAttr.62`，服务端已下发 19 条 challengeInfo 且 552 正常；④Frida：attach 后 347 模块无 lua 模块，数秒后进程 SIGSEGV @ `0xdead1007`（人为反调试哨兵，可复现）；⑤脚本/字符串在混淆 tba（`modbundle_hero__ui.tba` 等），grep 不到明文 milestoneInfo | 尚未拿到 OnClickRewardBtn 中 milestoneInfo 的真实对象/字段来源；下一步：绕过反调试（或在异常前 hook）/解混淆 tba 字符串/官方只读对照点击“奖池预览”完整包；未达 A 或完整 B |
 | D9 | 招募豪礼 / 英雄图鉴（Menu_HeroCollect） | ❌ | 点“招募豪礼”报 `Menu_HeroCollect.lua:260 nil (local 'netInfo')`，面板未打开（r175_a） | 需定位 HeroCollect 所需 netInfo（可能为图鉴/收藏数据或活动数据） |
 | D10 | 招聘扩展：连续招募滑块/自动分解/心愿/奖池推荐/复刻日历/招募豪礼 | ⚠️ | 复刻日历弹窗可开（r173_a，3 个复刻池+日期+奖池预览/推荐按钮）；自动分解下拉可点 | 连续招募/自动分解/心愿/奖池推荐/招募豪礼未做 |
 | D11 | 英雄升级（经验）/ HeroLevelUp 248、6007、AddHeroExp 2897 | ⚠️ | 后台已实现+单测；打野给经验（D14）；`ItemConfData` 无经验道具 | **实机 UI 无升级按钮/升级流程未实机验证**；需靠打野或战斗经验触发 |
@@ -317,3 +317,15 @@
 - **本轮已实现 1182→1183**（`game_logic.py`）：解析 entityAction/target entityId/presetTeamId，回 `ChangeEntityAction_S2C.resultList[{1:entityId=9100000000, 2:presetTeamId=1, 3:ret=0}]`。实机：客户端关闭所有弹窗并回到世界地图（图 163），但**未再发送 982**，怪物仍在、无 994 删除/1028 奖励/英雄经验变化。
 - **仍未闭环/下一步**：1183 回包后客户端不再发 982 → 1182 很可能就是本版本“出征/攻怪”的最终 C2S（应在 1182 上执行打野结算并推送 983/1028/994/1415/552），或 1183.resultList 需要其它字段（如玩家 army entityId）才触发 982。下一步按 1182 接 `hero_hunt.resolve_hunt` + 通知推送并实机验证奖励/经验/怪物消失；若仍缺触发再核对官方 1182/1183 语义。
 - 未推进（如实）：D8 奖池预览、D7 选中态重复/选池/高级招募/CDN 补丁；官方同值 level=3 复测未做。103 项测试全绿（presetTeam S2C 断言、1182 handler）。
+
+## Y. Round 52 D8 专项记录（2026-12-28）
+
+- 本轮按监督指令只做 D8 奖池预览。证据清单见 `analysis/d8_evidence.md`（含命令、logcat、server.log 时间窗、proto 搜索、Frida 崩溃）。
+- 已确认可复现事实：
+  1. 本地客户端点“奖池预览”→ logcat `Menu_HeroLotteryMain_UGUI.lua.bytes:2679 OnClickRewardBtn nil (field 'milestoneInfo')`；
+  2. 点击前后 server.log 无任何新 C2S（开页 1287→1288 之后只有心跳/ClientPerformance）→ 非缺请求回包；
+  3. 全部 8268 条 proto 中 `milestoneInfo` 只存在于 `proto_UserAttr` field62；服务端已下发 19 条 challengeInfo 且 552 正常解析；
+  4. Frida attach 后数秒 SIGSEGV（fault addr `0xdead1007`，人为反调试哨兵），且 347 模块中无 lua/xlua 模块；
+  5. 目标脚本所在 bundle chunk 名/字符串被混淆（12 字节重复块模式，非单字节 XOR/单表替换），`milestoneInfo` 明文不可 grep。
+- **未达 A/B**：尚未拿到 OnClickRewardBtn 中 `milestoneInfo` 的真实对象/字段与 nil 原因（需绕过反调试或解混淆 tba，或官方只读对照）。
+- D7/G3/D8 其余项本轮未动；103 项测试全绿。

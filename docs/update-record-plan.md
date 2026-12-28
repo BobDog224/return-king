@@ -1146,3 +1146,9 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 实机：出征面板正常（见图 161），无 cfg/teamData nil、无复活中、无 _t 错位。
 - 实机包序列：1326→1327 forecast-monster(80B)；出征确认链（风险提示→强行出征→舰船装配提醒→坚持出征）→ **1182 ChangeEntityAction_C2S**（actionType=2,target=9100000000,presetTeam=1），不是 982/159。已实现 1182→1183 resultList；客户端关闭弹窗回地图但未发 982，怪物未消失/无奖励。
 - 下一步：1182 上接打野真实结算与通知推送，或核对 1183 期望字段。G3/D14 ⚠️；D8/D7 未推进；103 项全绿。
+
+## 50. Round 52（2026-12-28）：D8 奖池预览专项（未达 A/B）
+
+- 按监督指令本轮只做 D8。证据：`analysis/d8_evidence.md`。
+- 事实：①点击“奖池预览”稳定报 `Menu_HeroLotteryMain_UGUI.lua.bytes:2679 OnClickRewardBtn nil (field 'milestoneInfo')`；②server.log 对照点击前后无新 C2S；③全量 proto 中 milestoneInfo 仅 userAttr.62（已下发 19 条 challengeInfo、552 正常）；④Frida attach 后数秒 SIGSEGV @0xdead1007（反调试），347 模块无 lua 模块；⑤脚本/chunk 名在混淆 tba（12 字节重复块，未解）。
+- 未达到 A（修复）或完整 B（确切根因）：milestoneInfo 真实对象仍未知。D7/G3/D14 未动；103 项测试全绿。
