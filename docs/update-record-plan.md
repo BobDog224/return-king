@@ -1483,3 +1483,9 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 1812：mem14/mem16 无 `ActiveCollectorHero` Lua 调用点，实机未发；激活由 492+552 field34 完成；1812/1813 仅单测。
 - 英杰秘宝仅 +10 属性点（+3% 伤害治疗/+1% 减伤未接战斗）；传奇/神策战技页签空。
 - 测试 133 项全绿；证据 `analysis/d18_collector_evidence.md` §7；README §72；清单 §BT。
+
+## 98. Round 102（2026-12-28）：C4 判定客户端/配置边界；D12 根因定位（调查轮）
+
+- C4：mem16 中 `GetSoldierMaxAllowedSpeedHourPerTime` 仅调用方 K 引用（PopupBoxUIUtil/Menu_Package），无 Lua 函数定义 → 非已加载 Lua 函数（疑 C#/XLua 或配置层），服务端无法改 maxHour；C4 客户端/配置边界，❌ 保持；E3 训练加速仅单测。
+- D12：`PopupBox_HeroSkillLevelUp` 0x5a3a73c9580 L257-606 `m_BtnR:SetVisible(not R21)`；R14 来自 helper 0x5a3ae4b5200 L955-994 的 `HeroTeamUtil:GetHeroSkillNetDataByTeamType(selctIndex, teamType, heroData)`；曹操(18) skill 200065/200008 与 preset team 均在，实机仍隐藏（r1171）→ helper 返回 nil；定义未在已加载 Hero*/Team* 源码中找到；D12 ⚠️。
+- 无代码/测试变更，133 项保持全绿；证据 c4 §6、d12 Round 102；README §73；清单 §BU。

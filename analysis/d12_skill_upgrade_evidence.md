@@ -52,3 +52,18 @@
 - 实验：停服后在存档把候选技能 **200067**（TextClient TE_10780067=天下归心）加入 曹操(18) `heroes[].skills` 与 `p.skills`（→[200065,200008,200067]），重启服务端/客户端后打开曹操技能弹窗（图 304/r1050）：**仍无升级按钮/费用**，界面无变化（主将技仍显示 对酒当歌+怒气消耗；无 Lua 报错）。实验后已**回退**存档（hero18 skills 恢复 [200065, 200008]，p.skills 14 条）并重启恢复。
 - 已核对：`HeroDataCtrl.GetHeroSkillSlot`（0x402b0e4a080）按配置取主将/固有槽位、其余遍历 `heroData.heroSkillSlot(21)`；`GetSkillNetInfo`（0x402b0e4b680）读 `skill.equipHero`（已补发，仍不足）；`HeroSkillCategory` 枚举（ResKeywords：HSC_InherentSkill=1 固有、HSC_GeneralSkill=2 主将、HSC_EquipSkill=3 装配…）与 `heroSkillSlot(21)` 非本轮已证实的决定因素；`GetSkillStatus` 为弹窗自身方法（RefreshUI 开头调用）。
 - **边界结论（D12 保持 ⚠️）**：服务端 1024/1025 `HeroLvUpSkill` 已实现并有单测（1→2 级扣 10 技能点+5000 铜钱），250/251 `HeroSkillLevelUp` 同；客户端脚本存在升级按钮 `m_BtnR`→`OnClickLevelUpBtn`→`HeroUtil.CheckStrengThen`→`Pan_HeroSkill:OnLevelUpClick`→`HeroUtil.RequestHeroSkillLevelUp`→`Req_HeroSkillLevelUp_A2S`。**在当前存档数据下 `m_BtnR` 始终隐藏（`RefreshUI` 的 `A21:=GetSkillLevelInMax(...)` 条件未满足或 `R14` 技能网数据为 nil），根因未明；1024/1025 未实机。不宣称技能升级已完成。** 后续不再在本项空转，转 H3/H4 等可实机功能；若以后拿到官方技能数据/抓包可再核。
+
+## Round 102（2026-12-28）：D12 `m_BtnR` 隐藏根因进一步定位——`GetHeroSkillNetDataByTeamType` 返回 nil
+
+- 新抓 mem16（base 0x5a3a0000000；训练面板/英杰视频同进程；`PopupBox_HeroSkillLevelUp` 已于 17:01 打开过，脚本在内存）。
+- `PopupBox_HeroSkillLevelUp.lua` 刷新函数（0x5a3a73c9580 L257-606）：
+  - 先 `m_BtnForget`/`m_BtnDetail`/`m_BtnReplace`/`m_BtnDismantle` 等 SetVisible；
+  - `R21 = true; if R14 ~= nil then R21 = mgr.hero.Data:GetSkillLevelInMax(heroId, R14, ...) ... end`；
+  - `m_BtnR:SetVisible(not R21)`（instr 719-723）、`m_PanHint:SetVisible(R21)`（instr 714-718）、`m_LabNumAfter:SetVisible(not R21)`（instr 709-713）；
+  - 即：**当 R14 为 nil 时 R21 保持 true → m_BtnR 隐藏**（实机 r1171 技能界面“对酒当歌”无升级按钮）。
+- R14 来自局部函数 `0x5a3ae4b5200 L955-994`（`PopupBox_HeroSkillLevelUp` 内部 helper）：
+  - 先取 `GetHeroSkillSlot(heroId, inherentIndex/equipSkillIndex)` → `Data:GetSkillNetInfo(slotIdx, heroId)` 得当前等级；
+  - 若 `self.selctIndex == mgr.hero.Data.generaIndex` 且某参数有效：`teamType = HeroTeamUtil.ConvertHeroListNViewTypeToTeamType(nowType)`，再 `R14 = HeroTeamUtil:GetHeroSkillNetDataByTeamType(?.selctIndex, teamType, heroData)`；
+  - 第二返回值作为 level；第一个返回值即主刷新函数里的 R14。
+- 实机数据核对：曹操(18) `hero.skills=[200065,200008]`，`p.skills` 含两者（200065=对酒当歌，文本 TE_10780065）；`p.teams[0].heroes=[14,18,16]` 已含曹操；但实机仍 m_BtnR 隐藏 → `GetHeroSkillNetDataByTeamType(selctIndex, teamType, heroData)` 返回 nil（或其入参 teamType/heroData/索引不匹配）。
+- 注：`GetHeroSkillNetDataByTeamType` 的定义未在 Hero*/Team* 已加载源码扫描中找到（仅调用处与函数名表；可能位于其它命名脚本或 C# 绑定）；`HeroTeamUtil.lua` 的 chunk 常量中未见该函数定义。下一步需定位其实现/入参结构，核对服务端 `heroData.skill(7)` / `heroInfo.skill(13)` / presetTeam 是否满足；暂不能确认修复点，D12 仍 ⚠️。

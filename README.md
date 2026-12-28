@@ -1143,3 +1143,9 @@ python -m unittest discover -s server\tests -v
 - **ActiveCollectorHero 1812/1813**：mem14/mem16 中仅协议表/生成 API 名/引导与日志键，**无 Lua 调用点**；R99 实机也未发 1812；激活由 492 发奖写 `is_collector_hero` + 552 field34 完成 → **1812/1813 仅单测**，官方触发路径未发现/不依赖。
 - **英杰秘宝/战技**：秘宝仅 +10 自由属性点；伤害/治疗 +3%、受伤 -1% 未接入战斗公式（需官方配置/抓包）；传奇战技/神策战技页签配置为空。
 - **测试**：新增五连单测 → **133 项全绿**；证据 `analysis/d18_collector_evidence.md` §6–§7；截图 326–330；清单 D18/D18a/D18b 行。
+
+## 73. Round 102（2026-12-28）：C4 判定客户端/配置边界；D12 技能升级按钮隐藏根因定位（调查轮，133 项测试保持）
+
+- **C4**：mem16（base 0x5a3a0000000）中 `GetSoldierMaxAllowedSpeedHourPerTime` 仅 2 处 K 常量引用，均为调用方（`PopupBoxUIUtil` 0x5a3a08ee800、`Menu_Package` 0x5a3ad4f0600），无任何 Lua 函数 proto 定义该方法 → 疑 C#/XLua 绑定或配置层；`maxHour` 在本客户端为 0，服务端无法直接令 `remain>0`；C4 属客户端/配置层边界（❌ 保持）；`usedTrainSoldierSpeedTimeToday` 服务端未下发（used=0）。E3 训练加速服务端实现保留（仅单测，UI 入口被守卫阻断）。
+- **D12**：`PopupBox_HeroSkillLevelUp` 刷新函数（0x5a3a73c9580 L257-606）`m_BtnR:SetVisible(not R21)`；R21 初始 true，仅当 `R14~=nil` 时经 `GetSkillLevelInMax` 求值；R14 来自内部 helper 0x5a3ae4b5200 L955-994 的 `HeroTeamUtil:GetHeroSkillNetDataByTeamType(selctIndex, teamType, heroData)` 第一返回值。实机曹操(18) `hero.skills=[200065,200008]`（200065=对酒当歌）、`p.skills` 含两者、presetTeam 含曹操，仍无升级按钮（r1171）→ helper 返回 nil；其定义未在已加载 Hero*/Team* 源码中找到（仅调用处/函数名表），需继续定位实现/入参；D12 仍 ⚠️。
+- 本轮无代码/测试变更（**133 项测试保持全绿**）；证据 `analysis/c4_training_speedup_evidence.md` §6、`analysis/d12_skill_upgrade_evidence.md` Round 102。

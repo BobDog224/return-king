@@ -40,3 +40,13 @@
 - E3：加速道具（6003/6040-6045）服务端已支持 UseItem 178；待 C4 或背包使用入口打通后实机验证；建造/科技/治疗加速未实现。
 - 训练队列：559 精锐剑士真实训练进行中（约 46 分钟，会自动逐人完成）；6003×12 未消耗；不影响存档一致性。
 - 截图：331（r1183 训练开始 559）、332（r1185 背包训练加速无使用按钮）、333（r1191 建筑面板加速）、334（r1193 训练面板加速/进行中）、335（r1195 即时捕获“今日可用加速不足，无法加速”）。
+
+
+## 6. Round 102（2026-12-28）：`GetSoldierMaxAllowedSpeedHourPerTime` 定位结果（未在 Lua 中定义）
+
+- mem16（base 0x5a3a0000000）字符串 `GetSoldierMaxAllowedSpeedHourPerTime` 的 TString 仅 1 处（0xa465d8 附近同区），指向它的引用 7 处；其中作为 K 常量（tt=0x44）的仅 2 处：
+  - `./Util/PopupBoxUIUtil.lua.bytes` 0x5a3a08ee800 L280-381（ShowSpeedUpPopupBox，调用方）；
+  - `./Module/Item/UI/Menu_Package.lua.bytes` 0x5a3ad4f0600 L1193-1213（调用方）。
+- 用 K 表索引反查 proto 归属：两处 K 引用分别属于上述两个调用方 proto，**没有任何 Lua 函数 proto 以常量形式定义该方法** → `mgr.systemCfgData:GetSoldierMaxAllowedSpeedHourPerTime` 不是已加载 Lua 脚本里的函数（可能为 C#/XLua 绑定或配置层方法），无法通过修改 Lua/服务端字段直接改变其返回值。
+- 因此 C4 的 `remain = max(maxHour - usedHour, 0)` 中 `maxHour` 在本客户端为 0（实机 remain==0 命中 toast），且 `usedTrainSoldierSpeedTimeToday` 服务端未下发；C4 属**客户端/配置层边界**：需修改客户端配置表或官方修复，服务端侧暂无可达修正点。E3 训练加速 UseItem 178 服务端实现保留（仅单测，UI 入口被该守卫阻断）。
+- 备注：`Menu_Package` 中同样调用该 getter，说明背包侧可能也有每日额度展示/判断；后续若找到 `systemCfgData` 配置表来源，可同时影响两处。

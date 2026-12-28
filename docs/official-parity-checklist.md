@@ -2,7 +2,7 @@
 
 > 权威验收清单 · 目标 `goal-aebfb24c-a975-4b9d-9d57-ec80bd1955fd`（active，自动续行）
 > 规格来源：官方正版 1.28.0.66 客户端、真实抓包（`analysis/official_*`）、可读官方配置表（`analysis/decrypted_pbin`）、
-> 更新记录与客户端 UI 实测。最后核对：**Round 101（2026-12-28）**：**D18 口径纠正（拆分 D18a/D18b；功能 ✅ / 官方对照 ⚠️）+ 英杰五连/1812 边界核实**——① 按 D8 口径拆分：**D18a 传说信物兑换（1804/1805）✅**；**D18b 传奇英杰招募/激活 = 功能实机 ✅ / 官方等价 ⚠️**（自建英杰池 700：field16 复用 600 的场景/海报辅助配置与美术、优先未拥有/单抽1/五连5/激活 +10 属性点均自建；官方无 type=8 池，官方池规则未知）；**D18 总状态改为「功能 ✅ / 官方对照 ⚠️」，不再整行只写 ✅**；② 五连核实：`Menu_HeroLotteryMain_UGUI`（mem14 0x402b0ec0e80 L103-114）对 `poolType==HRPT_YingJieRecruit(8)` 强制隐藏 `m_BtnLotteryRight`（五连按钮）→ 客户端无五连入口；新增协议级单测 `test_yingjie_pool_five_pull_with_five_tickets_unit`（5 券→5 抽、首抽 1015 女帝、5 位英杰 5★/激活/属性+10、技能点 +50、存档保持）→ **五连仅单测**；③ 1812 核实：mem14/mem16 中 `ActiveCollectorHero` 仅见协议表/生成 API 名/引导与日志键，**无 Lua 调用点**，R99 实机也未发 1812；激活由 492 发奖写 `is_collector_hero` + 552 field34 完成；`1812/1813` 仅单测；④ 英杰秘宝仅 +10 属性点（+3% 伤害治疗/+1% 减伤未接战斗，需官方配置/抓包）；**133 项测试全绿**。证据：`analysis/d18_collector_evidence.md` §6–§7；图 326–330。
+> 更新记录与客户端 UI 实测。最后核对：**Round 102（2026-12-28）**：**C4 训练加速按钮判定客户端/配置边界 + D12 技能升级按钮隐藏根因定位（`GetHeroSkillNetDataByTeamType` 返回 nil）；调查轮，133 项测试保持全绿**——① C4：mem16（base 0x5a3a0000000）中 `GetSoldierMaxAllowedSpeedHourPerTime` 仅 2 处 K 常量引用，均为调用方（`PopupBoxUIUtil` 0x5a3a08ee800、`Menu_Package` 0x5a3ad4f0600），**无任何 Lua 函数 proto 定义该方法** → `mgr.systemCfgData:GetSoldierMaxAllowedSpeedHourPerTime` 非已加载 Lua 函数（疑为 C#/XLua 绑定或配置层方法），服务端无法直接令 `remain>0`；C4 属客户端/配置层边界（❌ 保持）；② D12：`PopupBox_HeroSkillLevelUp` 刷新函数（0x5a3a73c9580 L257-606）`m_BtnR:SetVisible(not R21)`；R21 初始 true，仅当 `R14 ~= nil` 时经 `GetSkillLevelInMax` 求值；R14 来自内部 helper 0x5a3ae4b5200 L955-994 的 `HeroTeamUtil:GetHeroSkillNetDataByTeamType(selctIndex, teamType, heroData)` 第一返回值；曹操（18）`hero.skills=[200065,200008]`（200065=对酒当歌）、p.skills 含两者、preset team 含曹操，实机仍无升级按钮（r1171）→ 该 helper 返回 nil（入参/结构待核）；定义未在已加载 Hero*/Team* 源码中找到（仅调用处/函数名表）；D12 仍 ⚠️；③ 无代码变更（训练加速服务端实现与 132→133 项测试见 R100/R101）；证据 `analysis/c4_training_speedup_evidence.md` §6、`analysis/d12_skill_upgrade_evidence.md` Round 102。
 >
 > 状态图例：✅ 实机验收通过（有截图/日志证据） · 🧪 自动化测试通过/后台已实现但缺实机 · ⚠️ 部分完成/有已知缺口 ·
 > ❌ 未实现或实机不可用 · 🧱 外部硬阻塞。**只有全部 ✅ 才可把目标标记 complete。**
@@ -44,7 +44,7 @@
 | C1 | 兵种编队/调兵/部队编辑（预设队伍 1423 保存、英雄槽解锁、带兵上限） | ✅ | 实机 r153_a 部队编辑；单测 | — |
 | C2 | 剑士营训练 155 入队/追加/取消 929/完成 145/收集 619 | ✅ | 实机截图 1–119；单测 | — |
 | C3 | 训练面板进行中 UI（occupiedQueueIds） | ✅ | 实机 r140_0“训练中 02:00:04”；单测 | 取消后同会话残留（P3，重登恢复） |
-| C4 | 训练加速按钮/454 弹窗 | ❌（根因已定位到客户端每日额度守卫） | **Round 100（mem16，base 0x5a3a0000000）**：训练面板 `Menu_SoldierTraining` L1431-1436 点击「加速」→ `PopupBoxUIUtil.ShowSpeedUpPopupBox(PopupBox_SpeedupSoldier, building)`；`PopupBoxUIUtil` 0x5a3a08ee800：`remain = max(GetSoldierMaxAllowedSpeedHourPerTime() - ceil(usedTrainSoldierSpeedTimeToday/3600000),0)`，**remain==0 → ShowWarnMsg('Text_SpeedUpRunOutToday') 并 return**（实机 17:08:17 红色提示“今日可用加速不足，无法加速”，图 335/r1195）；否则检查 `GetItemSpeedUp(IST_Speedup_Train)`，再 `ShowStackUI(PopupBox_SpeedupSoldier)` 才发 454。服务端 `_city_queue_info` 未下发 usedTrainSoldierSpeedTimeToday/DayLimit，used=0；实机仍命中 remain==0 → max 当前为 0；实机 17:03:56 训练 559 剑士后，建筑面板/训练面板「加速」均无请求；背包训练加速 6003×12 无“使用”按钮（图 332/r1185）；证据 `analysis/c4_training_speedup_evidence.md` | 定位 `GetSoldierMaxAllowedSpeedHourPerTime` 定义/数据源（systemCfgData，非 Cfg/Config/System/Util 命名文件，待全量源码扫描）或确认是否可由服务端字段驱动每日额度；令 remain>0 后弹窗才会出现，再校验 454/CityEventSpeedUp 的 speedUpType/speedUpSec 与加速道具扣减（当前服务端训练加速分支只移计时不扣道具）；C4 ❌ |
+| C4 | 训练加速按钮/454 弹窗 | ❌（根因已定位到客户端每日额度守卫） | **Round 100（mem16，base 0x5a3a0000000）**：训练面板 `Menu_SoldierTraining` L1431-1436 点击「加速」→ `PopupBoxUIUtil.ShowSpeedUpPopupBox(PopupBox_SpeedupSoldier, building)`；`PopupBoxUIUtil` 0x5a3a08ee800：`remain = max(GetSoldierMaxAllowedSpeedHourPerTime() - ceil(usedTrainSoldierSpeedTimeToday/3600000),0)`，**remain==0 → ShowWarnMsg('Text_SpeedUpRunOutToday') 并 return**（实机 17:08:17 红色提示“今日可用加速不足，无法加速”，图 335/r1195）；否则检查 `GetItemSpeedUp(IST_Speedup_Train)`，再 `ShowStackUI(PopupBox_SpeedupSoldier)` 才发 454。服务端 `_city_queue_info` 未下发 usedTrainSoldierSpeedTimeToday/DayLimit，used=0；实机仍命中 remain==0 → max 当前为 0；实机 17:03:56 训练 559 剑士后，建筑面板/训练面板「加速」均无请求；背包训练加速 6003×12 无“使用”按钮（图 332/r1185）；证据 `analysis/c4_training_speedup_evidence.md` **Round 102 定位**：mem16 中 `GetSoldierMaxAllowedSpeedHourPerTime` 的 K 常量引用仅 2 处（PopupBoxUIUtil / Menu_Package 调用方），无 Lua 函数定义 → 非已加载 Lua 函数（疑 C#/XLua 绑定或配置层），服务端无法直接改 maxHour；C4 属客户端/配置层边界。 | 属客户端/配置层边界：需改客户端配置/官方修复（`GetSoldierMaxAllowedSpeedHourPerTime` 未在 Lua 定义，服务端/热更字段无法令 remain>0）；菜单/训练面板「加速」在得到该额度前不会弹窗、不会发 454；E3 训练加速服务端已就绪（仅单测）；C4 ❌ |
 | C5 | 治疗房舍/伤兵/治疗 | ❌ | 建筑 222 配置有，建造菜单无卡片，无伤兵来源 | 接真实战斗伤亡后做 |
 | C6 | 士兵解散/裁军/回城补兵 | ❌ | 编队有“不补兵”下拉 | 未做协议 |
 
@@ -132,7 +132,7 @@
 | I1 | 自动化回归测试 | ✅ | 停止编辑后 `run-tests.cmd`（干净环境，不设 `CFDG_HUNT_NEAR_CITY`/`CFDG_MONSTER_MAX_LEVEL`/`CFDG_SEASON_PACKAGE_SELECT`）→ **Ran 133 tests … OK / All tests passed.**；`python -m unittest discover -s server\tests` 同样 **133 项 OK**（Round 101 新增 `test_yingjie_pool_five_pull_with_five_tickets_unit`；Round 100 新增训练加速单测；Round 99 新增 2 项英杰池；Round 98 新增 2 项；Round 97 新增 2 项 E3 道具） | 每轮保持全绿 |
 
 | I2 | 实机可复现证据（截图/日志/抓包） | ✅ | `docs/screenshots/` 1–146；`server/logs/`；官方抓包 `analysis/official_*` | 每轮补；局部缺口见对应行 |
-| I3 | 文档/对照表/缺口报告同步 | ✅ | README §1–§72；update-record-plan §1–§97；blockers-report；本清单 A–BT；`analysis/d7_evidence.md`、`analysis/g4_evidence.md`、`analysis/d11_evidence.md`、`analysis/d12_skill_upgrade_evidence.md`、`analysis/d13_star_up_evidence.md`、`analysis/legend_hall_evidence.md`、`analysis/star_up_refresh_evidence.md`、`analysis/legend_hall_exchange_evidence.md`、`analysis/event_center_recon.md`、`analysis/h10_shortinfo_evidence.md`、`analysis/f5_marquee_evidence.md`、`analysis/e3_item_use_evidence.md`、`analysis/d18_collector_evidence.md`（含 §7 R101 口径纠正/边界）、`analysis/c4_training_speedup_evidence.md`、`analysis/f3_battle_report_evidence.md`、`analysis/task_reward_evidence.md`；页眉/I1/I3/当前行测试数统一为 **133 项**（Round 101 核对） | 每轮补；本轮统一为 133 项（历史轮次保留当时数字） |
+| I3 | 文档/对照表/缺口报告同步 | ✅ | README §1–§73；update-record-plan §1–§98；blockers-report；本清单 A–BU；`analysis/d7_evidence.md`、`analysis/g4_evidence.md`、`analysis/d11_evidence.md`、`analysis/d12_skill_upgrade_evidence.md`、`analysis/d13_star_up_evidence.md`、`analysis/legend_hall_evidence.md`、`analysis/star_up_refresh_evidence.md`、`analysis/legend_hall_exchange_evidence.md`、`analysis/event_center_recon.md`、`analysis/h10_shortinfo_evidence.md`、`analysis/f5_marquee_evidence.md`、`analysis/e3_item_use_evidence.md`、`analysis/d18_collector_evidence.md`（含 §7 R101 口径纠正/边界）、`analysis/c4_training_speedup_evidence.md`、`analysis/f3_battle_report_evidence.md`、`analysis/task_reward_evidence.md`；页眉/I1/I3/当前行测试数统一为 **133 项**（Round 101 核对） | 每轮补；本轮统一为 133 项（历史轮次保留当时数字） |
 
 | I4 | 客户端资源完整性（头像/模型/图标/场景） | ⚠️ | 头像/技能/天赋图标+英雄模型+16 场景已补（225 文件/820MB，图 132）；玩家头像恢复 | 招募演出视频 heroCompose_*.mp4、`icon_n_heroskill` bundle 未推 |
 | I5 | 稳定性/长时间运行/内存/存档损坏恢复 | ⚠️ | 单测/多轮重启稳定；player-42 旧档损坏自动备份 | 长稳验收未做 |
@@ -898,3 +898,22 @@
 
 ### 5. 测试与文档
 - 新增五连单测 → **133 项全绿**；证据 `analysis/d18_collector_evidence.md` §6–§7；清单 D18/D18a/D18b 行；README §72；update-record §97；截图 326–330（未变）。
+
+## BU. Round 102（2026-12-28）C4 判定客户端/配置边界 + D12 技能升级按钮隐藏根因定位（调查轮，133 项测试保持）
+
+### 1. C4：`GetSoldierMaxAllowedSpeedHourPerTime` 非 Lua 定义 → 客户端/配置层边界
+- mem16（base 0x5a3a0000000）中该字符串 TString 的 K 常量引用仅 2 处：`PopupBoxUIUtil` 0x5a3a08ee800（ShowSpeedUpPopupBox 调用方）与 `Menu_Package` 0x5a3ad4f0600 L1193-1213（调用方）。
+- 以 K 表索引反查 proto 归属，两处分别属于上述调用方；**没有任何 Lua 函数 proto 以常量形式定义该方法** → `mgr.systemCfgData:GetSoldierMaxAllowedSpeedHourPerTime` 不是已加载 Lua 脚本函数（疑 C#/XLua 绑定或配置层）。
+- 因此 `remain = max(maxHour - usedHour, 0)` 的 `maxHour` 在本客户端为 0，服务端无法通过已下发字段/热更改动它；C4 属客户端/配置层边界（❌ 保持）。`usedTrainSoldierSpeedTimeToday` 服务端未下发（used=0）。E3 训练加速 UseItem 178 服务端实现保留（仅单测，UI 入口被该守卫阻断）。
+
+### 2. D12：`m_BtnR` 隐藏根因 → `GetHeroSkillNetDataByTeamType` 返回 nil
+- `PopupBox_HeroSkillLevelUp.lua` 刷新函数 0x5a3a73c9580 L257-606：
+  - `R21=true; if R14~=nil then ... GetSkillLevelInMax ... end`；`m_BtnR:SetVisible(not R21)`（instr 719-723）、`m_PanHint:SetVisible(R21)`、`m_LabNumAfter:SetVisible(not R21)`。
+  - **R14 为 nil → R21 保持 true → m_BtnR 隐藏**（实机 r1171 无升级按钮）。
+- R14 来自内部 helper 0x5a3ae4b5200 L955-994：`GetHeroSkillSlot` → `GetSkillNetInfo` 取当前等级；当 `selctIndex == mgr.hero.Data.generaIndex` 且参数有效时 `teamType = ConvertHeroListNViewTypeToTeamType(nowType)`，`R14 = HeroTeamUtil:GetHeroSkillNetDataByTeamType(selctIndex, teamType, heroData)`。
+- 服务端数据核对：曹操(18) `hero.skills=[200065,200008]`（200065=对酒当歌，文本 TE_10780065），`p.skills` 含两者，`p.teams[0].heroes=[14,18,16]` 含曹操；实机仍隐藏 → helper 返回 nil（入参/heroData 结构/索引待核）。
+- `GetHeroSkillNetDataByTeamType` 定义未在已加载 Hero*/Team* 源码中找到（仅调用处/函数名表；`HeroTeamUtil.lua` chunk 常量中无该定义）→ 需继续定位实现或反查入参；D12 仍 ⚠️。
+
+### 3. 状态
+- 本轮无代码/测试变更（133 项保持全绿）；C4 ❌（客户端/配置边界）、D12 ⚠️（根因定位到 helper 返回 nil）、E3 ⚠️、D18b 功能✅/官方对照⚠️ 均不变。
+- 证据：`analysis/c4_training_speedup_evidence.md` §6、`analysis/d12_skill_upgrade_evidence.md` Round 102。
