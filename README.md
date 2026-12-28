@@ -1092,3 +1092,13 @@ python -m unittest discover -s server\tests -v
 - **测试**：新增 `test_newbie_flow_1445_echoes_id_state_as_newbie_flow_s2c`、`test_subscribe_entity_936_replies_own_player_brief`、`test_heartbeat_resends_marquee_periodically_after_login`，替换 R95 的 `test_short_info_subscribe_1445_stays_generic_empty` → **125 项全绿**。
 - **残留（如实）**：ShortInfo 仅回本角色简报（沙盒无其它玩家/联盟，alliances 空）；`936 notSubscribe` 未实现取消语义（取消走 938 仍 generic-empty）；跑马灯只显示在 Outside/世界场景；配置型 MarqueeType 未用；其余既有 Lua 报错（TowerOfBabel、CityFlagCtrl）未在本次范围。
 - 证据：`analysis/h10_shortinfo_evidence.md` §6、`analysis/f5_marquee_evidence.md` Round 96；截图 311–317。
+
+## 68. Round 97（2026-12-28）：E3 通用道具使用首个实机闭环（UseItem 178→179，货币类道具）
+
+- **协议/配置**：`178 UseItem_C2S{1:id,2:number,3:expire}` → `179 UseItem_S2C{1:id,2:number,3:itemArray}`；客户端 `ItemNet.lua`（mem15 `0x56e14df4b00`）读 `errorCode`，货币类道具用本地配置 `GetItemRewardValue(id)*number` 显示 `Item_GetSuccess`，背包/货币刷新来自 552 `RootAttrNtf`（`item_is_cleared(4001)` 全量 items + `money(3)`）。`ItemConfData` type=19/useType=2 共 12 种：7002/7003「1帝国币」→ CoinType 15（服务端 `COIN_SILVER=15`）、7004/7005/7006=10/50/100、7000/7001 宝石→CoinType 1、7025/7103/7104/7105/7127 玩法货币。
+- **实现**：`player_data.COIN_ITEM_REWARDS` + `use_item()`；`game_logic` `t == 178` 成功回 `[552, 179{1:id,2:number}]`（note=`use-item-coin`），失败回 `179 error_code=1`（`ITEM_NUMBER_INVALID`/`ITEM_NOT_ENOUGH`/`ITEM_USE_UNSUPPORTED`）。
+- **实机基线（16:26:54）**：背包选「1帝国币」1095/1095 → 使用 → `178 body=6 08db3610c708` → generic-empty 179 → 画面无变化（r1116），无报错亦无效果。
+- **实机修复后（16:29:08）**：`178 body=6 10c70808db36` → `UseItem id=7003 number=1095 -> ok (coin item)` → `179 (27B)` + 552；背包「1帝国币」1095→消失、顶部帝国币 **1000000999→1000002094**（图 318→319）；存档 `items['7003']=0`、`coins['15']=1000002094`；16:29:32 重登后打开背包仍 1000002094 且无该条目（图 320/r1122）；logcat 无 UseItem/异常（仅既有 TowerOfBabel/CityFlagCtrl）。
+- **测试**：新增 `test_use_item_178_coin_item_consumes_and_adds_currency`、`test_use_item_178_partial_and_rejections` → **127 项全绿**。
+- **E3 状态**：❌ → ⚠️（仅货币类道具）；未实现 type=11 加速、type=80 技术/文化/传承点数、type=69 技能点、type=76 信物、type=39/94/108/110 券、type=153/154 活动券、礼包/自选箱；对未支持类型点“使用”返回 `ITEM_USE_UNSUPPORTED`；点击瞬间的“获得帝国币”浮动提示未截到，以背包条目消失 + 顶部货币变化 + 重登保持为准。
+- 证据：`analysis/e3_item_use_evidence.md`；截图 318–320（基线 r1116）。

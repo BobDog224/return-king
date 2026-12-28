@@ -1445,3 +1445,10 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - **PopupBox_Video**：16:20 打开播放片头动画（图 312/r1100），跳过(1740,38)进入 Outside 世界地图「我的城堡」（图 313/r1102）；城市正常（图 311/r1104）。
 - **F5 跑马灯 ✅（仅 Outside）**：每 45s 心跳重发 `MarqueeNtf(551)`；16:20:54 起 Outside 顶部横幅滚动「欢迎来到重返帝国测试服！祝各位领主武运昌隆！」（图 314/z1、315/z3），点 X 关闭（图 316/r1107→317/r1108）；城市场景不显示。
 - 测试：新增 3 项、替换 1 项 → **125 项全绿**；证据 `analysis/h10_shortinfo_evidence.md` §6、`analysis/f5_marquee_evidence.md` Round 96；截图 311–317。
+
+## 93. Round 97（2026-12-28）：E3 通用道具使用首个实机闭环（UseItem 178→179 货币类）
+
+- 协议/配置：`178 UseItem_C2S{1:id,2:number}` → `179 UseItem_S2C{1:id,2:number,3:itemArray}`；`ItemConfData` type=19 货币类 12 种（7002/7003「1帝国币」→ CoinType 15 等）；背包/货币靠 552 RootAttrNtf 刷新。
+- 实现：`player_data.COIN_ITEM_REWARDS`/`use_item`；`game_logic` 178 handler 成功 `[552,179]`、失败 179 error_code=1。
+- 实机基线 16:26:54：`178 body 08db3610c708` → generic-empty 179 → 无变化（r1116）。修复后 16:29:08：`178 body 10c70808db36` → `UseItem id=7003 number=1095 -> ok` → 179(27B)+552；背包「1帝国币」消失、顶部帝国币 1000000999→1000002094（图 318→319）；存档 items['7003']=0、coins['15']=1000002094；16:29:32 重登保持（图 320/r1122）；logcat 无新错误。
+- 测试：新增 2 项 → 127 项全绿；E3 ❌→⚠️（仅货币类；加速/点数/技能点/信物/礼包/活动券待做）；证据 `analysis/e3_item_use_evidence.md`；截图 318–320。

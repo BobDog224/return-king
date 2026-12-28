@@ -1939,6 +1939,91 @@ class EconomyTests(unittest.TestCase):
             data = proto.as_dict(proto.first_bytes(proto.as_dict(replies[0].body), 1) or b"")
             self.assertEqual(data.get(2, []), [])
 
+    def test_use_item_178_coin_item_consumes_and_adds_currency(self):
+        """Round 97（E3）：背包使用 7003「1帝国币」×1095（实机 16:26:54 样本
+        178 body=6 08db3610c708）→ 179 + 552；道具 1095→0，CoinType 15（帝国币）
+        1000000999→1000002094；存档/重登保持。"""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            p = state.player
+            p.items["7003"] = 1095
+            p.coins["15"] = 1000000999
+            # 实机请求：{1: 7003, 2: 1095}
+            replies = game_logic.handle_message(
+                state, make_frame(178, 2, proto.vint(1, 7003) + proto.vint(2, 1095))
+            )
+            self.assertEqual([r.msg_type for r in replies], [552, 179])
+            self.assertTrue(replies[0].ntf)
+            self.assertEqual(
+                (replies[1].error_code, replies[1].note), (0, "use-item-coin")
+            )
+            body = proto.as_dict(replies[1].body)
+            self.assertEqual(proto.first_varint(body, 1), 7003)
+            self.assertEqual(proto.first_varint(body, 2), 1095)
+            self.assertEqual(p.items["7003"], 0)
+            self.assertEqual(p.coins["15"], 1000002094)
+            # 552 RootAttrNtf：money 含新帝国币余额；itemInfo 不再包含 7003
+            root = proto.as_dict(proto.first_bytes(proto.as_dict(replies[0].body), 1) or b"")
+            ua = proto.as_dict(proto.first_bytes(root, 1) or b"")
+            money = proto.as_dict(proto.first_bytes(ua, 3) or b"")
+            coins = {
+                proto.first_varint(proto.as_dict(x), 1): proto.first_varint(proto.as_dict(x), 2)
+                for x in money.get(10, [])
+            }
+            self.assertEqual(coins.get(15), 1000002094)
+            items = proto.as_dict(proto.first_bytes(ua, 67) or b"")
+            ids = [proto.first_varint(proto.as_dict(x), 1) for x in items.get(1, [])]
+            self.assertNotIn(7003, ids)
+            # 存档保持：重新加载后仍为道具 0 / 帝国币 1000002094
+            reloaded = player_data.PlayerStore(tmp).get_or_create(7116277387, "cfdg_x")
+            self.assertEqual(reloaded.items.get("7003", 0), 0)
+            self.assertEqual(reloaded.coins.get("15"), 1000002094)
+
+    def test_use_item_178_partial_and_rejections(self):
+        """Round 97（E3）：部分使用（7004 每份 10 帝国币 ×2 → +20）；0 数量 / 超量 /
+        不支持道具均回 179 error_code=1 且不改存档。"""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            p = state.player
+            p.items["7004"] = 5
+            p.coins["15"] = 1000
+            replies = game_logic.handle_message(
+                state, make_frame(178, 2, proto.vint(1, 7004) + proto.vint(2, 2))
+            )
+            self.assertEqual([r.msg_type for r in replies], [552, 179])
+            self.assertEqual(p.items["7004"], 3)
+            self.assertEqual(p.coins["15"], 1020)
+            # 拒绝：0 数量
+            replies = game_logic.handle_message(
+                state, make_frame(178, 3, proto.vint(1, 7004) + proto.vint(2, 0))
+            )
+            self.assertEqual([r.msg_type for r in replies], [179])
+            self.assertEqual((replies[0].error_code, replies[0].note), (1, "ITEM_NUMBER_INVALID"))
+            # 拒绝：数量不足（只剩 3）
+            replies = game_logic.handle_message(
+                state, make_frame(178, 4, proto.vint(1, 7004) + proto.vint(2, 4))
+            )
+            self.assertEqual((replies[0].error_code, replies[0].note), (1, "ITEM_NOT_ENOUGH"))
+            self.assertEqual(p.items["7004"], 3)
+            # 拒绝：非货币类道具（2005 招募券不走通用 UseItem）
+            replies = game_logic.handle_message(
+                state, make_frame(178, 5, proto.vint(1, 2005) + proto.vint(2, 1))
+            )
+            self.assertEqual((replies[0].error_code, replies[0].note), (1, "ITEM_USE_UNSUPPORTED"))
+            self.assertEqual(p.coins["15"], 1020)
+
     def test_sacred_exchange_collector_hero_1804_consumes_legendary_shards(self):
         """Round 89：传奇殿堂「招募券兑换」1804→1805：8 个满阶英雄信物（传说信物）→
         传奇英杰招募券(2055)×1 + 英雄重置券(2056)×1；非满阶/数量不符/不足被拒；存档保持。"""

@@ -2575,6 +2575,27 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
         log.info("SubscribeEntity(936) uids=%s -> 937 briefs (%d bytes)", uids, len(out))
         return [Reply(937, out, note="subscribe-entity")]
 
+    if t == 178:  # UseItem_C2S_Msg {1:id, 2:number, 3:expire} -> 179 UseItem_S2C_Msg
+        # Round 97（E3）：背包「使用」按钮（如 7003「1帝国币」1095 个全选）→ 178；
+        # 按 ItemConfData type=19 货币类道具扣减并加对应货币，回 179 + 552 RootAttrNtf。
+        fields = proto.as_dict(body)
+        item_id = proto.first_varint(fields, 1, 0)
+        number = proto.first_varint(fields, 2, 0)
+        player = state.player
+        if player is None:
+            return [Reply(179, b"", note="NOT_LOGGED_IN", error_code=1, error_msg="NOT_LOGGED_IN")]
+        ok, err = player_data.use_item(player, item_id, number)
+        if not ok:
+            log.info("UseItem rejected id=%s number=%s err=%s", item_id, number, err)
+            return [Reply(179, b"", note=err, error_code=1, error_msg=err)]
+        state.store.save(player)
+        log.info("UseItem id=%s number=%s -> ok (coin item)", item_id, number)
+        reply_body = proto.vint(1, item_id) + proto.vint(2, number)
+        return [
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+            Reply(179, reply_body, note="use-item-coin"),
+        ]
+
     # ---- generic fallback: known request whose response may stay empty ------
     s2c = _PAIRS.get(t)
     if s2c is not None:

@@ -2,7 +2,7 @@
 
 > 权威验收清单 · 目标 `goal-aebfb24c-a975-4b9d-9d57-ec80bd1955fd`（active，自动续行）
 > 规格来源：官方正版 1.28.0.66 客户端、真实抓包（`analysis/official_*`）、可读官方配置表（`analysis/decrypted_pbin`）、
-> 更新记录与客户端 UI 实测。最后核对：**Round 96（2026-12-28）**：**H10 闭环 + F5 跑马灯实机 ✅**——① **1445/1446 实为 `NewBieFlow`**（`NewBieFlow_C2S_Msg{1:int32 id,2:int32 state}` → `NewBieFlow_S2C_Msg` 同构，非 ShortInfo）：R94 回 `0a00` 把 field1 打成 bytes 导致客户端 int32 解码失败才弹「协议不一致(1446)」；改为回显 id/state（`newbie-flow-ack`，25B/27B）后实机接受、无弹窗；② **ShortInfo 真正走 `936 SubscribeEntity → 937 SubscribeEntity_S2C{1: SubscribeEntityArray}`**：基线 16:15 空 937 触发 `PlayerAndAllianceShortInfoMgr.lua.bytes:126 attempt to index a nil value`（模拟器时钟慢约 0.48s，报错 16:15:37.643 emu ≈ 主机 16:15:38.12，正对应 937 回复 16:15:38.147）；现回本角色 `PlayerBriefData`（`SubscribeEntity(936) uids=[7116277387] -> 937 briefs`，67B）；16:20 实测无 ShortInfo/`Network rsp callback` 报错，`PopupBox_Video` 播放片头动画（图 312/r1100）、点右上跳过进入 Outside 世界地图「我的城堡」（图 313/r1102）；③ **F5 跑马灯实机**：登录后每 45s 心跳重发 `MarqueeNtf(551)`（GM simpleText 欢迎公告）；Outside 场景顶部横幅滚动显示「欢迎来到重返帝国测试服！祝各位领主武运昌隆！」（图 314–316/z1、z3、r1107），点右侧 X 可关闭（图 317/r1108），城市场景不显示；④ 单测新增 3 项并替换 R95 的 1445 测试 → **125 项全绿**——证据：`analysis/h10_shortinfo_evidence.md` §6、`analysis/f5_marquee_evidence.md` Round 96；截图 311–317。
+> 更新记录与客户端 UI 实测。最后核对：**Round 97（2026-12-28）**：**E3 通用道具使用首个实机闭环（货币类道具）**——① 协议 `178 UseItem_C2S{1:id,2:number,3:expire}` → `179 UseItem_S2C{1:id,2:number,3:itemArray}`；客户端 `ItemNet.lua`（mem15 `0x56e14df4b00`）读 `errorCode`，货币类道具用本地配置 `GetItemRewardValue(id)*number` 显示 `Item_GetSuccess`，背包/货币刷新来自 552 `RootAttrNtf`；② 配置 `ItemConfData` type=19/useType=2：7002/7003「1帝国币」→ CoinType 15（服务端 `COIN_SILVER=15`）、7004/7005/7006=10/50/100 帝国币、7000/7001 宝石→CoinType 1，共 12 种；③ 实机基线 16:26:54 `178 body=6 08db3610c708`（{1:7003,2:1095}）→ generic-empty 179 无效果；修复后 16:29:08 `178 body=6 10c70808db36` → `UseItem id=7003 number=1095 -> ok (coin item)` → `179 (27B)`+552；背包「1帝国币」1095→消失、顶部帝国币 **1000000999→1000002094**、存档 `items['7003']=0`/`coins['15']=1000002094`、16:29:32 重登仍保持（图 318–320）；④ 新增 2 项单测 → **127 项全绿**——E3 由 ❌ 调整为 ⚠️（仅货币类；加速/点数/技能点/信物/礼包/自选箱/活动券待做）；证据 `analysis/e3_item_use_evidence.md`。
 >
 > 状态图例：✅ 实机验收通过（有截图/日志证据） · 🧪 自动化测试通过/后台已实现但缺实机 · ⚠️ 部分完成/有已知缺口 ·
 > ❌ 未实现或实机不可用 · 🧱 外部硬阻塞。**只有全部 ✅ 才可把目标标记 complete。**
@@ -78,7 +78,7 @@
 |---|---|---|---|---|
 | E1 | 背包展示 userAttr.itemInfo(67)、道具数量同步 | ✅ | 实机 r140_a 等；单测 `test_hero_items_starup_stageup` | 背包容量/整理未做 |
 | E2 | 帝国币/金币/铜币/专用招募券（接近无限） | ✅ | 实机 r140_0/r170_a：帝国币 999999999、金币 999999999、券 9999；`Player.__post_init__`；单测 | 沙盒设定 |
-| E3 | 通用道具使用（经验书/礼包/自选箱/加速道具） | ❌ | 仅招募券/信物/技能点专用逻辑 | 通用 UseItem 协议未做 |
+| E3 | 通用道具使用（经验书/礼包/自选箱/加速道具） | ⚠️（R97 通用 UseItem 178→179 货币类道具已实机；其余类型待做） | **Round 97 实机**：`178 UseItem_C2S{1:id,2:number}` → `179 UseItem_S2C{1:id,2:number}` + 552；背包「1帝国币」×1095（16:29:08）→ `UseItem id=7003 number=1095 -> ok`，背包条目消失、顶部帝国币 1000000999→1000002094、存档/16:29:32 重登保持（图 318–320）；配置 `ItemConfData` type=19 共 12 种（7000/7001 宝石、7002–7006 帝国币、7025/7103/7104/7105/7127 玩法货币）；单测 `test_use_item_178_coin_item_consumes_and_adds_currency`、`test_use_item_178_partial_and_rejections`；证据 `analysis/e3_item_use_evidence.md` | 仅货币类（type=19）；未实现 type=11 加速（6003/6020–6025/6002/6030–6035/6050–6055）、type=80 技术/文化/传承点数、type=69 技能点、type=76 信物、type=39/94/108/110 券、type=153/154 活动券、礼包/自选箱；未支持类型回 `ITEM_USE_UNSUPPORTED`（error_code=1）；E3 ⚠️ |
 | E4 | 招募自动分解（分解信物换技能点 1014/1022 等） | ❌ | 招募界面有自动分解下拉/兑换技能点弹窗 r109_a | 未实现分解/兑换协议 |
 | E5 | 装备分解/锻造/熔火石 | ❌ | — | 未做 |
 
@@ -127,10 +127,10 @@
 
 | # | 项目 | 状态 | 证据 | 缺口/下一步 |
 |---|---|---|---|---|
-| I1 | 自动化回归测试 | ✅ | 停止编辑后 `run-tests.cmd`（干净环境，不设 `CFDG_HUNT_NEAR_CITY`/`CFDG_MONSTER_MAX_LEVEL`/`CFDG_SEASON_PACKAGE_SELECT`）→ **Ran 125 tests … OK / All tests passed.**；`python -m unittest discover -s server\tests` 同样 **125 项 OK**（Round 96 新增 `test_newbie_flow_1445_echoes_id_state_as_newbie_flow_s2c`、`test_subscribe_entity_936_replies_own_player_brief`、`test_heartbeat_resends_marquee_periodically_after_login`，替换 R95 的 `test_short_info_subscribe_1445_stays_generic_empty`；Round 95 新增 `test_login_includes_marquee_ntf_and_notice_marquee_unlock`；Round 90 新增 test_hero_skill_equip_hero_field_sent；Round 89 新增 test_sacred_exchange_collector_hero_1804_consumes_legendary_shards） | 每轮保持全绿 |
+| I1 | 自动化回归测试 | ✅ | 停止编辑后 `run-tests.cmd`（干净环境，不设 `CFDG_HUNT_NEAR_CITY`/`CFDG_MONSTER_MAX_LEVEL`/`CFDG_SEASON_PACKAGE_SELECT`）→ **Ran 127 tests … OK / All tests passed.**；`python -m unittest discover -s server\tests` 同样 **127 项 OK**（Round 97 新增 `test_use_item_178_coin_item_consumes_and_adds_currency`、`test_use_item_178_partial_and_rejections`；Round 96 新增 3 项 NewBieFlow/SubscribeEntity/心跳跑马灯；Round 95 新增 `test_login_includes_marquee_ntf_and_notice_marquee_unlock`；Round 90 新增 test_hero_skill_equip_hero_field_sent；Round 89 新增 test_sacred_exchange_collector_hero_1804_consumes_legendary_shards） | 每轮保持全绿 |
 
 | I2 | 实机可复现证据（截图/日志/抓包） | ✅ | `docs/screenshots/` 1–146；`server/logs/`；官方抓包 `analysis/official_*` | 每轮补；局部缺口见对应行 |
-| I3 | 文档/对照表/缺口报告同步 | ✅ | README §1–§67；update-record-plan §1–§92；blockers-report；本清单 A–BO；`analysis/d7_evidence.md`、`analysis/g4_evidence.md`、`analysis/d11_evidence.md`、`analysis/d12_skill_upgrade_evidence.md`、`analysis/d13_star_up_evidence.md`、`analysis/legend_hall_evidence.md`、`analysis/star_up_refresh_evidence.md`、`analysis/legend_hall_exchange_evidence.md`、`analysis/event_center_recon.md`、`analysis/h10_shortinfo_evidence.md`（含 §5 R95 更正、§6 R96 最终定位）、`analysis/f5_marquee_evidence.md`（含 Round 96 实机显示）、`analysis/f3_battle_report_evidence.md`、`analysis/task_reward_evidence.md`；页眉/I1/I3/当前行测试数统一为 **125 项**（Round 96 核对） | 每轮补；本轮统一为 125 项（历史轮次保留当时数字） |
+| I3 | 文档/对照表/缺口报告同步 | ✅ | README §1–§68；update-record-plan §1–§93；blockers-report；本清单 A–BP；`analysis/d7_evidence.md`、`analysis/g4_evidence.md`、`analysis/d11_evidence.md`、`analysis/d12_skill_upgrade_evidence.md`、`analysis/d13_star_up_evidence.md`、`analysis/legend_hall_evidence.md`、`analysis/star_up_refresh_evidence.md`、`analysis/legend_hall_exchange_evidence.md`、`analysis/event_center_recon.md`、`analysis/h10_shortinfo_evidence.md`（含 §5 R95 更正、§6 R96 最终定位）、`analysis/f5_marquee_evidence.md`（含 Round 96 实机显示）、`analysis/e3_item_use_evidence.md`、`analysis/f3_battle_report_evidence.md`、`analysis/task_reward_evidence.md`；页眉/I1/I3/当前行测试数统一为 **127 项**（Round 97 核对） | 每轮补；本轮统一为 127 项（历史轮次保留当时数字） |
 
 | I4 | 客户端资源完整性（头像/模型/图标/场景） | ⚠️ | 头像/技能/天赋图标+英雄模型+16 场景已补（225 文件/820MB，图 132）；玩家头像恢复 | 招募演出视频 heroCompose_*.mp4、`icon_n_heroskill` bundle 未推 |
 | I5 | 稳定性/长时间运行/内存/存档损坏恢复 | ⚠️ | 单测/多轮重启稳定；player-42 旧档损坏自动备份 | 长稳验收未做 |
@@ -764,3 +764,24 @@
 
 ### 5. 测试与文档
 - 新增/替换单测 3 项（见 I1）→ **125 项全绿**；`analysis/h10_shortinfo_evidence.md` §6、`analysis/f5_marquee_evidence.md` Round 96；截图 311–317；README §67；update-record §92。
+
+## BP. Round 97（2026-12-28）E3 通用道具使用首个实机闭环（UseItem 178→179）：背包使用「1帝国币」×1095 → 扣道具/加帝国币/重登保持
+
+### 1. 协议与配置定位
+- `UseItem_C2S_Msg`(178) `{1:int32 id, 2:int64 number, 3:int64 expire}`；`UseItem_S2C_Msg`(179) `{1:int32 id, 2:int64 number, 3: ItemArray itemArray}`。
+- 客户端 `ItemNet.lua`（mem15 `0x56e14df4b00` L5-94）：`mgr.net.game:Req_UseItem_A2S({id, number})` → 读 `errorCode`；对货币/资源类（`ItemUIUtil.IsItemRes(type)`）用本地配置 `GetItemRewardValue(id) * number` 显示 `Item_GetSuccess`，不读 `itemArray`；背包/货币刷新由 552 `RootAttrNtf` 驱动（`item_is_cleared(4001)` 全量 items + `money(3)`）。
+- 配置 `analysis/decrypted_pbin/ItemConfData.pbin`：字段 4=itemType、5=奖励参数、6=每份数量、7=每份数值(double)、22=useType。type=19 & useType=2 共 12 种：7000/7001 宝石→CoinType 1；7002/7003「1帝国币」、7004=10、7005=50、7006=100→CoinType 15；7025→37；7103→22；7104→23；7105→25；7127→28。服务端 `COIN_SILVER=15` 即顶部“帝国币”（存档 1000000999）。
+
+### 2. 实现
+- `server/player_data.py`：`COIN_ITEM_REWARDS`（12 种 → `(coinType, per)`）；`use_item(p, item_id, number)` 校验 `number>0`、道具存在且足够、类型已支持，扣道具并加 `p.coins[coinType] += per*number`。
+- `server/game_logic.py`：`t == 178` → 成功：存盘 + `[552 RootAttrNtf, 179 {1:id,2:number}]`（note=`use-item-coin`）；失败：`179` error_code=1（`ITEM_NUMBER_INVALID`/`ITEM_NOT_ENOUGH`/`ITEM_USE_UNSUPPORTED`）。
+
+### 3. 实机（默认配置，重启服务端/客户端）
+- 基线 16:26:54：背包选「1帝国币」1095/1095 → 点「使用」(1500,995) → `178 body=6 08db3610c708`（{1:7003,2:1095}）→ `179 (21B) generic-empty` → 无变化（r1116），无报错也无效果。
+- 修复后 16:29:08：`178 body=6 10c70808db36`（字段序不同、同为 {1:7003,2:1095}）→ 服务端 `UseItem id=7003 number=1095 -> ok (coin item)` → `S2C 179 (27 bytes) note=use-item-coin hex=...08db3610c708` + 552；logcat 无 UseItem/异常（仅既有 TowerOfBabel/CityFlagCtrl）。
+- 画面：r1118（图 318）使用前：背包「1帝国币」1095、顶部帝国币 1000000999、使用数量 1095/1095；r1119（图 319）使用后：「1帝国币」从背包消失（选中自动跳到技术点数），顶部帝国币 **1000002094**（+1095），无弹窗/错误。
+- 存档：`items['7003']=0`、`coins['15']=1000002094`；16:29:32 重登 → 打开背包（图 320/r1122）：顶部仍 1000002094、无「1帝国币」条目 → 重登保持。
+
+### 4. 测试与残留
+- 新增 `test_use_item_178_coin_item_consumes_and_adds_currency`、`test_use_item_178_partial_and_rejections`（7004×2→+20；0 数量/超量/不支持类型拒绝且不改档）→ **127 项全绿**。
+- 残留：仅 type=19 货币类；type=11 加速、type=80 技术/文化/传承点数（服务端无点数池）、type=69 技能点、type=76 信物、type=39/94/108/110 券、type=153/154 活动券、礼包/自选箱未做；未支持类型会显示错误而非静默成功；点击瞬间的“获得帝国币”浮动提示未截到（截图 +3s），以背包/货币/重登为准；本次实机消耗存档 7003×1095（真实持有，非注入）。证据 `analysis/e3_item_use_evidence.md`；截图 318–320。

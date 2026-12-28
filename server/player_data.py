@@ -208,6 +208,26 @@ DEFAULT_ITEMS: dict[int, int] = {
     20000: 10,  # 技能点
 }
 
+# 通用道具使用（E3 / UseItem 178→179）：ItemConfData 中 type=19（货币类）、useType=2 的道具。
+# 配置来源 analysis/decrypted_pbin/ItemConfData.pbin：
+#   行字段 4=itemType(19)、5=coinType、7=每份奖励数量(double，如 7003=1、7004=10、7005=50、7006=100)、
+#   22=useType(2=背包直接使用)；7002/7003=「1帝国币」→ CoinType 15(CT_Silver，客户端顶部货币栏)；
+#   7000/7001=宝石→CoinType 1；其余为活动/玩法货币（37/22/23/25/28）。
+COIN_ITEM_REWARDS: dict[int, tuple[int, int]] = {
+    7000: (1, 1),
+    7001: (1, 1),
+    7002: (15, 1),
+    7003: (15, 1),
+    7004: (15, 10),
+    7005: (15, 50),
+    7006: (15, 100),
+    7025: (37, 1),
+    7103: (22, 1),
+    7104: (23, 1),
+    7105: (25, 1),
+    7127: (28, 1),
+}
+
 # 英雄进阶（HeroStarUp 246）信物：进阶面板实机读数 —— 艳后 2★→3★ 需 1 个艳后信物、
 # 腓力四世 3★→4★ 需 2 个、曹操 4★→5★ 需 2 个；五阶为满阶（孙武面板“满阶”）。
 HERO_STAR_MAX = 5
@@ -3017,6 +3037,28 @@ def _item_info(p: Player) -> bytes:
         if int(v) > 0:
             out += proto.message(1, proto.vint(1, int(k)) + proto.vint(2, int(v)))
     return bytes(out)
+
+
+def use_item(p: Player, item_id: int, number: int) -> tuple[bool, str]:
+    """通用道具使用（E3 / UseItem 178）：当前支持 ItemConfData type=19 的货币类道具。
+
+    校验：数量 > 0、道具存在且足够、道具在 ``COIN_ITEM_REWARDS`` 中（配置映射见常量注释）。
+    效果：扣道具、按每份奖励向 ``p.coins[coinType]`` 加 ``per * number``（无上限截断）。
+    调用方负责存档并回 179 + RootAttrNtf(552)。
+    """
+    if number <= 0:
+        return False, "ITEM_NUMBER_INVALID"
+    rule = COIN_ITEM_REWARDS.get(int(item_id))
+    if rule is None:
+        return False, "ITEM_USE_UNSUPPORTED"
+    have = int((p.items or {}).get(str(item_id), 0) or 0)
+    if have < number:
+        return False, "ITEM_NOT_ENOUGH"
+    coin_type, per = rule
+    p.items[str(item_id)] = have - number
+    key = str(coin_type)
+    p.coins[key] = int(p.coins.get(key, 0) or 0) + int(per) * int(number)
+    return True, "ok"
 
 
 # ---- mail system (SyncMailListNtf 182 / SyncMailStatusNtf 1428 / DeletedMailListNtf 689) ----
