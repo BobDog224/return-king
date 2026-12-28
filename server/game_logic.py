@@ -2452,6 +2452,78 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
         )
         return [Reply(1744, out, note="sacred-exchange-skill-open")]
 
+    if t == 1804:  # SacredExchangeCollectorHero_C2S -> 1805：传奇殿堂「招募券兑换」
+        # Round 89：传奇殿堂-传奇战将「招募券兑换」：消耗 8 个“传说信物”（满阶英雄的多余信物，
+        # 客户端 PopupBox_AdvancedExchangeConsume 只列出星阶已满英雄的信物，如 19014 孙武信物 /
+        # 19018 曹操信物），获得 传奇英杰招募券(item 2055)×1 + 英雄重置券(item 2056)×1（每 8 个兑 1 次）。
+        # 协议：1804 SacredExchangeCollectorHero_C2S {1: repeated SacredExchangeConsumeItemInfo{2: repeated
+        # ConsumeItemElem{1:itemId, 2:itemNum, 3:itemType, 4:lockAfterExchange}}}；客户端对
+        # SECT_Hero/SECT_Skill 会把 itemId 换成道具配置 subType（英雄 id / 技能 id）→ 这里按
+        # HERO_SACRED_ITEM 反查真实信物道具。1805 SacredExchangeCollectorHero_S2C {1: ItemArray itemList}。
+        fields = proto.as_dict(body)
+        player = _ensure_player(state)
+        hero_item_to_hero = {
+            int(v): int(k) for k, v in player_data.HERO_SACRED_ITEM.items()
+        }  # 道具 id(19014..) -> 英雄 id(14..)
+
+        def _reject(err: str, detail: str = "") -> list[Reply]:
+            log.info("SacredExchangeCollectorHero rejected %s %s", err, detail)
+            return [Reply(1805, b"", note=err, error_code=1, error_msg=err)]
+
+        need_map: dict[int, int] = {}
+        raw_elems = 0
+        for raw_info in fields.get(1, []):
+            info_f = proto.as_dict(raw_info)
+            for raw_elem in info_f.get(2, []):
+                elem = proto.as_dict(raw_elem)
+                item_id = proto.first_varint(elem, 1, 0)
+                num = proto.first_varint(elem, 2, 0)
+                item_type = proto.first_varint(elem, 3, 0)
+                if num <= 0:
+                    continue
+                raw_elems += 1
+                # 客户端对英雄/技能信物发送的是 subType（英雄 id / 技能 id）；也兼容直接传道具 id。
+                real_item: int | None = None
+                if item_id in hero_item_to_hero:
+                    real_item = int(item_id)
+                elif item_type in (1, 3) or int(item_id) in {
+                    int(k) for k in player_data.HERO_SACRED_ITEM.keys()
+                }:
+                    # SECT_Hero=1 / SECT_Hero(3) → itemId 为英雄 id
+                    mapped = player_data.HERO_SACRED_ITEM.get(int(item_id))
+                    real_item = int(mapped) if mapped is not None else None
+                if real_item is None:
+                    return _reject("EXCHANGE_ITEM_UNSUPPORTED", f"itemId={item_id} type={item_type}")
+                hero_id = hero_item_to_hero.get(real_item, 0)
+                hero = player_data._hero_by_id(player, hero_id) if hero_id else None
+                if hero is None or int(hero.get("star_level", 1)) < player_data.HERO_STAR_MAX:
+                    return _reject("NOT_LEGENDARY_SHARD", f"item={real_item} hero={hero_id}")
+                need_map[real_item] = need_map.get(real_item, 0) + int(num)
+        total = sum(need_map.values())
+        if raw_elems == 0 or total <= 0:
+            return _reject("EXCHANGE_EMPTY", "no consume items")
+        if total % 8 != 0:
+            return _reject("EXCHANGE_COUNT_INVALID", f"total={total} need multiple of 8")
+        for item_id, num in need_map.items():
+            if player_data.item_count(player, item_id) < num:
+                return _reject("ITEM_NOT_ENOUGH", f"item={item_id} need={num} have={player_data.item_count(player, item_id)}")
+        times = total // 8
+        for item_id, num in need_map.items():
+            player_data.add_item(player, item_id, -num)
+        granted = [{"id": 2055, "n": times}, {"id": 2056, "n": times}]  # 传奇英杰招募券 / 英雄重置券
+        for g in granted:
+            player_data.add_item(player, g["id"], g["n"])
+        state.store.save(player)
+        log.info(
+            "SacredExchangeCollectorHero consumed=%s times=%d granted=%s",
+            need_map, times, granted,
+        )
+        reply_body = proto.message(1, player_data._mail_reward_info(granted))
+        return [
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+            Reply(1805, reply_body, note="sacred-exchange-collector-hero"),
+        ]
+
     # ---- generic fallback: known request whose response may stay empty ------
     s2c = _PAIRS.get(t)
     if s2c is not None:

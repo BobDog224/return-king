@@ -1025,3 +1025,11 @@ python -m unittest discover -s server\tests -v
 - **实机 15:31–15:34**：艳后 2★→3★：`Menu_HeroUpStarN`（图 289/r1001：三阶选中、需求 1/1）→ 点进阶 → `246 body 08041003` → `HeroStarUp hero=4 star=2->3 item=19004 cost=1 left=0` → **552(6773B) → 247(21B)** → 成功弹窗（图 290/r1002：属性点 +0、战力 3570）→ 关闭后回面板（图 291/r1003）：**一~三阶金星、四阶选中（+20）、需求“艳后信物 0/2”红色刷新、无“请先进阶到四阶”**；0/2 点进阶 → `PopupBox_ItemGetWay`“进阶需要的信物不足…前往点将台【招募】获得”（图 292/r1004；无 246/无错误框）；重登（图 293/r1005）保持 3★/0/2。
 - **测试**：新增 `test_hero_star_up_sends_root_attr_before_247_and_clears_item_cache` + 更新 `test_hero_items_starup_stageup` → **119 项全绿**。
 - **未解决差异（保留）**：成功弹窗 +0 vs 预览 +20（客户端旧/新阶 `giveAttrPoint` 取值；服务端 246 不改 `attr_point`；官方口径待未解密 HeroStar 配置/抓包确认，本轮未改数值）；D13 490/1031/244 未通；D12 1024/1025 未实机。
+
+## 60. Round 89（2026-12-28）：D18 传奇殿堂「招募券兑换」1804/1805 实现并实机通过（8 传说信物 → 传奇英杰招募券 + 英雄重置券）
+
+- **定位（mem14，base 0x402ae000000）**：`Menu_AdvancedSkillHallofLegends`、`PopupBox_AdvancedHeroExchange`、`PopupBox_AdvancedExchangeConsume`、`ListItem_AdvancedSkillHallofLegends1`；「+」只列满阶英雄信物（孙武信物 19014、曹操信物 19018…）；`SacredExchangeSkillData.pbin`/`SacredExchangeSkillOpenData.pbin` 仅 56B（空表）→ 传奇战技/神策战技为空（非服务端缺口）；英杰状态来自 `heroData.isCollectorHero`（`proto_Hero` field 34）。
+- **协议/配置**：1804 `SacredExchangeCollectorHero_C2S {1: repeated SacredExchangeConsumeItemInfo{2: repeated ConsumeItemElem{1:itemId,2:itemNum,3:itemType,4:lockAfterExchange}}}`；1805 `{1: ItemArray itemList}`；道具 2055=传奇英杰招募券、2056=英雄重置券；**自建口径**：8 个满阶英雄信物（传说信物）= 1 次兑换 → 两券各 1。
+- **实现**：`game_logic` 1804→1805（校验满阶/8 倍数/数量/非空，扣信物发券，回 `[552, 1805]`，存档）；单测 `test_sacred_exchange_collector_hero_1804_consumes_legendary_shards` → **120 项全绿**。
+- **实机 15:41:35**（沙箱注入 `items['19014'] +5`，7+1=8，已标注）：`1804 body=22 0a141208100708c6940118011208100108ca94011801` → `consumed={19014:7, 19018:1} times=1 granted=[{2055:1},{2056:1}]` → `552(6771B)` → `1805(37B)` → 客户端「恭喜获得」传奇英杰招募券×1 + 英雄重置券×1（图 297/r1024）；回传奇殿堂招募券 0→1（图 298/r1025）；存档 19014/19018 归 0、2055=1、2056=1；重登保持（图 299/r1026）；无 Lua 报错。
+- **残留（D18 仍 ⚠️）**：英杰状态激活（需下发 `isCollectorHero=true` 收藏英雄，CollectorHero/HeroConfig 未解密）；「前往招募」/传奇英杰招募；传奇战技/神策战技配置为空。

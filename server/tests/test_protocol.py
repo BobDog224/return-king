@@ -1777,6 +1777,69 @@ class EconomyTests(unittest.TestCase):
                 self.assertEqual([r.msg_type for r in rr2], [1183])
                 self.assertEqual(rr2[0].note, "change-entity-action+recall-noop")
 
+    def test_sacred_exchange_collector_hero_1804_consumes_legendary_shards(self):
+        """Round 89：传奇殿堂「招募券兑换」1804→1805：8 个满阶英雄信物（传说信物）→
+        传奇英杰招募券(2055)×1 + 英雄重置券(2056)×1；非满阶/数量不符/不足被拒；存档保持。"""
+        import tempfile
+        import json
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            p = state.player
+            player_data.add_item(p, 19014, 10)  # 孙武信物 2→12（孙武 5★ 满阶）
+            self.assertEqual(player_data.item_count(p, 19018), 3)  # 曹操信物（新档曹操 4★，非满阶）
+
+            def exchange_body(specs: list[tuple[int, int, int]]) -> bytes:
+                # specs: (subType/heroId, num, itemType)
+                info = b""
+                for item_id, num, itype in specs:
+                    info += proto.message(
+                        2, proto.vint(1, item_id) + proto.vint(2, num) + proto.vint(3, itype)
+                    )
+                return proto.message(1, info)
+
+            # 正例：孙武信物 8 个（满阶英雄多余信物=传说信物）→ 1 次兑换
+            r = game_logic.handle_message(state, make_frame(1804, 2, exchange_body([(14, 8, 1)])))
+            self.assertEqual([x.msg_type for x in r], [552, 1805], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (0, "RootAttrNtf"))
+            self.assertEqual((r[1].error_code, r[1].note), (0, "sacred-exchange-collector-hero"))
+            arr = proto.as_dict(proto.first_bytes(proto.as_dict(r[1].body), 1) or b"")
+            got = [
+                (proto.first_varint(proto.as_dict(x), 1), proto.first_varint(proto.as_dict(x), 2))
+                for x in arr.get(1, [])
+            ]
+            self.assertEqual(got, [(2055, 1), (2056, 1)])
+            self.assertEqual(player_data.item_count(p, 19014), 4)  # 12→4
+            self.assertEqual(player_data.item_count(p, 19018), 3)  # 未动
+            self.assertEqual(player_data.item_count(p, 2055), 1)
+            self.assertEqual(player_data.item_count(p, 2056), 1)
+
+            # 非满阶英雄信物（曹操 4★，19018）不算传说信物 → 拒绝
+            player_data.add_item(p, 19018, 5)  # 3→8
+            r = game_logic.handle_message(state, make_frame(1804, 3, exchange_body([(18, 8, 1)])))
+            self.assertEqual([x.msg_type for x in r], [1805])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "NOT_LEGENDARY_SHARD"))
+            self.assertEqual(player_data.item_count(p, 19018), 8)
+            # 总数不是 8 的倍数 → 拒绝
+            r = game_logic.handle_message(state, make_frame(1804, 4, exchange_body([(14, 5, 1)])))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "EXCHANGE_COUNT_INVALID"))
+            # 数量不足（只剩 4 个孙武信物，要 8）→ 拒绝
+            r = game_logic.handle_message(state, make_frame(1804, 5, exchange_body([(14, 8, 1)])))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "ITEM_NOT_ENOUGH"))
+            # 空请求 → 拒绝
+            r = game_logic.handle_message(state, make_frame(1804, 6, b""))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "EXCHANGE_EMPTY"))
+            # 重载存档保持
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            p2 = player_data.Player(**saved)
+            self.assertEqual(player_data.item_count(p2, 2055), 1)
+            self.assertEqual(player_data.item_count(p2, 2056), 1)
+            self.assertEqual(player_data.item_count(p2, 19014), 4)
+
     def test_hero_star_up_sends_root_attr_before_247_and_clears_item_cache(self):
         """Round 88：246 成功回复顺序 [552 RootAttrNtf, 247]；552.itemInfo.item_is_cleared(4001)=true
         且已消耗信物不在全量列表里（修复升星后进阶面板仍显示旧信物数量/旧星级）。"""

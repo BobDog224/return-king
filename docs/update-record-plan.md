@@ -1389,3 +1389,11 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 实机：艳后 2★→3★（15:32:05）`246 body 08041003` → `HeroStarUp hero=4 star=2->3 item=19004 cost=1 left=0` → 552(6773B) → 247(21B) → 成功弹窗（+0、战力 3570）→ 回面板：一~三阶金星、四阶选中 +20、需求“艳后信物 0/2”红色刷新（图 291/r1003）；0/2 点进阶→`PopupBox_ItemGetWay` 信物不足引导（无 246，图 292/r1004）；重登保持（图 293/r1005）。
 - 测试 119 项全绿（新增 test_hero_star_up_sends_root_attr_before_247_and_clears_item_cache；更新 test_hero_items_starup_stageup）。
 - 未解决差异保留：成功弹窗 +0 vs 预览 +20（待官方配置/抓包确认）；D13 490/1031/244、D12 1024/1025 未通；G4 撤回仅单测/模拟器边界。
+
+## 85. Round 89（2026-12-28）：D18 传奇殿堂「招募券兑换」1804/1805 实现并实机
+
+- 定位（mem14）：`Menu_AdvancedSkillHallofLegends`/`PopupBox_AdvancedHeroExchange`/`PopupBox_AdvancedExchangeConsume`；`SacredExchangeSkillData.pbin`/`SacredExchangeSkillOpenData.pbin` 56B 空表 → 传奇战技/神策战技空；2055=传奇英杰招募券、2056=英雄重置券；英雄信物 subType=英雄 id。
+- 协议：1804 `SacredExchangeCollectorHero_C2S{1: repeated SacredExchangeConsumeItemInfo{2: repeated ConsumeItemElem{1:itemId,2:itemNum,3:itemType,4:lockAfterExchange}}}` → 1805 `{1: ItemArray}`；自建口径 8 满阶英雄信物 → 两券各 1。
+- 实现 `game_logic` 1804→1805（校验/扣/发/回 `[552,1805]`/存档）；新增单测 → **120 项全绿**。
+- 实机 15:41:35（沙箱注入 19014 +5 → 7+1=8）：`1804 body=22` → `consumed={19014:7,19018:1} times=1 granted=[{2055:1},{2056:1}]` → 552(6771B)+1805(37B) → 「恭喜获得」两券（图 297/r1024）；招募券 0→1（图 298/r1025）；存档/重登保持（图 299/r1026）。
+- 残留：英杰激活/前往招募/传奇英杰招募未做；D18 仍 ⚠️。
