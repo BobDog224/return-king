@@ -1374,3 +1374,10 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - mem13：成功弹窗按旧阶配置 `giveAttrPoint` 取 +N（旧阶 3→0），预览按目标阶（4→+20）；服务端 246 不改 attr_point；官方是否升星发属性点待核对。
 - 一键升星 490 无已加载 UI 调用（仅 net 绑定/单测）；升红 1031 UI 未实机；合成 244 未实机；D13 仍 ⚠️。
 - 无代码改动；118 项测试全绿；图 279–281、`analysis/d13_star_up_evidence.md`。
+
+## 83. Round 87（2026-12-28）：D12 继续收尾（负结果+脚本级证据）；D13 满星“已进阶”；新发现 传奇殿堂/英杰/传说信物兑换
+
+- D12：天下归心（固有）详情显示技能等级 1、16.10%▶17.20%（图 282/r981）但无升级按钮；艳后同样无（图 283/r982）；RefreshUI 脚本：`m_BtnR:SetVisible(not A21)`，`A21:=GetSkillLevelInMax(...)`（返回 equipSkillIndex/tuPoIndex 或 nil），技能网数据来自 `HeroTeamUtil.GetHeroSkillNetDataByTeamType`→`HeroDataCtrl:GetHeroSkillNetData`；当前 A21 为真→隐藏；1024/1025 未实机，D12 ⚠️。
+- D13：满星曹操进阶面板“已进阶”（图 284/r983），无升红/突破/一键升星；490/1031/244 UI 未通，D13 ⚠️。
+- 新发现 D18：`Menu_AdvancedSkillHallofLegends`（传奇战技空/传奇战将 女帝·陆逊·亚历山大 英杰状态未激活/神策战技空，图 285–287/r984–987）→ `PopupBox_AdvancedHeroExchange`（传说信物 0/8、传奇英杰招募券×1、英雄重置券×1，图 288/r989）；无 Lua 报错、无服务端请求（客户端默认数据）；D18 ⚠️。
+- 无代码改动；118 项测试全绿；`analysis/legend_hall_evidence.md`；图 282–288。

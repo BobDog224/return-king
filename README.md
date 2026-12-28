@@ -1009,3 +1009,10 @@ python -m unittest discover -s server\tests -v
 - **“属性点 +0/+20”定位（mem13，base 0x20f16000000）**：`PopupBox_HeroStageUpSuccess_UGUI.InitUIWithParam{_starClassLvOld=oldLv,_starClassLvNew=newLv}`；`RefreshUI` 的 +N 取 `GetStarCfgDataByKey(_starClassLvOld).giveAttrPoint`（旧阶=3→0）；调用方 `Menu_HeroUpStarN` 传 `{newLv=selectIndex, oldLv=starLevel}`；预览取 `GetStarCfgDataByKey(selectIndex).giveAttrPoint`（目标阶=4→+20）。→ +0/+20 是客户端旧/新阶配置取值差异，**非服务端字段缺失**；服务端 246 不改 attr_point；官方是否升星发属性点属未解密 HeroStar 配置，待核对（暂不臆造）。
 - **D13 其余**：一键升星 490（`HeroOneKeyStarUp`/`Req_HeroOneKeyStarUp_A2S`）在已加载 UI 脚本中无调用，`m_BtnStar`→`OnClickStarBtn` 打开进阶面板（按钮 进阶/详情/前往/信物来源），无一键升星/升红 → 490 入口未定位（仅单测）；升红 1031（`Req_HeroSurmount_A2S`）UI 未实机；合成 244 未实机 → **D13 仍 ⚠️**。
 - 无代码改动；118 项测试保持全绿；图 279–281；`analysis/d13_star_up_evidence.md`。
+
+## 58. Round 87（2026-12-28）：D12 继续收尾（负结果+脚本级证据）；D13 满星“已进阶”；新发现 传奇殿堂/英杰/传说信物兑换入口实机可开
+
+- **D12（仍 ⚠️）**：技能弹窗切到 1 号技能“天下归心”（固有）：详情显示“技能等级 1 / 类型 被动 / 触发概率 100% / 描述 16.10% ▶ 17.20%”，仍无升级按钮/费用（图 282/r981）；艳后（10 级 2★）同样无按钮（图 283/r982）→ 非个别英雄。脚本级证据（mem11 `PopupBox_HeroSkillLevelUp` RefreshUI 0x30b18706f00）：`m_BtnR:SetVisible(not A21)`、`m_LabNumAfter:SetVisible(not A21)`、`m_PanHint:SetVisible(A21)`；`A21 := HeroDataCtrl:GetSkillLevelInMax(...)`；技能网数据 `R14 = HeroTeamUtil.GetHeroSkillNetDataByTeamType(skillId, teamType, R5, heroData)`（默认 `HeroDataCtrl:GetHeroSkillNetData(heroData, skillId)`）；`GetSkillLevelInMax` 返回 `equipSkillIndex`/`tuPoIndex` 或 nil（与 `HTET_SkillUnlock` 天赋/槽位等级相关）；当前为真 → 隐藏。`OnClickLevelUpBtn`/`RequestHeroSkillLevelUp`/`Req_HeroSkillLevelUp_A2S`(250/251) 与 1024/1025 服务端实现均在；**1024/1025 仍未实机**。
+- **D13（仍 ⚠️）**：满星曹操星标区/“满阶”→ `Menu_HeroUpStarN`：五阶全金、“曹操属性点 +0”、底部“已进阶”（图 284/r983）→ 面板内无升红/突破/一键升星；490 仅 net 绑定，1031/244 UI 未通。
+- **新发现 D18（⚠️：入口与静态展示可开、玩法未通）**：英雄面板“传奇殿堂”→ `Menu_AdvancedSkillHallofLegends`（无 Lua 报错，图 285/r984）：传奇战技（空，图 286/r985）/ 传奇战将（女帝/陆逊/亚历山大 5★“英杰”，英杰状态未激活，招募券 0，“招募券兑换”）/ 神策战技（空，图 287/r987）；“招募券兑换”→ `PopupBox_AdvancedHeroExchange`（图 288/r989：兑换数量 1、传说信物 0/8、传奇英杰招募券×1 + 英雄重置券×1、奖池预览）。服务端无对应请求/数据（客户端默认 0/未激活）→ 未实现，列下一批候选。
+- 无代码改动；118 项测试全绿；`analysis/legend_hall_evidence.md`；图 282–288。
