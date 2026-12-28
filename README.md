@@ -959,3 +959,11 @@ python -m unittest discover -s server\tests -v
 - **源码**：`GameKeyBoardMgr.InputKeyboardHanlder`（0x4885dc8ed00）首行 `if not IsOpenKeyBoardInput() then return end`；`OnInit` 仅 `IsOpenKeyBoardInput()` 为真才调度 OnUpdate；`GameKeyBoardUtil` 含 `SysUtil.IsEmulatorDevice`/`isCastrateRightArmyFun` 模拟器门控、`GM_DebugOpenKeyBoard`。→ R80 的 F 键（keyevent 34）负结果一致：**F=选中部队返回主城(ArmyReturn)/F2=多选所有部队** 快捷键路线在 Android 模拟器不可用。
 - **G4 回城/撤回入口仍未通**：候选仅剩多选 HUD `Hud_Common_Army.m_BtnRecall`/`TogMulSelect`、右侧 `HudCommon_RightPanelArmyList`、WorldBtnConfig “全部回城”(id275)/“快速召回”(id206) 前端绑定、PC 模式/`GM_DebugOpenKeyBoard` 开启快捷键；撤回/回城仍**仅单测**（含 EA_Retreat(5)）；实机未发 1182 `EA_Return/EA_Retreat`。
 - **测试**：116 项全绿；G4 ⚠️；图 267、`analysis/g4_evidence.md` §15。
+
+## 53. Round 82（2026-12-28）：F3 “部队加成”数据源定位（mem10）+ G4 `Hud_Common_Army` 多选/召回 HUD 核查 + 新发现 204 任务领奖弹窗
+
+- **mem10**：`详情对比` 弹窗/部队加成页打开时抓 1GB Lua 堆（base `0x5613e000000`，源 1482，新增 `Pan_MailBattleAssemblyDetail_P1/P4`、`PopupBox_MailBattleAssemblyDetail` 等 16 脚本；本地不提交，`analysis/dump_proto10.py`）。
+- **部队加成数据源**：`Pan_MailBattleAssemblyDetail_P4`：`_ParseHeroProperty`(0x56146868800) 读各英雄 `HeroForBattleReport.property(4)`（HeroPropertyForBattle{type(HeroAttrType),value}）；`_ParseDataTemplate` 读 `buffInfo(5)`/`armsBuffInfo(6)`（HeroBufferCollectInfo{type,value,modules}）；`buffers` → `BattleReportTeamPerformance.buffers(6)`（BattleReportSoldierTypeBuffer，疑“兵种”行）；BattleReportBuffType：PhysicalAttack=1/MagicalAttack=2/PhysicalDefend=3/MagicalDefend=4/Hp=5。服务端目前未下发这些字段 → 部队加成仍空（图 263）。
+- **G4**：`Hud_Common_Army` 为多选/操控 HUD（`m_TogSelect`/TogMulSelect、`m_BtnRecall`/OnClickBtnRecall、`m_BtnDeFensive`、`m_TogBlockEnemy`；监听 `ArmyMultiSelect` 快捷键与 EnterControlMode）；`m_BtnRecall` 可见性(0x48868ca2480) 在 Outside 且非奇迹/阵营战时 SetVisible(true)；`OnClickBtnRecall` 不在 mem8/mem10；右侧 `HudCommon_RightPanelArmyList`/`HudCommon_OutsideRightPanel`('armyList') 为部队列表面板；实机选中单队仍无多选/召回 HUD，入口未定位；撤回/回城仍**仅单测**。
+- **新缺口**：误触任务星标 `204 GetTaskReward` → generic-empty → 客户端弹 `protoId: 204 errorCode: 1`（r930 图 268）；204/205 任务领奖未实现。
+- **测试**：116 项全绿；F3/G4/G5 仍 ⚠️；[f3_battle_report_evidence.md](</D:/Codes/重返帝国测试服/analysis/f3_battle_report_evidence.md>) §8、[g4_evidence.md](</D:/Codes/重返帝国测试服/analysis/g4_evidence.md>) §16；图 268。

@@ -255,3 +255,11 @@
 - 结论：adb 按键事件未送达客户端快捷键处理（F 键 R80 同理）。源码：`GameKeyBoardMgr.InputKeyboardHanlder`（0x4885dc8ed00 L51-101）首行 `if not IsOpenKeyBoardInput() then return end`；`OnInit` 仅当 `IsOpenKeyBoardInput()` 为真才 `ScheduleEntity(OnUpdate)` 轮询键盘；`GameKeyBoardUtil`（0x4885dcf1900 L30-37）还含 `SysUtil.IsEmulatorDevice`/`isCastrateRightArmyFun` 模拟器门控；存在 `GM_DebugOpenKeyBoard`（GM 命令）。
 - 因此 **F=选中部队返回主城(ArmyReturn)/F2=多选所有部队** 的快捷键路线在 Android 模拟器/当前客户端下不可用（除非找到开启快捷键/PC 模式的开关）；R80 的 F 键负结果与 R81 的 M 键负结果一致。
 - 残留（G4 仍 ⚠️）：回城/撤回实机入口仍未找到——候选仅剩：① 多选/召回 HUD `Hud_Common_Army.m_BtnRecall`（如何进入多选 `TogMulSelect`？）；② 右侧 `HudCommon_RightPanelArmyList` 部队列表（当前 HUD 未出现）；③ WorldBtnConfig “全部回城”(id275,funType3)/“快速召回”(id206,funType831) 的前端绑定；④ `GM_DebugOpenKeyBoard`/PC 模式开关（若能开启快捷键）。撤回/回城仍**仅单测**（含 R80 EA_Retreat(5) 覆盖）；实机未发出 1182 EA_Return(7)/EA_Retreat(5)。
+
+## 16. Round 82：`Hud_Common_Army` 多选/召回 HUD 静态核查（m_TogSelect/m_BtnRecall 可见条件；OnClickBtnRecall 函数体不在 mem8）
+
+- `UI/Hud_Common/Hud_Common_Army.lua.bytes`：设置面板/多选 HUD——`m_TogSimplifiedMode`、`m_TogSelect`（TogMulSelect 切换）、`m_BtnRecall`（OnClickBtnRecall）、`m_BtnDeFensive`（OnClickDenFensive）、`m_TogBlockEnemy`；并监听 `KeyBoardEvt.ArmyMultiSelect → OnKeyBoardTriggerMultiSelect`、`OutsideEvt.EnterControlMode/ExitControlMode`、`SetArmySelectedAllUI`。
+- `m_BtnRecall` 可见性（0x48868ca2480 L339-362）：先按 `IsShowArmyView()` 等复位 `m_TogSelect`/`SetHudSelectAll`，随后在满足“Outside 场景且不在奇迹/阵营战区域”时 `m_BtnRecall:SetVisible(true)`（否则 false）；即召回按钮属于**多选/操控 HUD**，需该 HUD 处于显示且未处于奇迹/阵营战等禁用区域。
+- `OnClickBtnRecall` 函数体**不在 mem8/mem10 已加载脚本**（可能为热更/另一状态脚本）；`Hud_Common_Army` 附近还有 `HudCommon_OutsideRightPanel`（`loadPanel('Outside.UI.March.HudCommon_OutsideRightPanel','armyList')`）与 `HudCommon_RightPanelArmyList`（188 protos，含 `GetAllSelfArmyData` 等），即右侧部队列表面板。
+- 另：`0x48868ca2880`（GetSelectedArmyIds）实为“角色批量技能/指令”逻辑（characterInfo.instructions），与召回无关。
+- 现状：实机选中单队行军中部队未见“多选/召回”HUD（r880/r910 仅 行军规划/i/聊天/头盔）；如何进入多选/操控模式（`TogMulSelect` 的 UI 入口或 `SetHudSelectAll` 的触发）仍未定位；`ArmyMultiSelect` 快捷键（F2）因模拟器快捷键未启用而不可用（R81）。→ G4 回城/撤回实机仍未通，仍仅单测；候选：多选/操控 HUD 的入口按钮（WorldBtnConfig “全部回城” id275 funType3 / “快速召回” id206 icon_recall funType831 可能对应此 HUD 按钮）、右侧部队列表显隐条件。

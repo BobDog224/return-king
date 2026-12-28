@@ -91,3 +91,20 @@
 - 已实机：技能详情页显示 3 个真实英雄的 6 个真实技能（名称/发动次数/增益效果/伤害数），无 Lua 报错。
 - 仅单测/自建：每技能伤害分配（12000/18000）为自建；数据统计的每英雄 30000/22000/8000/2000 为沙盒自建；技能等级/阶默认 1。
 - 残留（F3/G5 仍 ⚠️）：部队加成数值/兵种名未下发；MVP/兵力曲线/多子报告/`GetBattleReportV2(1225)`/观战未做；伤害非真实回合回放。
+
+## 8. Round 82（2026-12-28）：mem10 抓取 + “部队加成”页签数据源定位（property/buffInfo/armsBuffInfo/buffers；尚未下发）
+
+### 8.1 取证
+- 以 `详情对比` 弹窗打开、切到“部队加成”页签时抓 1GB Lua 堆：`analysis/mem10/arena.bin`（base `0x5613e000000`，本地、不提交；`analysis/dump_proto10.py`）。源数 1482（比 mem9 多 16 个）：新增 `UI/Mail/Pan_MailBattleAssemblyDetail_P1/P4.lua.bytes`、`PopupBox_MailBattleAssemblyDetail.lua.bytes`、`Pan_MailBattleResultStatistics`、`Pan_MailBattlePlayerTroopHeroSkillList` 等。
+- 注：抓取前的导航曾因误触任务星标发出 `204 GetTaskReward`（服务端未处理 → generic-empty → 客户端弹窗 `protoId: 204 errorCode: 1`，r930）；关弹窗后重新打开邮件→战争→战报→详情对比→部队加成成功（14:49:01.879 `PopupBox_MailBattleAssemblyDetail`）。→ 新缺口：204/205 任务领奖未实现（客户端会弹错误框）。
+
+### 8.2 “部队加成”数据源（`Pan_MailBattleAssemblyDetail_P4.lua`）
+- `_ParseBufferData`（0x5614686a280 L173-210）：对左右两侧取 `heroInfo`（mainHero+heros）→ 解析 `property`（hero.property）、`buffInfo`（`_ParseDataTemplate(heroes,'buffInfo',...,true)` 0x56146868900）、`armsBuffInfo`（0x56146868b00）→ 得 `m_BuffTypeLeft/Right`、`m_BuffSourceLeft/Right`、`m_BuffDataLeft/Right`。
+- `_ParseHeroProperty`（0x56146868800 L381-411）：把 `heroInfo.mainHero` + `heros` 合并；对每个英雄取 `hero.id`→`GetDualModeHeroCfg` 得到 `_label`（名字文本），迭代 **`hero.property`（HeroForBattleReport field 4，repeated HeroPropertyForBattle{1:type(HeroAttrType),2:value(float)}）** → `_buffers[prop.type] = {value=prop.value}`。→ 英雄加成数值来自 property。
+- `_ParseDataTemplate(heroes,'buffInfo'|'armsBuffInfo',...)`：读 **HeroForBattleReport field 5 buffInfo / field 6 armsBuffInfo（repeated HeroBufferCollectInfo{1:type(GameBufferId),2:value(double),3:modules[]}）**。
+- `_buffers`（0x56146868d80 L496-547）：遍历 `type`/`modules`/`srcType`/`value`，按 `BattleReportBuffType`（ResKeywords：`BRBT_PhysicalAttack=1, BRBT_MagicalAttack=2, BRBT_PhysicalDefend=3, BRBT_MagicalDefend=4, BRBT_Hp=5`）归类；`_ParseDataTemplate` 另支持 `buffers`（0x56146868c80）→ 对应 `BattleReportTeamPerformance.buffers(6)`（`BattleReportSoldierTypeBuffer{1:SoldierType type, 2:BattleReportBufferInfo{1:type,2:double value,3:modules}[]}`），疑为“兵种”行。
+- 列表行类型（0x56146868700 L213-302）：`GROUP_TYPE_BUFF`（队伍加成/兵种）、`GROUP_TYPE_HERO`、`GROUP_TYPE_SKILL`、`GROUP_TYPE_WEAPON`（装备）等；`m_BuffDataLeft/Right` 即“队伍加成”列表的数据。
+- **现状**：服务端目前只下发 soldierResults/heroInfo{mainHero,heros(hero {id,level,star,power,skillInfos}) / statistic}；**未下发** HeroForBattleReport.property(4)、buffInfo(5)、armsBuffInfo(6) 与 BattleReportTeamPerformance.buffers(6) → “部队加成”页只有“队伍加成/兵种”标题与蓝红条、无名称/数值（图 263/r892）。
+
+### 8.3 下一步（Round 83）
+- 为“部队加成”补数据（自建规则须逐项标注）：① 由英雄属性/技能生成 `HeroPropertyForBattle`（type=HeroAttrType、value）或 `HeroBufferCollectInfo`（GameBufferId）填充 `buffInfo/armsBuffInfo`；② 由兵种（剑士 101001003 → SoldierType）填充 `buffers{type, [{type:BRBT_*, value}]}` 让“兵种”行显示兵种名与数值；需先确认 HeroAttrType/GameBufferId/SoldierType 枚举值与文本键（`MailBattleBuff*`）。实机复验至“部队加成”出现名称/数值后再标 F3 该页闭环。

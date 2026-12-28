@@ -1338,3 +1338,10 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 14:46:20 关弹窗后发 input keyevent 41 (M=邮件) → r922 世界地图（误选金矿）、无 Menu_MailList、无邮件请求。
 - 源码：InputKeyboardHanlder 首行 if not IsOpenKeyBoardInput() then return；OnInit 仅 IsOpenKeyBoardInput() 才调度 OnUpdate；GameKeyBoardUtil 含 IsEmulatorDevice/isCastrateRightArmyFun 门控、GM_DebugOpenKeyBoard。→ F/F2 快捷键在模拟器不可用。
 - 回城/撤回入口仍未通；撤回/回城仍仅单测；116 项测试全绿；G4 ⚠️；图 267、g4_evidence §15。
+
+## 78. Round 82（2026-12-28）：F3 部队加成数据源定位（mem10）+ G4 多选/召回 HUD 核查 + 204 任务领奖弹窗
+
+- mem10（base 0x5613e000000，源 1482）：Pan_MailBattleAssemblyDetail_P4 读 HeroForBattleReport.property(4)/buffInfo(5)/armsBuffInfo(6) 与 BattleReportTeamPerformance.buffers(6)；BRBT 枚举 1-5；服务端未下发 → 部队加成空（图 263）。
+- Hud_Common_Army 多选/操控 HUD：m_TogSelect/m_BtnRecall（可见性 0x48868ca2480，Outside 且非奇迹/阵营战）/OnClickBtnRecall 不在 mem8；右侧 HudCommon_RightPanelArmyList；实机入口未定位；撤回/回城仅单测。
+- 新缺口：204 GetTaskReward 未处理 → protoId 204 errorCode 1 弹窗（r930 图 268）。
+- 116 项测试全绿；F3/G4/G5 ⚠️。
