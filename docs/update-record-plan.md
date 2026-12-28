@@ -1475,3 +1475,11 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 实机：训练 559 剑士（155→156，队列 5，00:46:35）；背包训练加速×12 无使用按钮；建筑/训练面板「加速」无请求；即时截图捕到“今日可用加速不足，无法加速”。
 - C4 mem16 根因：`Menu_SoldierTraining` → `PopupBoxUIUtil.ShowSpeedUpPopupBox`；`remain = max(GetSoldierMaxAllowedSpeedHourPerTime() - ceil(usedTrainSoldierSpeedTimeToday/3600000),0)`，remain==0 → ShowWarnMsg('Text_SpeedUpRunOutToday') 返回；否则检查 GetItemSpeedUp(IST_Speedup_Train) 后 ShowStackUI(PopupBox_SpeedupSoldier) 才发 454。服务端未下发 used 字段，实机仍 remain==0 → max 为 0；getter 来源待定位。
 - 结论：C4 仍 ❌（根因定位）；E3 仍 ⚠️（训练加速仅单测，无 UI 入口）；证据 `analysis/c4_training_speedup_evidence.md`；图 331–335；mem16/dump_proto16。
+
+## 97. Round 101（2026-12-28）：D18 口径纠正（D18a/D18b，功能✅/官方对照⚠️）+ 五连/1812 边界
+
+- D18 拆分：D18a 兑换 1804/1805 ✅；D18b 英杰招募/激活 功能实机 ✅ / 官方等价 ⚠️（自建池 700/field16 复用 600 场景海报与美术/优先未拥有/单抽1五连5/激活+10 属性点均自建，官方池规则未知）；D18 总状态「功能 ✅ / 官方对照 ⚠️」。
+- 五连：客户端 `Menu_HeroLotteryMain_UGUI` L103-114 对 `HRPT_YingJieRecruit` 隐藏 `m_BtnLotteryRight` → 无实机入口；新增五连协议级单测（5 券→5 抽，首抽女帝，5 英杰 5★/激活/属性+10，技能点+50，存档保持）→ 仅单测。
+- 1812：mem14/mem16 无 `ActiveCollectorHero` Lua 调用点，实机未发；激活由 492+552 field34 完成；1812/1813 仅单测。
+- 英杰秘宝仅 +10 属性点（+3% 伤害治疗/+1% 减伤未接战斗）；传奇/神策战技页签空。
+- 测试 133 项全绿；证据 `analysis/d18_collector_evidence.md` §7；README §72；清单 §BT。

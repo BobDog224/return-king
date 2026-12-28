@@ -2242,6 +2242,60 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual(p.items.get("2055"), 1)
             self.assertEqual([int(h.get("id", 0)) for h in p.heroes], before_heroes)
 
+    def test_yingjie_pool_five_pull_with_five_tickets_unit(self):
+        """Round 101（D18b）：英杰池五连（recruitType=2）协议级验证（客户端按
+        poolType==HRPT_YingJieRecruit 隐藏五连按钮，实机无入口，故仅单测）：
+        5 张 2055 券 → 5 抽、消耗 5 券、依次招募 5 位未拥有传奇英杰（首张女帝 1015）、
+        全部 5★/is_collector_hero/attr_point+10；技能点 +50；存档保持。"""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            p = state.player
+            p.items["2055"] = 5
+            before_ids = {int(h.get("id", 0)) for h in p.heroes}
+            before_skill = int(p.skill_points)
+            body = (
+                proto.vint(1, hero_recruit.YINGJIE_POOL_ID)
+                + proto.vint(2, 2)  # HRT_Five
+                + proto.vint(3, 2)
+                + proto.vint(4, 1)
+                + proto.vint(7, 0)
+                + proto.vint(8, 1)
+            )
+            replies = game_logic.handle_message(state, make_frame(492, 2, body))
+            self.assertEqual([r.msg_type for r in replies], [493, 552], [r.note for r in replies])
+            self.assertEqual((replies[0].error_code, replies[0].note), (0, "recruit pool=700 x5"))
+            s = proto.as_dict(replies[0].body)
+            pulls = s.get(1, [])
+            self.assertEqual(len(pulls), 5)
+            cards = []
+            for raw in pulls:
+                pull = proto.as_dict(raw)
+                cards.append(
+                    [proto.first_varint(proto.as_dict(x), 1) for x in pull.get(1, [])]
+                )
+            self.assertIn(1015, cards[0])  # 首抽女帝
+            self.assertEqual(p.items.get("2055", 0), 0)
+            new_ids = [int(h.get("id", 0)) for h in p.heroes if int(h.get("id", 0)) not in before_ids]
+            self.assertEqual(len(new_ids), 5)
+            for hid in new_ids:
+                hero = next(h for h in p.heroes if int(h.get("id", 0)) == hid)
+                self.assertTrue(hero.get("is_collector_hero"), f"hero {hid} not activated")
+                self.assertEqual(int(hero.get("star_level", 0)), 5)
+                self.assertEqual(int(hero.get("attr_point", 0)), 10)
+            self.assertEqual(int(p.skill_points), before_skill + 50)  # 5 抽 × 10
+            reloaded = player_data.PlayerStore(tmp).get_or_create(7116277387, "cfdg_x")
+            self.assertEqual(reloaded.items.get("2055", 0), 0)
+            for hid in new_ids:
+                h2 = next(h for h in reloaded.heroes if int(h.get("id", 0)) == hid)
+                self.assertTrue(h2.get("is_collector_hero"))
+                self.assertEqual(int(h2.get("attr_point", 0)), 10)
+
     def test_sacred_exchange_collector_hero_1804_consumes_legendary_shards(self):
         """Round 89：传奇殿堂「招募券兑换」1804→1805：8 个满阶英雄信物（传说信物）→
         传奇英杰招募券(2055)×1 + 英雄重置券(2056)×1；非满阶/数量不符/不足被拒；存档保持。"""
