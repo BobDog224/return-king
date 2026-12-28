@@ -2519,6 +2519,13 @@ HERO_FEATURE_UNLOCK_IDS: tuple[int, ...] = (
     780, 784, 785, 794, 796, 826, 828, 843,
 )
 
+# Round 78（G4）：世界/部队操作相关功能门控。客户端 Float_ArmyOptionBtn 对自队
+# WET_Army 的“回城/撤回”按钮（funcTypeWithdrawFloatOption，文案 ArmyReturn）显隐条件为
+# IsUnlock(NFUE_TroopsRecall=140)；此前 37 只解锁英雄/招募/技能相关 → 选中约行军中部队
+# 只显示“行军规划”，没有回城/撤回按钮。补 140 后按钮出现，点击经 1182 actionType=EA_Return(7)
+# 提交，由 game_logic 的撤回分支取消行军并推 994/1415/552。
+WORLD_FEATURE_UNLOCK_IDS: tuple[int, ...] = (140,)  # NFUE_TroopsRecall
+
 
 def _feature_unlock() -> bytes:
     key = "SplashVideoExpireTime"
@@ -2533,6 +2540,8 @@ def _feature_unlock() -> bytes:
     # 序章，导致英雄面板/技能页看不到升级、升星、技能升级按钮；这里直接把
     # FeatureUnlockEnum 里英雄/招募/技能相关的 NFUE 全部置为已解锁。
     for feature_id in HERO_FEATURE_UNLOCK_IDS:
+        out += proto.message(1, proto.vint(1, int(feature_id)) + proto.boolean(2, True))
+    for feature_id in WORLD_FEATURE_UNLOCK_IDS:
         out += proto.message(1, proto.vint(1, int(feature_id)) + proto.boolean(2, True))
     out += proto.message(5, entry)
     return bytes(out)

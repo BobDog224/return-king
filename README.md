@@ -929,3 +929,10 @@ python -m unittest discover -s server\tests -v
 - **实机 Run A（14:09；207 开）**：`march=9700773876351 cost=12s`：r820（+4.7s，图 253）部队+BattleHead“本地领主”/1500 在右 + **绿色虚线行军路线**到目标 → r823（+8.5s，图 254）→ r825（+10.6s，图 255）→ r827（到达，图 256）与目标重合、路线消失；`14:09:13.098` 到达结算 exp=600/copper=3000。**Run B 默认（14:11，`march=9700773949531`）** r830（+4.5s，图 257）→ r834（+9.0s，图 258）→ r838（到达）复现；行军中右上角出现头盔+“!”图标（新）。
 - **撤回/回城（仅单测）**：`hero_hunt.cancel_marches` + 1182 `EA_Return(7)/EA_Retreat(5)` → `1183[resultList]`+`994 deleteInfo`+`1415`+`552`（marchInfo/armies 清空），不结算/不杀怪/不发奖励；无匹配 pending → `1183 ret=0 noop`；`test_change_entity_action_1182_recall_cancels_march`。实机两次点选移动部队未命中 → 无请求/无 UI；**撤回/回城 UI 与回城动画未实机验收**。
 - **测试**：115→**116 项全绿**（新增撤回/回城单测 + Round 77 位置插值/tick 域断言）；G4 保持 ⚠️；图 253–258、`analysis/g4_evidence.md` §11。
+
+## 49. Round 78（2026-12-28）：G4 行军中点选移动部队实机成功（选中环/主将头像/行军倒计时）+ `Cant find army` 语义 + NFUE_TroopsRecall(140) 解锁实验
+
+- **实机选中**：12s 行军 `march=9700773915561`（start 14:22:44.558）：设备时钟等到 +6.0s 点 (1485,390) → **r860（图 259，+8.0s）**：绿色选中环、BattleHead 主将头像（绿框）、**倒计时 `00:00:04`**、1500/本地领主、“行军规划”按钮、顶部 i/聊天/头盔；**r861（图 260，+9.0s）** 倒计时 `00:00:03`；60s 行军 `march=9700773885531` +36.9s → **r873（图 261）** 倒计时 `00:00:23`；logcat 无 `Cant find army`/Lua 报错。
+- **`Cant find army` 语义**：14:23:26.628 对已在 14:22:56.988 到达删除的 march 出现 → 点击已删除/位置不符的部队位置时触发；按当前位置点选正常。
+- **NFUE_TroopsRecall(140)**：`Float_ArmyOptionBtn` 的 `ArmyReturn` 入口受 `IsUnlock(NFUE_TroopsRecall)` 门控；已加入 `WORLD_FEATURE_UNLOCK_IDS`（`player_data._feature_unlock`，断言 (140,1)）。但选中态仍只有“行军规划”（`NFUE_MarchPathPlanning=800` 未解锁也显示），回城/撤回按钮未出现；实机未发出 1182 `EA_Return(7)` → 撤回/回城仍**仅单测**；入口候选：多选 HUD `m_BtnRecall`、更多菜单、顶部头盔面板。
+- **测试**：116 项全绿；G4 仍 ⚠️；图 259–261、`analysis/g4_evidence.md` §12。

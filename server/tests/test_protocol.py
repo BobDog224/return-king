@@ -2079,6 +2079,8 @@ class EconomyTests(unittest.TestCase):
             ua, qi, ct, fu = ua_parts()
             feats = [proto.as_dict(x) for x in fu.get(1, [])]
             self.assertIn((1006, 1), [(proto.first_varint(x, 1), proto.first_varint(x, 2)) for x in feats])
+            # Round 78：NFUE_TroopsRecall(140) 解锁（选中行军中部队才显示“回城/撤回”按钮）
+            self.assertIn((140, 1), [(proto.first_varint(x, 1), proto.first_varint(x, 2)) for x in feats])
             # 5 idle CQT_CastleTechResearchReady(73) slots are always present.
             ready_slots = [proto.as_dict(x) for x in qi.get(1, []) if proto.first_varint(proto.as_dict(x), 2) == 73]
             self.assertEqual(len(ready_slots), 5)

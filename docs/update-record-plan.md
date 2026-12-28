@@ -1311,3 +1311,10 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 实机：Run A 14:09 march=9700773876351 cost=12s：r820(+4.7s)/r823(+8.5s)/r825(+10.6s)/r827(到达) 部队+BattleHead 沿绿色虚线路线从右移到目标、路线随动/消失；到达 14:09:13.098 exp=600/copper=3000；Run B 默认 14:11 march=9700773949531：r830(+4.5s)→r834(+9.0s)→r838(到达) 复现；右上角新头盔+“!”图标。
 - 撤回/回城：cancel_marches + 1182 EA_Return(7)/EA_Retreat(5) → 1183+994 delete+1415+552（清空 marchInfo/armies）、不结算；新单测 test_change_entity_action_1182_recall_cancels_march；实机点选移动部队未命中，撤回 UI/回城动画未实机。
 - 116 项测试全绿；G4 仍 ⚠️；图 253–258、g4_evidence §11。
+
+## 74. Round 78（2026-12-28）：G4 行军中点选移动部队实机成功（选中环/倒计时）+ Cant find army 语义 + NFUE_TroopsRecall(140) 实验
+
+- 12s 行军 march=9700773915561：设备时钟 +6.0s 点 (1485,390) → r860（+8.0s，图 259）选中态（绿环/主将头像/倒计时 00:00:04/行军规划按钮/i/聊天/头盔），r861（+9.0s，图 260）00:00:03；60s 行军 march=9700773885531 +36.9s → r873（图 261）00:00:23；无 Cant find army/Lua 报错。
+- Cant find army 语义：点击已到达删除后的残留部队位置（14:23:26.628 对 14:22:56.988 已到达 march）→ 找不到实体；按当前位置点选正常。
+- NFUE_TroopsRecall=140 加入 userAttr.featureUnlock(37)（WORLD_FEATURE_UNLOCK_IDS；断言 (140,1)）；选中态仍只有“行军规划”（800 未解锁也显示），回城/撤回按钮未出现、未发出 1182 EA_Return；撤回/回城仍仅单测。
+- 116 项测试全绿；G4 仍 ⚠️；图 259–261、g4_evidence §12。
