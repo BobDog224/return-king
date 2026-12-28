@@ -790,3 +790,10 @@ python -m unittest discover -s server\tests -v
 - 已按官方 552_004 精确复刻 userAttr.milestoneInfo（18 challengeInfo 含 IDs/映射/condType/confVal、16 allianceChallengeInfo、readMilestoneId=0、zone count=14），proto_decode 对比完全一致。
 - 重启实机点击“奖池预览”仍报 `Menu_HeroLotteryMain_UGUI:2679 OnClickRewardBtn nil (field 'milestoneInfo')` → 排除形状不一致；该 UI 读的 milestoneInfo 很可能不是 userAttr.milestoneInfo。
 - 官方登录 S2C 差集启动（2594/1890/634/1535/770/682/1336/1914/2893/1446/1325/1691/1379 等），下一步逐条解码 682/770/634/2594/1890 并补齐。未达 A/B；104 项测试全绿。
+
+## 28. Round 57（2026-12-28）：D8 根因修复——MilestoneNtf(682)，奖池预览实机打开；D14 英雄面板证据；G3 拆分
+- **根因**：内存取证 + Lua 5.4 Proto 反汇编证明 `Menu_HeroLotteryMain_UGUI:2679 OnClickRewardBtn` 读的是 `mgr.playerBaseInfo.milestoneInfo.milestoneId`；该表只由 `PlayerBaseInfoMgr.OnMilestoneNtf` 收到 **MilestoneNtf(682)** 初始化（milestoneId=14 / 16 条 timeLine / state=1 / 44 条 heroInitLevel），与 `userAttr.milestoneInfo`(552) 无关；本地从未下发 682 → nil。
+- **修复**：`player_data.build_milestone_ntf()` 逐字节复刻官方 682 gbody 首条 556B（sha256 3971ac8c…26d6 与官方一致）；登录 552 后下发 682；开招募页(1287)先补发 682 再回 1288（仅登录下发会被清掉/丢失，已实测）。
+- **实机**：10:07:32 开招募页 → 点“奖池预览” → 10:07:41 `Open stack UI, UIName: Menu_HeroLotteryReward`，无 milestoneInfo/OnClickRewardBtn 报错；图 168/169。如实说明：弹窗标题/控件正常，预览列表条目截图暂为空（后续外观项）。D8 标 ✅（A：弹窗可打开+无报错+根因/改动）。
+- **D14**：补英雄面板实机图 170 曹操 21 级、171 孙武 21 级、172 腓力四世 16 级（均 0/300）；背包存档 2020=600/2021=600/7003=15；因缺背包 UI 截图，D14 保持 ⚠️。
+- **G3**：拆为 G3a 近城闭环 ✅ / G3b 默认世界搜索/定位/“当前最高可挑战” ⚠️；D7 ⚠️。测试 105 项全绿。

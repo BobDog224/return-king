@@ -66,3 +66,9 @@
 
 - 服务端 PID **33732**（`/healthz` 正常）、客户端 PID **45264** 在线；标准档已恢复（`analysis/save_canonical_r31_clean.json`）：TC Lv15、磨坊/伐木场 Lv11、时代 4、资源约 123.6万/153.6万/123.6万/123.6万（tick 自然增长）、coins `{1:5000,2:215272,12:1000,15:100440,26:100}`、`castle_tech={}`、精锐剑士 1500、英雄星级 5/4/3/2、`items` 8 种、`mails` 3 封未读/未收藏、无训练/建造/预约/研究队列。
 - 测试：`cmd /c run-tests.cmd` → 64 项通过（`test_protocol` 40 + `test_e2e` 4 + `test_battle` 20）。
+
+## Round 57（2026-12-28）状态更新
+- **D8 已解除**：根因是缺 `MilestoneNtf(682)`（客户端 `mgr.playerBaseInfo.milestoneInfo` 数据源），非 `userAttr.milestoneInfo`；已补齐登录 + 1287 双点下发并实机打开奖池预览（图 168/169，无 milestoneInfo 报错）。D8 ✅。
+- **D14**：英雄面板截图已补（图 170–172）；背包 2020/2021/7003 存档为 600/600/15；背包 UI 截图未补 → 保持 ⚠️。
+- **G3**：拆 G3a ✅（近城）/ G3b ⚠️（默认世界搜索/定位/“当前最高可挑战”/清理 hunt_state 重复测试）。
+- **D7** 保持 ⚠️（选中态重复/官方高级招募/选池 2644/CDN）。测试 105 项全绿。

@@ -274,6 +274,19 @@ class ServerE2ETests(unittest.TestCase):
             self.assertEqual(proto.first_varint(world_info, 23), 1)  # bornProvince
             self.assertTrue(proto.first_varint(proto.as_dict(proto.first_bytes(user_attr, 38)), 3))
 
+            # Round 57（D8 根因）：官方登录在 552 之后下发 MilestoneNtf(682)，
+            # 客户端 PlayerBaseInfoMgr.OnMilestoneNtf 用它初始化
+            # playerBaseInfo.milestoneInfo。
+            ms_frame = self._recv_frame(sock, buf)
+            ms_msg = game_protocol.decode_game_frame(ms_frame.body)
+            self.assertEqual(ms_msg.header_type, 682)
+            self.assertEqual(ms_msg.seq_id, 0)
+            ms = proto.as_dict(ms_msg.body)
+            self.assertEqual(proto.first_varint(ms, 1), 14)
+            self.assertEqual(len(ms.get(2, [])), 16)
+            self.assertEqual(proto.first_varint(ms, 3), 1)
+            self.assertEqual(len(ms.get(4, [])), 44)
+
             login_rsp_frame = self._recv_frame(sock, buf)
             login_rsp = game_protocol.decode_game_frame(login_rsp_frame.body)
             self.assertEqual(login_rsp.header_type, 109)

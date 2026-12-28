@@ -1165,3 +1165,11 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 实机重启后点击“奖池预览”仍报原错误（09:36:24），点击前后无 C2S → 排除“形状不一致”。
 - 启动官方登录 S2C 差集分析：官方有 2594/1890/634/182/1535/770/682/1336/1914/2893/1446/1325/1379/1691 等本地未实现/未下发消息；1379 为 56KB 活动配置清单；682/770/634/2594/1890 待解码。下一步逐条解码补齐并实机验证。
 - 未达 A/B；104 项测试全绿。
+
+## 53. Round 57（2026-12-28）：D8 根因修复（MilestoneNtf 682）+ D14 英雄面板证据 + G3 拆分
+
+- 用 root 只读 `/proc/<pid>/mem` 抓取客户端 Lua 堆（1GB），解析 165 个 Proto：`Menu_HeroLotteryMain_UGUI:2679 OnClickRewardBtn` 常量表为 `mgr / milestone / GetMilestoneHeroLevel / playerBaseInfo / milestoneInfo / milestoneId / HeroLotteryUtil / ShowLotterRewardView / showCfg / id`，实际读取 `mgr.playerBaseInfo.milestoneInfo.milestoneId`；`mgr.playerBaseInfo.milestoneInfo` 含客户端字段 `milestoneId/timeline/milestoneState/heroInitLevel`，由 `PlayerBaseInfoMgr.OnMilestoneNtf` 收到 MilestoneNtf 初始化。
+- 官方登录抓包 682 gbody 首条 556B 解码为 `MilestoneNtf{milestoneId:14, timeline:16, milestoneState:1, heroInitLevel:44}`，与客户端所需字段完全吻合；本地从未下发 → nil。
+- 修复：`player_data.build_milestone_ntf()` 复刻该 556B（与官方逐字节一致）；登录 552 后下发 682；开招募页 1287 先补发 682 再回 1288（仅登录下发实测会被清掉/丢失）。
+- 实机：10:07:32 开招募页 → 10:07:41 `Open stack UI, UIName: Menu_HeroLotteryReward`，无 milestoneInfo 报错（图 168/169）；D8 ✅（列表条目为空列为后续外观项）。
+- D14：补英雄面板图 170 曹操 21 级 / 171 孙武 21 级 / 172 腓力四世 16 级；背包存档 2020=600/2021=600/7003=15；缺背包 UI 截图，D14 暂 ⚠️。G3 拆 G3a ✅ / G3b ⚠️；D7 ⚠️。测试 105 项全绿。

@@ -2,13 +2,13 @@
 
 > 权威验收清单 · 目标 `goal-aebfb24c-a975-4b9d-9d57-ec80bd1955fd`（active，自动续行）
 > 规格来源：官方正版 1.28.0.66 客户端、真实抓包（`analysis/official_*`）、可读官方配置表（`analysis/decrypted_pbin`）、
-> 更新记录与客户端 UI 实测。最后核对：**Round 54 D8 专项**：按官方 552_004 逐字段复制 milestoneInfo（18 challengeInfo+16 allianceChallengeInfo+zone count14）并与官方逐字段对比完全一致，重启点击“奖池预览”仍报同样的 milestoneInfo nil（09:36:24）→ 排除形状不一致；官方登录 S2C 差集（2594/1890/634/1535/770/682/1336/1914/2893/1446/1325/1691/1379 等）待逐条解码补齐。未达 A/B。104 项测试。详见 §AA。
+> 更新记录与客户端 UI 实测。最后核对：**Round 57（2026-12-28）**：**D8 ✅ 实机修复**——根因 `mgr.playerBaseInfo.milestoneInfo` 由 **MilestoneNtf(682)** 初始化（非 userAttr），本地从未下发 682；已逐字节复刻官方 682 首条 556B，登录后+开招募页(1287)双点下发；实机 10:07:32 开页→10:07:41 `Open stack UI, UIName: Menu_HeroLotteryReward`，无 milestoneInfo 报错（图 168/169）。D14 补英雄面板实机图 170（曹操 21 级）/171（孙武 21 级）/172（腓力四世 16 级），背包 UI 截图仍待补 → D14 ⚠️；G3 拆为 **G3a ✅ 近城闭环 / G3b ⚠️ 默认世界**；D7 ⚠️；105 项测试全绿。详见 §AB。
 >
 > 状态图例：✅ 实机验收通过（有截图/日志证据） · 🧪 自动化测试通过/后台已实现但缺实机 · ⚠️ 部分完成/有已知缺口 ·
 > ❌ 未实现或实机不可用 · 🧱 外部硬阻塞。**只有全部 ✅ 才可把目标标记 complete。**
 >
 > 证据位置：截图 `docs/screenshots/`；实机日志 `server/logs/server.log` 与 `analysis/`（本地，不入库）；
-> 单测 `server/tests/`（当前 **103 项通过**，`run-tests.cmd` 全绿）；详细记录 `docs/update-record-plan.md`；缺口 `docs/blockers-report.md`。
+> 单测 `server/tests/`（当前 **105 项通过**，`run-tests.cmd` 全绿）；详细记录 `docs/update-record-plan.md`；缺口 `docs/blockers-report.md`。
 
 ## A. 账号 / 存档 / 基础框架
 
@@ -59,13 +59,13 @@
 | D5 | 技能装配/卸下 1018/1020/1842（第三槽显示未生效） | ⚠️ | 实机 r106_a/r116_b 技能列表/装配；单测 | 第三槽仍显示“+”，需 2000xx 槽位配置 |
 | D6 | 英雄招募（活动/限定池） | ⚠️ | 活动池完成：17 活动池（普通池隐藏，图 136/137）、万里江山实机抽卡扣江山画令/技能点+10（图 138）；单测 24 池 | **与 D7 关系**：D6 仅指 17 个活动/限定池；问鼎/割据/群雄赛季卡包另见 D7（⚠️ 依赖客户端表补丁、选池/高级招募 10 连/条目去重未闭环），故 D6 不能标全绿；D8/D9 未做 |
 | D7 | 问鼎/割据/群雄赛季卡包入口与抽卡 | ⚠️ | **实机已出现并被选中**：去重后新状态左侧 3 条“问鼎卡包/群雄卡包/割据卡包”（活动标签，图 153），点选问鼎/群雄后显示 398 帝国币普通招募、20 技能点/抽；`recruitSeason(31)+1288 field5+2644/2645` 已实现；免费单抽 `492 pool=203` 出兰陵王新 5★（图 144）、398 实扣×2（999999999→999999203，图 145）；**计数字义修正**：`totalCount` 改总上限常量、`freeTimes` 为剩余免费 → 显示“剩余普通招募次数 4 次 / 剩余招募次数 4/10”不再 -1（图 154）；单测 `test_season_card_package_entry_and_selection`（默认关闭 7/8，env 开启选池流程） | **未最终完成（依赖客户端表补丁）**：①本地测试客户端 story-1004 `HeroRecruitGeneralPool_replace.pbin` 被追加 201–203 行才显示入口，**不算纯服务端效果**；需查 CDN/hotfix replace 表或切官方含 201–203 的 story/赛季配置，否则不得标 ✅；②选中态仍出现重复“群雄卡包”（4 条赛季条目）需继续去重（可能选中后不再下发对应 seasonCardInfo）；③高级招募 2000/5 连与 10 连实机入口未通（快速招募点击无反应），10 连 featured 仅单测；④选池弹窗确定 2644/2645 实机未通 |
-| D8 | 奖池预览（奖池预览/奖励按钮） | ❌ | **Round 54**：已把 `userAttr.milestoneInfo` **逐字段复制官方 552_004**：18 条 challengeInfo（IDs 1–14,40,41,50,51；无15；50/51→13；challenge14 conditionType187/confValue3）、16 条 allianceChallengeInfo（101–113,129,135,139）、readMilestoneId=0、zoneChallengeCanClaimRewardCount=14；用 `proto_decode` 与官方对象**逐字段对比完全一致**（challengeInfo[0]/alliance[0]/计数均 equal）。重启实机点击“奖池预览”仍报 `Menu_HeroLotteryMain_UGUI.lua:2679 OnClickRewardBtn nil (field 'milestoneInfo')`（09:36:24）→ **排除“milestoneInfo 形状不一致”**。官方登录 S2C 清单对比启动：官方登录含 2594/1890/634/1535/770/682/1336/1914/2893/1446/1325/1691/1379 等本地未实现消息（1379 为 56KB 活动配置清单，682/770/634/2594/1890 待解码）→ 候选初始化来源 | 未达 A/B：OnClickRewardBtn 的 milestoneInfo 很可能不是 userAttr.milestoneInfo（官方形状已一致仍 nil）；下一步解码/补齐官方登录 S2C（682/770/634/2594/1890 等）或解混淆 tba/绕过反调试 |
+| D8 | 奖池预览（奖池预览/奖励按钮） | ✅ | **Round 57 根因修复（A）**：实机反汇编/内存取证证明 `OnClickRewardBtn` 读的是 **`mgr.playerBaseInfo.milestoneInfo.milestoneId`**（由 `PlayerBaseInfoMgr.OnMilestoneNtf` 用 **MilestoneNtf(682)** 初始化：milestoneId=14、16 条 timeLine、state=1、44 条 heroInitLevel），**不是 `userAttr.milestoneInfo`** —— 所以 Round 54 复刻 552 无效。根因：本地从未下发 682 → `mgr.playerBaseInfo.milestoneInfo` 为 nil → 2679 行 `nil (field 'milestoneInfo')`。修复：`player_data.build_milestone_ntf()` 逐字节复刻官方 682 gbody 首条 556B（sha256 `3971ac8c…26d6`，与官方完全一致）；登录 552 后下发 682，打开招募页(1287)先补发 682 再回 1288（实测仅登录下发会被清掉/丢失，10:04 仅登录→10:05:57 仍 nil；10:01/10:07 开页补发后正常）。 | 实机 10:07:32 开招募页→10:07:41 logcat `Open stack UI, UIName: Menu_HeroLotteryReward`，无 milestoneInfo/OnClickRewardBtn 报错（图 168/169，弹窗标题/概率详情/显示已有数量/筛选正常；预览列表条目截图中未显示，列作后续外观项）；单测 `test_milestone_ntf_official_bytes_and_login_push` + e2e 105 项全绿 |
 | D9 | 招募豪礼 / 英雄图鉴（Menu_HeroCollect） | ❌ | 点“招募豪礼”报 `Menu_HeroCollect.lua:260 nil (local 'netInfo')`，面板未打开（r175_a） | 需定位 HeroCollect 所需 netInfo（可能为图鉴/收藏数据或活动数据） |
 | D10 | 招聘扩展：连续招募滑块/自动分解/心愿/奖池推荐/复刻日历/招募豪礼 | ⚠️ | 复刻日历弹窗可开（r173_a，3 个复刻池+日期+奖池预览/推荐按钮）；自动分解下拉可点 | 连续招募/自动分解/心愿/奖池推荐/招募豪礼未做 |
 | D11 | 英雄升级（经验）/ HeroLevelUp 248、6007、AddHeroExp 2897 | ⚠️ | 后台已实现+单测；打野给经验（D14）；`ItemConfData` 无经验道具 | **实机 UI 无升级按钮/升级流程未实机验证**；需靠打野或战斗经验触发 |
 | D12 | 技能等级升级 1024/1025（技能点+铜钱） | ⚠️ | 后台已实现+单测（1→2 级扣 10 技能点+5000 铜钱） | **实机 UI 未定位“升级”按钮** |
 | D13 | 一键升星 490、升红/指定道具进阶 1031、合成 244 | ⚠️ | 后台已实现+单测 | UI 入口未实机验证 |
-| D14 | 打野给经验/道具/铜币 + 英雄升级（982/990/1326） | ⚠️ | `hero_hunt.py`+31 项单测；全量 **103 项**；实机：怪物可见可点（图 150）、点怪面板（图 151）、攻击/打野托管→`Menu_MarchFloat`（图 152/155）；搜索后镜头移动且地图可见怪（图 156） | **未闭环**：`Menu_MarchFloat` cfg/teamData nil + 队伍“空闲编队/复活中”→ 出征无 C2S，未发 990/1326/982；“当前最高可挑战:”仍空白（已排除 1043.reqLevel、sceneUserAttr.monsterInfo(27).curMaxLevel、userAttr.worldInfo(6).monsterLevel、sceneUserAttr.userSearchMonsterInfo(37).level）；未完成战斗/奖励/经验/升级/怪物消失 |
+| D14 | 打野给经验/道具/铜币 + 英雄升级（982/990/1326） | ⚠️ | 实机全链路（Round 53）：1182→HeroHunt WIN(1182) 英雄 14/18 20→21、16 15→16（各 +300 exp），道具 2020×500/2021×500/7003×10 + 首胜 100/100/5，铜币 +1500；奖励弹窗图 165、怪消失图 166。**Round 57 补英雄面板实机截图**：曹操 21 级（图 170）、孙武 21 级（图 171）、腓力四世 16 级（图 172），均 0/300，与 heroResults 一致；背包数据：`server/data/players/player-7116277387.json` 中 2020=600、2021=600、7003=15（默认无此 3 项，首胜+普通奖励合计 600/600/15）。 | **未完全闭环（暂不标 ✅）**：背包 2020/2021/7003 仅有服务端存档 + 奖励弹窗证据，尚未在客户端背包 UI 截图确认；G3b 默认世界搜索/定位/“当前最高可挑战”仍 ⚠️；`CFDG_HUNT_NEAR_CITY=1` 仅测试场景 |
 | D15 | 英雄天赋 837/1213/841-844、天赋核心、觉醒 | ❌ | 界面可见“尚天赋/30级解锁/25级解锁” | 未实现（AOEPBIN 天赋表未解密，条件 185/187/191 里程碑有关） |
 | D16 | 英雄装备/武器/将印/皮肤/坐骑/传承 | ❌ | 将印 item 270xx(IT_HeroGoldenSeal) 已识别 | 未实现 |
 | D17 | 英雄重置/技能重置/无损重置 | ❌ | 文本有重置说明 | 未实现（1333/1900/1219 等） |
@@ -96,7 +96,8 @@
 |---|---|---|---|---|
 | G1 | 世界地图场景/相机/实体（1 城+4 怪+48 资源地）、s1004 坐标/格子 | ✅ | 实机截图 123–125；`world.py`；单测 | 资源地等级数字/图标、部分 WET 实体未做 |
 | G2 | 怪物实体（conf 12 Lv15 / 211 Lv30，move/behavior 组件） | ✅ | 实机截图 123–125；单测 | 当前镜头下怪物未明确辨认 |
-| G3 | 打野链路：搜索 1042/1043 + 点怪面板 + 出征面板 + 990 详情/1326 预览/982 结算/1028/994/1415/552 | ⚠️ | 搜索 1042→1043（610/775B）、镜头移动；怪物可见可点（图 150/156）、点怪面板（图 151）、攻击/打野托管→`Menu_MarchFloat`（图 152/155）；`hero_hunt.py` 31 项单测 | **未闭环**：`Menu_MarchFloat` cfg/teamData nil、队伍“空闲编队/复活中”→ 出征无 C2S；未捕捉 990/1326/982；未完成战斗/奖励/经验/怪物消失；“当前最高可挑战:”仍空白（4 类候选实测排除；官方 552_003 sceneUserAttr 含 monsterInfo(27)+userSearchMonsterInfo(37) 已对齐仍空）；“打野托管”实测未发 2039 而是打开 MarchFloat 面板 |
+| G3a | 近城打野闭环（`CFDG_HUNT_NEAR_CITY=1` 场景）：1342/1042→1043 搜索、点怪面板、出征面板、1326→1327、1182→1183→1028/994/1415/552 | ✅ | 实机 Round 51–53：出征面板正常（图 161）→1326→1327→1182 ChangeEntityAction→1183(march id 9700773874931)→1028 MonsterRewardNtf→994 delete→1415→552→奖励弹窗（图 165）→怪消失/铜币 +1500（图 166），无 Lua 报错；`hero_hunt.py` 31 项单测 + `test_change_entity_action_1182_hunt_settlement` | 仅近城测试场景；默认世界见 G3b；真实行军动画/战报属 G4/G5 |
+| G3b | 默认世界（不设 `CFDG_HUNT_NEAR_CITY`）搜索/定位/找到怪物并完整击杀 + “当前最高可挑战”等级显示 + 重复测试可复现 | ⚠️ | 默认世界怪物在 (263300,267100) 等处，默认世界搜索/镜头发现待验证；“当前最高可挑战:”仍空白（已排除 1043.reqLevel、sceneUserAttr.monsterInfo.curMaxLevel、worldInfo.monsterLevel、userSearchMonsterInfo.level 4 候选）；`server/data/hunt_state.json` 中怪物 9100000000 已标记死亡，重复验收需清理；官方 552_003 同值 level=3/curMaxLevel=3 未复测 | 下一步：清理 hunt_state 后默认世界搜索/镜头定位实机复跑；官方 1043/552 对照找“当前最高可挑战”绑定字段；先按官方 level=3 复测再调高 |
 | G4 | 真实行军（行军实体/计时/路线/撤回 533/回城） | ❌ | 打野目前即时结算 | 未实现；`CreateMarch2 982` 其它 action 未做 |
 | G5 | 真实战斗/战报/CSBattleResult/观战/多队 | ⚠️ | `server/battle.py` 沙盒 + 战报概览；打野即时判胜 | 真实战斗协议、战报、动画回放未接 |
 | G6 | 资源地占领/采集/驻扎/放弃/资源点战斗 | ❌ | 48 资源地仅渲染 | 未实现协议 |
@@ -122,16 +123,16 @@
 
 | # | 项目 | 状态 | 证据 | 缺口/下一步 |
 |---|---|---|---|---|
-| I1 | 自动化回归测试 | ✅ | 停止编辑后 `run-tests.cmd`（干净环境，不设 `CFDG_HUNT_NEAR_CITY`）→ **Ran 103 tests … OK / All tests passed.**；`python -m unittest discover -s server\tests` 同样 103 项 OK | 随功能持续补 |
+| I1 | 自动化回归测试 | ✅ | 停止编辑后 `run-tests.cmd`（干净环境，不设 `CFDG_HUNT_NEAR_CITY`）→ **Ran 105 tests … OK / All tests passed.**；`python -m unittest discover -s server\tests` 同样 **105 项 OK**（Round 57 新增 MilestoneNtf 字节/登录/1287 断言） | 随功能持续补 |
 | I2 | 实机可复现证据（截图/日志/抓包） | ✅ | `docs/screenshots/` 1–146；`server/logs/`；官方抓包 `analysis/official_*` | 每轮补；局部缺口见对应行 |
-| I3 | 文档/对照表/缺口报告同步 | ✅ | README §1–§15；update-record-plan §1–§40；blockers-report；本清单 A–P | 每轮补；陈旧数字已统一为 101 项 |
+| I3 | 文档/对照表/缺口报告同步 | ✅ | README §1–§28；update-record-plan §1–§53；blockers-report；本清单 A–AB；页眉/I1/I3/所有当前行测试数统一为 **105 项**（Round 57 核对） | 每轮补；陈旧数字已统一为 105 项 |
 | I4 | 客户端资源完整性（头像/模型/图标/场景） | ⚠️ | 头像/技能/天赋图标+英雄模型+16 场景已补（225 文件/820MB，图 132）；玩家头像恢复 | 招募演出视频 heroCompose_*.mp4、`icon_n_heroskill` bundle 未推 |
 | I5 | 稳定性/长时间运行/内存/存档损坏恢复 | ⚠️ | 单测/多轮重启稳定；player-42 旧档损坏自动备份 | 长稳验收未做 |
 | I6 | 数据驱动/可配置/无硬编码假数据 | ⚠️ | 多数表来自官方 pbin；概率/消耗/奖励/经验为沙盒值并标注 | 逐步替换为官方可读值 |
 
 ## J. 下一批优先队列（按影响排序）
 
-1. **G3/D14 打野实机闭环**（当前）：先静态反查 `SearchMapEntity 1042/1043`、`ForecastAutoFightMonster 2039/2051`、`CreateMarch 159/161` 与 990/1326/982 的真实使用；在世界地图/搜索面板捕获真实 C2S；再完成点怪→990 详情→1326 预览→982 出征→奖励/经验→怪物消失→回城，并验证英雄升级。
+1. **G3a 近城打野闭环**（已完成；G3b 默认世界与 D14 背包 UI 截图待补）：先静态反查 `SearchMapEntity 1042/1043`、`ForecastAutoFightMonster 2039/2051`、`CreateMarch 159/161` 与 990/1326/982 的真实使用；在世界地图/搜索面板捕获真实 C2S；再完成点怪→990 详情→1326 预览→982 出征→奖励/经验→怪物消失→回城，并验证英雄升级。
 2. **D7 赛季卡包收尾**：选池弹窗确定（2644/2645 实机）、高级招募 2000/5 连与 10 连 featured 实机、剩余次数计数语义对齐。
 3. **D8 奖池预览**：继续定位 `milestoneInfo` 真实来源（走官方只读抓包对照/解 `.tba` 字符串，不再盲塞字段）；同时查 **D9 招募豪礼 netInfo**。
 4. **D11/D12 英雄升级/技能等级升级入口**：打野经验→英雄面板等级/经验条变化→升级；技能等级“升级”按钮实机。
@@ -352,3 +353,13 @@
   → **已排除“milestoneInfo 数据形状/条数不一致”**；该 UI 读取的 milestoneInfo 很可能不是 userAttr.milestoneInfo（或该字段在客户端某层被丢弃/来自另一数据源）。
 - **官方登录 S2C 差集（启动）**：`official_capture_big/summary.json` 官方登录 S2C 含 552、2594、1890、634、182、1535、770、682、1336、1914、432、2893、1446、1325、1379、1691、328、292、304、1898、507、1732、560、937、184、1417。本地未实现/未下发：2594(8B gbody)、1890(2B)、634(27B)、1535(79B, strings quitAllianceCount/specialJoinAllianceStartMs)、770(288B)、682(629B)、1379(56KB, 活动配置清单 data_story_65535/CommonMall...)、1336/1914/2893/1446/1325/1691/328/1898/507/1732/560/937 中部分仅 generic-empty。下一步逐条解码 682/770/634/2594/1890（最可能为英雄/招募/UI 初始化数据）并补齐实机验证。
 - 测试：104 项全绿（新增 milestoneInfo 18+16 条断言）。
+
+
+## AB. Round 57（2026-12-28）D8 根因修复 + D14 英雄面板证据 + G3 拆分
+
+- **D8 根因（A 已达成）**：客户端内存 dump + Lua 5.4 Proto 反汇编证明 `Menu_HeroLotteryMain_UGUI.lua:2679 OnClickRewardBtn` 实为 `mgr.milestone:GetMilestoneHeroLevel(mgr.playerBaseInfo.milestoneInfo.milestoneId)`；`mgr.playerBaseInfo.milestoneInfo` 是 `PlayerBaseInfoMgr.OnMilestoneNtf` 收到 **MilestoneNtf(682)** 后建立的客户端表（milestoneId=14 + 16 条 timeLine + milestoneState=1 + 44 条 heroInitLevel），与 `userAttr.milestoneInfo`(552) 无关。本地从未下发 682 → 该字段 nil。
+- **修复**：`server/player_data.py::build_milestone_ntf()` 复刻官方抓包 682 gbody 首条 556 字节（sha256 `3971ac8c0283af0bf27355d2f1449b45b133b5d2f31024d82251bc2c91d826d6`，与官方字节完全一致）；`game_logic` 在登录 552 后下发 682，并在 1287（开招募页）先补发 682 再回 1288（实测仅登录下发会被清掉/丢失：10:04:50 登录有 682 → 10:05:57 点预览仍 nil；10:07:31 开页补发 682 → 10:07:41 正常打开）。
+- **实机证据**：10:07:32 `Open stack UI, UIName: Menu_HeroLotteryMain_UGUI` → 点“奖池预览” → 10:07:41 `Open stack UI, UIName: Menu_HeroLotteryReward`，logcat 无 `milestoneInfo`/`OnClickRewardBtn` 报错；截图 `168-d8-preview-opened-fixed.png`（全黑标题/概率详情/显示已有数量/筛选）、`169-d8-preview-pool2-fixed.png`（切群雄池后含“赛季标识”）。**如实说明**：预览列表条目在截图中为空，作为后续外观/数据项，不影响本次“弹窗可正常打开且无 milestoneInfo 报错”的 A 验收。
+- **D14 证据补齐**：英雄面板实机截图 `170-hero-cao-cao-21.png`（曹操 21 级 0/300）、`171-hero-sun-wu-21.png`（孙武 21 级 0/300）、`172-hero-philip-16.png`（腓力四世 16 级 0/300），与 Round 53 heroResults 一致；背包存档 `player-7116277387.json` 2020=600、2021=600、7003=15（默认无，首胜+普通=600/600/15）。因尚未截客户端背包 UI，D14 保持 ⚠️ 不标 ✅。
+- **G3 拆分**：G3a（近城场景整链）✅；G3b（默认世界搜索/定位/“当前最高可挑战”/重复测试清理）⚠️。D7 保持 ⚠️。
+- **测试**：`run-tests.cmd` 干净环境 **105 项全绿**（新增 `MilestoneNtfTests.test_milestone_ntf_official_bytes_and_login_push`；更新登录/1287 顺序断言与 e2e）。

@@ -54,3 +54,69 @@ alive=36985                        # 刚 attach 后瞬间仍存活
 ## 6. 结论（本轮层级）
 已定位到：**纯客户端本地读取 + 报错发生在 Menu_HeroLotteryMain_UGUI.lua:2679 OnClickRewardBtn；网络侧无缺失请求；proto 层唯一 milestoneInfo 字段（userAttr.62）已下发且可解析；Frida 路线被 0xdead1007 反调试崩溃阻断；目标脚本位于混淆 tba**。
 尚未拿到：OnClickRewardBtn 中 milestoneInfo 的真实对象/字段来源（需解混淆 tba 或绕过反调试 Frida/官方只读对照）。因此本轮未达到 A（修复）或完整 B（确切根因）。
+
+---
+
+# Round 57（2026-12-28）：D8 根因定位与修复（A 已达成）
+
+## 1. 根因（确切字段来源与 nil 原因）
+`Menu_HeroLotteryMain_UGUI.lua.bytes:2679 OnClickRewardBtn` 实际执行：
+```lua
+local lv = mgr.milestone:GetMilestoneHeroLevel(mgr.playerBaseInfo.milestoneInfo.milestoneId)
+HeroLotteryUtil.ShowLotterRewardView(self.showCfg.id, ..., ..., lv)
+```
+- `mgr.playerBaseInfo.milestoneInfo` **不是** `userAttr.milestoneInfo`（552），而是客户端 `PlayerBaseInfoMgr` 在收到 **`MilestoneNtf`（协议号 682）** 时建立的表：
+  `{ milestoneId=14, timeline=[16 条 MilestoneOpenTime], milestoneState=1, heroInitLevel={(1,1),(2,5),(3,10),(4,10),(5,15),(6,15),(7..44,20)} }`。
+- 本地服务端此前**从未下发 682** → `mgr.playerBaseInfo.milestoneInfo == nil` → 2679 行读取 `.milestoneId` 报
+  `attempt to index a nil value (field 'milestoneInfo')`。这与 552 中 `userAttr.milestoneInfo` 的形状无关（所以 Round 54 复刻 552 无效）。
+- 修复：`server/player_data.py::build_milestone_ntf()` 逐字节复刻官方抓包 `682 gbody` 的首条 556 字节 MilestoneNtf
+  （`sha256=3971ac8c0283af0bf27355d2f1449b45b133b5d2f31024d82251bc2c91d826d6` 与官方一致）；
+  `server/game_logic.py`：登录在 552 后下发 682；`1287 GetTimeLimitRecruitPool` 先补发 682 再回 1288。
+  实测仅登录下发会被清掉/丢失（10:04:50 登录有 682 → 10:05:57 点预览仍 nil），开页时补发后才稳定（10:07:31 682 → 10:07:41 打开）。
+
+## 2. 取证方法（未用 Frida；root 只读 /proc/<pid>/mem）
+- 设备：MuMu 模拟器，`adb -s emulator-5554 shell id` → uid=0(root)。
+- 读内存：`adb exec-out dd if=/proc/<pid>/mem bs=... skip=<addr/bs> count=...`（bs=1M 读 1GB `[anon]` Lua 堆约 30s）。
+  注意：读取后客户端数分钟内仍被反调试触发 `SIGSEGV @ 0xdead1007`，故按“启动→等登录→开招募页→扫描/整块转储→离线分析”一次完成；原始 1GB 转储仅本地保存，不入库。
+- 扫描脚本：`analysis/search_mem.sh` + `analysis/regions.txt`（r-x 区域过滤）；Lua 堆区域为 1GB `[anon]`（本轮 0x34a68000000-0x34a6c8000000）。
+- 离线解析：`analysis/dump_proto.py`（Lua 5.4 Proto 结构：+0 next, +8 tt, +16.. ints[9]={sizeupvalues,sizek,sizecode,sizelineinfo,sizep,sizelocvars,sizeabslineinfo,linedefined,lastlinedefined}, +56 ptrs[9]={k,code,p,upvalues,lineinfo,abslineinfo,locvars,source,gclist}；TValue 16B，字符串内容在 TString+24）。
+- 关键内存命中（本轮 1GB 堆）：
+  - `@./Module/HeroLottery/UI/Menu_HeroLotteryMain_UGUI.lua.bytes` 位于 arena+0x3be0bf8；
+  - `OnClickRewardBtn` 位于 arena+0x3bcaae8；
+  - 该脚本 165 个 Proto 中，`0x34a6bbd6180`（lines 2678–2681，k=10，code=16）常量表：
+    `mgr, milestone, GetMilestoneHeroLevel, playerBaseInfo, milestoneInfo, milestoneId, HeroLotteryUtil, ShowLotterRewardView, showCfg, id`；
+  - 反汇编（Lua 5.4）关键指令：
+    `GETTABUP mgr` → `GETFIELD playerBaseInfo` → `GETFIELD milestoneInfo` → `GETFIELD milestoneId` →
+    `SELF GetMilestoneHeroLevel` → `CALL` → `GETTABUP HeroLotteryUtil` → `GETFIELD ShowLotterRewardView` →
+    `GETFIELD showCfg` → `GETFIELD id` → `CALL`；
+  - `PlayerBaseInfoMgr.lua` 注册了 `ProtoId.MilestoneNtf -> self.OnMilestoneNtf`（`PlayerBaseInfoMgr:OnInit`，proto 0x34a6ad4fa00）；
+  - `proto_MilestoneNtf`（cs_world.pb）字段：`1 milestoneId, 2 repeated MilestoneOpenTime timeline{1 milestoneId,2 openTime,3 closeTime}, 3 MilestoneState milestoneState, 4 repeated KeyValue32Pair heroInitLevel{1 key,2 value}`。
+
+## 3. 官方抓包对照
+`analysis/official_capture_big/10.0.2.15_47658__<official-ip-redacted>_21141.json` 第 96 条 `type=682`，`gbody=629B`，其中前 556B：
+`08 0e` → milestoneId=14；`12 10 08 01 10 ... 18 ...` ×16 → timeline(milestoneId 1..16，open/close 2026-11-21..2027-05-20，其中 14 为 12-23 11:00~01-02 11:00，覆盖当前 12-28 测试时间)；
+`18 01` → milestoneState=1；`22 04 08 01 10 01` … ×44 → heroInitLevel(1..44，key=14→20)。
+用 `analysis/proto_decode.py --type MilestoneNtf --hex <first556>` 解码干净无 unknown；本地 `build_milestone_ntf()` 与之 `==`（556B，sha256 相同）。
+（682 gbody 尾部 73B 为抓包截断/下一条消息头 `00 0c...`，不属于 MilestoneNtf，未下发。）
+
+## 4. 实机验证（最终代码，干净重启 server + force-stop 启动 client）
+server.log：
+```
+2026-12-28 10:06:36,089 Login_C2S ... uid=7116277387
+2026-12-28 10:06:36,095 sent ? S2C type=682 (570 bytes) note=MilestoneNtf(id=14, timeline=16, state=1, heroInitLevel=44)
+2026-12-28 10:07:31,039 sent ? S2C type=682 (570 bytes) note=MilestoneNtf(recruit refresh)
+2026-12-28 10:07:31,039 sent ? S2C type=1288 (357 bytes) note=time-limit-recruit-pools
+```
+logcat：
+```
+12-28 10:07:32.340 W/Unity (20481): LUA: Open stack UI, UIName: Menu_HeroLotteryMain_UGUI
+12-28 10:07:41.813 W/Unity (20481): LUA: Open stack UI, UIName: Menu_HeroLotteryReward
+```
+`grep OnClickRewardBtn|milestoneInfo` 无命中（修复前 10:05:57 同一操作报 `Menu_HeroLotteryMain_UGUI.lua.bytes:2679 ... nil (field 'milestoneInfo')`）。
+截图：`docs/screenshots/168-d8-preview-opened-fixed.png`（奖池预览弹窗：标题/概率详情/显示已有数量/筛选）、`169-d8-preview-pool2-fixed.png`（切池后含“赛季标识”）。
+**如实说明**：弹窗可正常打开且无 milestoneInfo 报错（A 达成）；预览列表条目在本次截图中为空，作为后续外观/数据项（候选：ShowLotterRewardView 数据/config 或 1337/1338 pool preview），不影响本次根因修复。
+
+## 5. 单测
+- 新增 `server/tests/test_protocol.py::MilestoneNtfTests::test_milestone_ntf_official_bytes_and_login_push`：校验 556B/sha256、fields(14/16/1/44)、登录顺序 `[552,682,109,182]`、1287 返回 `[682,1288]`。
+- 更新 `test_login_emits_rootattr_then_login`、`test_mail_system`、`test_all_recruit_pools_and_milestone` 等 1287/登录断言；`test_e2e` 校验 682 帧。
+- `run-tests.cmd` 干净环境 **Ran 105 tests … OK / All tests passed.**

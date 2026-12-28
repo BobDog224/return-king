@@ -3379,6 +3379,56 @@ def _milestone_info(p: Player) -> bytes:
     return bytes(out)
 
 
+# ---------------------------------------------------------------------------
+# MilestoneNtf (protocol id 682，官方登录抓包 682 的第 1 条消息，556 字节)
+# 客户端 PlayerBaseInfoMgr 只在收到 MilestoneNtf 时初始化
+# `mgr.playerBaseInfo.milestoneInfo`（含 milestoneId / timeline /
+# milestoneState / heroInitLevel）；该表不是 userAttr.milestoneInfo。
+# 本地此前从未下发 MilestoneNtf，导致招募页“奖池预览”的 OnClickRewardBtn
+# 读取 mgr.playerBaseInfo.milestoneInfo.milestoneId 时 nil 报错。
+# 数值逐项取自官方 682 抓包（milestoneId=14、16 条时间轴、state=1、
+# 44 条英雄初始等级），时间轴 12-23~01-02 覆盖当前测试日期。
+# ---------------------------------------------------------------------------
+MILESTONE_NTF_ID = 682
+MILESTONE_NTF_MILESTONE_ID = 14
+MILESTONE_NTF_STATE = 1
+MILESTONE_NTF_TIMELINE: tuple[tuple[int, int, int], ...] = (
+    (1, 1795212000000, 1795316400000),
+    (2, 1795316400000, 1795402800000),
+    (3, 1795402800000, 1795489200000),
+    (4, 1795489200000, 1795575600000),
+    (5, 1795575600000, 1795662000000),
+    (6, 1795662000000, 1795834800000),
+    (7, 1795834800000, 1796007600000),
+    (8, 1796007600000, 1796180400000),
+    (9, 1796180400000, 1796526000000),
+    (10, 1796526000000, 1796871600000),
+    (11, 1796871600000, 1797217200000),
+    (12, 1797217200000, 1797562800000),
+    (13, 1797562800000, 1797994800000),
+    (14, 1797994800000, 1798858800000),
+    (15, 1798858800000, 1799463600000),
+    (16, 1799463600000, 1810814400000),
+)
+_MILESTONE_NTF_HERO_LEVELS = ((1, 1), (2, 5), (3, 10), (4, 10), (5, 15), (6, 15)) + tuple(
+    (i, 20) for i in range(7, 45)
+)
+
+
+def build_milestone_ntf() -> bytes:
+    """``MilestoneNtf`` (682)：官方抓包 682 首条消息（MilestoneNtf）逐字段复刻。"""
+    out = bytearray(proto.vint(1, MILESTONE_NTF_MILESTONE_ID))
+    for mid, open_ms, close_ms in MILESTONE_NTF_TIMELINE:
+        out += proto.message(
+            2,
+            proto.vint(1, mid) + proto.vint(2, open_ms) + proto.vint(3, close_ms),
+        )
+    out += proto.vint(3, MILESTONE_NTF_STATE)
+    for key, value in _MILESTONE_NTF_HERO_LEVELS:
+        out += proto.message(4, proto.vint(1, key) + proto.vint(2, value))
+    return bytes(out)
+
+
 def build_user_attr(p: Player) -> bytes:
     out = bytearray()
     out += proto.vint(1, p.uid)

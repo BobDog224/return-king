@@ -368,6 +368,17 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
         login = game_protocol.build_login_response(uid=uid)
         return [
             Reply(ROOT_ATTR_NTF, ntf, ntf=True, note="RootAttrNtf"),
+            # Round 57（D8 根因修复）：官方登录 682 首条为 MilestoneNtf（milestoneId=14
+            # +16 条 timeLine + state=1 + 44 条 heroInitLevel）。客户端
+            # PlayerBaseInfoMgr.OnMilestoneNtf 用它初始化
+            # mgr.playerBaseInfo.milestoneInfo；缺这条消息时“奖池预览”
+            # OnClickRewardBtn 读 mgr.playerBaseInfo.milestoneInfo.milestoneId 报 nil。
+            Reply(
+                player_data.MILESTONE_NTF_ID,
+                player_data.build_milestone_ntf(),
+                ntf=True,
+                note="MilestoneNtf(id=14, timeline=16, state=1, heroInitLevel=44)",
+            ),
             Reply(LOGIN_S2C, login),
             Reply(
                 SYNC_MAIL_LIST_NTF,
@@ -1939,6 +1950,16 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
     if t == 1287:  # GetTimeLimitRecruitPool_C2S (empty) -> pool tabs
         player = _ensure_player(state)
         return [
+            # 打开招募页时补发 MilestoneNtf：实测仅登录时下发不够（客户端进入
+            # 游戏/切换场景后会丢失或尚未初始化 playerBaseInfo.milestoneInfo，
+            # 10:04:50 登录有 682、10:05:57 点预览仍报 nil；10:01 在 1287 先补发
+            # 682 后预览正常）。必须与 1288 一起在开页时下发。
+            Reply(
+                player_data.MILESTONE_NTF_ID,
+                player_data.build_milestone_ntf(),
+                ntf=True,
+                note="MilestoneNtf(recruit refresh)",
+            ),
             Reply(
                 1288,
                 hero_recruit.build_time_limit_pool_s2c(player=player),

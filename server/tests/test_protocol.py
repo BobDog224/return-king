@@ -163,10 +163,14 @@ class DispatcherTests(unittest.TestCase):
     def test_login_emits_rootattr_then_login(self):
         body = proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)
         replies = game_logic.handle_message(self.state, make_frame(108, 1, body))
-        self.assertEqual([r.msg_type for r in replies], [552, 109, 182])
+        self.assertEqual([r.msg_type for r in replies], [552, 682, 109, 182])
         self.assertTrue(replies[0].ntf)
-        self.assertFalse(replies[1].ntf)
-        self.assertTrue(replies[2].ntf)  # SyncMailListNtf
+        # Round 57（D8 根因）：登录在 552 之后、109 之前下发 MilestoneNtf(682)，
+        # 客户端 PlayerBaseInfoMgr 用它初始化 mgr.playerBaseInfo.milestoneInfo。
+        self.assertEqual(replies[1].msg_type, 682)
+        self.assertTrue(replies[1].ntf)
+        self.assertFalse(replies[2].ntf)
+        self.assertTrue(replies[3].ntf)  # SyncMailListNtf
         self.assertTrue(self.state.logged_in)
         self.assertEqual(self.state.uid, 7116277387)
 
@@ -766,10 +770,12 @@ class EconomyTests(unittest.TestCase):
             replies = game_logic.handle_message(state, make_frame(108, 1, login))
             p = state.player
             # 登录即推送邮件列表：3 封初始邮件（2 系统 + 1 战报），均未读
-            self.assertEqual([r.msg_type for r in replies], [552, 109, 182])
-            self.assertTrue(replies[2].ntf)
-            self.assertEqual(mail_ids(replies[2]), [1001, 1002, 1003])
-            self.assertEqual(proto.first_varint(proto.as_dict(replies[2].body), 2), 3)
+            self.assertEqual([r.msg_type for r in replies], [552, 682, 109, 182])
+            self.assertTrue(replies[3].ntf)
+            self.assertEqual(mail_ids(replies[3]), [1001, 1002, 1003])
+            self.assertEqual(
+                proto.first_varint(proto.as_dict(replies[3].body), 2), 3
+            )
             self.assertEqual([(m["id"], m["type"]) for m in p.mails], [(1001, 1), (1002, 3), (1003, 1)])
             # 170 列表：opLevel{tab:2 战争} -> 171 应答 + 182（仅战报邮件 1002）
             op_war = proto.message(1, proto.vint(1, 2))
@@ -1084,8 +1090,8 @@ class EconomyTests(unittest.TestCase):
 
             # ---- 1287 GetTimeLimitRecruitPool -> 1288（卡池页签 + 保底 netInfo）----
             r = game_logic.handle_message(state, make_frame(1287, 2, b""))
-            self.assertEqual([x.msg_type for x in r], [1288])
-            f = proto.as_dict(r[0].body)
+            self.assertEqual([x.msg_type for x in r], [682, 1288])
+            f = proto.as_dict(next(x for x in r if x.msg_type == 1288).body)
             # 只展示活动/限时池(17) + 赛季卡包(201/202/203)：共 20 个页签；普通卡池隐藏
             shown_ids = [proto.first_varint(proto.as_dict(x), 1) for x in f.get(1, [])]
             self.assertEqual(len(shown_ids), 20)
@@ -1318,7 +1324,7 @@ class EconomyTests(unittest.TestCase):
 
             # 1288：17 个活动池 + 3 个赛季卡包；durationTime 以“小时”下发（避免显示 215999 天）
             r = game_logic.handle_message(state, make_frame(1287, 2, b""))
-            f = proto.as_dict(r[0].body)
+            f = proto.as_dict(next(x for x in r if x.msg_type == 1288).body)
             pools = {
                 proto.first_varint(proto.as_dict(x), 1): proto.as_dict(x) for x in f.get(1, [])
             }
@@ -2377,7 +2383,7 @@ class EconomyTests(unittest.TestCase):
 
             # 1288：seasonCardInfo（type=1/2/4）、待选池卡包、每包可选卡池
             r = game_logic.handle_message(state, make_frame(1287, 2, b""))
-            f = proto.as_dict(r[0].body)
+            f = proto.as_dict(next(x for x in r if x.msg_type == 1288).body)
             cards = [proto.as_dict(x) for x in f.get(5, [])]
             self.assertEqual(
                 [(proto.first_varint(c, 1), proto.first_varint(c, 2), proto.first_varint(c, 4)) for c in cards],
@@ -2408,7 +2414,13 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual(p.hero_recruit["season"]["poolId"], 201)  # 服务器已记录所选池
             self.assertEqual(p.hero_recruit["season"]["selected"], True)
             # 选池后 1288 不再有待选卡包
-            f2 = proto.as_dict(game_logic.handle_message(state, make_frame(1287, 4, b""))[0].body)
+            f2 = proto.as_dict(
+                next(
+                    x
+                    for x in game_logic.handle_message(state, make_frame(1287, 4, b""))
+                    if x.msg_type == 1288
+                ).body
+            )
             self.assertNotIn(7, f2)
             # 非法卡池被拒绝（2645 错误码，不改变状态）
             bad = game_logic.handle_message(
@@ -2592,6 +2604,60 @@ class WorldEntityWireTests(unittest.TestCase):
         self.assertEqual(proto.first_varint(pfields, 3), 262100)
         self.assertEqual(proto.first_varint(pfields, 4), 266500)
 
+
+class MilestoneNtfTests(unittest.TestCase):
+    """Round 57（D8 根因）：官方登录 682 首条 MilestoneNtf 逐字节复刻并下发。"""
+
+    def test_milestone_ntf_official_bytes_and_login_push(self):
+        import hashlib
+        import tempfile
+
+        body = player_data.build_milestone_ntf()
+        # 官方 682 gbody 前 556 字节 = MilestoneNtf（sha256 逐字节一致）
+        self.assertEqual(len(body), 556)
+        self.assertEqual(
+            hashlib.sha256(body).hexdigest(),
+            "3971ac8c0283af0bf27355d2f1449b45b133b5d2f31024d82251bc2c91d826d6",
+        )
+        f = proto.as_dict(body)
+        self.assertEqual(proto.first_varint(f, 1), 14)
+        timeline = [proto.as_dict(x) for x in f.get(2, [])]
+        self.assertEqual(len(timeline), 16)
+        self.assertEqual(
+            [
+                (
+                    proto.first_varint(x, 1),
+                    proto.first_varint(x, 2),
+                    proto.first_varint(x, 3),
+                )
+                for x in timeline
+            ],
+            list(player_data.MILESTONE_NTF_TIMELINE),
+        )
+        self.assertEqual(proto.first_varint(f, 3), 1)
+        levels = [
+            (proto.first_varint(proto.as_dict(x), 1), proto.first_varint(proto.as_dict(x), 2))
+            for x in f.get(4, [])
+        ]
+        self.assertEqual(len(levels), 44)
+        self.assertEqual(levels[0], (1, 1))
+        self.assertIn((14, 20), levels)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            login = proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)
+            replies = game_logic.handle_message(state, make_frame(108, 1, login))
+            types = [r.msg_type for r in replies]
+            self.assertIn(682, types)
+            self.assertLess(types.index(552), types.index(682))
+            self.assertLess(types.index(682), types.index(109))
+            self.assertEqual(replies[types.index(682)].body, body)
+
+            # 打开招募页(1287)也先补发 682 再回 1288（实测仅登录下发会被清掉/丢失）
+            r = game_logic.handle_message(state, make_frame(1287, 2, b""))
+            self.assertEqual([x.msg_type for x in r], [682, 1288])
+            self.assertEqual(r[0].body, body)
 
 if __name__ == "__main__":
     unittest.main()
