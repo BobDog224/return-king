@@ -1330,4 +1330,5 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 
 - WorldBtnConfig 284 行中 16 行 icon_zhaohui/icon_recall（含“全部回城” funType 3、“快速召回” funType 831、id 8/10/62/82/100/112-115/130/131/280 等）；ArmyReturn 仅 KeyBoardConfig/快捷键；自队按钮构建函数 funType 集不含 funcTypeWithdrawFloatOption（仅 relation/敌方分支）。
 - 实机 60s 行军 march=9700773964521 +12.5s 点头盔图标 (1772,264) → r900 无选中/无面板/无请求；部队在右边缘头部被裁。
-- 测试：recall 用例增 EA_Retreat(5) 分支断言；116 项全绿；撤回/回城仍仅单测；G4 ⚠️；图 265、g4_evidence §14。
+- KeyBoardConfig（34 行）：行19 “选中部队返回主城”=F（KB_SelectArmyGoHome→ArmyReturn）、行20 “多选所有部队”=F2（ArmyMultiSelect）；实机 14:44 60s 行军 march=9700773938301 选中后 input keyevent 34(F) 无效（r910 选中保持、无请求）。
+- 测试：recall 用例增 EA_Retreat(5) 分支断言；116 项全绿；撤回/回城仍仅单测；G4 ⚠️；图 265–266、g4_evidence §14.5。
