@@ -261,6 +261,19 @@ HERO_SACRED_ITEM: dict[int, int] = {
 SKILL_STAGE_MAX = 5
 SKILL_STAGE_SACRED_COST: dict[int, int] = {2: 1, 3: 1, 4: 2, 5: 2}
 
+# Round 110（D17）英雄重置/技能重置（1333 ResetHero、1346 HeroSkillStageReset、1563 GetResetCdTime）。
+# 文本（TextClient `Reset_Hero_Des_1` / `Reset_Skill_Des_1`）：
+#   英雄重置：英雄等级保留；返还所有英雄养成消耗的信物（costHeroSacredObject 等）；重置装配技能；
+#     新手 100%/其他 80% 技能点返还（本实现暂不返还技能点，见文档残留）；冷却 2h→2h→2h→12h→1天→2天→5天（全英雄共用）；
+#   技能重置：返还技能进阶消耗的信物（costSkillSacredObject / skill_cost_sacred）；不影响装配，恢复到初始阶；
+#     冷却 2h→2h→1天（全技能共用）。
+# 道具：2056 英雄重置券（消耗 1 张可立即重置）、2057 英雄无损重置券；useSilver 为自建兜底（1000 帝国币）。
+HERO_RESET_ITEM = 2056
+HERO_NOLOSE_RESET_ITEM = 2057
+HERO_RESET_SILVER_COST = 1000
+HERO_RESET_CD_SECS: tuple[int, ...] = (7200, 7200, 7200, 43200, 86400, 172800, 432000)
+SKILL_RESET_CD_SECS: tuple[int, ...] = (7200, 7200, 86400)
+
 # 邮件系统（client net.tba 名称→ID 表：SyncMailListNtf=182、SyncMailStatusNtf=1428、
 # DeletedMailListNtf=689；C2S/S2C：GetHistoryMailList 170/171、ReadMail 137/138、
 # GetMailReward 510/511、DeleteMail 172/173、ReadAllMail 508/509、DeleteAllMail 512/513、
@@ -459,6 +472,10 @@ class Player:
     skill_points: int = 0
     # learned hero skills (userAttr.heroInfo.skill(13)): [{id, level, stage}]
     skills: list[dict[str, Any]] = field(default_factory=list)
+    # Round 110（D17）：heroInfo.resetInfo(23) —— heroResetCnt/heroCoolingEnd/skillResetCnt/skillCoolingEnd 等
+    hero_reset_info: dict[str, int] = field(default_factory=dict)
+    # Round 110（D17）：skillId(str) -> {信物 itemId(str): 已消耗数}（1026 升阶时记录，1346 技能重置返还）
+    skill_cost_sacred: dict[str, dict[str, int]] = field(default_factory=dict)
     # preset teams (sceneUserAttr.presetTeam)
     teams: list[dict[str, Any]] = field(default_factory=list)
     # 招募状态（heroInfo.heroRecruit）：totalRecruitCnt/dailyRecruitCnt/... 与免费次数
@@ -2111,6 +2128,22 @@ def add_item(p: Player, item_id: int, delta: int) -> int:
     return new
 
 
+def _record_hero_cost(hero: dict[str, Any], key: str, item_id: int, num: int) -> None:
+    """Round 110（D17）：记录英雄养成已消耗信物（proto_Hero 26/27/28；重置时返还）。"""
+    book = hero.get(key)
+    if not isinstance(book, dict):
+        book = {}
+        hero[key] = book
+    k = str(int(item_id))
+    book[k] = int(book.get(k, 0) or 0) + int(num)
+
+
+def _mark_base_star(hero: dict[str, Any]) -> None:
+    """首次记录养成消耗前保存初始星级（英雄重置后回到该星级）。"""
+    if "base_star" not in hero:
+        hero["base_star"] = int(hero.get("star_level", hero.get("star", 1)) or 1)
+
+
 def star_up_hero(
     p: Player, hero_id: int, aim_star: int = 0
 ) -> tuple[bool, str, dict[str, int]]:
@@ -2137,6 +2170,8 @@ def star_up_hero(
     have = item_count(p, item_id)
     if have < need:
         return False, "SACRED_NOT_ENOUGH", {}
+    _mark_base_star(hero)
+    _record_hero_cost(hero, "cost_sacred", item_id, need)
     add_item(p, item_id, -need)
     hero["star_level"] = aim
     hero.pop("star", None)
@@ -2172,6 +2207,12 @@ def stage_up_skill(p: Player, skill_id: int) -> tuple[bool, str, dict[str, int]]
     have = item_count(p, item_id)
     if have < need:
         return False, "SACRED_NOT_ENOUGH", {}
+    # Round 110（D17）：记录技能升阶消耗的信物（1346 技能重置返还；不影响装配）
+    skill_book = p.skill_cost_sacred.get(str(skill_id))
+    if not isinstance(skill_book, dict):
+        skill_book = {}
+        p.skill_cost_sacred[str(skill_id)] = skill_book
+    skill_book[str(int(item_id))] = int(skill_book.get(str(int(item_id)), 0) or 0) + int(need)
     add_item(p, item_id, -need)
     sk["stage"] = cur + 1
     info = {"from": cur, "to": cur + 1, "item": item_id, "need": need, "left": item_count(p, item_id)}
@@ -2342,11 +2383,155 @@ def surmount_hero(
     for item_id, num in need_map.items():
         if item_count(p, item_id) < num:
             return False, "ITEM_NOT_ENOUGH", {}
+    _mark_base_star(hero)
     for item_id, num in need_map.items():
+        _record_hero_cost(hero, "cost_sacred", item_id, num)
         add_item(p, item_id, -num)
     hero["star_level"] = cur + 1
     hero.pop("star", None)
     return True, "", {"from": cur, "to": cur + 1, "consumed": need_map}
+
+
+def reset_cd_time(p: Player, reset_type: int, reset_cnt: int = 0, now_ms: int | None = None) -> int:
+    """1563 GetResetCdTime_C2S {1:type, 3:resetCnt} → 1564 {1:cdTime}（剩余冷却秒数）。
+
+    HeroResetType：1=Hero（英雄重置）、2=HeroSkill（技能重置）；其余按英雄处理。
+    """
+    now = int(time.time() * 1000) if now_ms is None else int(now_ms)
+    ri = p.hero_reset_info if isinstance(getattr(p, "hero_reset_info", None), dict) else {}
+    end = int(ri.get("heroCoolingEnd" if int(reset_type or 0) != 2 else "skillCoolingEnd", 0) or 0)
+    return max(0, end - now) // 1000
+
+
+def hero_reset(
+    p: Player,
+    hero_id: int,
+    use_item: bool = False,
+    use_no_lose_item: bool = False,
+    use_silver: bool = False,
+    now_ms: int | None = None,
+) -> tuple[bool, str, dict[str, Any]]:
+    """1333 ResetHero_C2S {1:heroId,2:useItem,3:useNoLoseItem,4:useSilver} → 1334（空）+552。
+
+    规则（文本 Reset_Hero_Des_1 + 自建简化，见 HERO_RESET_* 常量注释）：
+    - 冷却中必须用 2056 英雄重置券 / 2057 无损重置券 / 帝国币（自建 1000）其一立即重置；未冷却免费；
+    - 返还英雄已消耗的养成信物（cost_sacred/cost_skill_sacred/cost_common 记录），星级回到 base_star（首次升星前）；
+    - 英雄等级保留；技能点返还（新手 100%/其他 80%）与装配技能卸载本轮未实现（见文档残留）。
+    """
+    hero = _hero_by_id(p, hero_id)
+    if hero is None:
+        return False, "HERO_NOT_FOUND", {}
+    now = int(time.time() * 1000) if now_ms is None else int(now_ms)
+    ri = p.hero_reset_info if isinstance(getattr(p, "hero_reset_info", None), dict) else {}
+    cooling = int(ri.get("heroCoolingEnd", 0) or 0) > now
+    pay: dict[str, int] = {}
+    if use_item:
+        if item_count(p, HERO_RESET_ITEM) < 1:
+            return False, "RESET_ITEM_NOT_ENOUGH", {"itemId": HERO_RESET_ITEM}
+        pay["item"] = HERO_RESET_ITEM
+    elif use_no_lose_item:
+        if item_count(p, HERO_NOLOSE_RESET_ITEM) < 1:
+            return False, "RESET_ITEM_NOT_ENOUGH", {"itemId": HERO_NOLOSE_RESET_ITEM}
+        pay["item"] = HERO_NOLOSE_RESET_ITEM
+    elif use_silver:
+        if int(p.coins.get(str(COIN_SILVER), 0) or 0) < HERO_RESET_SILVER_COST:
+            return False, "COIN_NOT_ENOUGH", {"need": HERO_RESET_SILVER_COST}
+        pay["silver"] = HERO_RESET_SILVER_COST
+    elif cooling:
+        return False, "RESET_CD", {"coolingEnd": int(ri.get("heroCoolingEnd", 0) or 0)}
+    refund: dict[int, int] = {}
+    for key in ("cost_sacred", "cost_skill_sacred", "cost_common"):
+        book = hero.get(key)
+        if isinstance(book, dict):
+            for iid_s, num in book.items():
+                try:
+                    iid_i, n_i = int(iid_s), int(num)
+                except Exception:
+                    continue
+                if iid_i > 0 and n_i > 0:
+                    add_item(p, iid_i, n_i)
+                    refund[iid_i] = refund.get(iid_i, 0) + n_i
+        if key in hero:
+            hero[key] = {}
+    from_star = int(hero.get("star_level", hero.get("star", 1)) or 1)
+    base_star = int(hero.get("base_star", from_star) or from_star)
+    if base_star < from_star:
+        hero["star_level"] = base_star
+    hero.pop("base_star", None)
+    hero.pop("star", None)
+    if "item" in pay:
+        add_item(p, int(pay["item"]), -1)
+    if "silver" in pay:
+        key = str(COIN_SILVER)
+        p.coins[key] = int(p.coins.get(key, 0) or 0) - int(pay["silver"])
+    cnt = int(ri.get("heroResetCnt", 0) or 0)
+    secs = HERO_RESET_CD_SECS[min(cnt, len(HERO_RESET_CD_SECS) - 1)]
+    ri["heroResetCnt"] = cnt + 1
+    ri["heroCoolingEnd"] = now + int(secs) * 1000
+    p.hero_reset_info = ri
+    return True, "", {
+        "heroId": int(hero_id),
+        "fromStar": from_star,
+        "toStar": int(hero.get("star_level", base_star)),
+        "refund": refund,
+        "paid": pay,
+        "heroResetCnt": cnt + 1,
+        "heroCoolingEnd": ri["heroCoolingEnd"],
+        "coolingSec": int(secs),
+        "skillPoints": int(p.skill_points),
+    }
+
+
+def hero_skill_stage_reset(
+    p: Player, skill_id: int, now_ms: int | None = None
+) -> tuple[bool, str, dict[str, Any]]:
+    """1346 HeroSkillStageReset_C2S {1:skillId} → 1347（空）+552。
+
+    返还该技能升阶消耗的信物（p.skill_cost_sacred[skillId]），技能阶恢复到 1（初始阶），不影响装配；
+    冷却 2h→2h→1天（全技能共用）；冷却中拒绝 RESET_CD。
+    """
+    skill_id = int(skill_id)
+    sk = next((s for s in p.skills if int(s.get("id", 0)) == skill_id), None)
+    if sk is None:
+        return False, "SKILL_NOT_FOUND", {}
+    cur = int(sk.get("stage", 1) or 1)
+    now = int(time.time() * 1000) if now_ms is None else int(now_ms)
+    ri = p.hero_reset_info if isinstance(getattr(p, "hero_reset_info", None), dict) else {}
+    if int(ri.get("skillCoolingEnd", 0) or 0) > now:
+        return False, "RESET_CD", {"coolingEnd": int(ri.get("skillCoolingEnd", 0) or 0)}
+    if cur <= 1:
+        return False, "SKILL_STAGE_MIN", {"stage": cur}
+    refund: dict[int, int] = {}
+    book = (
+        p.skill_cost_sacred.get(str(skill_id))
+        if isinstance(getattr(p, "skill_cost_sacred", None), dict)
+        else None
+    )
+    if isinstance(book, dict):
+        for iid_s, num in book.items():
+            try:
+                iid_i, n_i = int(iid_s), int(num)
+            except Exception:
+                continue
+            if iid_i > 0 and n_i > 0:
+                add_item(p, iid_i, n_i)
+                refund[iid_i] = refund.get(iid_i, 0) + n_i
+        p.skill_cost_sacred[str(skill_id)] = {}
+    sk["stage"] = 1
+    cnt = int(ri.get("skillResetCnt", 0) or 0)
+    secs = SKILL_RESET_CD_SECS[min(cnt, len(SKILL_RESET_CD_SECS) - 1)]
+    ri["skillResetCnt"] = cnt + 1
+    ri["skillCoolingEnd"] = now + int(secs) * 1000
+    p.hero_reset_info = ri
+    return True, "", {
+        "skillId": skill_id,
+        "fromStage": cur,
+        "toStage": 1,
+        "refund": refund,
+        "skillResetCnt": cnt + 1,
+        "skillCoolingEnd": ri["skillCoolingEnd"],
+        "coolingSec": int(secs),
+    }
 
 
 def hero_property_values(h: dict[str, Any], p: Player | None = None) -> dict[int, float]:
@@ -2427,6 +2612,28 @@ def _hero_entry(h: dict[str, Any], p: Player | None = None) -> bytes:
             for _ehid in _skill_equip_heroes(p, int(sid)):
                 msg += proto.vint(6, _ehid)
         out += proto.message(7, msg)
+    # Round 110（D17）：英雄养成/技能升阶已消耗信物 → 英雄简介「培养消耗」与重置按钮可见条件。
+    # proto_Hero: 26 costHeroSacredObject / 27 costSkillSacredObject / 28 costCommonSacredObject。
+    # 注意：552 对 repeated 字段是合并追加，空列表不会清客户端缓存 → 为空时发 *_is_cleared(4026/4027/4028)=true，
+    # 否则英雄重置后英雄简介仍显示旧的“培养消耗”。
+    for fnum, clear_f, key in (
+        (26, 4026, "cost_sacred"),
+        (27, 4027, "cost_skill_sacred"),
+        (28, 4028, "cost_common"),
+    ):
+        book = h.get(key)
+        emitted = 0
+        if isinstance(book, dict):
+            for iid_s, num in book.items():
+                try:
+                    iid_i, n_i = int(iid_s), int(num)
+                except Exception:
+                    continue
+                if iid_i > 0 and n_i > 0:
+                    out += proto.message(fnum, proto.vint(1, iid_i) + proto.vint(2, n_i))
+                    emitted += 1
+        if emitted == 0:
+            out += proto.boolean(clear_f, True)
     return bytes(out)
 
 
@@ -2458,6 +2665,18 @@ def _hero_info(p: Player) -> bytes:
             msg += proto.vint(6, _ehid)
         out += proto.message(13, msg)
     out += proto.vint(8, int(p.skill_points))
+    # Round 110（D17）：heroInfo.resetInfo(23) proto_ResetInfo{1:heroResetCnt,2:heroCoolingEnd,
+    # 3:skillResetCnt,4:skillCoolingEnd,5:cleanCdFlag,6:skillLevelResetCnt}
+    ri = p.hero_reset_info if isinstance(getattr(p, "hero_reset_info", None), dict) else {}
+    out += proto.message(
+        23,
+        proto.vint(1, int(ri.get("heroResetCnt", 0) or 0))
+        + proto.vint(2, int(ri.get("heroCoolingEnd", 0) or 0))
+        + proto.vint(3, int(ri.get("skillResetCnt", 0) or 0))
+        + proto.vint(4, int(ri.get("skillCoolingEnd", 0) or 0))
+        + proto.vint(5, int(ri.get("cleanCdFlag", 0) or 0))
+        + proto.vint(6, int(ri.get("skillLevelResetCnt", 0) or 0)),
+    )
     out += proto.message(2, _hero_recruit_attr(p))  # proto_HeroRecruit
     # Round 103（D9）：heroInfo.atlasTask(21) repeated proto_HeroAtlasTask{1:id,2:cur,3:num,4:hasReward}。
     # 客户端 HeroCollectData.GetHeroCollectNetInfo(id) 读取

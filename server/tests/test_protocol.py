@@ -2857,6 +2857,177 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual(player_data.item_count(p2, 20054), 0)
             self.assertEqual(int(p2.coins.get("2", 0)), cu0 - 100)
 
+    def test_d17_hero_reset_and_skill_stage_reset(self):
+        """Round 110（D17）：1333 ResetHero / 1346 HeroSkillStageReset / 1563 GetResetCdTime。
+
+        - 246 升星记录 cost_sacred（proto_Hero 26 costHeroSacredObject）+ base_star；1026 升阶记录 skill_cost_sacred；
+        - 1333：返还已消耗信物、星级回到 base_star、英雄等级保留；未冷却免费；冷却中可用 2056 重置券 /
+          2057 无损券 / 帝国币(自建 1000) 立即重置；写 heroInfo.resetInfo(23)（heroResetCnt/heroCoolingEnd）；
+        - 1346：返还技能升阶信物、stage→1、不影响装配；写 skillResetCnt/skillCoolingEnd；冷却中 RESET_CD；
+        - 1563→1564：返回剩余冷却秒数；存档重载保持。
+        """
+        import json
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state,
+                make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)),
+            )
+            p = state.player
+
+            def root_ua(reply):
+                root = proto.as_dict(proto.first_bytes(proto.as_dict(reply.body), 1) or b"")
+                return proto.as_dict(proto.first_bytes(root, 1) or b"")
+
+            def hero_proto(ua, hero_id):
+                hi = proto.as_dict(proto.first_bytes(ua, 25) or b"")
+                for raw in hi.get(1, []):
+                    m = proto.as_dict(raw)
+                    if proto.first_varint(m, 1, 0) == hero_id:
+                        return m
+                return {}
+
+            # ---- 246 升星记录：艳后(4) 1★→2★ 消耗 19004×1 ----
+            h4 = next(h for h in p.heroes if int(h["id"]) == 4)
+            h4["star_level"] = 1
+            h4.pop("base_star", None)
+            h4.pop("cost_sacred", None)
+            base04 = player_data.item_count(p, 19004)
+            player_data.add_item(p, 19004, 1)
+            r = game_logic.handle_message(state, make_frame(246, 2, proto.vint(1, 4) + proto.vint(2, 2)))
+            self.assertEqual([x.msg_type for x in r], [552, 247], [x.note for x in r])
+            self.assertEqual(int(h4["star_level"]), 2)
+            self.assertEqual(h4.get("cost_sacred"), {"19004": 1})
+            self.assertEqual(int(h4.get("base_star", 0)), 1)
+            self.assertEqual(player_data.item_count(p, 19004), base04)
+            hp4 = hero_proto(root_ua(r[0]), 4)
+            cost26 = [proto.as_dict(x) for x in hp4.get(26, [])]
+            self.assertEqual(
+                [(proto.first_varint(x, 1), proto.first_varint(x, 2)) for x in cost26], [(19004, 1)]
+            )
+
+            # ---- 1026 升阶记录：避芒击惰 200065 1→2 阶 消耗 22065×1 ----
+            sk = next(s for s in p.skills if int(s["id"]) == 200065)
+            sk["stage"] = 1
+            p.skill_cost_sacred.pop("200065", None)
+            base65 = player_data.item_count(p, 22065)
+            player_data.add_item(p, 22065, 1)
+            r = game_logic.handle_message(state, make_frame(1026, 3, proto.vint(1, 200065)))
+            self.assertEqual([x.msg_type for x in r], [1027, 552], [x.note for x in r])
+            self.assertEqual(int(sk["stage"]), 2)
+            self.assertEqual(p.skill_cost_sacred.get("200065"), {"22065": 1})
+            self.assertEqual(player_data.item_count(p, 22065), base65)
+            # 552：userAttr.heroInfo.resetInfo(23) 存在（初始计数 0）
+            ua = root_ua(r[1])
+            hi = proto.as_dict(proto.first_bytes(ua, 25) or b"")
+            ri_pb = proto.as_dict(proto.first_bytes(hi, 23) or b"")
+            self.assertEqual(proto.first_varint(ri_pb, 1, 0), 0)
+
+            # ---- 1563 冷却查询（未重置 → 0）----
+            r = game_logic.handle_message(state, make_frame(1563, 4, proto.vint(1, 1) + proto.vint(3, 1)))
+            self.assertEqual([x.msg_type for x in r], [1564])
+            self.assertEqual(int(proto.first_varint(proto.as_dict(r[0].body), 1, 0)), 0)
+
+            # ---- 1333 英雄重置（艳后 4）：未冷却免费；返还 19004×1；星级回 1；等级保留 ----
+            lv4 = int(h4.get("level", 1))
+            r = game_logic.handle_message(state, make_frame(1333, 5, proto.vint(1, 4)))
+            self.assertEqual([x.msg_type for x in r], [552, 1334], [x.note for x in r])
+            self.assertEqual(int(h4["star_level"]), 1)
+            self.assertEqual(int(h4.get("level", 0)), lv4)
+            self.assertEqual(h4.get("cost_sacred"), {})
+            self.assertNotIn("base_star", h4)
+            self.assertEqual(player_data.item_count(p, 19004), base04 + 1)
+            self.assertEqual(int(p.hero_reset_info.get("heroResetCnt", 0)), 1)
+            self.assertGreater(int(p.hero_reset_info.get("heroCoolingEnd", 0)), int(time.time() * 1000))
+            ua = root_ua(r[0])
+            self.assertEqual(
+                [(proto.first_varint(x, 1), proto.first_varint(x, 2)) for x in hero_proto(ua, 4).get(26, [])],
+                [],
+            )
+            ri_pb = proto.as_dict(proto.first_bytes(proto.as_dict(proto.first_bytes(ua, 25) or b""), 23) or b"")
+            self.assertEqual(proto.first_varint(ri_pb, 1, 0), 1)
+
+            # ---- 1333 冷却中使用 2056 重置券：曹操(18) 5★→4★ 返还 19018×2 ----
+            h18 = next(h for h in p.heroes if int(h["id"]) == 18)
+            h18["star_level"] = 5
+            h18["base_star"] = 4
+            h18["cost_sacred"] = {"19018": 2}
+            lv18 = int(h18.get("level", 1))
+            base18 = player_data.item_count(p, 19018)
+            p.items["2056"] = 1
+            r = game_logic.handle_message(
+                state, make_frame(1333, 6, proto.vint(1, 18) + proto.vint(2, 1))
+            )
+            self.assertEqual([x.msg_type for x in r], [552, 1334], [x.note for x in r])
+            self.assertEqual(int(h18["star_level"]), 4)
+            self.assertEqual(int(h18.get("level", 0)), lv18)
+            self.assertEqual(player_data.item_count(p, 19018), base18 + 2)
+            self.assertEqual(player_data.item_count(p, 2056), 0)
+            self.assertEqual(int(p.hero_reset_info.get("heroResetCnt", 0)), 2)
+
+            # 冷却中无支付 → RESET_CD（不改档）；有 useItem 但无券 → RESET_ITEM_NOT_ENOUGH
+            r = game_logic.handle_message(state, make_frame(1333, 7, proto.vint(1, 18)))
+            self.assertEqual([x.msg_type for x in r], [1334])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "RESET_CD"))
+            r = game_logic.handle_message(
+                state, make_frame(1333, 8, proto.vint(1, 18) + proto.vint(2, 1))
+            )
+            self.assertEqual((r[0].error_code, r[0].note), (1, "RESET_ITEM_NOT_ENOUGH"))
+            self.assertEqual(int(h18["star_level"]), 4)
+
+            # 冷却中使用帝国币（自建 1000）：孙武(14) 5★→4★ 返还 19014×1
+            h14 = next(h for h in p.heroes if int(h["id"]) == 14)
+            h14["star_level"] = 5
+            h14["base_star"] = 4
+            h14["cost_sacred"] = {"19014": 1}
+            player_data.add_item(p, 19014, 1)  # 先清掉初始/历史持有，便于校验返还 +1
+            t14 = player_data.item_count(p, 19014)
+            ag0 = int(p.coins.get("15", 0))
+            r = game_logic.handle_message(
+                state, make_frame(1333, 9, proto.vint(1, 14) + proto.vint(4, 1))
+            )
+            self.assertEqual([x.msg_type for x in r], [552, 1334], [x.note for x in r])
+            self.assertEqual(int(h14["star_level"]), 4)
+            self.assertEqual(player_data.item_count(p, 19014), t14 + 1)
+            self.assertEqual(int(p.coins.get("15", 0)), ag0 - player_data.HERO_RESET_SILVER_COST)
+            self.assertEqual(int(p.hero_reset_info.get("heroResetCnt", 0)), 3)
+
+            # ---- 1346 技能重置：200065 返还 22065×1、stage→1；重复 → RESET_CD ----
+            r = game_logic.handle_message(state, make_frame(1346, 10, proto.vint(1, 200065)))
+            self.assertEqual([x.msg_type for x in r], [552, 1347], [x.note for x in r])
+            self.assertEqual(int(sk["stage"]), 1)
+            self.assertEqual(player_data.item_count(p, 22065), base65 + 1)
+            self.assertEqual(p.skill_cost_sacred.get("200065"), {})
+            self.assertEqual(int(p.hero_reset_info.get("skillResetCnt", 0)), 1)
+            r = game_logic.handle_message(state, make_frame(1346, 11, proto.vint(1, 200065)))
+            self.assertEqual([x.msg_type for x in r], [1347])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "RESET_CD"))
+            # 1563 技能冷却（type=2）> 0；英雄冷却（type=1）> 0
+            r = game_logic.handle_message(state, make_frame(1563, 12, proto.vint(1, 2) + proto.vint(3, 2)))
+            self.assertEqual([x.msg_type for x in r], [1564])
+            self.assertGreater(int(proto.first_varint(proto.as_dict(r[0].body), 1, 0)), 0)
+            r = game_logic.handle_message(state, make_frame(1563, 13, proto.vint(1, 1) + proto.vint(3, 4)))
+            self.assertGreater(int(proto.first_varint(proto.as_dict(r[0].body), 1, 0)), 0)
+
+            # ---- 存档重载保持 ----
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            p2 = player_data.Player(**saved)
+            self.assertEqual(p2.hero_reset_info.get("heroResetCnt"), 3)
+            self.assertEqual(p2.hero_reset_info.get("skillResetCnt"), 1)
+            self.assertEqual(p2.skill_cost_sacred.get("200065"), {})
+            h4b = next(h for h in p2.heroes if int(h["id"]) == 4)
+            h18b = next(h for h in p2.heroes if int(h["id"]) == 18)
+            self.assertEqual(int(h4b["star_level"]), 1)
+            self.assertEqual(int(h18b["star_level"]), 4)
+            self.assertEqual(player_data.item_count(p2, 19004), base04 + 1)
+            self.assertEqual(player_data.item_count(p2, 19018), base18 + 2)
+            self.assertEqual(player_data.item_count(p2, 2056), 0)
+            self.assertEqual(next(s for s in p2.skills if int(s["id"]) == 200065)["stage"], 1)
+            self.assertEqual(player_data.item_count(p2, 22065), base65 + 1)
+
     def test_hero_star_up_sends_root_attr_before_247_and_clears_item_cache(self):
         """Round 88：246 成功回复顺序 [552 RootAttrNtf, 247]；552.itemInfo.item_is_cleared(4001)=true
         且已消耗信物不在全量列表里（修复升星后进阶面板仍显示旧信物数量/旧星级）。"""

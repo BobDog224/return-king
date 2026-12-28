@@ -1548,3 +1548,11 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 全部放入实机（19:50–19:51）：7 件信物（22008×1、22001×2、19003×1、22054×1、22048×2）一次帝国币分解；可获得 290/双倍→580/成本 35；1211 `coin=15 count=7 cost=35 gain=580`，技能点 650→1230、帝国币 1000002079→1000002044、信物背包 0/800；高品+货币双确认（图 373–376）。
 - D17 调查（mem22 base 0x3b51a000000）：协议 1333/1334、1900/1899、1040/1041、1948/1949、2936/2937；Reset_Hero_Des/Reset_Skill_Des 规则；入口 PopupBox_HeroHistoryN_UGUI（m_BtnReset→OnClickResetBtn→PopupBox_Hero_Reset，依赖培养消耗记录）、Menu_HeroSkillDetail m_BtnRefresh、PopupBox_HeroSkillLevelUp m_BtnReset；实机曹操“尚未消耗任何信物”无重置按钮（图 377–378）；仍 ❌ 未实现，下轮补培养消耗记录/resetInfo/GetResetCdTime/1333/1900 返还与冷却。
 - 测试 138 项全绿（本轮无逻辑/测试变更）；证据 analysis/e4_status_split_and_batch_resolve_evidence.md；图 373–378；README §80；清单 §CB。
+
+## 106. Round 110（2026-12-28）：D17 英雄重置 1333 实机闭环 + 1346 技能重置/1563 冷却查询实现（139 项测试）
+
+- 状态：D17 ⚠️ 部分功能✅/未完成项⚠️（1333 实机✅；1346 实现+单测、入口未定位；1040 洗点已实现）。
+- 服务端：Player.hero_reset_info + skill_cost_sacred；246/1031 记录 cost_sacred+base_star；1026 记录 skill_cost_sacred；_hero_entry 输出 26/27/28 且空时 *_is_cleared(4026/4027/4028)（修复 552 合并残留旧培养消耗）；_hero_info 输出 resetInfo(23)；hero_reset()（2056/2057/帝国币自建1000/冷却 RESET_CD/券不足 RESET_ITEM_NOT_ENOUGH、返还信物、星级回 base_star、等级保留、冷却表 2h→2h→2h→12h→1天→2天→5天）；hero_skill_stage_reset()（1346 返还、stage→1、冷却 2h→2h→1天）；reset_cd_time()（1563）；game_logic 1563→1564、1333→[552,1334]、1346→[552,1347]。
+- 实机（20:01–20:05）：英雄简介（培养消耗 曹操信物×2、图 379/r1510）→重置英雄→1563 body=08001801→PopupBox_Hero_Reset（图 380/r1511）→点重置（2056×1）→1333 body=08121001→ResetHero hero=18 star=5->4 refund={19018:2} paid={'item':2056} resetCnt=1 coolingSec=7200；存档 2056→0、19018+2、star=4、level=30、reset_info={heroResetCnt:1,heroCoolingEnd:1798466599315}；修复 is_cleared 后重登 4★（图 382/r1515）与“尚未消耗任何信物”（图 383/r1517；修复前旧值残留图 381/r1512）。种子数据说明：为验证链路在存档补记曹操历史消耗 base_star=4/cost_sacred={'19018':2}；真实消耗记录逻辑由单测覆盖。
+- 1346 实机入口未定位（技能页 m_BtnReset 仅霍去病专属、另有卸下按钮；Menu_HeroSkillDetail 未找到打开路径）；未做：2057 实机、冷却免费倒计时、技能点 100%/80% 返还、装配技能卸载、兵种韬略/金印返还、1948/2936/1219/1905。
+- 单测 139 项（新增 test_d17_hero_reset_and_skill_stage_reset）；证据 analysis/d17_hero_reset_evidence.md；图 379–383；README §81；清单 §CC。

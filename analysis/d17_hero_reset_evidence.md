@@ -1,0 +1,75 @@
+# D17 英雄重置/技能重置：1333 ResetHero 实机 + 1346 HeroSkillStageReset/1563 GetResetCdTime 实现（Round 110）
+
+> 结论：**D17 部分功能实机 ✅ / 未完成项 ⚠️**
+> - **1333 ResetHero 实机 ✅**：英雄简介→重置英雄→`PopupBox_Hero_Reset`→真实 1333 请求（`body=08121001` = heroId=18,useItem=1）；
+>   服务端返还养成信物 19018×2、扣 2056 英雄重置券×1、曹操星级 5★→4★、等级 30 保留；写 `heroInfo.resetInfo(23)`；
+>   552 清列表标志修复后英雄简介“培养消耗”清空；重登后 4★ 保持（图 379–383）。
+> - **1346 HeroSkillStageReset / 1563 GetResetCdTime**：服务端实现 + 单测；1346 实机入口未定位（技能页 ↻ 仅对特定英雄/卸下生效），未取得真实 1346 请求；
+> - 未做：无损重置券(2057)实机路径、冷却中的免费/倒计时完整 UI、技能点 100%/80% 返还、装配技能卸载、兵种韬略/金印重置。
+
+## 1. 协议与文本规则
+
+- `1333 ResetHero_C2S {1:heroId, 2:useItem, 3:useNoLoseItem, 4:useSilver}` → `1334 ResetHero_S2C`（空）+ 552。
+- `1346 HeroSkillStageReset_C2S {1:skillId}` → `1347`（空）+ 552（客户端 `Req_HeroSkillStageReset_A2S`）；注意不是 `1900 ResetHeroSkill`（该消息在已加载脚本中未见调用）。
+- `1563 GetResetCdTime_C2S {1:type, 3:resetCnt}` → `1564 {1:cdTime}`；`HeroResetType`：1=Hero、2=HeroSkill，实机英雄重置传 **type=0**（文本 `08001801` = type=0, resetCnt=1），服务端按非 2 处理为英雄冷却。
+- `1040 ResetHeroAttr → 1041`（洗点）已实现（R91 前后）；`1948/1949`（兵种重置）、`2936/2937`（固有技能重置）、`1219/1220`、`1905/1906` 本轮未做。
+- 道具：2056 英雄重置券、2057 英雄无损重置券（ItemConfData type110/133）。
+- 文本（TextClient 解码）：
+  - `Reset_Hero_Des_1`：英雄等级保留；返还所有英雄养成消耗的信物；重置所有装配技能；新手阶段返还 100% 技能点，其他时间 80%；冷却 2h→2h→2h→12h→1天→2天→5天（全英雄共用）；
+  - `Reset_Skill_Des_1`：返还技能进阶消耗的信物；不影响装配状态；恢复到 0 阶；冷却 2h→2h→1天（全技能共用）。
+
+## 2. 客户端入口（mem22，base 0x3b51a000000，英雄页/技能页已加载）
+
+- 英雄页底部 ↺ → `PopupBox_HeroHistoryN_UGUI`（英雄简介）：`m_BtnReset→OnClickResetBtn`，打开 `PopupBox_Hero_Reset`；
+  `RefreshUI` 读 `heroData` 的 `costHeroSacredObject(26)/costSkillSacredObject(27)/costCommonSacredObject(28)` 生成「培养消耗」；**数量>0 才显示重置按钮**。
+  实机 R109 时曹操无消耗记录 → “尚未消耗任何信物”无按钮；本轮补消耗记录后按钮出现（图 379/r1510）。
+- 技能页 `PopupBox_HeroSkillLevelUp`：`m_BtnReset` 仅在 `heroId==GetHuoQuBingHeroId()` 时显示（霍去病专属）；`Pan_HeroSkill.m_BtnReset→OnClickUnloadBtn`（卸下）；`Menu_HeroSkillDetail.m_BtnRefresh→OnClickResetBtn`（未定位打开路径）。→ 1346 技能重置实机入口未找到。
+- `PopupBox_Hero_Reset`（图 380/r1511）：标题“重置英雄”、正文 Reset_Hero_Des_1、底部左“重置”（带 2056 券图标×1，可点）、右倒计时按钮；点左侧“重置”发 1333。
+
+## 3. 服务端实现
+
+- `server/player_data.py`：
+  - `Player.hero_reset_info`（userAttr.heroInfo.resetInfo 23：heroResetCnt/heroCoolingEnd/skillResetCnt/skillCoolingEnd/cleanCdFlag/skillLevelResetCnt）
+    与 `Player.skill_cost_sacred`（skillId→{信物:已消耗数}）。
+  - 消耗记录：`star_up_hero(246)` / `surmount_hero(1031)` → `hero["cost_sacred"]` 累加、首次记录前保存 `base_star`；
+    `stage_up_skill(1026)` → `skill_cost_sacred[skillId]` 累加。
+  - `_hero_entry`：`cost_sacred→field26`、`cost_skill_sacred→27`、`cost_common→28`（proto_SacredObject{1:id,2:num}）；
+    **为空时发 `cost*_is_cleared(4026/4027/4028)=true`** —— 552 对 repeated 合并追加，不发清标志会残留旧“培养消耗”（实机先遇到：图 381/r1512，修复后图 383/r1517）。
+  - `_hero_info`：field23 `resetInfo`；`hero_reset()`（1333）：校验英雄/支付（2056 或 2057 重置券 / 帝国币自建 1000 / 冷却中无支付→`RESET_CD` / 券不足→`RESET_ITEM_NOT_ENOUGH`）；
+    返还 cost 信物；星级回到 `base_star`；等级保留；累计 heroResetCnt 与冷却（2h→2h→2h→12h→1天→2天→5天，按次数取段）。
+  - `hero_skill_stage_reset()`（1346）：返还 `skill_cost_sacred[skillId]`、stage→1、不影响装配；冷却 2h→2h→1天；重复→`RESET_CD`；初始阶→`SKILL_STAGE_MIN`。
+  - `reset_cd_time()`（1563）：返回 hero/skill 剩余冷却秒数。
+- `server/game_logic.py`：新增 `t==1563`（1564`{1:cdTime}`）、`t==1333`（保存→[552,1334]）、`t==1346`（保存→[552,1347]）；日志 `GetResetCdTime/ResetHero/HeroSkillStageReset`。
+- 自建简化（已在代码注释/清单标注）：技能点 100%/80% 返还、装配技能卸载、兵种韬略/金印重置、2057 无损券实机、冷却中免费倒计时表现本轮未做；
+  `useSilver` 1000 帝国币为自建兜底；冷却表按文本规则；`base_star` 为首次记录消耗前星级（旧档无历史时为当前星级）。
+
+## 4. 单测（139 项）
+
+新增 `test_d17_hero_reset_and_skill_stage_reset`：
+- 246 升星记录 `cost_sacred={"19004":1}` + `base_star=1`，552 中 proto_Hero field26 含 (19004,1)；1026 升阶记录 `skill_cost_sacred["200065"]={"22065":1}`；552 含 heroInfo.resetInfo(23)；
+- 1563 未重置→cdTime=0；1333 未冷却免费：艳后 2★→1★、返还 19004×1、等级保留、cost 清空（552 无 field26 且带 4026 清标志）、heroResetCnt=1/冷却>now；
+- 冷却中用 2056 重置券：曹操 5★→4★、返还 19018×2、2056 1→0、等级保留、heroResetCnt=2；冷却中无支付→`RESET_CD` 不改档；有 useItem 无券→`RESET_ITEM_NOT_ENOUGH`；
+- 冷却中用帝国币（自建 1000）：孙武 5★→4★、返还 19014×1、帝国币 -1000、heroResetCnt=3；
+- 1346：200065 返还 22065×1、stage 2→1、skillResetCnt=1；重复→`RESET_CD`；1563 type=2 与 type=1 均 >0；
+- 存档重载：hero_reset_info/技能阶/星级/信物/2056/skill_cost_sacred 保持。
+`python -m unittest discover -s server\tests` → **Ran 139 tests … OK**。
+
+## 5. 实机（2026-12-28 20:01–20:05；服务端 20:01:45 重启；客户端 20:02:3x 冷启动 pid 54077；20:04:07 重启含 is_cleared 修复、20:05:06 冷启动 pid 54672）
+
+- **测试前置（种子数据，非 UI 产生）**：为验证重置链路，在存档中给曹操(18)补记历史养成消耗：`base_star=4`、`cost_sacred={"19018":2}`；另预置 `skill_cost_sacred={"200065":{"22065":1}}` 供 1346 后续使用。
+  （说明：246/490/1031/1026 的真实消耗记录逻辑由单测覆盖；R109 批量分解已把背包信物清空，本轮无法再通过 UI 升星生成历史。）
+- 20:02:44 英雄页（图 382/r1515 为重置后）：曹操显示 5★ 满阶；点 ↺ 打开英雄简介（图 379/r1510）：
+  「培养消耗：兵种韬略 / 剑士韬略；培养消耗：曹操信物 ×2（满阶）」；底部 **无损重置**（灰，无 2057）/ **重置英雄**（黄，可用）。
+- 20:03:04 点“重置英雄”→ 客户端发 `1563 body=08001801`（type=0,resetCnt=1）→ 服务端 `GetResetCdTime type=0 resetCnt=1 -> cdTime=0`；打开 `PopupBox_Hero_Reset`（图 380/r1511）。
+- 20:03:19 点弹窗左“重置”（2056 券×1）→ **1333 body=08121001**（heroId=18、useItem=1）→ 服务端日志：
+  `ResetHero hero=18 star=5->4 refund={19018: 2} paid={'item': 2056} resetCnt=1 coolingSec=7200 skillPoints=1230`；关闭弹窗。
+- 存档：`2056` 清空（1→0）、`19018` 2（返还）、英雄 18 `star_level=4`、`level=30` 保留、`base_star`/`cost_sacred` 清空、`hero_reset_info={'heroResetCnt':1,'heroCoolingEnd':1798466599315}`、`skill_points=1230`、`coins['2']=297513`、`coins['15']=1000002044`。
+- 发现问题：重置后立即重开英雄简介（图 381/r1512）仍显示“曹操信物×2”——552 对 repeated 合并、空列表未清缓存；补 `*_is_cleared(4026/4027/4028)` 后重启/重登：
+  - 20:05 英雄页（图 382/r1515）曹操头像下变 **4★**（孙武仍 5★）；重开曹操英雄简介（图 383/r1517）“培养消耗：兵种韬略/剑士韬略 + **尚未消耗任何信物**”，重置按钮消失 → 清缓存与重登保持均验证。
+- 1346 技能重置：实机入口未定位（见 §2），未取得真实 1346 请求；`skill_cost_sacred` 种子仍保留在存档，供后续找到入口后验证。
+
+## 6. 剩余缺口 / 下轮
+
+- 1346 技能重置实机（入口：`Menu_HeroSkillDetail` 打开路径/技能详情重置按钮）；`ResetEquipSkill 1905`、`ResetInherentHeroSkill 1219`、兵种重置 1948、天赋重置 2936 未做；
+- 1333：技能点 100%/80% 返还、装配技能卸载与技能点记录、无损重置券 2057 实机、冷却中免费/倒计时完整表现、兵种韬略/金印(costHeroGoldenSeal 76) 返还；
+- 旧档无消耗历史时重置按钮不会出现（依赖记录）；`base_star` 规则为自建（首次记录前星级）。

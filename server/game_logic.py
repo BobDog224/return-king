@@ -1484,6 +1484,66 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
         ]
 
+    if t == 1563:  # GetResetCdTime_C2S {1:type, 3:resetCnt} -> 1564 {1:cdTime}
+        # Round 110（D17）：英雄/技能重置冷却查询（HeroResetType：1=Hero、2=HeroSkill）。
+        fields = proto.as_dict(body)
+        reset_type = proto.first_varint(fields, 1, 0)
+        reset_cnt = proto.first_varint(fields, 3, 0)
+        player = _ensure_player(state)
+        cd = player_data.reset_cd_time(player, reset_type, reset_cnt)
+        log.info("GetResetCdTime type=%s resetCnt=%s -> cdTime=%d", reset_type, reset_cnt, cd)
+        return [Reply(1564, proto.vint(1, int(cd)), note=f"reset-cd-{cd}")]
+
+    if t == 1333:  # ResetHero_C2S {1:heroId, 2:useItem, 3:useNoLoseItem, 4:useSilver} -> 1334
+        # Round 110（D17）：英雄重置。返还已消耗养成信物、星级回到 base_star、等级保留；
+        # 冷却中需 2056 英雄重置券 / 2057 无损重置券 / 帝国币（自建 1000）；未冷却免费。
+        fields = proto.as_dict(body)
+        hero_id = proto.first_varint(fields, 1, 0)
+        use_item = bool(proto.first_varint(fields, 2, 0))
+        use_no_lose = bool(proto.first_varint(fields, 3, 0))
+        use_silver = bool(proto.first_varint(fields, 4, 0))
+        player = _ensure_player(state)
+        ok, err, info = player_data.hero_reset(
+            player, hero_id, use_item=use_item, use_no_lose_item=use_no_lose, use_silver=use_silver
+        )
+        if not ok:
+            log.info(
+                "ResetHero rejected hero=%s useItem=%s noLose=%s silver=%s: %s %s",
+                hero_id, use_item, use_no_lose, use_silver, err, info,
+            )
+            return [Reply(1334, b"", note=err, error_code=1, error_msg=err)]
+        state.store.save(player)
+        log.info(
+            "ResetHero hero=%d star=%s->%s refund=%s paid=%s resetCnt=%d coolingSec=%d skillPoints=%d",
+            info["heroId"], info["fromStar"], info["toStar"], info["refund"], info["paid"],
+            info["heroResetCnt"], info["coolingSec"], info["skillPoints"],
+        )
+        return [
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+            Reply(1334, b"", note=f"hero-reset refund={info['refund']}"),
+        ]
+
+    if t == 1346:  # HeroSkillStageReset_C2S {1:skillId} -> 1347（空）+ 552
+        # Round 110（D17）：技能重置——返还该技能升阶消耗的信物、阶段恢复初始（1）、不影响装配；
+        # 冷却 2h→2h→1天（全技能共用）；冷却中拒绝 RESET_CD。
+        fields = proto.as_dict(body)
+        skill_id = proto.first_varint(fields, 1, 0)
+        player = _ensure_player(state)
+        ok, err, info = player_data.hero_skill_stage_reset(player, skill_id)
+        if not ok:
+            log.info("HeroSkillStageReset rejected skill=%s: %s %s", skill_id, err, info)
+            return [Reply(1347, b"", note=err, error_code=1, error_msg=err)]
+        state.store.save(player)
+        log.info(
+            "HeroSkillStageReset skill=%d stage=%s->%s refund=%s resetCnt=%d coolingSec=%d",
+            info["skillId"], info["fromStage"], info["toStage"], info["refund"],
+            info["skillResetCnt"], info["coolingSec"],
+        )
+        return [
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+            Reply(1347, b"", note=f"hero-skill-stage-reset refund={info['refund']}"),
+        ]
+
     if t == 1478:  # GetHeroProperty_C2S: {1:heroId, ...}
         fields = proto.as_dict(body)
         hero_id = proto.first_varint(fields, 1, 0)
