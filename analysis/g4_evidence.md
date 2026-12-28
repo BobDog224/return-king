@@ -242,3 +242,9 @@
 ### 14.4 残留（G4 仍 ⚠️）
 - 回城/撤回实机入口仍未找到：候选 `Hud_Common_Army.m_BtnRecall`（多选/召回，需进入多选模式 `TogMulSelect`）、`HudCommon_RightPanelArmyList` 右侧部队列表、WorldBtnConfig “全部回城”(id 275, funType 3)/“快速召回”(id 206, funType 831) 的前端绑定、`ArmyReturn` 快捷键触发。
 - 实机仍未发出 1182 `EA_Return(7)`；撤回/回城仍为**仅单测**（含 R80 新增 EA_Retreat(5) 覆盖）；回城动画、行军文案、982 其它 action、多路径点未做。
+
+### 14.5 KeyBoardConfig 快捷键（新发现）与 F 键实机
+- `analysis/decrypted_pbin/KeyBoardConfig.pbin`（34 行）行 19：**“选中部队返回主城” 键 `F`，`KB_SelectArmyGoHome` → 动作 `ArmyReturn`**；行 20：**“多选所有部队” 键 `F2`，`KB_ArmyMultiSelect` → `ArmyMultiSelect`**。其余：Space=主城/大地图、M=邮件、C=编队、H=英雄、J=技能、G=联盟、1–5=选中编队 1–5、Q/W/E/R/T=编队1–5 主将技。
+- 这与 `Float_ArmyOptionBtn.InitBtnList` 中 `ArmyReturn` 作为 `keyBoardItem/SetKeyBoardTips/keyBoardItemKey` 一致 → 官方“回城/撤回”在 PC/键盘模式下可由选中部队后按 **F** 触发（`KB_SelectArmyGoHome → ArmyReturn`）。
+- 实机（14:44，60s 行军 `march=9700773938301`，start 14:44:16.832）：设备时钟 +35s 点 (1436,390) 选中部队 → 约 +1.4s 发 `adb shell input keyevent 34`（KEYCODE_F）→ **r910（图 266）**：选中保持（绿环/主将头像/倒计时 `00:00:21`/行军规划仍在），无面板、无新请求；服务端无 `ChangeEntityAction actionType=7`、无 1182（仅既有 START/ENTITY push）。→ Android 模拟器/当前客户端设置下 F 快捷键未生效（可能需 PC 端或 `IsOpenKeyBoardInput`/快捷键设置开启）。
+- 下一步候选（Round 81 优先）：① 通过客户端设置开启快捷键/PC 模式（或尝试 `input keyevent` 其它键位如 F2=多选所有部队 `ArmyMultiSelect`、Space/M 等验证按键是否被接收）；② 多选模式 `TogMulSelect`/`Hud_Common_Army.m_BtnRecall`；③ `HudCommon_RightPanelArmyList` 右侧部队列表；④ WorldBtnConfig id 275 “全部回城”(funType 3)/id 206 “快速召回”(funType 831) 的前端绑定。
