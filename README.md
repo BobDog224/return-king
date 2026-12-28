@@ -1057,3 +1057,12 @@ python -m unittest discover -s server\tests -v
 - **已核对输入**：`GetHeroSkillSlot` 按配置取主将/固有槽位、其余遍历 `heroData.heroSkillSlot(21)`；`GetSkillNetInfo` 读 `equipHero`（R90 已补发仍不足）；`HeroSkillCategory` 枚举（HSC_InherentSkill=1 固有、HSC_GeneralSkill=2 主将、HSC_EquipSkill=3 装配…）；`GetSkillStatus` 为弹窗自身方法。
 - **边界结论（D12 保持 ⚠️）**：服务端 1024/1025 `HeroLvUpSkill` 与 250/251 `HeroSkillLevelUp` 已实现+单测；客户端脚本存在升级按钮 `m_BtnR`→`OnClickLevelUpBtn`→`CheckStrengThen`→`OnLevelUpClick`→`RequestHeroSkillLevelUp`→`Req_HeroSkillLevelUp_A2S`；当前数据下 `m_BtnR` 始终隐藏（`RefreshUI` 的 `A21:=GetSkillLevelInMax(...)` 或 `R14` 技能网数据条件未满足），**根因未明；1024/1025 未实机；不宣称技能升级完成**。后续转 H3/H4 等可实机功能，取得官方数据/抓包再复核。
 - 无代码改动；**121 项测试保持全绿**；`analysis/d12_skill_upgrade_evidence.md` §8；图 304。
+
+## 64. Round 93（2026-12-28）：H3/H4 入口勘查（活动中心/新君专属空白；新缺口 ShortInfo 1445/1446 回调 nil）
+
+- **活动中心**：顶部「活动」→ `Menu_EventNew`（图 305/r1060）：打开但内容空白（无活动条目、无 Lua 报错、服务端无请求）→ 活动数据未下发（数据驱动系统；仅热更过 HeroRecruitGeneralPool 1379）。
+- **新君专属**：顶部「新君专属」→ `PopupBox_EventList_UGUI`（图 306/r1062）：同样空白。
+- **势力**：顶部「势力」→ `Menu_PowerValueDetail`（势力详情，正常）。
+- **新缺口 H10**：左下卷轴 (84,933) → `PopupBox_Video`；客户端报 `PlayerAndAllianceShortInfoMgr.lua:126 attempt to index a nil value`（`requestNetCallback`），服务端对 `1445` 回 generic-empty `1446`（seq 79/80，图 307/r1063）；`apk_net_pb` 未见 ShortInfo 消息定义，需新 dump 反汇编后补字段。
+- **H3 里程碑**：主城顶部各入口均未找到里程碑入口，仍待定位。
+- H4/H10 记 ❌（不伪造活动/假按钮）；H3 ⚠️；无代码改动，**121 项测试保持全绿**；证据 `analysis/event_center_recon.md`；图 305–307。

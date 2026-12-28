@@ -1418,3 +1418,9 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 核对 GetHeroSkillSlot/heroSkillSlot(21)/GetSkillNetInfo/equipHero/HeroSkillCategory/GetSkillStatus；仍无法显示 m_BtnR。
 - 边界：服务端 1024/1025 已实现+单测；客户端升级入口脚本存在但条件不满足、根因未明；1024/1025 未实机；D12 ⚠️，后续转 H3/H4。
 - 无代码改动；121 项测试全绿；`analysis/d12_skill_upgrade_evidence.md` §8；图 304。
+
+## 89. Round 93（2026-12-28）：H3/H4 入口勘查（活动中心/新君专属空白；ShortInfo 1445/1446 缺口）
+
+- 活动中心 Menu_EventNew（图 305/r1060）与新君专属 PopupBox_EventList_UGUI（图 306/r1062）打开空白，无报错/无请求；活动数据未下发。
+- 势力 → Menu_PowerValueDetail；左下卷轴 → PopupBox_Video + ShortInfo 回调 nil（1445→1446 generic-empty，图 307/r1063）→ 新增 H10 ❌。
+- H3 里程碑入口未找到；H4 ❌；无代码改动；121 项测试全绿；`analysis/event_center_recon.md`。
