@@ -854,3 +854,10 @@ python -m unittest discover -s server\tests -v
 - **实机 2644→2645（默认配置、无 flag）**：未选池 1288 390B（field1=19、field5=1、field7=3、field8=3）→ 列表 6 条（3 赛季卡 + 3 SelectPackage，图 214）→ 点「赛季割据」→ `Menu_HeroesRallyRemake`（图 215）→ 确定 → `12:13:31.005 CSHeader type=2644 body=7 08da4f1202ca01`（packageId=10202、pools=[202]）→ `SelectRecruitPackagePool package=10202 pools=[202] -> chosen=202` → `S2C 2645 (25 bytes)` → 1288 300B → 弹窗关闭、列表刷新 3 条赛季卡包（问鼎/割据/群雄卡包，图 216，割据页“普通招募 1 / 每 5 次普通招募必赠传奇”）；存档 `season={selected:true,packageId:10202,poolId:202}`。
 - **默认开启**：`_season_package_select_enabled()` 默认 True（env `CFDG_SEASON_PACKAGE_SELECT=0` 可关；flag 保留调试、已删）；登录 1379 测试增加第二条 configure 校验；干净 `run-tests.cmd` **110 项全绿**。
 - 残留：`totalSelectCnt=1` 与“未选池时 6 条列表”为自建规则；高级招募 10 连实机未核对；D8c ⚠️；D14/G3b/G3b-kill ✅。
+
+## 38. Round 67（2026-12-28）：D7 监督纠正 + 重登保持实机 + 10 连按钮脚本级结论
+- **旧结论纠正**：`analysis/d7_evidence.md` §5/§6、checklist D7 行 Round 64 句、§AI/§AH 历史记录均标注“Round 64 旧状态，已被 Round 65/66 取代”；当前结论统一为 2644→2645 实机通过。
+- **重登保持实机**：`12:15:08 Login_C2S` → `12:16:04 1287` → `1288 (300 bytes)`；`hero_recruit.season={selected:true,packageId:10202,poolId:202}` 保持；图 218/r609 仍为 3 条赛季卡包（割据选中页）。
+- **高级招募 10 连（脚本级结论）**：`Menu_HeroLotteryMain_UGUI.InitBtnUI`（mem7 0x3836eeb0d80）instr 12-15 无条件 `m_BtnLottery3:SetVisible(false)`；全脚本 `m_BtnLottery3` 仅 3 处引用（初始字段配置/OnCreate 监听/InitBtnUI 隐藏+GID），无 `SetVisible(true)`；无 `m_BtnLotteryTen`/`BtnTen`/`LotteryTen` 常量 → 客户端无 10 连入口。可见 `m_BtnLotteryLeft`（单抽 198）与 `m_BtnLotteryRight`（HRT_Five，高级招募 928，5 连实机通过）；服务端 492 仍支持 10 连（单测）。
+- **选池弹窗可选项**：图 215 显示「必选」标签 + “卡池选择 1/1” + “确定”高亮可点；本地 `poolInfo` 项缺 `bgAtlas/bgSprite_h/bgSprite_v`（2/3/4）与 `textAtlas/textSprite_h/v`（7/8/9），卡片底图/文字不渲染，仅「必选」标签可见；无赛季专用文字 sprite，不伪造 → 记 ⚠️ 残留。
+- 结论：D7 保持 ⚠️（2644→2645→落盘→重登保持已通；自建规则与候选卡片美术待官方对照）；D8c ⚠️ 未变；测试 110 项全绿。

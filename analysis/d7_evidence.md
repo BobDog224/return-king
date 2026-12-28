@@ -1,4 +1,4 @@
-# D7 证据（Round 64–66，2026-12-28）：1379 热更、赛季条目去重、5/10 连确认、高级招募 5 连实机、2644 选池弹窗已开（确定灰显）
+# D7 证据（Round 64–67，2026-12-28）：1379 热更、赛季条目去重、高级招募 5 连实机、2644 选池弹窗与 2644→2645 实机、10 连按钮脚本级结论
 
 ## 1. 客户端热更机制（反汇编 + 官方抓包）
 - `ActivityConfigureUpdateConfData.pbin`（227 行）：可热更配置清单，含 `HeroRecruitGeneralPool.pbin → HeroRecruitGeneralPool_replace.pbin`、`HeroRecruitGeneralConfig.pbin → _replace` 等。
@@ -32,12 +32,13 @@
 - 实机：图 200（问鼎）、图 201（群雄）、图 206（群雄，env 选池开启）均只有一个 398 单抽按钮；“再普通招募 11 次必赠史诗或传奇/传奇”为累计计数；`快速招募` 勾选项只在活动池页（万里江山）出现（图 199/205）。
 - 服务端 492 仍支持 recruitType=2/3/5/10：10 连=4000 帝国币、200 技能点、featured 保底（单测 `test_season_card_package_entry_and_selection` 通过）。
 
-## 5. 2644 选池实机（仍未通）
+## 5. 2644 选池实机（Round 64 旧状态，已被 Round 65/66 取代）
+> **历史记录（Round 64 时点，已被取代）**：以下“未出现选池弹窗、无 2644”已由 Round 65（弹窗打开，图 209）与 Round 66（2644→2645 实机打通，图 214–217）推翻；当前结论以 §7/§8 为准。
 - `CFDG_SEASON_PACKAGE_SELECT=1` 重启后 1288 携带 field7 packageWaitSelect / field8 packageInfo；打开招募页（图 206）→ 点群雄卡包 → 直接进入 398 抽卡页（图 206/207），未出现选池弹窗（Menu_HeroesRallyRemake 等），服务端无 2644 C2S/2645。判断触发入口/条件不在当前点击路径，待下一轮继续定位（单测 2644→2645 覆盖通过）。
 
-## 6. 测试与残留
+## 6. 测试与残留（Round 64 时点；2644/10 连残留项已被 §8/§9 更新）
 - 测试：110 项全绿（登录回复断言含 1379、e2e 收 1379、赛季 1288 断言、D8c/G3b 单测）。
-- 残留：① 2644/2645 实机；② 官方高级招募（隐藏普通池）5/10 连按钮实机；③ 热更为 overlay 机制（不写主配置），删除 overlay 回退；④ D8c ⚠️（概率详情/官方对照），D14/G3b/G3b-kill ✅。
+- 残留（Round 64 时点）：① ~~2644/2645 实机~~ → **Round 66 已实机打通（见 §8）**；② ~~官方高级招募 5/10 连按钮实机~~ → Round 65 高级招募 5 连实机通过（图 211–213），Round 67 脚本级确认客户端十连按钮永不显示（见 §9）；③ 热更为 overlay 机制（不写主配置），删除 overlay 回退；④ D8c ⚠️（概率详情/官方对照，未变），D14/G3b/G3b-kill ✅。
 
 
 ## 7. Round 65：高级招募 5 连实机 + 2644 选池弹窗已能打开（确定灰显）
@@ -105,3 +106,31 @@
 - 215 `docs/screenshots/215-d7-select-popup-1of1-confirm-enabled.png`（定策王姬 1/1、确定高亮）
 - 216 `docs/screenshots/216-d7-after-2644-2645-3-season-cards.png`（2644/2645 后 3 条赛季卡包）
 - 217 `docs/screenshots/217-d7-popup-1of1-after-config-hotfix.png`（配置热更后 1/1 弹窗，flag 模式复现）
+
+
+## 9. Round 67：监督纠正（旧结论标注）+ 重登保持实机 + 10 连按钮脚本级结论
+
+### 9.1 旧结论纠正（保留历史、标注被取代）
+- 本文 §5 原“2644 选池实机（仍未通）/未出现选池弹窗”为 Round 64 时点状态，已在 §5 标题与首行标注“Round 64 旧状态，已被 Round 65/66 取代”；§6 残留项同步划除；
+- checklist D7 行中 Round 64 句改为“**2644 选池（Round 64 旧状态，已被 Round 65/66 取代）**”；§AI（Round 65）顶部加注“确定灰显/2644 未通已由 Round 66 解决，当前结论以 §AJ 为准”；§AH 的 2644 条目标注 Round 64 时点。当前结论统一为：**2644→2645 实机通过（§8）**。
+
+### 9.2 重登保持实机（选中态落盘 + 重启客户端）
+- 前置：Round 66 选池后存档 `hero_recruit.season={selected:true,packageId:10202,poolId:202,selectPools:[202],selectedAt:1798431211}`。
+- 操作：`am force-stop com.chongfn.tmaoe` → 重启客户端（`BootActivity`，约 64s 登录）→ 点招募图标 → 截图 r609。
+- 日志：`12:15:08.482 Login_C2S openid=... uid=7116277387`；`12:16:04.892 CSHeader type=1287` → `12:16:04.894 S2C type=1288 (300 bytes)`（未选池时为 390B；300B 表示 field7/8 空、selected 保持）；`hero_recruit.season` 仍为 selected=true/packageId=10202/poolId=202。
+- 界面（图 218/r609）：左侧 `万里江山 / 问鼎卡包 / 割据卡包 / 群雄卡包 / 新人特选 / 潜龙出渊`，当前页“割据卡包”：底部「普通招募 1」、文案“每 5 次普通招募必赠传奇”。与选池后即时界面（图 216/r608）一致 → **selected 状态重登保持**。
+
+### 9.3 高级招募 10 连：客户端脚本级结论（无 10 连入口）
+- 脚本：`@./Module/HeroLottery/UI/Menu_HeroLotteryMain_UGUI.lua.bytes`（mem7，base 0x3836c000000；全脚本 `m_BtnLottery*` 常量统计：`m_BtnLottery3` 仅 3 处引用、`m_BtnLotteryRight` 2 处、`m_BtnLotteryLeft` 2 处、`m_BtnLottery_XRTX` 1 处；无 `m_BtnLotteryTen`/`BtnTen`/`LotteryTen` 等常量）。
+- `m_BtnLottery3` 的全部 3 处引用：
+  1. 初始字段配置 proto `0x3836ee6cf80`（L86-130）instr 156：`GETFIELD ctrlData.m_BtnLottery3`（初始化/隐藏，不设置可见）。
+  2. `OnCreate` proto `0x3836ee6d000`（L132-419）instr 302：`m_BtnLottery3` 绑定按钮监听（按钮不可见，无法点击）。
+  3. `InitBtnUI` proto `0x3836eeb0d80`（L2369-2561）instr 12-15：**`ctrlData.m_BtnLottery3:SetVisible(false)`（无条件隐藏）**，随后 instr 17-30 同时隐藏 `m_LabDiscount_Lottery3`/`m_PicDiscount_Lottery3`/`m_LabLevelup3`；instr 62-65 仅设置 `m_BtnLottery3.GID`。
+  - **全脚本没有任何 `m_BtnLottery3:SetVisible(true)`** → 十连按钮永不显示。
+- 可见按钮逻辑（同 `InitBtnUI`）：instr 67-75 `m_BtnLotteryLeft:SetVisible(true)`（单抽，对应普通招募 198）与 `m_BtnLotteryRight:SetVisible(true)`（`HRT_Five`/高级招募，对应 928 五连）；instr 90-102 `poolType == HRPT_SeasonCardPackage → m_BtnLotteryRight:SetVisible(false)`（赛季卡包页无五连）；instr 103-114 `HRPT_YingJieRecruit` 同样隐藏；instr 115-127 `hideFiveBtn` 隐藏；instr 128-148 `unlockBtnNum` 规则只对 `m_BtnLotteryRight:SetVisible(true)` 生效。
+- 结论：**官方 1.28.0.66 客户端招募主界面没有十连按钮**（`m_BtnLottery3` 恒隐藏）；最高可见为五连（`m_BtnLotteryRight`/`HRT_Five`，千机绝妙页 928 帝国币 5 连已实机通过，图 211–213）。服务端 492 仍接受 recruitType=10（10 连 4000 帝国币、featured 保底，仅单测覆盖，无客户端入口）。
+- 该结论来自脚本级反汇编，而非“页面只见 198/928 两按钮”的截图推断。
+
+### 9.4 选池弹窗“可选项”呈现说明（如实）
+- Round 66 弹窗（图 215/r607）已显示：顶部「必选」标签（`m_PanBi`，由 `defaultSelectPools` 命中 `item.poolId` 触发）+「卡池选择 1/1」+「确定」高亮可点；点击后 2644→2645→刷新，重登保持。
+- 说明：本地 `RecruitPoolPackageConfig` 10201–10203 的 `poolInfo` 项仅含 `poolId/5:1/6:3998`，缺少 `bgAtlas/bgSprite_h/bgSprite_v`（item 字段 2/3/4）与 `textAtlas/textSprite_h/v`（字段 7/8/9），所以卡片底图/文字不渲染，仅「必选」标签可见；`arena` 中无问鼎/割据/群雄专用 `artfont_n_txds_*` 文字 sprite（仅通用 sznh/znqlv/znqrv 与 icon_n_huang_zgsd_01/03/08/11/12），不伪造美术。记为 ⚠️ 残留：候选池卡片美术资源待官方配置/资源包对照。功能链路（2644/2645/落盘/重登）已通。
