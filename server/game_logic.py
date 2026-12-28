@@ -636,8 +636,44 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
         notes = []
         march_entry = None
         result_entity = target_id
+        energy_spent = 0
         if action_type == hero_hunt.ACTION_FIGHT_ENTITY and target_id:
             try:
+                # Round 123（G8）：打野消耗体力（自建规则 cost=ceil(level/2)：Lv15→8、Lv30→15，
+                # 与实机打野面板「攻击/体力」显示一致）；体力不足 → 不发兵、1183 ret=1 拒绝。
+                spawn_energy = hero_hunt.find_monster(int(target_id))
+                energy_cost = (
+                    hero_hunt.monster_energy_cost(spawn_energy[1]) if spawn_energy else 0
+                )
+                if energy_cost:
+                    ok_energy, energy_left = player_data.spend_lord_energy(player, energy_cost)
+                    if not ok_energy:
+                        log.info(
+                            "HeroHunt INSUFFICIENT_ENERGY(1182) target=%d cost=%d energy=%d",
+                            target_id,
+                            energy_cost,
+                            energy_left,
+                        )
+                        return [
+                            Reply(
+                                1183,
+                                proto.message(
+                                    4,
+                                    proto.vint(1, int(target_id))
+                                    + proto.vint(2, int(team_id or 1))
+                                    + proto.vint(3, 1),
+                                ),
+                                note="change-entity-action+insufficient-energy",
+                            )
+                        ]
+                    energy_spent = energy_cost
+                    log.info(
+                        "HeroHunt ENERGY spend=%d left=%d target=%d conf=%d",
+                        energy_cost,
+                        energy_left,
+                        target_id,
+                        spawn_energy[1],
+                    )
                 heroes, soldier_num = hero_hunt._team_for_forecast(player, team_id or 1)
                 soldier_id = 101001003
                 try:
@@ -667,6 +703,15 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
                     outcome, notes = hero_hunt.handle_create_march2(
                         player, None, state.uid, bytes(synth)
                     )
+                if march_entry is None and energy_spent:
+                    # 出征未成立（目标已死/无可用英雄等）→ 退回体力
+                    player_data.add_lord_energy(player, energy_spent)
+                    log.info(
+                        "HeroHunt ENERGY refund=%d (march not started, target=%d)",
+                        energy_spent,
+                        target_id,
+                    )
+                    energy_spent = 0
             except Exception as exc:  # pragma: no cover - 防御性
                 log.warning("ChangeEntityAction hunt resolve failed: %s", exc)
                 outcome, notes = None, []
@@ -821,7 +866,47 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
 
     if t == hero_hunt.CREATE_MARCH2_C2S:  # 982 -> 983: attack a wild monster
         player = _ensure_player(state)
+        # Round 123（G8）：982 打野同样消耗体力（成功才扣；未成立/被拒退款）
+        energy_spent_982 = 0
+        try:
+            _req982 = hero_hunt.parse_create_march2(body)
+            _spawn982 = (
+                hero_hunt.resolve_target(_req982) if hero_hunt.is_attack_request(_req982) else None
+            )
+        except Exception:
+            _spawn982 = None
+        if _spawn982 is not None:
+            _cost982 = hero_hunt.monster_energy_cost(_spawn982[1])
+            _ok982, _left982 = player_data.spend_lord_energy(player, _cost982)
+            if not _ok982:
+                log.info(
+                    "HeroHunt INSUFFICIENT_ENERGY(982) target=%d cost=%d energy=%d",
+                    _spawn982[0],
+                    _cost982,
+                    _left982,
+                )
+                return [
+                    Reply(
+                        hero_hunt.CREATE_MARCH2_S2C,
+                        b"",
+                        note="INSUFFICIENT_ENERGY",
+                        error_code=1,
+                        error_msg="INSUFFICIENT_ENERGY",
+                    )
+                ]
+            energy_spent_982 = _cost982
+            log.info(
+                "HeroHunt ENERGY(982) spend=%d left=%d target=%d conf=%d",
+                _cost982,
+                _left982,
+                _spawn982[0],
+                _spawn982[1],
+            )
         outcome, notes = hero_hunt.handle_create_march2(player, None, state.uid, body)
+        if energy_spent_982 and (outcome is None or not outcome.ok):
+            player_data.add_lord_energy(player, energy_spent_982)
+            log.info("HeroHunt ENERGY(982) refund=%d (attack not accepted)", energy_spent_982)
+            energy_spent_982 = 0
         if outcome is not None:
             if not outcome.ok:
                 log.info(

@@ -494,6 +494,11 @@ class Player:
     castle_level: int = 10
     lord_level: int = 20
     lord_exp: int = 0
+    # Round 123（G8）：领主体力（userAttr.lordInfo(18).lordEnergyInfo(4)）：
+    # lord_energy=当前体力（消耗/恢复后的整数快照）；lord_energy_inc_ms=恢复计时锚点
+    # （0=尚未开始计时/满体；客户端 GetEnergyNowFloat 在 lastEnergyIncTime==0 时不自行恢复）。
+    lord_energy: int = 100
+    lord_energy_inc_ms: int = 0
     power: int = 123456
     territory_power: int = 2500
     # 繁荣度 / 建筑繁荣值 (userAttr.powerInfo.buildingPower.level)
@@ -1969,19 +1974,96 @@ def lord_skill_production_rate_bonus(p: Player, rid: int) -> float:
     return hour / 20.0
 
 
+# Round 123（G8）：领主体力（userAttr.lordInfo(18).lordEnergyInfo(4)）。
+# - 上限：官方配置 LordLvUpdateConfigData 列 4（maxEnergy）= 100（全等级，LordDataCtrl.GetEnergyMax 读 level.maxEnergy）；
+# - 恢复：客户端 LordDataCtrl.GetEnergyNowFloat 公式 = energy + (serverUTCTsInMs - lastEnergyIncTime)
+#   / 1000 / GetEnergyOnePointCostSecond()，封顶 GetEnergyMax()。GetEnergyOnePointCostSecond 的实现脚本
+#   不在现有内存 dump（mem6–mem22）中可反汇编，恢复秒数取**自建规则 360 秒/点**（1 点/6 分钟）；
+# - 消耗：实机打野面板显示「攻击/体力」消耗：Lv15 普通蛮族 = 8、Lv30 稀有蛮族 = 15 → 自建规则
+#   cost = ceil(level / 2)（见 hero_hunt.monster_energy_cost）；配置 PlayerMarchConf.consumeEnergyNumber=5
+#   与本服公式不一致（用途未明），此处如实记录为自建规则。
+LORD_ENERGY_MAX = 100
+LORD_ENERGY_RECOVER_SEC = 360
+LORD_ENERGY_RECOVER_MS = LORD_ENERGY_RECOVER_SEC * 1000
+
+
+def lord_energy_now(p: Player, now_ms: int | None = None) -> int:
+    """当前体力（按 lastEnergyIncTime 锚点恢复，封顶 100）；会就地推进存档字段。"""
+    now = int(time.time() * 1000) if now_ms is None else int(now_ms)
+    try:
+        energy = int(getattr(p, "lord_energy", LORD_ENERGY_MAX) or 0)
+    except (TypeError, ValueError):
+        energy = LORD_ENERGY_MAX
+    energy = max(0, min(LORD_ENERGY_MAX, energy))
+    inc = int(getattr(p, "lord_energy_inc_ms", 0) or 0)
+    if inc <= 0:
+        p.lord_energy = energy
+        p.lord_energy_inc_ms = 0
+        return energy
+    if energy >= LORD_ENERGY_MAX:
+        p.lord_energy = LORD_ENERGY_MAX
+        p.lord_energy_inc_ms = 0
+        return LORD_ENERGY_MAX
+    gained = max(0, (now - inc) // LORD_ENERGY_RECOVER_MS)
+    if gained > 0:
+        energy = min(LORD_ENERGY_MAX, energy + int(gained))
+        inc = inc + int(gained) * LORD_ENERGY_RECOVER_MS
+        if energy >= LORD_ENERGY_MAX:
+            inc = 0
+        p.lord_energy = energy
+        p.lord_energy_inc_ms = inc
+    else:
+        p.lord_energy = energy
+    return int(energy)
+
+
+def spend_lord_energy(p: Player, cost: int, now_ms: int | None = None) -> tuple[bool, int]:
+    """打野消耗体力：成功扣减并开始/续接恢复计时；不足返回 (False, 当前体力)。"""
+    now = int(time.time() * 1000) if now_ms is None else int(now_ms)
+    current = lord_energy_now(p, now)
+    cost = max(0, int(cost or 0))
+    if cost <= 0:
+        return True, current
+    if current < cost:
+        return False, current
+    was_inc = int(getattr(p, "lord_energy_inc_ms", 0) or 0)
+    p.lord_energy = current - cost
+    # 从满体首次消耗（或尚未计时）时，以当前时刻为恢复锚点
+    if was_inc <= 0 or current >= LORD_ENERGY_MAX:
+        p.lord_energy_inc_ms = now
+    return True, int(p.lord_energy)
+
+
+def add_lord_energy(p: Player, amount: int, now_ms: int | None = None) -> int:
+    """返还/增加体力（封顶 100）；用于出征失败退款或体力道具。"""
+    now = int(time.time() * 1000) if now_ms is None else int(now_ms)
+    current = lord_energy_now(p, now)
+    amount = max(0, int(amount or 0))
+    if amount <= 0:
+        return current
+    new_energy = min(LORD_ENERGY_MAX, current + amount)
+    p.lord_energy = new_energy
+    if new_energy >= LORD_ENERGY_MAX:
+        p.lord_energy_inc_ms = 0
+    elif int(getattr(p, "lord_energy_inc_ms", 0) or 0) <= 0:
+        p.lord_energy_inc_ms = now
+    return int(new_energy)
+
+
 def _lord_info(p: Player) -> bytes:
+    energy = lord_energy_now(p)
     return (
         proto.vint(1, p.lord_level)
         + proto.vint(2, p.lord_exp)
         # lordSkillInfo(3)：「发展方略」点数池（Round 115，E3 2020/2021/2022 道具使用）
         + proto.message(3, _lord_skill_info(p))
-        # lordEnergyInfo(4)：体力 100/100（官方抓包 552_004：energy=100）。
-        # 世界地图打野搜索/出征预览会读取体力，缺失时搜索按钮无响应。
+        # lordEnergyInfo(4)：体力（官方抓包 552_004：energy=100；R123 起随消耗/恢复变化）。
+        # energy=当前体力，lastEnergyIncTime=恢复计时锚点（客户端据此本地插值显示）。
         + proto.message(
             4,
-            proto.vint(1, 100)  # energy
+            proto.vint(1, int(energy))  # energy
             + proto.vint(2, 0)  # buyTimes
-            + proto.vint(3, 0)  # lastEnergyIncTime
+            + proto.vint(3, int(getattr(p, "lord_energy_inc_ms", 0) or 0))  # lastEnergyIncTime
             + proto.vint(4, 0)  # lastBuyTime
             + proto.vint(5, 0)  # action
             + proto.vint(6, 0),  # lastActionIncTimeMs

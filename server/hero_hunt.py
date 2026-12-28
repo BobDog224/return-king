@@ -155,6 +155,14 @@ def monster_def(conf_id: int) -> MonsterDef:
     return MONSTER_DEFS.get(int(conf_id), FALLBACK_MONSTER_DEF)
 
 
+# Round 123（G8）：打野消耗体力。自建规则 cost = ceil(level / 2)，与实机打野面板显示一致：
+# Lv15 普通蛮族（conf 12）「攻击 8」、Lv30 稀有蛮族（conf 211）「攻击 15」。
+# 官方 PlayerMarchConf.consumeEnergyNumber=5 与本公式不一致（用途未明），如实记录为自建规则。
+def monster_energy_cost(conf_id: int) -> int:
+    level = int(monster_def(conf_id).level or 0)
+    return max(1, (level + 1) // 2)
+
+
 # ---------------------------------------------------------------------------
 # Spawns: entityId <-> confId/x/y, derived from world.DEFAULT_MONSTERS
 # ---------------------------------------------------------------------------

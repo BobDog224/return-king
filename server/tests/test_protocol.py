@@ -2520,6 +2520,107 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual(player_data.lord_skill_copper_hour_bonus(p), 0.0)
             self.assertAlmostEqual(player_data.lord_skill_production_rate_bonus(p, 7), 0.0, places=6)
 
+    def test_lord_energy_spend_recover_and_march_deduction(self):
+        """Round 123（G8）：打野体力——消耗 ceil(level/2)（Lv15→8、Lv30→15）、恢复 360s/点封顶 100、
+        1182 出征实扣、体力不足拒绝且不发兵、_lord_info 下发 energy/lastEnergyIncTime。"""
+        import os as _os
+        import tempfile
+        from unittest import mock
+        import hero_hunt
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            p = state.player
+            t0 = 4_000_000_000_000  # 未来时间戳，避免与真实时钟比较
+
+            def ua_lord_energy() -> dict:
+                raw = player_data.build_root_attr_ntf(p)
+                root = proto.as_dict(proto.first_bytes(proto.as_dict(raw), 1) or b"")
+                ua = proto.as_dict(proto.first_bytes(root, 1) or b"")
+                lord = proto.as_dict(proto.first_bytes(ua, 18) or b"")
+                return proto.as_dict(proto.first_bytes(lord, 4) or b"")
+
+            # 初始：100 满体、未开始恢复计时
+            e = ua_lord_energy()
+            self.assertEqual(proto.first_varint(e, 1), 100)
+            self.assertEqual(proto.first_varint(e, 3, 0), 0)
+            # 消耗规则：Lv15 普通蛮族 8，Lv30 稀有蛮族 15（与实机打野面板「攻击 8 / 15」一致）
+            self.assertEqual(hero_hunt.monster_energy_cost(12), 8)
+            self.assertEqual(hero_hunt.monster_energy_cost(211), 15)
+            self.assertEqual(hero_hunt.monster_energy_cost(999), 8)  # fallback Lv15
+
+            # 消耗 15 → 85，并记录恢复锚点 t0；_lord_info 下发 energy=85 / lastEnergyIncTime=t0
+            ok, left = player_data.spend_lord_energy(p, 15, now_ms=t0)
+            self.assertTrue(ok)
+            self.assertEqual(left, 85)
+            self.assertEqual(p.lord_energy, 85)
+            self.assertEqual(p.lord_energy_inc_ms, t0)
+            e = ua_lord_energy()
+            self.assertEqual(proto.first_varint(e, 1), 85)
+            self.assertEqual(proto.first_varint(e, 3, 0), t0)
+            # 恢复：359,999ms 不足 1 点；360,000ms +1；3 个周期 +3
+            self.assertEqual(player_data.lord_energy_now(p, t0 + 359_999), 85)
+            self.assertEqual(player_data.lord_energy_now(p, t0 + 360_000), 86)
+            self.assertEqual(player_data.lord_energy_now(p, t0 + 3 * 360_000), 88)
+            self.assertEqual(p.lord_energy_inc_ms, t0 + 3 * 360_000)
+            # 不足拒绝：当前 88，请求 89 → 失败且不变
+            ok, left = player_data.spend_lord_energy(p, 89, now_ms=t0 + 3 * 360_000)
+            self.assertFalse(ok)
+            self.assertEqual(left, 88)
+            self.assertEqual(p.lord_energy, 88)
+            # 恢复封顶 100 且锚点清零；返还封顶
+            self.assertEqual(player_data.lord_energy_now(p, t0 + 23 * 360_000), 100)
+            self.assertEqual(p.lord_energy_inc_ms, 0)
+            self.assertEqual(player_data.add_lord_energy(p, 5, now_ms=t0), 100)
+
+            # 1182 出征实扣：temp hunt_state 清空；打 9100000001（conf 211 Lv30 → 15）
+            p.lord_energy = 100
+            p.lord_energy_inc_ms = 0
+            hstore = hero_hunt.HuntStore(_os.path.join(tmp, "hunt_state.json"))
+            monster_id = 9_100_000_001
+            body = (
+                proto.message(6, proto.vint(2, 1))
+                + proto.message(
+                    3,
+                    proto.vint(1, hero_hunt.ACTION_FIGHT_ENTITY)
+                    + proto.message(2, proto.vint(1, monster_id)),
+                )
+                + proto.vint(7, 0)
+                + proto.string(8, "v1:0;0;0;0;0;0")
+            )
+            with mock.patch.object(hero_hunt, "default_store", return_value=hstore):
+                replies = game_logic.handle_message(state, make_frame(1182, 10, body))
+                self.assertEqual(replies[0].msg_type, 1183)
+                res = proto.as_dict(proto.first_bytes(proto.as_dict(replies[0].body), 4) or b"")
+                self.assertEqual(proto.first_varint(res, 3, 0), 0)
+                self.assertEqual(p.lord_energy, 85)
+                # 随 1183 的 552 已带新体力（energy 85 + 恢复锚点）
+                root = proto.as_dict(proto.first_bytes(proto.as_dict(replies[1].body), 1) or b"")
+                ua = proto.as_dict(proto.first_bytes(root, 1) or b"")
+                lord = proto.as_dict(proto.first_bytes(ua, 18) or b"")
+                e2 = proto.as_dict(proto.first_bytes(lord, 4) or b"")
+                self.assertEqual(proto.first_varint(e2, 1), 85)
+                self.assertGreater(proto.first_varint(e2, 3, 0), 0)
+                # 体力不足（5 < 15）：不发兵、1183 ret=1、体力不变、行军数不变
+                marches_before = hero_hunt.pending_march_count(hstore.get(state.uid))
+                p.lord_energy = 5
+                p.lord_energy_inc_ms = 0
+                replies2 = game_logic.handle_message(state, make_frame(1182, 11, body))
+                self.assertEqual(len(replies2), 1)
+                self.assertEqual(replies2[0].msg_type, 1183)
+                res2 = proto.as_dict(
+                    proto.first_bytes(proto.as_dict(replies2[0].body), 4) or b""
+                )
+                self.assertEqual(proto.first_varint(res2, 3, 0), 1)
+                self.assertEqual(p.lord_energy, 5)
+                self.assertEqual(
+                    hero_hunt.pending_march_count(hstore.get(state.uid)), marches_before
+                )
+
     def test_lord_skill_50401_brute_attack_boosts_hunt_power(self):
         """Round 121（H11 效果接入）：50401 野性呼唤（attr 20800 +20%）→ 攻打蛮族有效战力 ×1.2。
 

@@ -1650,3 +1650,13 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 存档：items 2020/2021/7003=1000/1000/60；coins['2']=356143；coins['15']=1000001644；英雄 14/18/16 均 Lv30；hunt_state kills {211:3}、dead ["9100000001"]；learned 9 节点。
 - 发现：界面门槛标签 13000/16000/19000/22000/25000 与配置 field16（15000/20000/25000/30000/40000）不一致待查（图 451/r1732）；搜索自动弹面板偶发失败（22:43:49 一次），冷启动可复现。
 - 证据 analysis/h11_national_strategy_evidence.md §12、analysis/r122_hunt_power_ab_server_log.txt、图 438–451、README §93、清单 §CO。
+
+## 119. Round 123（2026-12-28）：G8 打野体力（lordEnergyInfo）消耗/恢复/不足拦截 实机闭环
+
+- 服务端：player_data 新增 lord_energy/lord_energy_inc_ms + lord_energy_now/spend_lord_energy/add_lord_energy（上限 100=LordLvUpdateConfigData.maxEnergy；恢复 360s/点自建）；_lord_info 下发 energy/lastEnergyIncTime；hero_hunt.monster_energy_cost=ceil(level/2)（Lv15→8、Lv30→15）；game_logic 1182/982 打野扣体力、不足拒绝（1183 ret=1 / 983 error_code=1）、未成立退款；单测 +1 → 148 项全绿。
+- 实机（23:11–23:15；冷启动 pid 12427；服务端 23:10 重启）：1042→1043 775B 4 怪全活（9100000001 被杀 5 分钟后重生）→ 1326→1327 field2=30393 → Menu_MarchFloat（图 452/r1761）→ 1182 → HeroHunt ENERGY spend=15 left=85 → HeroMarch START power=30393 → 23:12:53 arrived won=True（图 455/r1765 怪消失/铜币 35.9万）；存档 lord_energy=85、inc=1798470760766。
+- 体力不足实机：存档 energy=5 → 冷启动搜索 1043 592B（3 怪）→ 面板「攻击 15」置灰（图 453/r1767）→ 点攻击无 1326、不弹 Menu_MarchFloat（图 454/r1768）→ 客户端按服务端 energy 拦截。
+- 恢复数据层：inc+359999ms→85、+360000ms→86、+720000ms→87；封顶 100 清锚点（单测）。
+- 收尾：恢复 lord_energy=85/inc 原值并重启；kills {211:4}、dead ["9100000001"]、items 1500/1500/90、coins['2']=359328。
+- C4 再查无净变更（MiscConf 字段/tmerge/守卫/maxHour 兜底 0；UI 脚本不在 mem6–mem22）仍 ❌。
+- 证据 analysis/g8_stamina_evidence.md、analysis/r123_stamina_server_log.txt、图 452–455、README §94、清单 §CP。

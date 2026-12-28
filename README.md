@@ -1332,3 +1332,16 @@ python -m unittest discover -s server\tests -v
 - **发现/待查**：界面门槛标签 tier5/6=13000/16000、tier7/8/9=19000/22000/25000 与配置 field16（15000/20000/25000/30000/40000）不一致（图 451/r1732）；服务端仍按 field16 校验。搜索后自动弹面板偶发失败（22:43:49 一次），重新冷启动可复现。
 - **未完成（如实）**：60101 训练速度仍仅单测；60601/61001 需 20000/50000 点不可学（仅单测）；防御类/组队/资源点/采集/城墙/寻访/领地类节点未接线；「战力 +1000」展示位未定位；打野无真实战斗动画（G4/G5 口径不变）；C4 训练加速仍 ❌。
 - 证据 [h11_national_strategy_evidence.md](</D:/Codes/重返帝国测试服/analysis/h11_national_strategy_evidence.md>) §12；`analysis/r122_hunt_power_ab_server_log.txt`；清单页眉/H11/I1/I3 + §CO；截图 438–451；update-record §118。
+
+## 94. Round 123（2026-12-28）：G8 打野体力（lordEnergyInfo）消耗/恢复/不足拦截 实机闭环
+
+- **客户端模型（mem22）**：`LordDataCtrl.GetEnergyNowFloat`（0x3b51cf4fa00 L351-372）= `energy + (serverUTCTsInMs-lastEnergyIncTime)/1000/GetEnergyOnePointCostSecond()` 封顶 `GetEnergyMax()`（`GetLvUpdateConfig(level).maxEnergy`，0x3b51cf4fb00 L378-386）；`LordLvUpdateConfigData` 列 4 `maxEnergy`=100（全等级）；恢复秒数定义不可反汇编 → 360s/点自建；消耗 `ceil(level/2)` 自建（与面板 Lv15→8、Lv30→15 一致；`PlayerMarchConf.consumeEnergyNumber=5` 未采信）。
+- **服务端**：`player_data.Player` 新增 `lord_energy=100`/`lord_energy_inc_ms=0`；`LORD_ENERGY_MAX=100`、`LORD_ENERGY_RECOVER_SEC=360`；`lord_energy_now`/`spend_lord_energy`/`add_lord_energy`；`_lord_info` 下发 `energy` 与 `lastEnergyIncTime`；`hero_hunt.monster_energy_cost`；`game_logic` 1182/982 先扣、不足拒绝（1183 ret=1 / 983 error_code=1）、行军未成立退款（日志 `HeroHunt ENERGY spend/refund/INSUFFICIENT_ENERGY`）。
+- **单测 +1 → 148 项全绿**：`test_lord_energy_spend_recover_and_march_deduction`。
+- **实机（23:11–23:15；冷启动客户端 pid 12427；服务端 23:10 重启）**：`1042→1043 (775B)` 4 怪全活（9100000001 22:46:30 被杀 5 分钟后重生 → 刷新旁证）→ `1326→1327 (80B)` field2=30393.0 → `Menu_MarchFloat`（图 452/r1761：行军 00:00:12、消耗体力 15）→ 确定出征/强行出征/舰船提醒 → 23:12:40.766 `1182` → **`HeroHunt ENERGY spend=15 left=85 target=9100000001 conf=211`** → `HeroMarch START(1182) march=9700773877667 power=30393`；存档 `lord_energy=85`、`inc=1798470760766`；23:12:53.358 `arrived won=True exp=600 items={2020:500,2021:500,7003:30} copper=3000`（图 455/r1765）；items 1500/1500/90、coins['2']=359328、kills {211:4}。
+- **体力不足实机**：停服改存档 energy=5 → 重启冷启动 → `1042→1043 (592B)`（3 怪）→ 面板「攻击 15」**置灰**（图 453/r1767）→ 点攻击**无 1326、不弹 Menu_MarchFloat**（图 454/r1768）→ 客户端按服务端 energy 自行拦截；服务端不足拒绝另有单测（1183 ret=1、不发兵、退款）。
+- **恢复**：实机未等满 6 分钟；数据层 `inc+359999ms→85`、`+360000ms→86`、`+720000ms→87`；单测覆盖封顶 100 清锚点。
+- **收尾存档**：恢复 `lord_energy=85`、`lord_energy_inc_ms=1798470760766` 并重启服务端；kills `{211:4}`、dead `["9100000001"]`、marches `[]`、items 1500/1500/90、coins['2']=359328、coins['15']=1000001644、heroes 14/18/16 Lv30、learned 9 节点。
+- **C4 再查（无净变更，仍 ❌）**：`MiscConf` 字段/`tmerge`（仅 patch outsideConf.48=700）/`ShowSpeedUpPopupBox` 守卫/`GetSoldierMaxAllowedSpeedHourPerTime` 兜底 0 均未能解释 `maxHour=0`；发展方略等 Module UI 脚本不在 mem6–mem22，无法继续反汇编；门槛显示差异仍待查。
+- **未完成（如实）**：体力购买（LordEnergyPurConfigData 10/20/30 档、552 buyTimes/action）、打野次数限制、营地/活动野怪/世界 Boss、恢复速率实机长等待。
+- 证据 [g8_stamina_evidence.md](</D:/Codes/重返帝国测试服/analysis/g8_stamina_evidence.md>)、`analysis/r123_stamina_server_log.txt`；清单页眉/G8/I1/I3 + §CP；截图 452–455；update-record §119。
