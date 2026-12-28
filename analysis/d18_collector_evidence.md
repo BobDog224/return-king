@@ -35,3 +35,40 @@ D18 剩余项：英杰状态激活、传奇英杰招募（使用 2055 传奇英�
 - 英杰秘宝仅实现“自由分配属性点 +10”；伤害/治疗 +3%、受伤 -1% 未接入战斗公式。
 - 本轮曾做沙箱注入验证（14/27 写 is_collector_hero），已清除；最终存档 heroes 无 is_collector_hero 字段。普通单抽消耗 39002×1、技能点 +10、技能卡“攻城战术”为真实操作结果。
 - 截图：321（r1131 传奇殿堂/券1/未激活）、322（r1135 英杰详情）、323（r1142 沙箱激活后兰陵王去锁）、324（r1150 前往招募回退普通池）、325（r1153 回退后干净状态）。
+
+## 6. Round 99（2026-12-28）：英杰招募池打通 + 女帝实机招募/激活（D18 核心闭环）
+
+### 6.1 关键修复：CfgCheck 的 sceneId 由 field16（英雄 id）关联
+- R98 自建行 700 的 `field16=15`（女帝）→ 客户端 `CfgCheck` 报 `[zonghe] - lotteryCfg 700 sceneId Error`；
+- 改为沿用 600 的 `field16=52`（对应的 scene/poster 辅助配置存在）后，客户端 **CfgCheck 通过**，点将台不再报错；
+- 实机 16:56–16:58：`前往招募` 打开 `Menu_HeroLotteryMain_UGUI` 并**自动选中「英杰招募」池**（r1160/r1161，图 326）：左侧列表首项「英杰招募 活动 可招募 1」，底部按钮「英杰招募」（2055 券 ×1），顶部招募券 1；1288 为 315B；logcat 无 `lotteryCfg 700`/`sceneId` 错误。
+- 自建池配置（`analysis/patch_s1004_pool_yingjie.py`，写入 `server/hotfix/HeroRecruitGeneralPool_replace.pbin`，随登录 1379 热更下发；新表需**第二次启动**加载）：
+  - id=700、type=8(`HRPT_YingJieRecruit`)、cost `{3:1, 4:5, 5:2055}`、name=英杰招募、desc 自建说明、field15=501、field16=52（沿用 600，解决 sceneId 校验）、group=1052、其余 poster/规则字段沿用 600；
+  - 服务端 `hero_recruit.YINGJIE_POOL_ID=700`、`YINGJIE_TICKET_ITEM=2055`、`YINGJIE_HERO_IDS`（20 位实机枚举）；`DISPLAY_POOL_IDS` 含 700；`POOL_GROUP[700]=1015`（featured=女帝 15，服务端预览/抽卡用）、`POOL_COST_CFG[700]={item:2055,single:1,five:5}`；
+  - 抽取 `_draw_yingjie`：**优先招募未拥有的传奇英杰（按 YINGJIE_HERO_IDS 顺序；实际首位即女帝 15）**；新英雄置 `star_level=5`、`is_collector_hero=True`、`attr_point += 10`（`_activate_collector`）；已全拥有则转信物并激活；
+  - 券不足校验：单抽需 1 券、五连需 5 券，不足回 `493 error_code=1 ITEM_NOT_ENOUGH`，不抽卡/不扣券；`game_logic` 对 `info["error"]` 直接回错误 493。
+
+### 6.2 实机全流程（16:58:22，默认配置）
+- 点 `英杰招募` 单抽（底部按钮 ~950,930）：
+  - `492 body=29 08bc0538001808200148004001500010012a04080210022a0408031002`（pool=700、recruitType=1、券支付）；
+  - 服务端：`RecruitHero pool=700 x1 free=False spentItem={'item_id': 2055, 'amount': 1}`；
+  - `S2C 493 (41 bytes)`（`0a0e...08f707...`，英雄卡 1015=女帝）+ `S2C 552 (7181 bytes)` RootAttrNtf（含新英雄与 field34）；
+  - 客户端：`PopupBox_NewHeroN` + `Menu_HeroLotteryVideo`（英杰视频，r1162）→ 16:58:46 关闭 `PopupBox_NewHeroN`；
+  - **r1163（图 327）**：英杰立绘界面显示「**获得英雄女帝**」「**女帝已激活传奇英杰状态**」，右下“英杰 ★★★★★”；顶部“跳过全部”。
+  - 16:58:49 返回 `Menu_HeroLotteryMain_UGUI`（r1164，图 328）：左侧「英杰招募 可招募 0」、顶部招募券 **0**、底部按钮仍在（券 1 为单价）。
+- **传奇殿堂（16:59:14，r1166，图 329）**：女帝卡片**无“英杰状态未激活”锁定条、星级为红色 ★★★★★**；陆逊/亚历山大仍显示锁定条 + 金色 ★★★★★；右上招募券 0；底部仅“招募券兑换”（无前往招募入口，因券 0）。
+- **重登保持（16:59:32 重新登录 → 16:59:48，r1167，图 330）**：女帝仍激活（无锁、红星），陆逊/亚历山大仍锁定，招募券 0。
+- 存档：`heroes` 含 `{id:15, level:1, star_level:5, attr_point:10, is_collector_hero:true}`；`items` 无 2055（已消耗）；`skill_points=310`（R98/R99 各 +10）；logcat 无新增错误（仅既有 TowerOfBabel / CityFlagCtrl）。
+- 备注：全程**未出现 1812 ActiveCollectorHero 请求**；激活由服务端在 492 发奖时写入 `is_collector_hero` 并经 552 下发 field34 完成；`1812/1813` 协议保留（仅单测，客户端触发点仍未定位）。`492` 后客户端也未再发 1287/1288，说明 1288 已在选池时加载。
+
+### 6.3 测试（131 项全绿）
+- 新增/恢复 `test_yingjie_pool_700_recruit_uses_ticket_and_activates_collector`（492 单抽 → 493+552、1015 女帝卡、2055 0、hero15 flag/5★/attr 10、552 field34=1、1288/1481 含 700、1337 预览含 2000015）、`test_yingjie_pool_rejects_without_enough_tickets`（0 券/1 券五连拒绝且不抽不扣不激活）；
+- 既有抽卡测试数量断言更新：1288 field1 19→20、extroInfo 24→25、recruitLimit 24→25、POOL_COST_CFG 24→25；通用 25 池循环跳过 700（由上述专门测试覆盖）。
+
+### 6.4 边界 / 残留（如实）
+- **英杰池为自建**：id=700、type=8 行、单抽 1 券/五连 5 券、优先未拥有顺序、四类“英杰秘宝”仅实现 +10 自由属性点；官方英杰池 id、概率、保底、奖励与美术未知（未抓包、CollectorHeroConfData AOEPBIN 未解密）。
+- 池背景/海报沿用 600（万里江山）的 field16=52 资源（画面为 600 的立绘/场景）；文案为自建说明（图 326 顶部）。
+- 只实机验证了**单抽**（1 券）；**五连（5 券）未实机**（当前存档已无 2055；可由 1804 兑换或后续注入再验）。
+- 传奇战技/神策战技页签仍为空（客户端配置为空）；英杰秘宝伤害/治疗 +3%、受伤 -1% 未接入战斗公式。
+- 1812/1813 无 UI 触发点（仅单测）；本次激活不依赖 1812。
+- 测试消耗 2055×1（真实持有，R89 兑换所得）；当前存档女帝已激活。

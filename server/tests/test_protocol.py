@@ -1165,11 +1165,11 @@ class EconomyTests(unittest.TestCase):
             r = game_logic.handle_message(state, make_frame(1287, 2, b""))
             self.assertEqual([x.msg_type for x in r], [682, 1288])
             f = proto.as_dict(next(x for x in r if x.msg_type == 1288).body)
-            # 只展示活动/限时池(17) + 赛季卡包：field1 承载 17 活动池 + 2 个赛季池
-            # （默认 on_shelf=问鼎 201 由 field5 单条 SeasonCardInfo 承载）→ 共 19 条；
+            # 只展示活动/限时池(17) + 赛季卡包 + 英杰招募(700)：field1 承载 17 活动池 + 2 个赛季池 + 英杰池
+            # （默认 on_shelf=问鼎 201 由 field5 单条 SeasonCardInfo 承载）→ 共 20 条；
             # field5 + field1 合计恰好 3 条赛季条目，不再重复（Round 64 D7 修复）。
             shown_ids = [proto.first_varint(proto.as_dict(x), 1) for x in f.get(1, [])]
-            self.assertEqual(len(shown_ids), 19)
+            self.assertEqual(len(shown_ids), 20)
             self.assertEqual(
                 set(shown_ids), set(hero_recruit.DISPLAY_POOL_IDS) - {201}
             )
@@ -1257,9 +1257,9 @@ class EconomyTests(unittest.TestCase):
             self.assertIn(26, hr)
             extros_all = [proto.as_dict(x) for x in hr.get(26, [])]
             extro_by_pool = {proto.first_varint(e, 1): e for e in extros_all}
-            # extroInfo 覆盖全部 24 个卡池（结果弹窗按当前池查 extroInfo，缺失会 nil）
-            self.assertEqual(len(extros_all), 24)
-            for pid in (1, 2, 201, 202, 203, 600):
+            # extroInfo 覆盖全部 25 个卡池（+ Round 99 英杰池 700）
+            self.assertEqual(len(extros_all), 25)
+            for pid in (1, 2, 201, 202, 203, 600, 700):
                 self.assertIn(pid, extro_by_pool)
             extro = extro_by_pool[600]
             # 最近招募池为普通池 2（已隐藏）→ extroInfo 默认归一到活动池 600
@@ -1271,7 +1271,7 @@ class EconomyTests(unittest.TestCase):
             self.assertGreater(proto.first_varint(extro, 9), 0)  # closeTime
             self.assertEqual(proto.first_varint(extro, 11), 1)  # confirmatSet
             limits = [proto.as_dict(x) for x in hr.get(25, [])]
-            self.assertEqual(len(limits), 24)
+            self.assertEqual(len(limits), 25)  # + Round 99 英杰池 700
             self.assertEqual(proto.first_varint(limits[0], 1), 1)
             self.assertGreater(proto.first_varint(limits[0], 4), 0)  # durationToFresh
 
@@ -1416,9 +1416,9 @@ class EconomyTests(unittest.TestCase):
             pools = {
                 proto.first_varint(proto.as_dict(x), 1): proto.as_dict(x) for x in f.get(1, [])
             }
-            # Round 64：field5 单条 SeasonCardInfo 承载 on_shelf=201，补齐后仍 20 个页签
+            # Round 64：field5 单条 SeasonCardInfo 承载 on_shelf=201；Round 99 追加英杰池 700 → 20 个页签
             card5 = proto.as_dict(proto.first_bytes(f, 5) or b"")
-            self.assertEqual(len(pools), 19)  # 17 活动池 + 2 赛季池(202/203)
+            self.assertEqual(len(pools), 20)  # 17 活动池 + 2 赛季池(202/203) + 英杰池(700)
             self.assertEqual(proto.first_varint(pools[5], 4), 720)  # 30 天
             self.assertEqual(proto.first_varint(pools[15], 4), 120)  # 潜龙出渊 5 天
             self.assertEqual(proto.first_varint(pools[600], 4), 168)  # 万里江山 7 天
@@ -1433,8 +1433,10 @@ class EconomyTests(unittest.TestCase):
             )
             self.assertTrue({202, 203}.issubset(set(pools)))
 
-            # 24 个卡池逐一：5 连必得新英雄；10 连必得 featured；按配置扣对应币种/道具
-            self.assertEqual(len(hero_recruit.POOL_COST_CFG), 24)
+            # 25 个卡池（含 Round 99 英杰池 700）逐一：5 连必得新英雄；10 连必得 featured；按配置扣对应币种/道具
+            # 英杰池 700 规则不同（2055 券、优先未拥有英杰、激活 isCollectorHero），由
+            # test_yingjie_pool_700_recruit_uses_ticket_and_activates_collector 单独覆盖。
+            self.assertEqual(len(hero_recruit.POOL_COST_CFG), 25)
             self.assertEqual(set(hero_recruit.POOL_COST_CFG), set(hero_recruit.POOL_GROUP))
             ticket_ids = (2005, 2025, 39002)
 
@@ -1476,6 +1478,8 @@ class EconomyTests(unittest.TestCase):
                     )
 
             for pid in sorted(hero_recruit.POOL_GROUP):
+                if pid == hero_recruit.YINGJIE_POOL_ID:
+                    continue
                 # 5 连：保底至少 1 名新英雄
                 q = fresh()
                 snap = snapshot(q)
@@ -2077,6 +2081,93 @@ class EconomyTests(unittest.TestCase):
             )
         )
         self.assertEqual(proto.first_varint(flagged, 34), 1)
+
+    def test_yingjie_pool_700_recruit_uses_ticket_and_activates_collector(self):
+        """Round 99（D18）：自建英杰招募池 700（type=8 HRPT_YingJieRecruit）。
+        单抽消耗传奇英杰招募券 2055×1，招募首位未拥有传奇英杰（女帝 id=15，5★），
+        写入 is_collector_hero=True + 自由属性点 +10；RootAttr 的 proto_Hero 带
+        isCollectorHero(field 34)=True；1288/1481 含池 700。"""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            p = state.player
+            p.items["2055"] = 1
+            # 单抽（recruitType=1）：{1:poolId=700, 2:1, 3:2, 4:1, 7:0, 8:1}
+            body = (
+                proto.vint(1, hero_recruit.YINGJIE_POOL_ID)
+                + proto.vint(2, 1)
+                + proto.vint(3, 2)
+                + proto.vint(4, 1)
+                + proto.vint(7, 0)
+                + proto.vint(8, 1)
+            )
+            replies = game_logic.handle_message(state, make_frame(492, 2, body))
+            self.assertEqual([r.msg_type for r in replies], [493, 552], [r.note for r in replies])
+            self.assertEqual((replies[0].error_code, replies[0].note), (0, "recruit pool=700 x1"))
+            s = proto.as_dict(replies[0].body)
+            pulls = s.get(1, [])
+            self.assertEqual(len(pulls), 1)
+            pull = proto.as_dict(pulls[0])
+            item_ids = [proto.first_varint(proto.as_dict(x), 1) for x in pull.get(1, [])]
+            self.assertIn(1015, item_ids)  # 女帝英雄卡 1000+15
+            self.assertEqual(int(proto.first_varint(s, 3, 0)), 10)  # 技能点 +10
+            self.assertEqual(p.items.get("2055", 0), 0)  # 券已消耗
+            hero = next((h for h in p.heroes if int(h.get("id", 0)) == 15), None)
+            self.assertIsNotNone(hero)
+            self.assertTrue(hero.get("is_collector_hero"))
+            self.assertEqual(int(hero.get("star_level", 0)), 5)
+            self.assertEqual(int(hero.get("attr_point", 0)), 10)
+            # 552 RootAttr：heroInfo.heroData 中女帝条目带 field34=True
+            root = proto.as_dict(proto.first_bytes(proto.as_dict(replies[1].body), 1) or b"")
+            ua = proto.as_dict(proto.first_bytes(root, 1) or b"")
+            hero_info = proto.as_dict(proto.first_bytes(ua, 25) or b"")
+            entries = [proto.as_dict(x) for x in hero_info.get(1, [])]
+            nv = next(e for e in entries if proto.first_varint(e, 1) == 15)
+            self.assertEqual(proto.first_varint(nv, 34), 1)  # bool true
+            # 1288 / 1481 含英杰池 700
+            for builder in (lambda: hero_recruit.build_time_limit_pool_s2c(player=p),
+                            lambda: hero_recruit.build_all_pool_info_s2c()):
+                d = proto.as_dict(builder())
+                ids = [proto.first_varint(proto.as_dict(x), 1) for x in d.get(1, [])]
+                self.assertIn(hero_recruit.YINGJIE_POOL_ID, ids)
+            # 预览 1337 可构建且包含女帝奖励包 2000015
+            prev = proto.as_dict(hero_recruit.build_pool_preview_s2c(hero_recruit.YINGJIE_POOL_ID))
+            rids = [proto.first_varint(proto.as_dict(x), 1) for x in prev.get(2, [])]
+            self.assertIn(2000015, rids)
+
+    def test_yingjie_pool_rejects_without_enough_tickets(self):
+        """Round 99（D18）：英杰池券不足时拒绝：单抽需 1 券、五连需 5 券；
+        不抽卡、不扣券、不激活英雄。"""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            p = state.player
+            p.items["2055"] = 0
+            before_heroes = [int(h.get("id", 0)) for h in p.heroes]
+            body = proto.vint(1, hero_recruit.YINGJIE_POOL_ID) + proto.vint(2, 1) + proto.vint(7, 0) + proto.vint(8, 1)
+            replies = game_logic.handle_message(state, make_frame(492, 2, body))
+            self.assertEqual([r.msg_type for r in replies], [493])
+            self.assertEqual((replies[0].error_code, replies[0].note), (1, "ITEM_NOT_ENOUGH"))
+            self.assertEqual([int(h.get("id", 0)) for h in p.heroes], before_heroes)
+            self.assertFalse(any(h.get("is_collector_hero") for h in p.heroes))
+            # 1 张券也不够五连（需 5 张）
+            p.items["2055"] = 1
+            body5 = proto.vint(1, hero_recruit.YINGJIE_POOL_ID) + proto.vint(2, 2) + proto.vint(7, 0) + proto.vint(8, 1)
+            replies = game_logic.handle_message(state, make_frame(492, 3, body5))
+            self.assertEqual([r.msg_type for r in replies], [493])
+            self.assertEqual((replies[0].error_code, replies[0].note), (1, "ITEM_NOT_ENOUGH"))
+            self.assertEqual(p.items.get("2055"), 1)
+            self.assertEqual([int(h.get("id", 0)) for h in p.heroes], before_heroes)
 
     def test_sacred_exchange_collector_hero_1804_consumes_legendary_shards(self):
         """Round 89：传奇殿堂「招募券兑换」1804→1805：8 个满阶英雄信物（传说信物）→

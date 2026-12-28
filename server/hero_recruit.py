@@ -47,6 +47,19 @@ TIME_LIMIT_POOLS: tuple[int, ...] = (
     5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 19, 414, 512, 600,
 )
 SEASON_POOLS: dict[int, int] = {201: 10201, 202: 10202, 203: 10203}
+#: Round 99（D18）：自建「英杰招募」池（poolType=8 HRPT_YingJieRecruit）。
+#: 客户端传奇殿堂「前往招募」调用 OpenHeroMainLotter(8)，按 poolType==8 在 allCfg 里选池；
+#: 原配置无 type=8 行 → 回退普通点将台。热更补丁（analysis/patch_s1004_pool_yingjie.py）
+#: 追加行 700：type=8、{3:1,4:5,5:2055}（传奇英杰招募券 单抽/五连）、name=英杰招募；
+#: field16 沿用 600 的 52（客户端 CfgCheck 以该英雄 id 取 scene/poster 辅助配置；换成 15 会报
+#: `lotteryCfg 700 sceneId Error`）。
+#: 自建规则：单抽 1 券/五连 5 券；优先招募未拥有的传奇英杰（按下列实机枚举顺序），
+#: 获得英雄并激活 isCollectorHero（英杰状态）+10 自由属性点；已全拥有时转对应信物并激活。
+YINGJIE_POOL_ID = 700
+YINGJIE_TICKET_ITEM = 2055
+YINGJIE_HERO_IDS: tuple[int, ...] = (
+    15, 154, 22, 23, 27, 13, 14, 40, 12, 10, 30, 3, 28, 26, 6, 1, 31, 9, 4, 2,
+)  # 传奇殿堂「传奇战将」实机枚举（r1131/r1137-r1141）
 #: 赛季卡包（问鼎/割据/群雄）配置：RecruitPoolPackageConfig 10201-10203 ↔ 卡池
 #: 201-203；rewardType 对应 GameSeasonPlayerRewardType：1=问鼎(Gold_Master)、
 #: 2=割据(Gold_Officer)、4=群雄(Silver_1_Master)。freeTimes/totalCount 取自
@@ -63,7 +76,9 @@ SEASON_PROCESS_STAGE = 8
 SEASON_PACKAGE_TTL_SECONDS = 86400 * 30
 #: 招募界面展示的卡池：限时/活动卡池 + 赛季卡包（问鼎/割据/群雄）。
 #: 按用户要求隐藏普通卡池（1 精锐招募、2 传奇现世、3 启程之光、4 英雄祈愿）。
-DISPLAY_POOL_IDS: tuple[int, ...] = TIME_LIMIT_POOLS + tuple(SEASON_POOLS.keys())
+DISPLAY_POOL_IDS: tuple[int, ...] = (
+    TIME_LIMIT_POOLS + tuple(SEASON_POOLS.keys()) + (YINGJIE_POOL_ID,)
+)
 DEFAULT_DISPLAY_POOL = 600  # 万里江山（活动）
 
 POOL_GROUP: dict[int, int] = {
@@ -72,6 +87,7 @@ POOL_GROUP: dict[int, int] = {
     12: 1011, 13: 1012, 15: 1027, 16: 1027, 17: 1007, 18: 1006, 19: 1012,
     414: 1039, 512: 1044, 600: 1052,
     201: 1019, 202: 1020, 203: 1021,
+    700: 1015,  # 英杰招募（服务端 featured 15=女帝；group 仅服务端预览/抽卡用）
 }
 POOL_NAMES: dict[int, str] = {
     1: "精锐招募", 2: "传奇现世", 3: "启程之光", 4: "英雄祈愿",
@@ -80,6 +96,7 @@ POOL_NAMES: dict[int, str] = {
     15: "潜龙出渊", 16: "潜龙出渊", 17: "玲珑红颜", 18: "九州元功",
     19: "新人特选", 414: "雄绝千军", 512: "决胜千里", 600: "万里江山",
     201: "问鼎卡包", 202: "割据卡包", 203: "群雄卡包",
+    700: "英杰招募",
 }
 #: skill points gained per pull (HeroRecruitGeneralPool field 18)
 POOL_SKILL_POINTS: dict[int, int] = {1: 0, 201: 20, 202: 20, 203: 20}
@@ -116,6 +133,7 @@ POOL_COST_CFG: dict[int, dict[str, int]] = {
     201: {"coin": 15, "single": 398, "five": 2000},
     202: {"coin": 15, "single": 398, "five": 2000},
     203: {"coin": 15, "single": 398, "five": 2000},
+    700: {"item": 2055, "single": 1, "five": 5},
 }
 DEFAULT_COST_RULE: dict[str, int] = {"coin": 15, "single": 198, "five": 928}
 
@@ -222,8 +240,40 @@ def _owned_skill_ids(p: Any) -> list[int]:
     return ids or [200016]
 
 
+def _activate_collector(p: Any, hero_id: int) -> bool:
+    """激活英雄的传奇英杰状态（isCollectorHero）并发放英杰秘宝的自由属性点 +10。
+
+    首次激活返回 True。客户端传奇殿堂卡片读 proto_Hero.isCollectorHero(34) 决定
+    “英杰状态未激活/已激活”；attribute +10 对应英杰秘宝宝石“自由分配属性点 +10”。
+    其余秘宝加成（伤害/治疗 +3%、受伤 -1%）未接入战斗公式（见文档残留）。
+    """
+    hero = next((h for h in p.heroes if int(h.get("id", 0)) == int(hero_id)), None)
+    if hero is None or hero.get("is_collector_hero"):
+        return False
+    hero["is_collector_hero"] = True
+    hero["attr_point"] = int(hero.get("attr_point", 0) or 0) + 10
+    return True
+
+
+def _draw_yingjie(p: Any) -> list[tuple[int, int]]:
+    """英杰招募池（自建规则）：优先招募尚未拥有的传奇英杰（按 YINGJIE_HERO_IDS 顺序），
+    获得英雄并激活其英杰状态；若已全部拥有则选首位并转为对应信物（19000+heroId）同时激活。"""
+    owned = {int(h.get("id", 0)) for h in p.heroes}
+    target = next((hid for hid in YINGJIE_HERO_IDS if hid not in owned), YINGJIE_HERO_IDS[0])
+    was_owned = target in owned
+    card = _apply_hero_card(p, target)  # 未拥有→新英雄卡(1000+heroId)；已拥有→信物
+    if not was_owned:
+        hero = next((h for h in p.heroes if int(h.get("id", 0)) == target), None)
+        if hero is not None:
+            hero["star_level"] = max(5, int(hero.get("star_level", 1) or 1))
+    _activate_collector(p, target)
+    return [card]
+
+
 def _draw_one(p: Any, pool_id: int, rng: random.Random) -> list[tuple[int, int]]:
     pool_id = int(pool_id)
+    if pool_id == YINGJIE_POOL_ID:
+        return _draw_yingjie(p)
     if pool_id in MISSING_GROUP_POOL_IDS:
         return _draw_pool_specific(p, pool_id, rng)
     featured = _featured_hero(pool_id)
@@ -313,6 +363,29 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
         count = max(1, min(MAX_RECRUIT_COUNT, int(continue_num or 1)))
     else:
         count = 1
+    if int(pool_id) == YINGJIE_POOL_ID:
+        # 英杰招募：必须先有足够传奇英杰招募券（2055），不足则拒绝且不抽卡/不扣券。
+        need = pool_cost(pool_id, count)
+        have = player_data.item_count(p, YINGJIE_TICKET_ITEM)
+        if have < need:
+            return {
+                "error": "ITEM_NOT_ENOUGH",
+                "pool_id": int(pool_id),
+                "count": count,
+                "body": b"",
+                "pulls": [],
+                "new_heroes": [],
+                "gained_skill_point": 0,
+                "pay_mode": int(pay_mode or 0),
+                "is_free": is_free,
+                "spent_coin": {"coin_id": 0, "amount": 0},
+                "spent_resource": {"resource_id": 0, "amount": 0},
+                "spent_item": {"item_id": 0, "amount": 0},
+                "spent_silver": 0,
+                "spent_gold": 0,
+                "gain_orange": 0,
+                "pity": 0,
+            }
     rng = random.Random()
     pulls: list[list[tuple[int, int]]] = []
     new_heroes: list[int] = []
@@ -817,7 +890,7 @@ DEFAULT_PREVIEW_TOTAL_POOL_ID = 1001
 #: 可抽内容”。各池差异：featured 英雄不同（600=芈月、201=大流士、202=李舜臣、
 #: 203=亚瑟王…），赛季卡包技能档位不同（见 SEASON_SKILL_TIERS）。
 MISSING_GROUP_POOL_IDS: tuple[int, ...] = (
-    4, 8, 9, 10, 11, 12, 13, 15, 16, 19, 414, 512, 600, 201, 202, 203,
+    4, 8, 9, 10, 11, 12, 13, 15, 16, 19, 414, 512, 600, 201, 202, 203, 700,
 )
 #: AdvancedHeroRecruitPool.pbin hero rows (f9=Text_HeroRecruit_Type_Hero).
 ADVANCED_HERO_REWARD_IDS: tuple[int, ...] = (

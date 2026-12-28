@@ -2304,6 +2304,12 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
         fields = proto.as_dict(body)
         player = _ensure_player(state)
         info = hero_recruit.recruit_hero(player, fields)
+        if info.get("error"):
+            log.info(
+                "RecruitHero rejected pool=%s x%d: %s",
+                info.get("pool_id"), info.get("count", 0), info["error"],
+            )
+            return [Reply(493, b"", note=info["error"], error_code=1, error_msg=info["error"])]
         state.store.save(player)
         log.info(
             "RecruitHero pool=%d x%d free=%s spentSilver=%d spentGold=%d spentItem=%s spentRes=%s "
