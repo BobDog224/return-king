@@ -463,6 +463,10 @@ class Player:
     teams: list[dict[str, Any]] = field(default_factory=list)
     # 招募状态（heroInfo.heroRecruit）：totalRecruitCnt/dailyRecruitCnt/... 与免费次数
     hero_recruit: dict[str, Any] = field(default_factory=dict)
+    # 领主设置（userAttr.settingInfo(45)）：key(str LordSettingType) -> value(int)。
+    # Round 107：招募自动分解设置 78=LST_LotteryDecomposition1（1 铜币/2 帝国币/0 无）、
+    # 79=LST_LotteryDecomposition2；128/129=LST_LotteryAutoLvStage3/4（0/1）。
+    lord_settings: dict[str, int] = field(default_factory=dict)
     # Round 103（D9）：英雄图鉴/招募豪礼任务状态（heroInfo.atlasTask 21）：[{id,cur,num,hasReward}]
     hero_atlas_tasks: list[dict[str, Any]] = field(default_factory=list)
     soldier_counts: list[dict[str, Any]] = field(default_factory=list)
@@ -4131,6 +4135,22 @@ def build_subscribe_entity_reply(p: Player, uids: list[int]) -> bytes:
     return proto.message(1, players)
 
 
+def _setting_info(p: Player) -> bytes:
+    """proto_SettingInfo（userAttr field 45）：{1: repeated proto_Setting{1:id,2:value}}。
+
+    Round 107（E4b/D10）：保存客户端 502 LordSettingInfoSet 下发的领主设置，使招募
+    自动分解勾选（78/79 号：1 铜币 / 2 帝国币 / 0 未设置）在 552 回推后生效并跨重登保持。
+    """
+    out = bytearray()
+    settings = getattr(p, "lord_settings", None)
+    if isinstance(settings, dict):
+        for key in sorted(settings, key=lambda k: int(k)):
+            out += proto.message(
+                1, proto.vint(1, int(key)) + proto.vint(2, int(settings[key]))
+            )
+    return bytes(out)
+
+
 def build_user_attr(p: Player) -> bytes:
     out = bytearray()
     out += proto.vint(1, p.uid)
@@ -4157,6 +4177,9 @@ def build_user_attr(p: Player) -> bytes:
     out += proto.message(72, _tax_info(p))
     out += proto.message(73, _client_buffer_cache(p))
     out += proto.message(62, _milestone_info(p))  # 成长里程碑（奖池预览/里程碑 UI）
+    # Round 107：领主设置（含招募自动分解 78/79 号）——有存档才下发，避免覆盖客户端默认值
+    if getattr(p, "lord_settings", None):
+        out += proto.message(45, _setting_info(p))
     # Round 76（G4）：userAttr.marchInfo(48 proto_PlayerMarchInfo) —— 把未抵达行军注册到
     # 客户端（此前缺失 → 点选行军中部队报 “Cant find army, entityId”，不弹行军面板）。
     out += proto.message(48, _march_info(p))

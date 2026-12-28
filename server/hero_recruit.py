@@ -35,6 +35,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+import hero_collect_data
 import hero_data
 import player_data
 import proto
@@ -348,6 +349,84 @@ def _is_card(item_id: int) -> bool:
     return 1000 <= int(item_id) <= 1999
 
 
+# ---- Round 107（E4b）招募自动分解（492 field4/5 → 493 autoCost/decomposeNum）----
+#: 每张技能卡自动分解的货币消耗（官方 MiscConf.heroConf：
+#: field10 heroRecruitAutoCopperCost=50、field11 heroRecruitAutoSilverCost=5）。
+AUTO_DECOMPOSE_COPPER_COST = player_data.SACRED_RESOLVE_COST_COPPER  # 50 铜币
+AUTO_DECOMPOSE_SILVER_COST = player_data.SACRED_RESOLVE_COST_SILVER  # 5 帝国币
+# 自动分解技能点：5*2^(q-1)（q2=10/q3=20；帝国币分解 ×2）——与 E4a 信物兑换同表
+# （player_data.sacred_skill_point_value）；官方 SacredObjectTransferSkillPointConfData 为
+# AOEPBIN，此为本服已还原的自建值。
+
+
+def parse_auto_decompose(fields: dict[int, list[Any]]) -> dict[int, int]:
+    """解析 492 的自动分解设置（field4 ifAutomaticDecomposition + field5 列表）。
+
+    field5 = repeated RecruitHeroAutomaticDecomposition{1: quality, 2: coinType}。
+    返回 {quality: coinType}；field4 为假或列表为空时返回 {}（不自动分解）。
+    """
+    if not proto.first_varint(fields, 4, 0):
+        return {}
+    out: dict[int, int] = {}
+    for raw in fields.get(5, []) or []:
+        if not isinstance(raw, (bytes, bytearray)):
+            continue
+        msg = proto.as_dict(bytes(raw))
+        quality = int(proto.first_varint(msg, 1, 0) or 0)
+        coin_type = int(proto.first_varint(msg, 2, 0) or 0)
+        if quality > 0 and coin_type in (player_data.COIN_COPPER, player_data.COIN_SILVER):
+            out[quality] = coin_type
+    return out
+
+
+def apply_auto_decompose(
+    p: Any, pulls: list[list[tuple[int, int]]], auto_map: dict[int, int]
+) -> dict[str, Any]:
+    """把一次招募所得入包，并按 auto_map 处理技能卡自动分解（E4b）。
+
+    规则（自建，见模块文档/证据）：
+    - 英雄卡（1000+heroId）已由 `_apply_hero_card` 入英雄/转信物，不重复入包；
+    - 其它道具（英雄信物 19000+、技能信物 22000+、技能卡 2000n 等）入包；
+    - 技能卡（ItemConfData type=70）品质在 auto_map 中且货币足够 → 自动分解：
+      每张扣 50 铜币 或 5 帝国币，得 5*2^(q-1) 技能点（帝国币 ×2），卡片不入包；
+    - 货币不足则本张不分解、按普通技能卡入包（不扣费、不给技能点）。
+    返回 {"cost": {coinType: total}, "decompose_num": n, "gain": 技能点, "decomposed": [itemId...]}。
+    """
+    stats: dict[str, Any] = {"cost": {}, "decompose_num": 0, "gain": 0, "decomposed": []}
+    for pull in pulls:
+        for raw_iid, raw_num in pull:
+            iid = int(raw_iid)
+            num = int(raw_num)
+            quality = hero_collect_data.SKILL_ITEM_QUALITY.get(iid)
+            coin_type = auto_map.get(quality) if quality is not None else None
+            if coin_type is None:
+                if not _is_card(iid):
+                    player_data.add_item(p, iid, num)
+                continue
+            for _ in range(max(0, num)):
+                if coin_type == player_data.COIN_COPPER:
+                    per_cost = AUTO_DECOMPOSE_COPPER_COST
+                    paid = player_data._spend_copper(p, per_cost)
+                else:
+                    per_cost = AUTO_DECOMPOSE_SILVER_COST
+                    key = str(player_data.COIN_SILVER)
+                    bal = int(p.coins.get(key, 0) or 0)
+                    paid = bal >= per_cost
+                    if paid:
+                        p.coins[key] = bal - per_cost
+                if not paid:
+                    player_data.add_item(p, iid, 1)
+                    continue
+                per_gain = player_data.sacred_skill_point_value(int(quality), int(coin_type))
+                stats["cost"][int(coin_type)] = stats["cost"].get(int(coin_type), 0) + per_cost
+                stats["decompose_num"] += 1
+                stats["gain"] += per_gain
+                stats["decomposed"].append(iid)
+    if stats["gain"]:
+        p.skill_points = int(p.skill_points) + int(stats["gain"])
+    return stats
+
+
 def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
     """Handle RecruitHero_C2S (492).  Returns info dict for logging/response."""
     pool_id = proto.first_varint(fields, 1, 0) or 1
@@ -355,6 +434,7 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
     continue_num = proto.first_varint(fields, 6, 0)
     pay_mode = proto.first_varint(fields, 8, 0)
     is_free = bool(proto.first_varint(fields, 7, 0))
+    auto_map = parse_auto_decompose(fields)
     if recruit_type == 2:
         count = 5
     elif recruit_type == 3:
@@ -457,6 +537,12 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
                 player_data.add_item(p, iid, -paid)
             spent_item = {"item_id": iid, "amount": paid}
 
+    # E4b：招募所得入包 + 技能卡自动分解（在招募扣费之后结算，使用扣费后的余额）。
+    # 注意：gained_skill 已含“卡池固定技能点”，自动分解所得在其后累加（493 field3 为总量）。
+    rewards = apply_auto_decompose(p, pulls, auto_map)
+    auto_gain = int(rewards["gain"])
+    gained_skill = int(gained_skill) + auto_gain
+
     total_before = int(rec.get("totalRecruitCnt", 0) or 0)
     rec["totalRecruitCnt"] = total_before + count
     rec["dailyRecruitCnt"] = int(rec.get("dailyRecruitCnt", 0) or 0) + count
@@ -524,8 +610,18 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
         item_array += proto.vint(2, int(time.time() * 1000))
         out += proto.message(1, bytes(item_array))
     if gained_skill:
-        out += proto.vint(3, gained_skill)  # gainedSkillPoint
+        out += proto.vint(3, gained_skill)  # gainedSkillPoint（卡池固定技能点 + 自动分解技能点）
+    for _ct in sorted(rewards["cost"]):
+        _cost = int(rewards["cost"][_ct])
+        if _cost > 0:
+            # field4 autoCost: repeated RecruitHeroAutoDisCost{1:coinType, 2:costNumber}
+            out += proto.message(4, proto.vint(1, int(_ct)) + proto.vint(2, _cost))
+    if int(rewards["decompose_num"]) > 0:
+        out += proto.vint(5, int(rewards["decompose_num"]))  # decomposeNum
     out += proto.vint(10, int(pay_mode or 0))  # payMode
+    for _idx, _iid in enumerate(rewards["decomposed"]):
+        # field13 newDecomposeItems: repeated DecomposeItemInfo{1:index, 2:itemId}
+        out += proto.message(13, proto.vint(1, int(_idx)) + proto.vint(2, int(_iid)))
     return {
         "body": bytes(out),
         "pool_id": int(pool_id),
@@ -542,6 +638,10 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
         "spent_gold": spent_coin["amount"] if spent_coin["coin_id"] == player_data.COIN_DIAMOND else 0,
         "gain_orange": orange_gained,
         "pity": pity_after,
+        "auto_cost": rewards["cost"],
+        "decompose_num": int(rewards["decompose_num"]),
+        "auto_gain": auto_gain,
+        "decomposed": rewards["decomposed"],
     }
 
 

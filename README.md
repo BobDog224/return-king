@@ -1189,3 +1189,12 @@ python -m unittest discover -s server\tests -v
 - **实机（18:51）**：点「概率详情」立即截屏无 toast（IsGlobal=false）、无浏览器 Intent、`topResumedActivity` 仍为游戏、无 Lua 报错、无 C2S → 模拟器无浏览器/外网，外链静默失败。
 - **结论**：D8c 的“点击无弹窗”= 官方外链环境边界（非游戏内弹窗、非缺 `probabilityDesc`）；D8c 不再按补弹窗推进；R105 的 f21 热更数据保留无害；D8 仍 功能✅ / 官方概率⚠️。证据 `analysis/d8c_probability_evidence.md` §7；图 354。
 - **测试**：无逻辑/测试变更 → **135 项全绿**。
+
+## 78. Round 107（2026-12-28）：E4b 招募自动分解实机闭环（492 field4/5 → 493 autoCost/decomposeNum/newDecomposeItems；137 项测试）
+
+- **协议**：492 `RecruitHero_C2S` field4 `ifAutomaticDecomposition` + field5 `[{1:quality,2:coinType}]`（默认 `[{2,2},{3,2}]` 铜币；改二星帝国币后 `[{2,15},{3,2}]`；关闭 field4=0 无 field5）；493 回 `gainedSkillPoint(3)` 总量、`autoCost(4)`、`decomposeNum(5)`、`newDecomposeItems(13)`。
+- **客户端读取（mem21，base 0x25462000000）**：`PopupBox_HeroLotteryShowReward` RefreshUI 0x254689c5600 L726-858：m_LabNumSkill=gainedSkillPoint；autoCost 按 coinType 累加（CT_Copper→铜币标签、CT_Silver→帝国币标签）；显隐由本地设置决定（未勾选→“未设置自动分解”）；`ListItem_HeroLotteryShowRewardCell` InitSkill 0x254689c9a00 L92-178：`newDecomposeItems{itemId,index}`（0 基）匹配→m_PicResolve“已分解”。
+- **数值**：`MiscConf.pbin` 行1 field11 `heroConf`（`ResMisc.pb` HeroConf f10/f11）= `heroRecruitAutoCopperCost=50` / `heroRecruitAutoSilverCost=5`（r1412 下拉；r1423 确认弹窗 2星 x5）；技能点沿用 R104 自建还原 `5*2^(q-1)`（q2=10/q3=20，帝国币 ×2）。
+- **服务端**：`hero_collect_data.SKILL_ITEM_QUALITY`（85 技能卡）；`hero_recruit.parse_auto_decompose/apply_auto_decompose`（信物/未分解技能卡入包；自动分解扣 50 铜币或 5 帝国币、加技能点、卡不入包；货币不足入包）；`player_data.lord_settings` + userAttr settingInfo(45)；`game_logic` 502→503 echo+552。
+- **实机**：铜币 q2 铁壁（图 356）/q3 冲击（图 357）「分解消耗 铜币 50、获得技能点 20/30、已分解」；帝国币 q2 激怒（图 359）「分解消耗 帝国币 5 + 铜币 0、获得技能点 30、已分解、帝国币 1000002089→1000002084」；关闭（图 360）「未设置自动分解、获得技能点 10、铁壁无已分解、入包」；背包 铁壁×1（图 362）；重登后未设置/帝国币保持（图 361）；最终存档 技能点 420→580、铜币 -150、帝国币 -5、20059:1 入包、20048/20054/20056/20058 不在背包。
+- **测试**：新增 `test_recruit_auto_decompose_492_493`、`test_lord_setting_502_503_persists_and_user_attr_setting_info`；调整 `test_hero_recruit_and_growth` 固定随机信物数 → **137 项全绿**。证据 `analysis/e4b_auto_decompose_evidence.md`；图 355–362；清单 §BZ。

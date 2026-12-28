@@ -1526,3 +1526,11 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - UIUtil_Other 0x254628e6480 L141-155：IsGlobal() 真→toast Text_ProvinceSelect_NotOpen_Des；假→MiscConf(1).platformJumpConf.urlDropRatePage（MiscConf.pbin 行1 field36 = 官方 https://dg.qq.com/webplat/.../900062.shtml）→ OpenWebUrl。
 - 实机 18:51 点击立即截屏无 toast（IsGlobal=false）、无浏览器 Intent、无报错/无 C2S → 模拟器外链不可达；D8c=环境边界，不再补弹窗；R105 f21 保留无害；D8 保持 功能✅/官方概率⚠️。
 - 无逻辑/测试变更，135 项全绿；证据 analysis/d8c_probability_evidence.md §7；图 354；README §77；清单 §BY。
+
+## 103. Round 107（2026-12-28）：E4b 招募自动分解实机闭环（492/493 autoCost/decomposeNum/newDecomposeItems）+ 502 领主设置持久化（137 项测试）
+
+- 客户端：mem21（base 0x25462000000）PopupBox_HeroLotteryShowReward 0x254689c5600 L726-858 读 gainedSkillPoint/autoCost（按 coinType 累加）/本地设置显隐；ListItem_HeroLotteryShowRewardCell 0x254689c9a00 L92-178 读 newDecomposeItems{itemId,index}（0 基）→ 已分解印章；HeroLotteryMgr 0x25464dfe880 L1175-1202 502 设置值 1=铜币/2=帝国币/0=未设置（78/79 号）。
+- 数值：MiscConf.pbin 行1 field11 heroConf（ResMisc.pb HeroConf f10/f11）heroRecruitAutoCopperCost=50 / heroRecruitAutoSilverCost=5；技能点沿用 R104 自建还原 5*2^(q-1) 与帝国币 ×2；SKILL_ITEM_QUALITY 85 张（q2×6/q3×6/q4×25/q5×48）。
+- 服务端：hero_recruit parse_auto_decompose/apply_auto_decompose（信物/技能卡入包；自动分解扣 50 铜币或 5 帝国币、加技能点、卡不入包；货币不足入包）；493 field3/4/5/13；player_data.lord_settings + userAttr.settingInfo(45)；game_logic 502→503 echo+552；RecruitHero 日志扩展。
+- 实机：19:14–19:15 铜币 q2 铁壁（+20）/q3 冲击（+30）图 356/357；19:15:43 发现 502 generic-empty 致勾选不生效；19:18 重启后 19:20 切二星帝国币 → 20054 激怒（-5 帝国币、+20 分解/+30 总、图 359）；19:21 关闭 → 20059 铁壁入包、未设置自动分解、+10（图 360/362）；19:22 重登保持（图 361）；最终存档 技能点 580、铜币 297562、帝国币 1000002084、lord_settings 78/79=0、20059:1 入包、20048/20054/20056/20058 不在背包。
+- 测试 137 项全绿（新增 2 项；调整 test_hero_recruit_and_growth 固定随机信物）；证据 analysis/e4b_auto_decompose_evidence.md；图 355–362；README §78；清单 §BZ。

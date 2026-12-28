@@ -2313,7 +2313,8 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
         state.store.save(player)
         log.info(
             "RecruitHero pool=%d x%d free=%s spentSilver=%d spentGold=%d spentItem=%s spentRes=%s "
-            "newHeroes=%s orange=%d pity=%d skillPoint+%d pulls=%s",
+            "newHeroes=%s orange=%d pity=%d skillPoint+%d pulls=%s "
+            "autoDecompose=%s autoCost=%s decomposeNum=%d autoSkillPoint+%d",
             info["pool_id"],
             info["count"],
             info.get("is_free"),
@@ -2326,6 +2327,10 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             info.get("pity", 0),
             info["gained_skill_point"],
             info["pulls"],
+            info.get("decomposed", []),
+            info.get("auto_cost", {}),
+            info.get("decompose_num", 0),
+            info.get("auto_gain", 0),
         )
         return [
             Reply(493, info["body"], note=f"recruit pool={info['pool_id']} x{info['count']}"),
@@ -2669,6 +2674,23 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
         return [
             Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
             Reply(1813, b"", note=f"active-collector-hero:{detail}"),
+        ]
+
+    if t == 502:  # LordSettingInfoSet_C2S {1:key, 2:value} -> 503 echo + 552
+        # Round 107（E4b/D10）：保存领主设置到 p.lord_settings，并在 552 userAttr.settingInfo(45)
+        # 回推给客户端；否则客户端的招募自动分解勾选（78/79：1 铜币 / 2 帝国币）不会生效。
+        fields = proto.as_dict(body)
+        key = int(proto.first_varint(fields, 1, 0) or 0)
+        value = int(proto.first_varint(fields, 2, 0) or 0)
+        player = _ensure_player(state)
+        if not isinstance(getattr(player, "lord_settings", None), dict):
+            player.lord_settings = {}
+        player.lord_settings[str(key)] = int(value)
+        state.store.save(player)
+        log.info("LordSettingInfoSet key=%d value=%d -> %s", key, value, player.lord_settings)
+        return [
+            Reply(503, proto.vint(1, key) + proto.vint(2, value), note=f"lord-setting-{key}={value}"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
         ]
 
     # ---- generic fallback: known request whose response may stay empty ------

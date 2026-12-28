@@ -1299,21 +1299,25 @@ class EconomyTests(unittest.TestCase):
             p.skill_points = saved_sp
 
             # ---- 490 HeroOneKeyStarUp：腓力四世 3★→4★（消耗 2 个信物 19016）----
+            # Round 107：招募所得信物现在会真实入包，5 连随机抽到的 19016/19004 信物会让
+            # “一键升星消耗全部可用信物/升到下一星”出现不确定结果；测试前先固定为精确数量。
+            p.items["19016"] = 2
             r = game_logic.handle_message(state, make_frame(490, 7, proto.vint(1, 16)))
             self.assertEqual([x.msg_type for x in r], [491, 552], [x.note for x in r])
             self.assertEqual((r[0].error_code, r[0].note), (0, "hero-one-key-star-up"))
             h16 = next(h for h in p.heroes if h["id"] == 16)
             self.assertEqual(int(h16["star_level"]), 4)
-            self.assertNotIn("19016", p.items)
+            self.assertEqual(player_data.item_count(p, 19016), 0)
 
             # ---- 1031 HeroSurmount（升红/进阶，指定道具）：艳后 2★→3★ 用艳后信物×1 ----
+            p.items["19004"] = 1
             body = proto.vint(1, 4) + proto.message(2, proto.vint(1, 19004) + proto.vint(2, 1))
             r = game_logic.handle_message(state, make_frame(1031, 8, body))
             self.assertEqual([x.msg_type for x in r], [1032, 552], [x.note for x in r])
             self.assertEqual((r[0].error_code, r[0].note), (0, "hero-surmount"))
             h4 = next(h for h in p.heroes if h["id"] == 4)
             self.assertEqual(int(h4["star_level"]), 3)
-            self.assertNotIn("19004", p.items)
+            self.assertEqual(player_data.item_count(p, 19004), 0)
             # 满阶英雄再升红拒绝
             body = proto.vint(1, 14) + proto.message(2, proto.vint(1, 19014) + proto.vint(2, 1))
             r = game_logic.handle_message(state, make_frame(1031, 9, body))
@@ -2543,6 +2547,200 @@ class EconomyTests(unittest.TestCase):
             # 帝国币为沙盒“接近无限”货币：__post_init__ 会把低于 NEAR_INFINITE_COIN 的余额补足，
             # 故重载后恢复 999_999_999（本次会话内已校验 999_999_999-10 = 999_999_989）。
             self.assertEqual(int(p2.coins.get("15", 0)), player_data.NEAR_INFINITE_COIN)
+
+    def test_recruit_auto_decompose_492_493(self):
+        """Round 107（E4b）：招募自动分解 492 field4/5 → 493 autoCost/decomposeNum/gainedSkillPoint。
+
+        每张技能卡：铜币 50 / 帝国币 5（MiscConf.heroConf.heroRecruitAutoCopperCost/SilverCost 官方值）；
+        技能点 q2=10/q3=20（5*2^(q-1)，帝国币分解 ×2）；493 field3 gainedSkillPoint = 卡池固定技能点
+        + 自动分解技能点；自动分解的卡不入包，其它抽到的信物/技能卡入包；货币不足不分解、卡片入包。
+        """
+        import json
+        import tempfile
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state,
+                make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)),
+            )
+            p = state.player
+
+            def body(
+                pool: int = 600, *, quality: int | None = None, coin: int | None = None, auto: bool = True
+            ) -> bytes:
+                b = (
+                    proto.vint(1, pool)
+                    + proto.vint(2, 1)
+                    + proto.vint(3, 2)
+                    + proto.vint(7, 0)
+                    + proto.vint(8, 1)
+                )
+                if auto:
+                    b += proto.vint(4, 1)
+                    if quality is not None and coin is not None:
+                        b += proto.message(5, proto.vint(1, quality) + proto.vint(2, coin))
+                return b
+
+            def run(pull, b, seq):
+                # 避免连续单抽触发 5 抽保底替换掉我们构造的抽卡结果
+                if isinstance(p.hero_recruit, dict):
+                    p.hero_recruit["pityOrange"] = 0
+                with mock.patch.object(hero_recruit, "_draw_one", return_value=pull):
+                    return game_logic.handle_message(state, make_frame(492, seq, b))
+
+            def cost_pairs(s):
+                return [
+                    (proto.first_varint(proto.as_dict(x), 1), proto.first_varint(proto.as_dict(x), 2))
+                    for x in s.get(4, [])
+                ]
+
+            # --- 铜币自动分解 q2（20057 谋略训练）：gained = 10 卡池 + 10 分解 = 20；-50 铜币 ---
+            sp0 = int(p.skill_points)
+            cu0 = int(p.coins.get("2", 0))
+            stock0 = float(p.resources["7"]["stock"])
+            c57 = player_data.item_count(p, 20057)
+            r = run([(20057, 1)], body(quality=2, coin=2), 2)
+            self.assertEqual([x.msg_type for x in r], [493, 552], [x.note for x in r])
+            s = proto.as_dict(r[0].body)
+            self.assertEqual(int(proto.first_varint(s, 3, 0)), 20)  # gainedSkillPoint 总量
+            self.assertEqual(cost_pairs(s), [(2, 50)])  # autoCost: 铜币 50
+            self.assertEqual(int(proto.first_varint(s, 5, 0)), 1)  # decomposeNum
+            self.assertEqual(int(p.skill_points), sp0 + 20)
+            self.assertEqual(int(p.coins.get("2", 0)), cu0 - 50)
+            self.assertAlmostEqual(float(p.resources["7"]["stock"]), stock0 - 50, places=3)
+            self.assertEqual(player_data.item_count(p, 20057), c57)  # 分解的卡不入包
+            nd = [proto.as_dict(x) for x in s.get(13, [])]
+            self.assertEqual(
+                [(proto.first_varint(x, 1), proto.first_varint(x, 2)) for x in nd],
+                [(0, 20057)],
+            )
+            pull0 = proto.as_dict(next(iter(s[1])))
+            self.assertEqual(
+                [proto.first_varint(proto.as_dict(x), 1) for x in pull0.get(1, [])], [20057]
+            )  # 卡片仍在 493 items 中供结果页展示
+
+            # --- 铜币自动分解 q3（20048 冲击）：分解 +20；gained = 10 + 20 = 30；-50 铜币 ---
+            r = run([(20048, 1)], body(quality=3, coin=2), 3)
+            s = proto.as_dict(r[0].body)
+            self.assertEqual(int(proto.first_varint(s, 3, 0)), 30)
+            self.assertEqual(cost_pairs(s), [(2, 50)])
+            self.assertEqual(int(p.skill_points), sp0 + 20 + 30)
+            self.assertEqual(int(p.coins.get("2", 0)), cu0 - 100)
+            self.assertEqual(player_data.item_count(p, 20048), 0)
+
+            # --- 帝国币自动分解 q2：-5 帝国币，技能点 ×2 → 20；gained = 10 + 20 = 30 ---
+            ag0 = int(p.coins.get("15", 0))
+            cu1 = int(p.coins.get("2", 0))
+            r = run([(20057, 1)], body(quality=2, coin=15), 4)
+            s = proto.as_dict(r[0].body)
+            self.assertEqual(int(proto.first_varint(s, 3, 0)), 30)
+            self.assertEqual(cost_pairs(s), [(15, 5)])
+            self.assertEqual(int(p.skill_points), sp0 + 20 + 30 + 30)
+            self.assertEqual(int(p.coins.get("15", 0)), ag0 - 5)
+            self.assertEqual(int(p.coins.get("2", 0)), cu1)  # 铜币不动
+            self.assertEqual(player_data.item_count(p, 20057), c57)
+
+            # --- 设置不匹配（只勾选 3 星，抽到 2 星）：不分解，技能卡入包 ---
+            sp1 = int(p.skill_points)
+            cu2 = int(p.coins.get("2", 0))
+            r = run([(20057, 1)], body(quality=3, coin=2), 5)
+            s = proto.as_dict(r[0].body)
+            self.assertEqual(int(proto.first_varint(s, 3, 0)), 10)
+            self.assertEqual(cost_pairs(s), [])
+            self.assertEqual(int(proto.first_varint(s, 5, 0)), 0)
+            self.assertEqual(player_data.item_count(p, 20057), c57 + 1)  # 入包
+            self.assertEqual(int(p.skill_points), sp1 + 10)
+            self.assertEqual(int(p.coins.get("2", 0)), cu2)
+
+            # --- 关闭自动分解（field4=0）：技能卡入包 ---
+            r = run([(20048, 1)], body(auto=False), 6)
+            s = proto.as_dict(r[0].body)
+            self.assertEqual(int(proto.first_varint(s, 3, 0)), 10)
+            self.assertEqual(cost_pairs(s), [])
+            self.assertEqual(player_data.item_count(p, 20048), 1)
+
+            # --- 货币不足（铜币仅 10）：不分解，卡片入包，不扣费/不给分解点 ---
+            p.coins["2"] = 10
+            p.resources["7"]["stock"] = 10.0
+            sp2 = int(p.skill_points)
+            r = run([(20057, 1)], body(quality=2, coin=2), 7)
+            s = proto.as_dict(r[0].body)
+            self.assertEqual(int(proto.first_varint(s, 3, 0)), 10)
+            self.assertEqual(cost_pairs(s), [])
+            self.assertEqual(int(proto.first_varint(s, 5, 0)), 0)
+            self.assertEqual(int(p.skill_points), sp2 + 10)
+            self.assertEqual(int(p.coins.get("2", 0)), 10)
+            self.assertEqual(player_data.item_count(p, 20057), c57 + 2)
+
+            # --- 抽到的信物/技能信物也入包（19014 英雄信物、22065 技能信物×2）---
+            t14 = player_data.item_count(p, 19014)
+            t65 = player_data.item_count(p, 22065)
+            r = run([(19014, 1), (22065, 2)], body(auto=False), 8)
+            s = proto.as_dict(r[0].body)
+            self.assertEqual(int(proto.first_varint(s, 3, 0)), 10)
+            self.assertEqual(player_data.item_count(p, 19014), t14 + 1)
+            self.assertEqual(player_data.item_count(p, 22065), t65 + 2)
+
+            # --- 存档保持 ---
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            p2 = player_data.Player(**saved)
+            self.assertEqual(int(p2.skill_points), int(p.skill_points))
+            self.assertEqual(player_data.item_count(p2, 20057), c57 + 2)
+            self.assertEqual(player_data.item_count(p2, 20048), 1)
+            self.assertEqual(player_data.item_count(p2, 19014), t14 + 1)
+
+    def test_lord_setting_502_503_persists_and_user_attr_setting_info(self):
+        """Round 107（E4b/D10）：502 LordSettingInfoSet → 503 echo + 552；设置写入
+        userAttr.settingInfo(45)，重登/重载保持。
+
+        客户端招募自动分解勾选为 78=LST_LotteryDecomposition1（1 铜币/2 帝国币/0 无）、
+        79=LST_LotteryDecomposition2；此前 502 走 generic-empty 503（空 body、不入档），
+        导致勾选后 492 仍发送默认铜币。
+        """
+        import json
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state,
+                make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)),
+            )
+            p = state.player
+            # 二星技能=帝国币(2)、三星技能=铜币(1)
+            r = game_logic.handle_message(state, make_frame(502, 2, proto.vint(1, 78) + proto.vint(2, 2)))
+            self.assertEqual([x.msg_type for x in r], [503, 552], [x.note for x in r])
+            echo = proto.as_dict(r[0].body)
+            self.assertEqual((proto.first_varint(echo, 1), proto.first_varint(echo, 2)), (78, 2))
+            r = game_logic.handle_message(state, make_frame(502, 3, proto.vint(1, 79) + proto.vint(2, 1)))
+            self.assertEqual([x.msg_type for x in r], [503, 552], [x.note for x in r])
+            self.assertEqual(p.lord_settings, {"78": 2, "79": 1})
+
+            def setting_pairs(reply):
+                root = proto.as_dict(proto.first_bytes(proto.as_dict(reply.body), 1) or b"")
+                ua = proto.as_dict(proto.first_bytes(root, 1) or b"")
+                si = proto.as_dict(proto.first_bytes(ua, 45) or b"")
+                return [
+                    (proto.first_varint(proto.as_dict(x), 1), proto.first_varint(proto.as_dict(x), 2))
+                    for x in si.get(1, [])
+                ]
+
+            self.assertEqual(setting_pairs(r[1]), [(78, 2), (79, 1)])
+            # 重登 RootAttrNtf 仍带 settingInfo
+            relogin = game_logic.handle_message(
+                state,
+                make_frame(108, 4, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)),
+            )
+            root = next(x for x in relogin if x.msg_type == 552)
+            self.assertEqual(setting_pairs(root), [(78, 2), (79, 1)])
+            # 存档保持
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            p2 = player_data.Player(**saved)
+            self.assertEqual(p2.lord_settings, {"78": 2, "79": 1})
 
     def test_hero_star_up_sends_root_attr_before_247_and_clears_item_cache(self):
         """Round 88：246 成功回复顺序 [552 RootAttrNtf, 247]；552.itemInfo.item_is_cleared(4001)=true
