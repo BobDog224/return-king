@@ -90,3 +90,16 @@
   - 20:11:09 弹窗关闭后英雄简介立即刷新为“尚未消耗任何信物”、重置按钮消失（图 387/r1523）→ `*_is_cleared` 在 552 后即时清缓存（无需重登）。
 - 1346 技能重置入口调查（mem22）：`PopupBox_HeroSkillLevelUp.OnClickHeroSkillDetail`（0x3b52582c300 L630-663）在 `m_BtnDetail`/`m_BtnL` 点击后打开 `Menu_HeroSkillDetail`（data={...}）；但技能页画面未定位到 `m_BtnDetail` 的可点区域/显隐条件，`Menu_HeroSkillDetail.m_BtnRefresh→OnClickResetBtn` 的具体弹窗流程未取得；`skill_cost_sacred={'200065':{'22065':1}}` 仍保留在存档供下轮继续；**1346 实机仍未完成**（仅单测）。
 - 实机最终存档：`skill_points=1230`、`coins['2']≈297513`、`coins['15']=1000002044`、`2056/2057` 均无、`19018=2`、`19014=1`、曹操 4★/孙武 4★/腓力四世 4★、`hero_reset_info={'heroResetCnt':1,'heroCoolingEnd':1798466599315}`、`skill_cost_sacred={'200065':{'22065':1}}`。
+
+## 8. Round 112 补强：冷却单位修正（毫秒→秒）+ 冷却中无券 UI 实机 + 1346 入口再调查
+
+- **发现**：R111 后 `heroCoolingEnd` 存的是毫秒（1798466599315），客户端打开重置弹窗时把 `resetInfo.heroCoolingEnd` 与 `serverUTCTs`（秒）比较 → 显示“20794770天 03:06:44后免费重置”（图 389/r1543），明显异常。
+- **修正**：`hero_reset`/`hero_skill_stage_reset`/`reset_cd_time` 统一改为 **秒级时间戳**：`cool_end = now_s + secs`；`cooling = heroCoolingEnd > now_s`；`reset_cd_time = max(0, end - now_s)`；`heroCoolingEnd/skillCoolingEnd` 语义=冷却结束的 epoch 秒。
+  单测相应断言改为 `heroCoolingEnd > int(time.time())`（139 项 OK）；存档里旧毫秒值已按 ÷1000 迁移（1798466599）。
+- **实机（20:14–20:17；20:16 重启含秒修正；客户端冷启动 pid 56528 / 57132）**：
+  - 种子：腓力四世(16) `base_star=3, cost_sacred={'19016':2}`，无 2056/2057（测试冷却中无券）。
+  - 20:14:54 英雄页→腓力四世→↺：简介“培养消耗 腓力四世信物×2”+ 无损重置(灰)/重置英雄(黄)（图 388/r1542）。
+  - 20:15:07 点重置英雄 → `1563 body=08001801`?（type=0,resetCnt=2）→ `cdTime=6491` → 弹窗（图 389/r1543，修正前显示“20794770天 03:06:44后免费重置”；左「重置」券图标 0、右「免费重置」均灰）。
+  - 20:17:01 秒修正后重登再开：`GetResetCdTime type=0 resetCnt=2 -> cdTime=6378` → 弹窗显示 **“01:46:14后免费重置”**；左「重置」券图标 **0**（不可用）、右「免费重置」灰（冷却中）；顶栏 2056=0（图 390/r1550）。→ 冷却倒计时 UI 与无券禁用状态实机验证。
+- **1346 入口再调查（mem22）**：`PopupBox_HeroSkillLevelUp` RefreshUI 中 `m_BtnDetail` 在 `SysUtil.IsGlobal()` 分支/`GetHeroUnlockReplaceSkill` 条件下 SetVisible（多处在 IsGlobal 分支；本服 IsGlobal=false）；实机对孙武技能页点击技能槽/描述面板/标题/“主”徽标/↻ 图标均未打开 `Menu_HeroSkillDetail`（无 UIName/无 C2S）；1346 仍未取得真实请求，保持单测。
+- 实机最终存档：`hero_reset_info={'heroResetCnt':1,'heroCoolingEnd':1798466599}`、`skill_cost_sacred={'200065':{'22065':1}}`、曹操/孙武/腓力四世 4★（腓力四世 4★ 为种子历史，未执行重置）、2056/2057 为空；`skill_points=1230`、`coins['15']=1000002044`。

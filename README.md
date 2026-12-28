@@ -1233,3 +1233,10 @@ python -m unittest discover -s server\tests -v
 - **服务端修正**：`hero_reset` 的 2057 分支不增加 heroResetCnt/不改 heroCoolingEnd（按文本“重置后不会触发冷却时间”）；单测增 2057 用例 → **139 项全绿**。
 - **1346 调查**：`PopupBox_HeroSkillLevelUp.OnClickHeroSkillDetail`（0x3b52582c300）由 `m_BtnDetail`/`m_BtnL` 触发 → `Menu_HeroSkillDetail`；画面按钮/`m_BtnRefresh→OnClickResetBtn` 弹窗流程未定位 → 1346 仍仅单测未实机；`skill_cost_sacred={'200065':{'22065':1}}` 留档。
 - **最终存档**：`skill_points=1230`、`coins['15']=1000002044`、2056/2057 均无、`19014=1`、`19018=2`、曹操/孙武/腓力四世均 4★、`hero_reset_info={'heroResetCnt':1,'heroCoolingEnd':1798466599315}`。证据 `analysis/d17_hero_reset_evidence.md` §7；图 384–387；清单 §CD。
+
+## 83. Round 112（2026-12-28）：D17 冷却单位修正（毫秒→秒）+ 冷却中无券 UI 实机 + 1346 入口再调查（139 项测试）
+
+- **发现/修正**：R111 后 `heroCoolingEnd` 存毫秒，客户端按秒与 serverUTCTs 相减 → 重置弹窗显示“20794770天 03:06:44后免费重置”（图 389/r1543）；改为**秒级时间戳**（`hero_reset`/`hero_skill_stage_reset`/`reset_cd_time` 全部统一；单测断言改 `> int(time.time())`；存档旧值 ÷1000 迁移为 1798466599）。
+- **实机（20:14–20:17）**：种子 腓力四世(16) `base_star=3, cost_sacred={'19016':2}`、无 2056/2057；英雄简介显示 培养消耗 腓力四世信物×2 + 无损重置(灰)/重置英雄(黄)（图 388/r1542）；点重置英雄 → `1563 -> cdTime=6491` → 弹窗（修正前异常；图 389/r1543）；修正后重登 `cdTime=6378` → 弹窗 **“01:46:14后免费重置”**，冷却中无券：左「重置」券图标 0 禁用、右「免费重置」灰（图 390/r1550）。
+- **1346**：`m_BtnDetail` 位于 IsGlobal/GetHeroUnlockReplaceSkill 分支，实机技能页多个位置点击均未打开 `Menu_HeroSkillDetail`；1346 仍仅单测。
+- **存档**：`hero_reset_info={'heroResetCnt':1,'heroCoolingEnd':1798466599}`、`skill_cost_sacred={'200065':{'22065':1}}`、`skill_points=1230`、`coins['15']=1000002044`、2056/2057 空。证据 `analysis/d17_hero_reset_evidence.md` §8；图 388–390；清单 §CE。

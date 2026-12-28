@@ -2941,7 +2941,7 @@ class EconomyTests(unittest.TestCase):
             self.assertNotIn("base_star", h4)
             self.assertEqual(player_data.item_count(p, 19004), base04 + 1)
             self.assertEqual(int(p.hero_reset_info.get("heroResetCnt", 0)), 1)
-            self.assertGreater(int(p.hero_reset_info.get("heroCoolingEnd", 0)), int(time.time() * 1000))
+            self.assertGreater(int(p.hero_reset_info.get("heroCoolingEnd", 0)), int(time.time()))  # 秒级时间戳（客户端按秒解析）
             ua = root_ua(r[0])
             self.assertEqual(
                 [(proto.first_varint(x, 1), proto.first_varint(x, 2)) for x in hero_proto(ua, 4).get(26, [])],

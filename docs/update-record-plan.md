@@ -1563,3 +1563,10 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 修正：hero_reset 的 2057 分支不增加 heroResetCnt、不改 heroCoolingEnd（文本“重置后不会触发冷却时间”）；单测增 2057 用例。
 - 1346：PopupBox_HeroSkillLevelUp.OnClickHeroSkillDetail 0x3b52582c300 由 m_BtnDetail/m_BtnL 触发打开 Menu_HeroSkillDetail；画面按钮/弹窗流程未定位，1346 仍单测未实机。
 - 测试 139 项全绿；证据 analysis/d17_hero_reset_evidence.md §7；图 384–387；README §82；清单 §CD。
+
+## 108. Round 112（2026-12-28）：D17 冷却单位修正（毫秒→秒）+ 冷却中无券 UI 实机 + 1346 入口再调查（139 项测试）
+
+- 发现：heroCoolingEnd 毫秒被客户端按秒解析 → 重置弹窗“20794770天 03:06:44后免费重置”（图 389/r1543）；改为秒级时间戳（hero_reset/hero_skill_stage_reset/reset_cd_time 统一；单测断言改 > int(time.time())；存档旧值 ÷1000=1798466599）。
+- 实机（20:14–20:17；20:16 重启含修正；pid 56528/57132）：种子 腓力四世(16) base_star=3/cost_sacred={'19016':2}、无 2056/2057；简介（图 388/r1542）→重置英雄→1563→cdTime=6491→修正前异常弹窗（图 389/r1543）；修正后重登 cdTime=6378→“01:46:14后免费重置”；左重置(券0)禁用、右免费重置灰（图 390/r1550）。
+- 1346：m_BtnDetail 位于 IsGlobal/GetHeroUnlockReplaceSkill 分支，实机孙武技能页多点点击未打开 Menu_HeroSkillDetail；1346 仍单测。
+- 测试 139 项全绿；证据 analysis/d17_hero_reset_evidence.md §8；图 388–390；README §83；清单 §CE。

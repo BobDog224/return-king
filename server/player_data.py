@@ -2397,10 +2397,10 @@ def reset_cd_time(p: Player, reset_type: int, reset_cnt: int = 0, now_ms: int | 
 
     HeroResetType：1=Hero（英雄重置）、2=HeroSkill（技能重置）；其余按英雄处理。
     """
-    now = int(time.time() * 1000) if now_ms is None else int(now_ms)
+    now_s = (int(time.time() * 1000) if now_ms is None else int(now_ms)) // 1000
     ri = p.hero_reset_info if isinstance(getattr(p, "hero_reset_info", None), dict) else {}
     end = int(ri.get("heroCoolingEnd" if int(reset_type or 0) != 2 else "skillCoolingEnd", 0) or 0)
-    return max(0, end - now) // 1000
+    return max(0, end - now_s)
 
 
 def hero_reset(
@@ -2421,9 +2421,10 @@ def hero_reset(
     hero = _hero_by_id(p, hero_id)
     if hero is None:
         return False, "HERO_NOT_FOUND", {}
-    now = int(time.time() * 1000) if now_ms is None else int(now_ms)
+    # 注意：resetInfo.heroCoolingEnd 客户端按“秒级时间戳”（与 serverUTCTs 秒相减）解析，存秒不存毫秒
+    now_s = (int(time.time() * 1000) if now_ms is None else int(now_ms)) // 1000
     ri = p.hero_reset_info if isinstance(getattr(p, "hero_reset_info", None), dict) else {}
-    cooling = int(ri.get("heroCoolingEnd", 0) or 0) > now
+    cooling = int(ri.get("heroCoolingEnd", 0) or 0) > now_s
     pay: dict[str, int] = {}
     if use_item:
         if item_count(p, HERO_RESET_ITEM) < 1:
@@ -2473,7 +2474,7 @@ def hero_reset(
     else:
         new_cnt = cnt + 1
         secs = HERO_RESET_CD_SECS[min(cnt, len(HERO_RESET_CD_SECS) - 1)]
-        cool_end = now + int(secs) * 1000
+        cool_end = now_s + int(secs)
     ri["heroResetCnt"] = new_cnt
     ri["heroCoolingEnd"] = cool_end
     p.hero_reset_info = ri
@@ -2503,9 +2504,9 @@ def hero_skill_stage_reset(
     if sk is None:
         return False, "SKILL_NOT_FOUND", {}
     cur = int(sk.get("stage", 1) or 1)
-    now = int(time.time() * 1000) if now_ms is None else int(now_ms)
+    now_s = (int(time.time() * 1000) if now_ms is None else int(now_ms)) // 1000
     ri = p.hero_reset_info if isinstance(getattr(p, "hero_reset_info", None), dict) else {}
-    if int(ri.get("skillCoolingEnd", 0) or 0) > now:
+    if int(ri.get("skillCoolingEnd", 0) or 0) > now_s:
         return False, "RESET_CD", {"coolingEnd": int(ri.get("skillCoolingEnd", 0) or 0)}
     if cur <= 1:
         return False, "SKILL_STAGE_MIN", {"stage": cur}
@@ -2529,7 +2530,7 @@ def hero_skill_stage_reset(
     cnt = int(ri.get("skillResetCnt", 0) or 0)
     secs = SKILL_RESET_CD_SECS[min(cnt, len(SKILL_RESET_CD_SECS) - 1)]
     ri["skillResetCnt"] = cnt + 1
-    ri["skillCoolingEnd"] = now + int(secs) * 1000
+    ri["skillCoolingEnd"] = now_s + int(secs)
     p.hero_reset_info = ri
     return True, "", {
         "skillId": skill_id,
