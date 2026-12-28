@@ -259,3 +259,5 @@
 - **“打野托管”实测**：点“打野托管”（225,652）后打开 `Menu_MarchFloat`（与点怪→攻击同一出征面板），日志同样报 `ListItem_MarchFloatTeam.lua:74 nil cfg`、`Menu_MarchFloat.lua:604 nil cfg`、`:950 nil teamData`；**并未直接发送 2039 ForecastAutoFightMonster**。故 2039/2051 链路需先修队伍面板后才会触发。
 - **PresetTeamUnit 编码实验（失败已回退）**：尝试按 proto registry 重排 `_preset_team`（name→field3、soldierId→field6、auto→field8/9/10、去掉 field13/加 field16）后，实机队伍栏从“1 孙武/曹操/腓力四世 + 1,749/24,000”变成“1 空闲编队/复活中/00:00”。已回退到 Round 44 可正常显示队伍的兼容编码（保留新 1423 解析与单测）；`Menu_MarchFloat` cfg/teamData nil 根因仍未定位（需对照官方 `sceneUserAttr.presetTeam` 原始字节/客户端实际字段）。
 - **测试**：`run-tests.cmd` → **103 项全绿**（新增 worldInfo.monsterLevel 与 sceneUserAttr.monsterInfo 断言；PresetTeam 测试同步兼容编码）。
+
+> 注：单测须在未设置 `CFDG_HUNT_NEAR_CITY` 的干净环境运行（该 env 仅用于实机近城刷怪场景）；`run-tests.cmd` 干净环境 **103 项全绿**。

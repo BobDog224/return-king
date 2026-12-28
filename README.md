@@ -740,3 +740,5 @@ python -m unittest discover -s server\tests -v
 - **打野托管实测**：点“打野托管”打开的是 `Menu_MarchFloat`（与点怪→攻击同一出征面板），日志同样 `ListItem_MarchFloatTeam:74/Menu_MarchFloat:604 cfg nil`、`:950 teamData nil`；**未发 2039 ForecastAutoFightMonster**。2039/2051 链路需先修队伍面板。
 - **PresetTeamUnit 编码实验（失败已回退）**：按 proto registry 重排 `_preset_team`（name→3、soldierId→6、auto→8/9/10、去 13 加 16）后，实机队伍栏变成“1 空闲编队/复活中”；已回退到 Round 44 可正常显示“1 孙武/曹操/腓力四世 + 1,749/24,000”的兼容编码。`Menu_MarchFloat` cfg/teamData nil 根因仍待对照官方 `sceneUserAttr.presetTeam` 原始字节。
 - **测试**：`run-tests.cmd` → **103 项全绿**（新增 worldInfo.monsterLevel / sceneUserAttr.monsterInfo 断言；PresetTeam 测试适配兼容编码）。D7 保持 ⚠️（依赖客户端表补丁）；D8/D11/D12 未推进。
+
+> 注意：`CFDG_HUNT_NEAR_CITY=1` 仅供实机近城刷怪场景；**跑单测时不要设置该 env**（默认世界坐标断言如 263300 会与场景坐标冲突）。`run-tests.cmd` 在未设置该 env 的干净进程下为 103 项全绿。
