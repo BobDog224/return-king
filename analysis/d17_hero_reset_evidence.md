@@ -73,3 +73,20 @@
 - 1346 技能重置实机（入口：`Menu_HeroSkillDetail` 打开路径/技能详情重置按钮）；`ResetEquipSkill 1905`、`ResetInherentHeroSkill 1219`、兵种重置 1948、天赋重置 2936 未做；
 - 1333：技能点 100%/80% 返还、装配技能卸载与技能点记录、无损重置券 2057 实机、冷却中免费/倒计时完整表现、兵种韬略/金印(costHeroGoldenSeal 76) 返还；
 - 旧档无消耗历史时重置按钮不会出现（依赖记录）；`base_star` 规则为自建（首次记录前星级）。
+
+## 7. Round 111 补强：2057 无损重置券 + 冷却查询（1563）实机 + 1346 入口调查
+
+- 前置：R110 后英雄冷却生效（heroResetCnt=1, heroCoolingEnd 约 22:03）；为测试 2057 路径，在存档补记孙武(14) `base_star=4, cost_sacred={"19014":1}` 并放入 `2057=1`（测试种子；2057 可从 1804 兑换之外来源获得，未伪造 UI）。
+- 服务端修正（文本：“消耗无损英雄重置券进行无损重置…本次重置将 100% 返还技能点（普通重置返还 80%）。**重置后不会触发冷却时间**”）：
+  `hero_reset` 在 `pay['item']==2057` 时 **不增加 heroResetCnt、不改变 heroCoolingEnd**（`coolingSec=0`）；2056/帝国币路径仍按冷却表推进。
+  单测 `test_d17_hero_reset_and_skill_stage_reset` 增加 2057 用例（腓力四世 4★→3★、返还 19016×2、2057→0、heroResetCnt/coolingEnd 不变）。
+- 实机（20:08–20:11；服务端重启含 2057 修正；客户端冷启动 pid 55330/55838）：
+  - 20:08:52 英雄页→孙武→↺：简介「培养消耗 孙武信物×1」+ **无损重置（白，可用，因背包有 2057×1）/ 重置英雄（黄）**（图 384/r1520）。
+  - 20:09:10 点「无损重置」→ 客户端 `1563 body=1802 0800`（type=0, resetCnt=2）→ 服务端 `GetResetCdTime type=0 resetCnt=2 -> cdTime=6848`（>0，冷却查询实机生效）→ `PopupBox_Hero_Reset` 无损模式（图 385/r1521）：
+    标题“无损重置英雄”；正文“消耗无损英雄重置券进行无损重置，本次重置将 100% 返还技能点（普通重置返还 80%）。重置后不会触发冷却时间。”；按钮“无损重置英雄”（带 2057 券图标×1）；顶栏 2057×1。
+  - 20:11:06 点“无损重置英雄”→ **1333 body=1801080e**（field3=1 useNoLoseItem、heroId=14）→ 服务端
+    `ResetHero hero=14 star=5->4 refund={19014: 1} paid={'item': 2057} resetCnt=1 coolingSec=0 skillPoints=1230`；
+    存档：`2057` 清空、`19014`=1（返还）、孙武 5★→4★、等级 30 保留、`base_star`/`cost_sacred` 清空；`hero_reset_info={'heroResetCnt':1,'heroCoolingEnd':1798466599315}` **未变**（未触发新冷却）。
+  - 20:11:09 弹窗关闭后英雄简介立即刷新为“尚未消耗任何信物”、重置按钮消失（图 387/r1523）→ `*_is_cleared` 在 552 后即时清缓存（无需重登）。
+- 1346 技能重置入口调查（mem22）：`PopupBox_HeroSkillLevelUp.OnClickHeroSkillDetail`（0x3b52582c300 L630-663）在 `m_BtnDetail`/`m_BtnL` 点击后打开 `Menu_HeroSkillDetail`（data={...}）；但技能页画面未定位到 `m_BtnDetail` 的可点区域/显隐条件，`Menu_HeroSkillDetail.m_BtnRefresh→OnClickResetBtn` 的具体弹窗流程未取得；`skill_cost_sacred={'200065':{'22065':1}}` 仍保留在存档供下轮继续；**1346 实机仍未完成**（仅单测）。
+- 实机最终存档：`skill_points=1230`、`coins['2']≈297513`、`coins['15']=1000002044`、`2056/2057` 均无、`19018=2`、`19014=1`、曹操 4★/孙武 4★/腓力四世 4★、`hero_reset_info={'heroResetCnt':1,'heroCoolingEnd':1798466599315}`、`skill_cost_sacred={'200065':{'22065':1}}`。

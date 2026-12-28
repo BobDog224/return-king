@@ -1556,3 +1556,10 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 实机（20:01–20:05）：英雄简介（培养消耗 曹操信物×2、图 379/r1510）→重置英雄→1563 body=08001801→PopupBox_Hero_Reset（图 380/r1511）→点重置（2056×1）→1333 body=08121001→ResetHero hero=18 star=5->4 refund={19018:2} paid={'item':2056} resetCnt=1 coolingSec=7200；存档 2056→0、19018+2、star=4、level=30、reset_info={heroResetCnt:1,heroCoolingEnd:1798466599315}；修复 is_cleared 后重登 4★（图 382/r1515）与“尚未消耗任何信物”（图 383/r1517；修复前旧值残留图 381/r1512）。种子数据说明：为验证链路在存档补记曹操历史消耗 base_star=4/cost_sacred={'19018':2}；真实消耗记录逻辑由单测覆盖。
 - 1346 实机入口未定位（技能页 m_BtnReset 仅霍去病专属、另有卸下按钮；Menu_HeroSkillDetail 未找到打开路径）；未做：2057 实机、冷却免费倒计时、技能点 100%/80% 返还、装配技能卸载、兵种韬略/金印返还、1948/2936/1219/1905。
 - 单测 139 项（新增 test_d17_hero_reset_and_skill_stage_reset）；证据 analysis/d17_hero_reset_evidence.md；图 379–383；README §81；清单 §CC。
+
+## 107. Round 111（2026-12-28）：D17 补强——2057 无损重置实机 + 1563 冷却查询实机 + 1346 入口调查（139 项测试）
+
+- 2057 无损重置实机（20:08–20:11）：存档种子 孙武(14) base_star=4/cost_sacred={'19014':1}+2057×1；英雄简介（图 384/r1520）→无损重置→1563 body=18020800→cdTime=6848（图 385/r1521）→1333 body=1801080e（heroId=14,useNoLoseItem=1）→ResetHero hero=14 star=5->4 refund={19014:1} paid={'item':2057} resetCnt=1 coolingSec=0；2057→0、19014=1、孙武 4★、等级 30、hero_reset_info 不变；简介即时清空（图 387/r1523）。
+- 修正：hero_reset 的 2057 分支不增加 heroResetCnt、不改 heroCoolingEnd（文本“重置后不会触发冷却时间”）；单测增 2057 用例。
+- 1346：PopupBox_HeroSkillLevelUp.OnClickHeroSkillDetail 0x3b52582c300 由 m_BtnDetail/m_BtnL 触发打开 Menu_HeroSkillDetail；画面按钮/弹窗流程未定位，1346 仍单测未实机。
+- 测试 139 项全绿；证据 analysis/d17_hero_reset_evidence.md §7；图 384–387；README §82；清单 §CD。

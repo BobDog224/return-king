@@ -2995,6 +2995,24 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual(int(p.coins.get("15", 0)), ag0 - player_data.HERO_RESET_SILVER_COST)
             self.assertEqual(int(p.hero_reset_info.get("heroResetCnt", 0)), 3)
 
+            # 冷却中使用 2057 无损重置券：不增加次数/不改变冷却（文本“重置后不会触发冷却时间”）
+            h16 = next(h for h in p.heroes if int(h["id"]) == 16)
+            h16["star_level"] = 4
+            h16["base_star"] = 3
+            h16["cost_sacred"] = {"19016": 2}
+            base16 = player_data.item_count(p, 19016)
+            p.items["2057"] = 1
+            cool_before = int(p.hero_reset_info.get("heroCoolingEnd", 0))
+            r = game_logic.handle_message(
+                state, make_frame(1333, 9, proto.vint(1, 16) + proto.vint(3, 1))
+            )
+            self.assertEqual([x.msg_type for x in r], [552, 1334], [x.note for x in r])
+            self.assertEqual(int(h16["star_level"]), 3)
+            self.assertEqual(player_data.item_count(p, 19016), base16 + 2)
+            self.assertEqual(player_data.item_count(p, 2057), 0)
+            self.assertEqual(int(p.hero_reset_info.get("heroResetCnt", 0)), 3)
+            self.assertEqual(int(p.hero_reset_info.get("heroCoolingEnd", 0)), cool_before)
+
             # ---- 1346 技能重置：200065 返还 22065×1、stage→1；重复 → RESET_CD ----
             r = game_logic.handle_message(state, make_frame(1346, 10, proto.vint(1, 200065)))
             self.assertEqual([x.msg_type for x in r], [552, 1347], [x.note for x in r])

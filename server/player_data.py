@@ -2465,9 +2465,17 @@ def hero_reset(
         key = str(COIN_SILVER)
         p.coins[key] = int(p.coins.get(key, 0) or 0) - int(pay["silver"])
     cnt = int(ri.get("heroResetCnt", 0) or 0)
-    secs = HERO_RESET_CD_SECS[min(cnt, len(HERO_RESET_CD_SECS) - 1)]
-    ri["heroResetCnt"] = cnt + 1
-    ri["heroCoolingEnd"] = now + int(secs) * 1000
+    if pay.get("item") == HERO_NOLOSE_RESET_ITEM:
+        # 无损重置券（2057）：文本“重置后不会触发冷却时间” → 不增加次数、不改变现有冷却
+        new_cnt = cnt
+        secs = 0
+        cool_end = int(ri.get("heroCoolingEnd", 0) or 0)
+    else:
+        new_cnt = cnt + 1
+        secs = HERO_RESET_CD_SECS[min(cnt, len(HERO_RESET_CD_SECS) - 1)]
+        cool_end = now + int(secs) * 1000
+    ri["heroResetCnt"] = new_cnt
+    ri["heroCoolingEnd"] = cool_end
     p.hero_reset_info = ri
     return True, "", {
         "heroId": int(hero_id),
@@ -2475,8 +2483,8 @@ def hero_reset(
         "toStar": int(hero.get("star_level", base_star)),
         "refund": refund,
         "paid": pay,
-        "heroResetCnt": cnt + 1,
-        "heroCoolingEnd": ri["heroCoolingEnd"],
+        "heroResetCnt": new_cnt,
+        "heroCoolingEnd": cool_end,
         "coolingSec": int(secs),
         "skillPoints": int(p.skill_points),
     }
