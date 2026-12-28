@@ -1,4 +1,4 @@
-# 《重返帝国》更新记录复原计划与对照表
+﻿# 《重返帝国》更新记录复原计划与对照表
 
 本文把记忆中保存的《重返帝国更新记录》（含 rc44.12、多次更新公告与“野外战斗/战斗规则/英雄技能/名城联盟”等完整公告）作为**玩法规则与验收清单**，逐类映射到自建服务端（CFDG Local Backend）的实现计划与当前状态。
 
@@ -1120,3 +1120,10 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 本轮实测：下发 `recruitSeason` 变体 A（poolId=0, packageId=10201, selectPools=[201,202,203], freeTimes=0, totalCount=10）与变体 B（poolId=0, packageId=10203, selectPools=[203]）后，选中态左侧仍 4 条（群雄重复）→ 排除 poolId/packageId/selectPools 三个变量；与 3 条状态（r270_a）差异剩 freeTimes/totalCount/poolTotal/extroInfo.poolId。需要官方选中态只读抓包继续。
 - 未完成：选中态重复（未修）、高级招募官方能力核对（未做）、选池 2644 实机（未通）、CDN/hotfix 补丁（未验）、D8 奖池预览（零进展）。
 - 测试 103 项全绿（测试更新：state 记录 poolId/usedTotal；下发 poolId 恒 0；selected 时 packageId/selectPools 取所选池）。
+
+## 47. Round 49（2026-12-28）：presetTeam 对齐官方 552_003（teamCnt=1 生效；cfg nil 仍未解）
+
+- 监督验收（6280450/aa53d81）给出现成官方 `552_003.json` sceneUserAttr 样本；本轮据此做最小变更：`_preset_team` 过滤空队、`teamCnt=1`、字段 1/3/5/6/7/8/9/10/11/12/15/16/17（自动回城=1 等）。
+- 实机：出征面板队伍槽 4→2 格（teamCnt 生效）；但队伍仍“1 空闲编队/复活中/00:00”，`ListItem_MarchFloatTeam:74 cfg nil`、`Menu_MarchFloat:604 cfg nil`、`:950 teamData nil` 仍在（图 158）。teamCnt 不是唯一根因。
+- 仍未推进：高级招募官方能力、选池 2644 实机、CDN 补丁、D7 选中态重复、D8 奖池预览。G3/D14 ⚠️、D7 ⚠️。
+- 测试 103 项全绿（presetTeam 断言更新为 teamCnt=1/官方字段布局）。注：单测须在干净环境（不设 CFDG_HUNT_NEAR_CITY）。

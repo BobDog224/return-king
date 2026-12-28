@@ -753,3 +753,8 @@ python -m unittest discover -s server\tests -v
 - 实验：让下发的 `recruitSeason` 在选中态仍输出 `poolId=0`（变体 A：packageId 10201/selectPools [201,202,203]；变体 B：packageId 10203/selectPools [203]）→ 选中态左侧仍 4 条（群雄/问鼎/群雄/割据）。
 - 结论：重复不是 `recruitSeason.poolId/packageId/selectPools` 触发；与 3 条显示（r270_a）的剩余差异是 `freeTimes=0/totalCount=10/poolTotal=6/extroInfo.poolId=203`，需官方选中态抓包继续对照。
 - 官方高级招募能力、选池 2644 实机、CDN 补丁、D8 奖池预览本轮未推进（零进展）。D7 保持 ⚠️；103 项测试全绿。
+
+## 22. Round 49（2026-12-28）：presetTeam 对齐 552_003（teamCnt=1 生效，cfg/teamData nil 仍未解）
+- `_preset_team` 只下发非空队伍、`teamCnt=1`、字段对齐官方 552_003（1/3/5/6/7/8/9/10/11/12/15/16/17，含 autoReturnHome=1）。
+- 实机：出征面板队伍槽 4→2 格（teamCnt 生效）；第 1 队仍“空闲编队/复活中/00:00”，`ListItem_MarchFloatTeam:74/Menu_MarchFloat:604 cfg nil`、`:950 teamData nil` 仍在；未发 990/1326/982。
+- 结论：teamCnt 不是唯一根因；需官方点怪→攻击的 sceneUserAttr 原始字节 diff。G3/D14 ⚠️；D7 ⚠️；D8 未推进；103 项全绿。

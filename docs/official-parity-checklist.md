@@ -2,7 +2,7 @@
 
 > 权威验收清单 · 目标 `goal-aebfb24c-a975-4b9d-9d57-ec80bd1955fd`（active，自动续行）
 > 规格来源：官方正版 1.28.0.66 客户端、真实抓包（`analysis/official_*`）、可读官方配置表（`analysis/decrypted_pbin`）、
-> 更新记录与客户端 UI 实测。最后核对：**Round 48（2026-12-28）**：D7 选中态重复条目仍未修复（已实测排除 recruitSeason.poolId/selectPools/packageId 三个变量：分别下发 poolId=0、selectPools=[203]、packageId=10203 后选中态仍出现 4 条“群雄/问鼎/群雄/割据”；对比 Round 45 r270 未选中 3 条与 r311 选中 4 条，剩余差异为 freeTimes=0/totalCount=10；下一步需官方选中态抓包对照）。高级招募官方能力、选池 2644 实机、CDN 补丁验证、D8 奖池预览本轮均未推进（如实）。D7 保持 ⚠️；103 项测试。详见 §U。
+> 更新记录与客户端 UI 实测。最后核对：**Round 49（2026-12-28）**：按官方 552_003 对齐 `sceneUserAttr.presetTeam`：只下发非空主队、`teamCnt=1`、字段按 1 id/3 name/5 hero/6 soldierId/7 soldierNum/8 autoUse/9 autoAdd/10 unAssemble/11 armyId/12 autoReturnHome/15 svrArmyId/16 teamType/17 autoGather；实机出征面板队伍槽由 4 格变 2 格（teamCnt 生效），但队伍仍显示“1 空闲编队/复活中/00:00”，`ListItem_MarchFloatTeam:74 cfg nil`、`Menu_MarchFloat:604 cfg nil`、`:950 teamData nil` 依旧，未能修复；选池/高级招募/补丁/D8 未推进。D7 保持 ⚠️；103 项测试。详见 §V。
 >
 > 状态图例：✅ 实机验收通过（有截图/日志证据） · 🧪 自动化测试通过/后台已实现但缺实机 · ⚠️ 部分完成/有已知缺口 ·
 > ❌ 未实现或实机不可用 · 🧱 外部硬阻塞。**只有全部 ✅ 才可把目标标记 complete。**
@@ -283,3 +283,12 @@
 - **结论（新事实）**：重复条目**不是**由 `recruitSeason.poolId/packageId/selectPools` 触发；与选中态的剩余差异是 `freeTimes=0`、`totalCount=10`、`recruitLimit.poolTotal[203]=6`、`extroInfo.poolId=203`。下一步需官方客户端“已抽过/选中池”状态只读抓包对照（或逐项改 freeTimes/totalCount/extro 排查）。
 - **未完成（如实）**：选中态重复条目未修；官方高级招募(2000/5 连/10 连)能力未核对；选池弹窗 2644→2645 实机未通；CDN/hotfix 补丁方案未验证；D8 奖池预览本轮零进展。
 - **测试**：`run-tests.cmd` → 103 项全绿（测试更新为：服务端 state 记录 poolId/usedTotal，下发 `recruitSeason.poolId` 恒 0；selected 时 packageId/selectPools 取所选池）。
+
+## V. Round 49 实机记录（2026-12-28，presetTeam 对齐官方 552_003——teamCnt 生效但 cfg 仍未解）
+
+- 官方 552_003 `sceneUserAttr.presetTeam`：`teamCnt=1`、单个 `PresetTeamUnit{id:1,name:"",hero:[108],soldierNum:4000,soldierId:101001001,autoUseHeroSkill:1,autoAddSoldierWhenReturn:0,autoReturnHome:1,unAssemble:0,armyId:0,svrArmyId:0,autoGather:0,teamType:0}`；无 heroOwnerUids/maxSoliderNum。
+- 按此最小变更：`_preset_team` 只下发 heroes 非空的队伍（过滤空队），`teamCnt=len(active)=1`，字段号改为 1/3/5/6/7/8/9/10/11/12/15/16/17（含 autoReturnHome=1、armyId/svrArmyId/autoGather=0）。单测同步（`test_hero_info_and_preset_team`/`test_batch_set_preset_team` 期望 teamCnt=1、字段 3/6/7/8/9/10/12）。
+- 实机（图 158 `158-march-panel-teamcnt1-still-reviving.png`）：`Menu_MarchFloat` 队伍槽从 4 格变为 **2 格**（1 空闲编队 + 空闲编队/校场升级至 Lv.4）→ 说明 teamCnt=1 已生效；但第 1 队仍显示“**1 空闲编队 / 复活中 / 00:00**”，日志仍 `ListItem_MarchFloatTeam.lua:74 nil cfg`、`Menu_MarchFloat.lua:604 nil cfg`、`:950 nil teamData`；“攻击/打野托管”仍无法出征、无 990/1326/982。
+- 结论/下一步：teamCnt 不一致不是唯一根因（已排除）；`cfg` 仍 nil 说明队伍数据/配置仍缺关键字段或客户端实际 schema 与 registry 不一致（官方 hero 无 status 字段，故“复活中”非 hero.status 直接导致）。需官方客户端点怪→攻击时下发/变更的 `sceneUserAttr` 原始字节（含 presetTeam 与队伍状态字段）做逐字节 diff；或反查 `ListItem_MarchFloatTeam.lua:74` 的 cfg 来源。
+- 未推进（如实）：高级招募官方能力、选池 2644 实机、CDN/hotfix 补丁、D7 选中态重复、D8 奖池预览；G3/D14 保持 ⚠️。
+- 测试：`run-tests.cmd` → 103 项全绿。

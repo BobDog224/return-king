@@ -343,7 +343,9 @@ class EconomyTests(unittest.TestCase):
         sa = proto.as_dict(player_data.build_scene_user_attr(p))
         self.assertEqual(len(sa.get(10, [])), 4)  # sceneUserAttr.heroData
         team = proto.as_dict(proto.first_bytes(sa, 15))
-        self.assertEqual(proto.first_varint(team, 1), 3)  # teamCnt
+        # Round 49：teamCnt=实际非空队伍数（空队不下发，官方 552_003 为 teamCnt=1）
+        self.assertEqual(proto.first_varint(team, 1), 1)  # teamCnt
+        self.assertEqual(len(team.get(2, [])), 1)
         unit = proto.as_dict(team[2][0])
         self.assertEqual(proto.first_varint(unit, 1), 1)
         self.assertEqual(game_logic._int_list(unit, 5), [14, 18, 16])  # packed heroes
@@ -442,15 +444,18 @@ class EconomyTests(unittest.TestCase):
             sa = proto.as_dict(player_data.build_scene_user_attr(reloaded))
             out_team = proto.as_dict(proto.first_bytes(sa, 15))
             out_unit = proto.as_dict(out_team[2][0])
-            # 回退后的兼容编码：field6=owner uid（本次保存的 hero_owner_uids 为空，故无 6），
-            # field8=soldierId、field9=autoUseHeroSkill、field10=autoAddSoldierWhenReturn。
-            self.assertEqual(proto.first_varint(out_unit, 8), 101001003)  # soldierId
-            self.assertEqual(proto.first_varint(out_unit, 7), 1500)
-            self.assertEqual(proto.first_varint(out_unit, 1), 1)
-            self.assertEqual(proto.first_bytes(out_unit, 2), "主力部队".encode("utf-8"))
-            self.assertEqual(out_unit.get(5), [b"\x0e\x12"])
-            self.assertEqual(proto.first_varint(out_unit, 9), 1)  # autoUseHeroSkill
-            self.assertEqual(proto.first_varint(out_unit, 10), 0)  # autoAddSoldierWhenReturn
+            # Round 49：对齐官方 552_003 字段布局；teamCnt=实际非空队伍数（空队不下发）。
+            self.assertEqual(proto.first_varint(out_team, 1), 1)  # teamCnt = 1（只保留非空主队）
+            self.assertEqual(len(out_team.get(2, [])), 1)
+            self.assertEqual(proto.first_varint(out_unit, 1), 1)  # teamID
+            self.assertEqual(proto.first_bytes(out_unit, 3), "主力部队".encode("utf-8"))  # name
+            self.assertEqual(out_unit.get(5), [b"\x0e\x12"])  # hero[]
+            self.assertEqual(proto.first_varint(out_unit, 6), 101001003)  # soldierId
+            self.assertEqual(proto.first_varint(out_unit, 7), 1500)  # soldierNum
+            self.assertEqual(proto.first_varint(out_unit, 8), 1)  # autoUseHeroSkill
+            self.assertEqual(proto.first_varint(out_unit, 9), 0)  # autoAddSoldierWhenReturn
+            self.assertEqual(proto.first_varint(out_unit, 10), 0)  # unAssemble
+            self.assertEqual(proto.first_varint(out_unit, 12), 1)  # autoReturnHome
 
     def test_build_queue_lifecycle(self):
         p = player_data.Player(uid=1, openid="x")

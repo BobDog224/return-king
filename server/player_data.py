@@ -2436,34 +2436,48 @@ def _hero_recruit_attr(p: Player) -> bytes:
 
 
 def _preset_team(p: Player) -> bytes:
-    """proto_PresetTeam (sceneUserAttr field 15)."""
+    """proto_PresetTeam (sceneUserAttr field 15)，对齐官方 552_003。
+
+    官方 552_003：teamCnt=1，presetTeamData 单个 PresetTeamUnit{id:1, name:"",
+    hero:[108], soldierNum:4000, soldierId:101001001, autoUseHeroSkill:1,
+    autoAddSoldierWhenReturn:0, autoReturnHome:1, unAssemble:0, armyId:0,
+    svrArmyId:0, autoGather:0, teamType:0}；无 heroOwnerUids/maxSoliderNum。
+    关键修复（Round 49）：
+      * teamCnt 必须等于实际提供的非空队伍数（此前写死 max(3,len(teams))=3，
+        实际只有 2 队且第 2 队为空 → 客户端多取 1 队 teamData=nil，MarchFloat 报
+        `ListItem_MarchFloatTeam:74 cfg nil` / `Menu_MarchFloat:604 cfg nil` /
+        `:950 teamData nil`，队伍显示“空闲编队/复活中”）；
+      * 删除空队（只下发 heroes 非空的队伍），先做“1 个满编主队 + teamCnt=1”最小验证；
+      * 字段号按官方：1 id, 3 name, 5 hero[], 6 soldierId, 7 soldierNum,
+        8 autoUseHeroSkill, 9 autoAddSoldierWhenReturn, 10 unAssemble,
+        11 armyId, 12 autoReturnHome, 15 svrArmyId, 16 teamType, 17 autoGather。
+    """
+    active = [t for t in (p.teams or []) if [int(h) for h in (t.get("heroes") or []) if int(h) > 0]]
     out = bytearray()
-    out += proto.vint(1, max(3, len(p.teams)))  # teamCnt
-    for t in p.teams:
-        # proto_PresetTeamUnit 字段（registry）：
-        #   1 teamID, 3 name, 5 hero[], 6 soldierId, 7 soldierNum, 8 autoUseHeroSkill,
-        #   9 autoAddSoldierWhenReturn, 10 unAssemble, 16 teamType
-        # 之前把 name 写到 field2、把 owner uid 写到 field6(soldierId)、把 soldierId 写到
-        # field8(bool)，导致客户端把 owner uid 当作兵种配置 id → Menu_MarchFloat/
-        # ListItem_MarchFloatTeam 报 nil 'cfg'/'teamData'，队伍显示“空闲编队/复活中”，
-        # 无法出征（打野 990/1326/982 实机卡点根因）。
-        # 注意（Round 46 实机回退）：按 registry 改成 field3=name / 去掉 field13 后，
-        # 客户端把队伍显示成“空闲编队/复活中”（解析失败）；改回此前可正常显示“1 孙武/
-        # 曹操/腓力四世 + 1,749/24,000”的编码。Menu_MarchFloat 的 cfg/teamData nil
-        # 根因仍未定位（疑似队伍配置字段，待对照官方 sceneUserAttr.presetTeam 原始字节）。
-        unit = proto.vint(1, int(t.get("id", 1))) + proto.string(2, str(t.get("name", "")))
-        heroes = [int(h) for h in t.get("heroes", []) if int(h) > 0]
+    out += proto.vint(1, len(active))  # teamCnt = 实际非空队伍数
+    for t in active:
+        unit = proto.vint(1, int(t.get("id", 1)))
+        unit += proto.string(3, str(t.get("name", "") or ""))
+        heroes = [int(h) for h in (t.get("heroes") or []) if int(h) > 0]
         if heroes:
-            # Client encodes hero as packed repeated int32 (field 5).
             unit += proto.packed_varints(5, heroes)
-        for owner in t.get("hero_owner_uids", []):
-            if int(owner):
-                unit += proto.vint(6, int(owner))
-        unit += proto.vint(7, int(t.get("soldier_num", 0)))  # soldierNum
-        unit += proto.vint(8, int(t.get("soldier_id", 0)))  # soldierId
-        unit += proto.boolean(9, bool(t.get("auto_use_hero_skill", True)))  # autoUseHeroSkill
-        unit += proto.boolean(10, bool(t.get("auto_add_soldier_when_return", False)))  # autoAddSoldierWhenReturn
-        unit += proto.vint(13, int(t.get("max_soldier_num", 0)))  # maxSoliderNum
+        sid = int(t.get("soldier_id", 0) or 0)
+        if sid < 1000:
+            try:
+                sid = int((p.soldier_counts[0] or {}).get("id", 0) or 0)
+            except Exception:
+                sid = 101001003
+        if sid >= 1000:
+            unit += proto.vint(6, sid)  # soldierId
+        unit += proto.vint(7, int(t.get("soldier_num", 0) or 0))  # soldierNum
+        unit += proto.boolean(8, bool(t.get("auto_use_hero_skill", True)))  # autoUseHeroSkill
+        unit += proto.boolean(9, bool(t.get("auto_add_soldier_when_return", False)))  # autoAddSoldierWhenReturn
+        unit += proto.boolean(10, bool(t.get("un_assemble", False)))  # unAssemble
+        unit += proto.vint(11, 0)  # armyId
+        unit += proto.boolean(12, True)  # autoReturnHome（官方 1）
+        unit += proto.vint(15, 0)  # svrArmyId
+        unit += proto.vint(16, int(t.get("team_type", 0) or 0))  # teamType
+        unit += proto.boolean(17, False)  # autoGather
         out += proto.message(2, unit)
     return bytes(out)
 
