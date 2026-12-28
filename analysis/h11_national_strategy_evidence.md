@@ -146,3 +146,24 @@
 - 协议：`2199 ChooseRecruitWish_C2S` / `2200 S2C`、`2205 GetWishRecruitActiveReward_C2S` / `2206 S2C`（`pc_proto_ids.json`）。
 - 客户端：`HeroLotteryNet.lua` `0x3b51cdff200`（`Req_ChooseRecruitWish_A2S(poolId, slots)`）、`0x3b51cdff280`（`Req_GetWishRecruitActiveReward_A2S(poolId, rewardIndex)`）；`Menu_HeroLotteryMain_UGUI.lua` `0x3b51ce7e580` `OnClickWishBtn2` 依次检查 `showCfg`→`wishControl`/`wishDataMissing`→`HeroLotteryUtil.GetWishCfgByPoolId(poolId)`，缺失时 `LogWarning` 并不跳转（`JumpToChooseWishHero`）；`0x3b51ce7f880` 展示 wishInfo/slots、`0x3b51ceb1480` 心愿奖励领取用 `GetWishRewardState`。
 - 配置：`analysis/decrypted_pbin` 全表 + `analysis/puffer`/`hot_lua`/`dev_cfg`/`device_pbin` 搜索 `wishControl/wishPoolId/WishRecruit/wishCfg` 仅命中的是协议定义 `hot_lua/net__gen__completion.tba`，**无心愿配置表**（`GetWishCfgByPoolId` 数据源缺失，疑在未解密的 AOE 表或服务端下发）→ 心愿 UI 无法打开/不发送 2199，本轮不实现、不伪造；D10 心愿仍 ❌。奖池推荐（PopupBox_RecommendSkill）待后续单独勘查。
+
+## 11. Round 121：50401 野性呼唤接入打野有效战力（×1.2）+ HUD 产量“客户端本地计算”定论实验
+
+### 11.1 服务端接线（hero_hunt.py）
+- 新增 `LORD_SKILL_BRUTE_ATTACK_ATTR = 20800` 与 `effective_attack_power(player, hero_ids, soldiers)` = `team_power × (1 + attr20800 之和)`；**50401 野性呼唤**（“攻打大地图蛮族时士兵攻击增加 +20%”）自建规则：本服大地图怪物战斗均视为攻打蛮族，攻击方有效战力 ×1.2。
+- 三处改用有效战力：`resolve_hunt` 战斗结算（outcome.team_power / won）、`build_forecast_march_response`（1327 出征预估 power/overbear/isStrongOverbear）、行军登记 `teamPower` 字段；`50402 蛇行走位`（attr 20830，“被蛮族攻击时士兵防御增加”）因本服怪物不主动进攻玩家，暂不接线。
+- 单测 +1 → **146 项全绿**：`test_lord_skill_50401_brute_attack_boosts_hunt_power`（未学=team_power；学 50401=round(base×1.2)；`resolve_hunt` outcome.team_power/won 采用有效战力；50402 无加成）。
+
+### 11.2 实机学习（21:34–21:35；客户端 pid 2908；服务端 21:32 重启）
+- 技术改良树：学 **50301 安抚**（层 3，`260 100008fd8803` → `learned (total=6)`）；学 **50401 野性呼唤**（层 4，弹窗图 434/r1704：“攻打野外蛮族时攻击 +20%、战斗力 +1000”，`260 100008e18903` → `learned (total=7)`）；存档 `lord_skill_learned={'50101':1,'50201':1,'50301':1,'50401':1,'60102':1,'60201':1,'60301':1}`。
+
+### 11.3 实机打野对照（未完成，如实）
+- 21:35:45 从主城进入世界（`ORIGINAL_SCENE_POST_ENTERED OutsideScene`，片头视频已过）；21:36:32 打开搜索面板 `PopupBox_Search`（图 435/r1709：当前最高可挑战 30级，搜索等级 30/30）；21:36:47 点「搜索」→ `1042 body=18` → 镜头聚焦 3 级怪（图 436/r1712）。
+- 但点击怪物徽标 (955,562) 与怪物本体 (958,505) 均**未**发出 `990 GetWorldEntityDetail`（服务端无 CS、无 UIName、无 Lua 报错）→ 未进入详情/攻击/1326→1327 预估或 1182 结算，**50401 的 ×1.2 打野战力目前仅单测+服务端验证，实机对照未取得**。下一步：查世界实体点击命中/客户端为何未发 990（或改由 1326 直接触发预估）。
+
+### 11.4 附带定论：HUD 产量 “+N/h” 为客户端本地计算
+- 受控实验（21:32）：停服改存档 `resources['2']['rate']` 360→400（叠加 50201 的 400 → 服务端 `efficiencyPerSec=800`、结算 16000/时），冷启动后主城 HUD 食物仍显示 **+7200**（图 437/r1700）→ 证明 HUD “+N/h” 纯客户端本地计算，**不读**服务端 `resourceAttr.efficiencyPerSec`（此前也已验证不受 buffer 1089 / `resources_is_cleared(4003)` 影响）。
+- 结论：R117 遗留的“HUD 产量文案”属客户端显示层边界；服务端真实生效的是 `efficiencyPerSec` 字段（760/800）与 `settle_resources` 结算（食物 15200/时=7200+8000，R117 存档对账）。实验后已把 `resources['2'].rate` 恢复 360（服务端重启确认）。
+
+### 11.5 存档（Round 121 结束）
+- `lord_skill_learned` 7 节点（tech 50101/50201/50301/50401 + culture 60102/60201/60301）；`lord_skill_points` 各 19500；`coins['15']=1000001644`；`resources['2'].rate=360`；训练队列 1000 精锐剑士进行中（21:12 开始，约 390 已入账）。

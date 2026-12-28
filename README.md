@@ -1311,3 +1311,12 @@ python -m unittest discover -s server\tests -v
 - **实验与回滚**：曾构造 `MiscConf_replace.pbin`（追加 field8/field4）经 1379 热更（overlay 5896B、`update finish file length>>>3`）但冷启动仍被拦 → 方向错误，已全部回滚（删 hotfix/生成脚本/设备 overlay；`HOTFIX_FILES` 与登录断言恢复 2 项；服务端重启）。145 项测试全绿，**本轮净代码变更 0**。
 - C4 仍 ❌；下一步查 `mgr.cfg:GetMiscConf()` 生成/命名与 `miscConfList[1].soldierMiscConf` 可达性。
 - 证据 [c4_training_speedup_evidence.md](</D:/Codes/重返帝国测试服/analysis/c4_training_speedup_evidence.md>) §6；清单页眉/C4/I1/I3 + §CM；截图 431–433；update-record §116。
+
+## 92. Round 121（2026-12-28）：H11 50401 野性呼唤接入打野有效战力 + HUD 产量“客户端本地计算”定论（146 项测试）
+
+- **服务端（hero_hunt.py）**：`LORD_SKILL_BRUTE_ATTACK_ATTR=20800`；`effective_attack_power` = `team_power × (1 + attr20800)`（50401 攻打蛮族攻击 +20%；自建规则：本服怪物战斗均视为攻打蛮族）；`resolve_hunt` / 1327 出征预估 / 行军 `teamPower` 改用有效战力；50402 不接线；单测 +1 → **146 项全绿**（`test_lord_skill_50401_brute_attack_boosts_hunt_power`）。
+- **实机学习（21:34–21:35；客户端 pid 2908）**：技术改良 50301 安抚（`260 100008fd8803`，total=6）→ 50401 野性呼唤（图 434/r1704：攻打野外蛮族时攻击 +20%、战斗力 +1000；`260 100008e18903`，learned total=7）；存档 learned 7 节点。
+- **实机打野（未完成，如实）**：进世界→`PopupBox_Search`（图 435/r1709“当前最高可挑战 30级”）→`1042` 搜索聚焦 3 级怪（图 436/r1712）→ 点怪徽标/本体均未发 `990 GetWorldEntityDetail`（无 CS/UIName/Lua 报错）→ 无 1326/1327/1182 战力对照；50401 加成仅单测+服务端验证。
+- **HUD 产量定论实验**：停服改存档食物 rate 360→400（叠加 50201 → 服务端发 eff=800、结算 16000/时），冷启动后 HUD 仍 +7200（图 437/r1700）→ “+N/h” 纯客户端本地计算、不读效率字段；已恢复 rate=360；R117 遗留问题收口为显示层边界。
+- 存档：learned 7 节点、`coins['15']=1000001644`、`resources['2'].rate=360`、训练队列 1000 精锐剑士进行中。
+- 证据 [h11_national_strategy_evidence.md](</D:/Codes/重返帝国测试服/analysis/h11_national_strategy_evidence.md>) §11；清单页眉/H11/I1/I3 + §CN；截图 434–437；update-record §117。

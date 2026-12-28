@@ -1632,3 +1632,11 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 更正：analysis/ResMisc.pb 解析字段号（MiscConf.soldierMiscConf=6→SoldierMiscConf.maxAllowedSpeedHourPerDay=8 float；innerCity=2→MiscInnerCityConf.techMaxAllowedSpeedHourPerDay=4 float）；设备原始 MiscConf.pbin（5893B，12-26 安装）与 analysis 副本均 48.0/240.0 → 配置非缺失。
 - 热更实验（MiscConf_replace.pbin 追加 field8/field4）经 1379 落盘成功（overlay 5896B、update finish file length>>>3）但冷启动仍被拦 → 方向错误，已回滚（删 hotfix/脚本/设备 overlay；HOTFIX_FILES 与登录断言恢复 2 项；服务端重启）；145 项测试全绿、净变更 0。C4 仍 ❌，下一步查 GetMiscConf 生成/命名与 miscConfList[1].soldierMiscConf 可达性。
 - 证据 analysis/c4_training_speedup_evidence.md §6；图 431–433；README §91；清单 §CM。
+
+## 117. Round 121（2026-12-28）：H11 50401 野性呼唤接入打野有效战力 + HUD 产量“客户端本地计算”定论（146 项测试）
+
+- 服务端：hero_hunt.py 新增 LORD_SKILL_BRUTE_ATTACK_ATTR=20800、effective_attack_power=team_power×(1+attr20800)（50401 攻打蛮族攻击 +20%）；resolve_hunt/1327 预估/行军 teamPower 改用；50402 不接线；单测+1（146 项全绿）。
+- 实机（21:34–21:35；客户端 pid 2908）：技术改良学 50301 安抚（260 100008fd8803，total=6）→ 50401 野性呼唤（图 434/r1704；260 100008e18903，total=7）→ 存档 learned 7 节点。
+- 实机打野未成：进世界→PopupBox_Search（图 435/r1709）→1042 聚焦 3 级怪（图 436/r1712）→点怪未发 990 详情（无 CS/UIName/报错）→ 无 1326/1327/1182 战力对照；50401 仅单测+服务端。
+- HUD 产量定论：存档食物 rate 360→400（+50201→eff 800、结算 16000/时），冷启动 HUD 仍 +7200（图 437/r1700）→ 纯客户端本地计算；恢复 rate=360。
+- 存档：learned 7 节点、coins['15']=1000001644、resources['2'].rate=360、训练队列 1000 精锐剑士进行中；证据 analysis/h11_national_strategy_evidence.md §11；图 434–437；README §92；清单 §CN。

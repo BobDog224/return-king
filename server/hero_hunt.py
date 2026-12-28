@@ -468,6 +468,25 @@ def team_power(player: Any, hero_ids: Sequence[int], soldiers: int = 0) -> int:
     return total + max(0, int(soldiers))
 
 
+# Round 121（H11 效果接入）：50401 野性呼唤（attr 20800，value 0.2）——“攻打大地图蛮族时士兵攻击增加”。
+# 自建规则：本服大地图怪物战斗（打野）均视为攻打蛮族，攻击方有效战力 = 队伍战力 × (1 + 加成)；
+# 用于战斗结算（resolve_hunt）、出征预估（forecast）与行军 teamPower。50402 蛇行走位（attr 20830，
+# “被蛮族攻击时士兵防御增加”）因本服怪物不主动进攻玩家，暂不接线。
+LORD_SKILL_BRUTE_ATTACK_ATTR = 20800
+
+
+def effective_attack_power(player: Any, hero_ids: Sequence[int], soldiers: int = 0) -> int:
+    """攻打蛮族时的有效战力：team_power × (1 + 50401 野性呼唤 attr20800 加成)。"""
+    base = team_power(player, hero_ids, soldiers)
+    try:
+        bonus = float(player_data.lord_skill_attr_sum(player, LORD_SKILL_BRUTE_ATTACK_ATTR))
+    except Exception:
+        bonus = 0.0
+    if bonus <= 0:
+        return base
+    return int(round(base * (1.0 + bonus)))
+
+
 def team_soldiers(soldiers: Iterable[tuple[int, int]]) -> int:
     return sum(max(0, int(num)) for _sid, num in soldiers)
 
@@ -550,7 +569,7 @@ def resolve_hunt(
         return outcome
 
     soldiers = team_soldiers(req.get("soldiers") or [])
-    power = team_power(player, hero_ids, soldiers)
+    power = effective_attack_power(player, hero_ids, soldiers)
     outcome.hero_ids = hero_ids
     outcome.team_power = power
     outcome.won = power >= mdef.power
@@ -787,7 +806,7 @@ def build_forecast_march_response(
     resp_list = bytearray()
     for team_id in ids:
         hero_ids, soldiers = _team_for_forecast(player, team_id)
-        power = team_power(player, hero_ids, soldiers)
+        power = effective_attack_power(player, hero_ids, soldiers)
         overbear = power >= mdef.power
         body = (
             proto.vint(1, cost_time)
@@ -965,7 +984,7 @@ def start_march(
         "marchId": int(march_id),
         "targetEntity": int(entity_id),
         "confId": int(conf_id),
-        "teamPower": int(team_power(player, hero_ids, soldiers)),
+        "teamPower": int(effective_attack_power(player, hero_ids, soldiers)),
         "heroIds": [int(h) for h in hero_ids],
         "presetTeamId": int(req.get("preset_team_id", 0) or 0) or 1,
         "req": req,

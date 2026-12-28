@@ -2520,6 +2520,51 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual(player_data.lord_skill_copper_hour_bonus(p), 0.0)
             self.assertAlmostEqual(player_data.lord_skill_production_rate_bonus(p, 7), 0.0, places=6)
 
+    def test_lord_skill_50401_brute_attack_boosts_hunt_power(self):
+        """Round 121（H11 效果接入）：50401 野性呼唤（attr 20800 +20%）→ 攻打蛮族有效战力 ×1.2。
+
+        - 未学 50401：effective_attack_power == team_power；
+        - 学 50401：effective_attack_power == round(team_power × 1.2)，resolve_hunt 的
+          outcome.team_power/won 采用有效战力；
+        - 50402 蛇行走位（attr 20830）不参与攻击加成。"""
+        import tempfile
+        import hero_hunt
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            p = state.player
+            hero_ids = [14, 18, 16]
+            base = hero_hunt.team_power(p, hero_ids, 1500)
+            self.assertGreater(base, 0)
+            self.assertEqual(hero_hunt.effective_attack_power(p, hero_ids, 1500), base)
+            p.lord_skill_learned = {"50401": 1}
+            boosted = hero_hunt.effective_attack_power(p, hero_ids, 1500)
+            self.assertEqual(boosted, int(round(base * 1.2)))
+            self.assertGreater(boosted, base)
+            spawns = hero_hunt.monster_spawns()
+            eid, conf, _x, _y = spawns[0]
+            hstate = hero_hunt.empty_state()
+            req = {
+                "target_entity_id": int(eid),
+                "main_hero_id": 14,
+                "deputy_hero_ids": [18, 16],
+                "soldiers": [(101001003, 1500)],
+            }
+            out = hero_hunt.resolve_hunt(p, hstate, 7116277387, req)
+            self.assertTrue(out.ok, out.error)
+            self.assertEqual(out.team_power, boosted)
+            self.assertTrue(out.won)
+            # 50402（attr 20830）不参与攻击加成（此时英雄已获打野经验升级，重新取当前基础战力）
+            p.lord_skill_learned = {"50402": 1}
+            self.assertEqual(
+                hero_hunt.effective_attack_power(p, hero_ids, 1500),
+                hero_hunt.team_power(p, hero_ids, 1500),
+            )
+
     def test_active_collector_hero_1812_sets_flag_attr_and_persists(self):
         """Round 98（D18）：ActiveCollectorHero 1812{1:heroId} → 1813 + 552；
         已拥有英雄 is_collector_hero=True（proto_Hero field 34）、首次激活 attr_point +10；
