@@ -2315,8 +2315,12 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual([x.msg_type for x in r], [2645, 552])
             self.assertEqual(unpack(proto.first_bytes(proto.as_dict(r[0].body), 1) or b""), [201])
             season = season_of(p)
-            self.assertEqual(proto.first_varint(season, 1), 201)  # 选定问鼎卡池
+            # Round 48 去重：下发给客户端的 poolId 恒为 0（选中态也不额外插入重复条目），
+            # 已选卡池只保存在服务端 state。
+            self.assertEqual(proto.first_varint(season, 1), 0)
             self.assertEqual(proto.first_varint(season, 8), 10201)
+            self.assertEqual(p.hero_recruit["season"]["poolId"], 201)  # 服务器已记录所选池
+            self.assertEqual(p.hero_recruit["season"]["selected"], True)
             # 选池后 1288 不再有待选卡包
             f2 = proto.as_dict(game_logic.handle_message(state, make_frame(1287, 4, b""))[0].body)
             self.assertNotIn(7, f2)
@@ -2355,9 +2359,11 @@ class EconomyTests(unittest.TestCase):
                 player_data.item_count(p, 19000 + featured) > before_sacred
             )
             self.assertTrue(got_featured, "10 连未触发 featured 保底")
-            # 抽后 recruitSeason 记录当前池 201 与已用次数
+            # 抽后服务端 state 记录当前池 201 与已用次数；下发客户端仍 poolId=0（去重）
             season = season_of(p)
-            self.assertEqual(proto.first_varint(season, 1), 201)
+            self.assertEqual(proto.first_varint(season, 1), 0)
+            self.assertEqual(p.hero_recruit["season"]["poolId"], 201)
+            self.assertEqual(p.hero_recruit["season"]["usedTotal"], 11)
             # totalCount 是总次数上限常量（20），剩余次数由客户端 totalCount-poolTotal 计算
             self.assertEqual(proto.first_varint(season, 7), 20)
             self.assertEqual(proto.first_varint(season, 3), 5)  # 未用免费次数

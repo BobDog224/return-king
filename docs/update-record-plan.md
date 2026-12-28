@@ -1113,3 +1113,10 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 实测（重启+打开打野面板+搜索 1042→1043 775B+重开面板）：**“当前最高可挑战:”仍空白** → 与 1043.reqLevel 一并排除共 4 类候选；真正绑定字段待官方只读抓包 diff。
 - 打野：搜索后镜头移动可见怪（图 156）；怪物可点、点怪面板、攻击/打野托管→Menu_MarchFloat（cfg/teamData nil 仍卡、出征无 C2S）；G3/D14 ⚠️。D8/D11/D12 本轮仍未推进。
 - 测试：103 项全绿（新增 worldInfo/monsterInfo/userSearchMonsterInfo 断言）。注意单测须在未设置 CFDG_HUNT_NEAR_CITY 的干净环境运行。
+
+## 46. Round 48（2026-12-28）：D7 选中态重复条目排查（未修复）
+
+- 监督验收（3d118d6）要求：修选中态重复并给选中态截图+测试；核对官方是否真有高级招募 2000/5 连/10 连；选池 2644 实机；CDN 补丁；D8 必须兑现。
+- 本轮实测：下发 `recruitSeason` 变体 A（poolId=0, packageId=10201, selectPools=[201,202,203], freeTimes=0, totalCount=10）与变体 B（poolId=0, packageId=10203, selectPools=[203]）后，选中态左侧仍 4 条（群雄重复）→ 排除 poolId/packageId/selectPools 三个变量；与 3 条状态（r270_a）差异剩 freeTimes/totalCount/poolTotal/extroInfo.poolId。需要官方选中态只读抓包继续。
+- 未完成：选中态重复（未修）、高级招募官方能力核对（未做）、选池 2644 实机（未通）、CDN/hotfix 补丁（未验）、D8 奖池预览（零进展）。
+- 测试 103 项全绿（测试更新：state 记录 poolId/usedTotal；下发 poolId 恒 0；selected 时 packageId/selectPools 取所选池）。

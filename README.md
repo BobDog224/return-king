@@ -748,3 +748,8 @@ python -m unittest discover -s server\tests -v
 - 实测：上述 + `1043.reqLevel` 共 4 类候选全部下发后，“当前最高可挑战:”仍空白 → 已逐一排除，不再盲猜；需官方点搜索完整 1043/552/994/1415 抓包 diff。
 - 打野：怪物可见可点（Round 44）、搜索后镜头移动且可见怪（图 156）；`Menu_MarchFloat` cfg/teamData nil 未解、出征无 C2S；G3/D14 ⚠️。D7 保持 ⚠️。
 - 测试 103 项全绿（干净环境，不设 `CFDG_HUNT_NEAR_CITY`）。
+
+## 21. Round 48（2026-12-28）：D7 选中态重复条目排查（未修复，如实）
+- 实验：让下发的 `recruitSeason` 在选中态仍输出 `poolId=0`（变体 A：packageId 10201/selectPools [201,202,203]；变体 B：packageId 10203/selectPools [203]）→ 选中态左侧仍 4 条（群雄/问鼎/群雄/割据）。
+- 结论：重复不是 `recruitSeason.poolId/packageId/selectPools` 触发；与 3 条显示（r270_a）的剩余差异是 `freeTimes=0/totalCount=10/poolTotal=6/extroInfo.poolId=203`，需官方选中态抓包继续对照。
+- 官方高级招募能力、选池 2644 实机、CDN 补丁、D8 奖池预览本轮未推进（零进展）。D7 保持 ⚠️；103 项测试全绿。

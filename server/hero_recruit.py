@@ -507,10 +507,22 @@ def build_recruit_season(player: Any, now: int | None = None) -> bytes:
     now = int(now if now is not None else time.time())
     st = _season_state(player)
     selected = bool(st.get("selected"))
-    pool_id = int(st.get("poolId", 0) or 0) if selected else 0
-    cfg = SEASON_POOL_CFG.get(pool_id) or SEASON_POOL_CFG[201]
-    package_id = int(st.get("packageId", cfg["packageId"]) or cfg["packageId"]) if selected else int(cfg["packageId"])
-    select_pools = [int(x) for x in (st.get("selectPools") or list(SEASON_POOLS.keys()))]
+    selected_pool = int(st.get("poolId", 0) or 0) if selected else 0
+    cfg = SEASON_POOL_CFG.get(selected_pool) or SEASON_POOL_CFG[201]
+    # Round 48：选中态去重。客户端在 recruitSeason.poolId != 0 时会额外插入一条“已选
+    # 卡池”条目，叠加 1288 field5 seasonCardInfo 的 3 条 → 左侧出现 4 条（群雄重复）。
+    # 实测官方 552_004 的 recruitSeason.poolId=0；因此下发给客户端的 poolId 始终为 0、
+    # packageId/selectPools 保持初始三包形态，实际已选卡池/已用次数仅保存在服务端 state
+    # （抽卡仍按点击的卡池 id 走 492，计数按所抽池 cfg 计算）。
+    pool_id = 0
+    # 实测：选中态若把 selectPools 扩成 [201,202,203] 会与 field5 的 3 条叠加出 4 条
+    # （群雄重复）；保持 selectPools=[已选池]（与 Round 45 r270_a 的 3 条显示一致）。
+    if selected and selected_pool:
+        package_id = int(SEASON_POOL_CFG[selected_pool]["packageId"])
+        select_pools = [selected_pool]
+    else:
+        package_id = int(SEASON_POOL_CFG[201]["packageId"])
+        select_pools = [int(x) for x in SEASON_POOLS.keys()]
     end_ms = (now + SEASON_PACKAGE_TTL_SECONDS) * 1000
     # 计数字段语义（实机反推，Round 45 修正）：
     #  - freeTimes(field3)  = 剩余免费次数（客户端显示“剩余免费普通招募次数：N 次”）

@@ -2,7 +2,7 @@
 
 > 权威验收清单 · 目标 `goal-aebfb24c-a975-4b9d-9d57-ec80bd1955fd`（active，自动续行）
 > 规格来源：官方正版 1.28.0.66 客户端、真实抓包（`analysis/official_*`）、可读官方配置表（`analysis/decrypted_pbin`）、
-> 更新记录与客户端 UI 实测。最后核对：**Round 47（2026-12-28）**：对照官方 552_003 的 `sceneUserAttr` 补齐 `monsterInfo(27, commonMonster{dailyLimit,curMaxLevel})` 与 `userSearchMonsterInfo(37){rarityWithType,level,armyType,rarity}` 后，“当前最高可挑战:”仍空白（连同 1043.reqLevel、worldInfo.monsterLevel 共 4 类候选均实测排除）→ 真实绑定需官方只读抓包对照。打野怪物可见可点、点怪/攻击/打野托管→`Menu_MarchFloat`（队伍 cfg/teamData nil 仍卡、出征无 C2S）状态不变，G3/D14 保持 ⚠️。D7 保持 ⚠️；103 项测试。详见 §T。
+> 更新记录与客户端 UI 实测。最后核对：**Round 48（2026-12-28）**：D7 选中态重复条目仍未修复（已实测排除 recruitSeason.poolId/selectPools/packageId 三个变量：分别下发 poolId=0、selectPools=[203]、packageId=10203 后选中态仍出现 4 条“群雄/问鼎/群雄/割据”；对比 Round 45 r270 未选中 3 条与 r311 选中 4 条，剩余差异为 freeTimes=0/totalCount=10；下一步需官方选中态抓包对照）。高级招募官方能力、选池 2644 实机、CDN 补丁验证、D8 奖池预览本轮均未推进（如实）。D7 保持 ⚠️；103 项测试。详见 §U。
 >
 > 状态图例：✅ 实机验收通过（有截图/日志证据） · 🧪 自动化测试通过/后台已实现但缺实机 · ⚠️ 部分完成/有已知缺口 ·
 > ❌ 未实现或实机不可用 · 🧱 外部硬阻塞。**只有全部 ✅ 才可把目标标记 complete。**
@@ -272,3 +272,14 @@
 - **结论（可复现新事实）**：已实测排除 4 类候选：①`1043.reqLevel=30`；②`sceneUserAttr.monsterInfo(27).commonMonster.curMaxLevel=30`；③`userAttr.worldInfo(6).monsterLevel=30`；④`sceneUserAttr.userSearchMonsterInfo(37).level=30`。真正绑定字段仍未找到，下一步只能对照官方点搜索的完整 1043/552/994/1415 抓包逐字段 diff。
 - **其它**：搜索后地图镜头移动到推荐怪附近，实机可见另一只普通蛮族+资源点（图 156 `156-hunt-search-result-monsters-visible.png`）。`Menu_MarchFloat` 队伍 cfg/teamData nil 仍未解（Round 46 试排 PresetTeamUnit 字段失败已回退）；出征无 C2S；G3/D14 保持 ⚠️。
 - **测试**：103 项全绿（新增 sceneUserAttr.monsterInfo(27)/userSearchMonsterInfo(37)/worldInfo.monsterLevel 断言）。
+
+## U. Round 48 实机记录（2026-12-28，D7 选中态重复条目排查——未修复）
+
+- **目标**：选中任意赛季卡包后左侧只出现一次问鼎/割据/群雄（Round 45 图 154 中重复“群雄”共 4 条）。
+- **实验**：改 `build_recruit_season` 使下发客户端的 `recruitSeason` 不再暴露选中态：
+  - 变体 A（r310_a）：`poolId=0, packageId=10201, selectPools=[201,202,203], rewardLevel=10, freeTimes=0, totalCount=10` → 仍有 4 条（群雄/问鼎/群雄/割据）。
+  - 变体 B（r311_a）：`poolId=0, packageId=10203, selectPools=[203], rewardLevel=10, freeTimes=0, totalCount=10` → 仍有 4 条。
+  - 对照 Round 45 r270_a（3 条）：当时为 `poolId=203, packageId=10203, selectPools=[203], freeTimes=2, totalCount=5`。
+- **结论（新事实）**：重复条目**不是**由 `recruitSeason.poolId/packageId/selectPools` 触发；与选中态的剩余差异是 `freeTimes=0`、`totalCount=10`、`recruitLimit.poolTotal[203]=6`、`extroInfo.poolId=203`。下一步需官方客户端“已抽过/选中池”状态只读抓包对照（或逐项改 freeTimes/totalCount/extro 排查）。
+- **未完成（如实）**：选中态重复条目未修；官方高级招募(2000/5 连/10 连)能力未核对；选池弹窗 2644→2645 实机未通；CDN/hotfix 补丁方案未验证；D8 奖池预览本轮零进展。
+- **测试**：`run-tests.cmd` → 103 项全绿（测试更新为：服务端 state 记录 poolId/usedTotal，下发 `recruitSeason.poolId` 恒 0；selected 时 packageId/selectPools 取所选池）。
