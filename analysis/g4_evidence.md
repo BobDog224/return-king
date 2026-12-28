@@ -219,3 +219,26 @@
 - 选中后约 +3s 点顶部 “i” 图标（实际坐标 (1282,191)）→ **r881（未归档）**：**选中被取消**（绿环/倒计时/行军规划/i/聊天全部消失，头部回普通头像），未打开任何面板、无 1182 请求。→ “i”不是回城/撤回入口（或点击落在空处导致取消选中）。
 - 结合 R78：`NFUE_TroopsRecall=140` 已加入 featureUnlock，但自队行军中选中态仍只有“行军规划”菱形按钮（`NFUE_MarchPathPlanning=800` 未解锁也显示 → IsUnlock 对缺省 ID 可能默认放行）；顶部头盔图标点击无 UI（R76）；`Float_ArmyOptionBtn` 的 `funcTypeWithdrawFloatOption` 位于 relation/敌方分支（`0x48867108380`，非自队选中态）。
 - 结论：回城/撤回按钮入口仍未定位；实机仍未发出 1182 `EA_Return(7)/EA_Retreat(5)`；撤回/回城服务端处理（R77 `cancel_marches` + 1182 action 7/5）保持**仅单测**。下一步候选：`Hud_Common_Army.m_BtnRecall`（多选/召回按钮，需选中多队或特定条件）、`HudCommon_RightPanelArmyList` 右侧部队列表、`InitBtnList` 配置（`GetWorldBtnConfigById` 的 ArmyReturn 条目条件）。
+
+## 14. Round 80：回城/撤回入口静态核查（WorldBtnConfig / 自队按钮 funType 集 / 头盔图标实机）
+
+### 14.1 WorldBtnConfig 中的回城/召回按钮行（`analysis/decrypted_pbin/WorldBtnConfig.pbin`，284 行）
+- 行结构 `{1:id, 2:textKey/文本, 3:icon, 4:funType, 5,6}`。含 `icon_zhaohui`/`icon_zhaohui_l`/`icon_recall` 的行：
+  - id 8 `TE_12220002` `icon_zhaohui` funType **775**；id 10/130/280 `TE_12220032` `icon_zhaohui_l` funType **731**；id 62 `TE_12220075` `icon_zhaohui` **400**；id 82 `TE_12220032` `icon_zhaohui_l` **400**；id 100 `TE_12220002` **725**；id 112 `TE_12220105` **721**；id 113 `TE_12220095` **722**；id 114 `TE_12220096` **723**；id 115 `TE_12220097` **724**；id 131 `TE_12220002` `icon_zhaohui_l` **999**；id 275 **“全部回城”** `icon_zhaohui` funType **3**；id 300 “离开单向门” **1**。
+  - id 206 **“快速召回”** `icon_recall` funType **831**；另有 `icon_gengduo`（更多）、`icon_jiasu`（加速）、`icon_duohui`/`icon_zuduiduohui` 等图标行（284 行）。
+- 文本：`TextClientzh_CN.pbin` 含 `TE_12220002` 等键；`MapFloatUIFuncType` 数值→名称映射仅存在于 Lua 内存枚举（未在 pbin/IL2CPP 元数据），故 funType 数值与 `funcType*` 名称未逐一对应。
+- `ArmyReturn` 在 `WorldBtnConfig.pbin` 中不存在（仅 `KeyBoardConfig.pbin` 与 mem8 字符串表 0x1ce7fb8）；`Float_ArmyOptionBtn.InitBtnList`（0x48867109200）把 `ArmyReturn` 用作 **keyBoardItem/快捷键**（`SetKeyBoardTips`、`keyBoardItemKey`）而非按钮文案 → 快捷键映射存在。
+
+### 14.2 自队按钮 funType 集（`Float_ArmyOptionBtn` 0x48867108680）
+- 该构建函数引用的 MapFloatUIFuncType：`funcTypeCallbackFloatOption`、`funcTypeCarryDragonScale`、`funcTypeRoutePlanning`、`funcTypeCmdSkill`、`funcTypeCallbackAll`、`funcTypeAtk`、`funcTypeWuShuangAttack`、`funcTypeMarchDetail`、`funcTypeBattleDetails`、`funcTypeScout`、`funcTypeTeamAtk`、`funcTypeWastelandPartrol`、`funcTypeGroupDelegateRepatriate` —— **不含 `funcTypeWithdrawFloatOption`**（后者只在 relation/敌方分支 0x48867108380）。
+- `IsUnlock(NFUE_TroopsRecall)` 在该函数两处门控 `funcTypeCallbackFloatOption`/`funcTypeCallbackAll` 入 `btnList`（instr 170-193、421-456，前置条件为两个布尔参数 A=4/A=8）；实机选中态仅出现“行军规划”（`funcTypeRoutePlanning`）菱形，未见回调类按钮 → 可能未进入对应分支（A=4/A=8 条件未满足）或回调类按钮不是回城。
+- 观测：`NFUE_MarchPathPlanning=800` 未在 `userAttr.featureUnlock(37)` 解锁表却显示“行军规划”→ `IsUnlock` 对未下发 ID 可能默认放行；故 `NFUE_TroopsRecall=140` 解锁与否不直接决定按钮显隐。
+
+### 14.3 实机：60s 行军中点右上头盔图标（14:40）
+- 60s 行军 `march=9700773964521`（`CFDG_HUNT_MARCH_SECONDS=60`，start 14:40:39.454）。+12.5s 设备定时点 (1772,264)（右上头盔+“!”图标）→ **r900（图 265）**：未选中、无面板、无新请求（logcat 无 Open stack UI、无 Cant find army；server 无 1182/召回）。+12.5s 时部队仍在右侧边缘（头部被屏幕边裁剪，约 preview x≈1640）。
+- 结论：头盔图标不是可点召回入口（或需先选中/多选）；自队单队选中态无回城/撤回按钮。
+- 测试补充：`test_change_entity_action_1182_recall_cancels_march` 增加 `EA_Retreat(5)` 分支断言（再次出征 → actionType=5 → `[1183,994,1415,552]`、pending 清空、怪物未死）。
+
+### 14.4 残留（G4 仍 ⚠️）
+- 回城/撤回实机入口仍未找到：候选 `Hud_Common_Army.m_BtnRecall`（多选/召回，需进入多选模式 `TogMulSelect`）、`HudCommon_RightPanelArmyList` 右侧部队列表、WorldBtnConfig “全部回城”(id 275, funType 3)/“快速召回”(id 206, funType 831) 的前端绑定、`ArmyReturn` 快捷键触发。
+- 实机仍未发出 1182 `EA_Return(7)`；撤回/回城仍为**仅单测**（含 R80 新增 EA_Retreat(5) 覆盖）；回城动画、行军文案、982 其它 action、多路径点未做。

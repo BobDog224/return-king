@@ -943,3 +943,11 @@ python -m unittest discover -s server\tests -v
 - **实机 14:36:08**：`846` → 先 `1471(465B)` 后 `847(84B)` → 技能详情（图 262/r891）：孙武 军神赠礼（发动2/技能概率↑/谋略伤害↑）、灵光乍现（发动1/跳过准备）；曹操 避芒击惰（发动2/武力免伤/伤害提升）、毁灭的预示（发动1/伤害数 18000）；腓力四世 胜利的代价（发动2/主动概率↑）、炼天之火（发动1/伤害数 18000）；其余“未学习”；无 Lua 报错。**部队加成仍空**（图 263/r892：“队伍加成/兵种”+蓝红条，无兵种名/数值，`buffers` 未下发）。
 - **G4 回城/撤回入口探索**：60s 行军 `march=9700773929161` +35.1s 选中（图 264/r880，倒计时 `00:00:23`）；点顶部“i”(1282,191) → **取消选中**（无面板/无请求）；`NFUE_TroopsRecall=140` 已解锁仍未见回城/撤回按钮（`funcTypeWithdrawFloatOption` 在敌方/relation 分支）；撤回/回城仍**仅单测**。
 - **测试**：116 项全绿；F3/G4/G5 仍 ⚠️；图 262–264；`analysis/f3_battle_report_evidence.md` §7、`analysis/g4_evidence.md` §13。
+
+## 51. Round 80（2026-12-28）：G4 回城/撤回入口静态核查（WorldBtnConfig 召回行 / 自队 funType 集 / 头盔图标实机无效）+ EA_Retreat(5) 单测补齐
+
+- **WorldBtnConfig**：含 16 行 `icon_zhaohui`/`icon_recall` 配置（id 8 TE_12220002 funType 775、id 10/130/280 TE_12220032 731、id 62/82 400、id 100 725、id 112-115 721-724、id 131 999、id 275 “全部回城” funType 3、id 206 “快速召回” icon_recall funType 831）；`ArmyReturn` 仅 KeyBoardConfig/快捷键（`InitBtnList` keyBoardItem），非按钮文案。
+- **自队按钮构建函数**（Float_ArmyOptionBtn 0x48867108680）funType 集不含 `funcTypeWithdrawFloatOption`（仅 relation/敌方分支 0x48867108380）；`IsUnlock(NFUE_TroopsRecall)` 门控 Callback 类入 btnList（前置 A=4/A=8）；`NFUE_MarchPathPlanning=800` 未解锁也显示 → IsUnlock 对缺省 ID 疑默认放行，140 不充分。
+- **实机**：60s 行军 `march=9700773964521`（start 14:40:39.454）+12.5s 点右上头盔+“!”图标 (1772,264) → r900（图 265）无选中/无面板/无请求；此时部队在右边缘头部被裁。头盔图标非召回入口。
+- **单测**：`test_change_entity_action_1182_recall_cancels_march` 增 `EA_Retreat(5)` 分支（再次出征→actionType=5→[1183,994,1415,552]、pending 清空、怪物未死）；**116 项全绿**。
+- **残留（G4 仍 ⚠️）**：回城/撤回实机入口未通（候选：多选 HUD `Hud_Common_Army.m_BtnRecall`/`TogMulSelect`、右侧 `HudCommon_RightPanelArmyList`、WorldBtnConfig “全部回城” id275/“快速召回” id206 前端绑定、`ArmyReturn` 快捷键）；实机未发 1182 `EA_Return(7)`；撤回/回城仍**仅单测**；图 265、`analysis/g4_evidence.md` §14。

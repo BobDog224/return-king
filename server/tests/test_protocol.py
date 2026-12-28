@@ -1727,7 +1727,28 @@ class EconomyTests(unittest.TestCase):
                 # 994 是 deleteInfo 且含 marchId
                 self.assertIn(proto.varint(march_id), rr[1].body)
                 # 再次撤回（无 pending）→ 仅 1183 ret=0 noop
-                rr2 = game_logic.handle_message(state, make_frame(1182, 12, recall))
+                # Round 80：EA_Retreat(5) 同义——再次出征后用 actionType=5 撤回，同样取消 pending
+                rr3 = game_logic.handle_message(state, make_frame(1182, 13, body))
+                self.assertEqual([r.msg_type for r in rr3], [1183, 552, 994, 1415])
+                march_id2 = proto.first_varint(
+                    proto.as_dict(proto.first_bytes(proto.as_dict(rr3[0].body), 4) or b""),
+                    1,
+                    0,
+                )
+                self.assertNotEqual(march_id2, march_id)
+                retreat = (
+                    proto.message(6, proto.vint(1, march_id2) + proto.vint(2, 1))
+                    + proto.message(3, proto.vint(1, 5))
+                    + proto.vint(7, 0)
+                    + proto.string(8, "v1:0;0;0;0;0;0")
+                )
+                rr4 = game_logic.handle_message(state, make_frame(1182, 14, retreat))
+                self.assertEqual(
+                    [r.msg_type for r in rr4], [1183, 994, 1415, 552], [r.note for r in rr4]
+                )
+                self.assertEqual(hero_hunt.pending_marches(hstore.get(state.uid)), [])
+                self.assertNotIn(monster_id, hero_hunt.dead_entity_ids(hstore.get(state.uid)))
+                rr2 = game_logic.handle_message(state, make_frame(1182, 15, recall))
                 self.assertEqual([r.msg_type for r in rr2], [1183])
                 self.assertEqual(rr2[0].note, "change-entity-action+recall-noop")
 
