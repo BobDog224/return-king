@@ -1452,3 +1452,11 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 实现：`player_data.COIN_ITEM_REWARDS`/`use_item`；`game_logic` 178 handler 成功 `[552,179]`、失败 179 error_code=1。
 - 实机基线 16:26:54：`178 body 08db3610c708` → generic-empty 179 → 无变化（r1116）。修复后 16:29:08：`178 body 10c70808db36` → `UseItem id=7003 number=1095 -> ok` → 179(27B)+552；背包「1帝国币」消失、顶部帝国币 1000000999→1000002094（图 318→319）；存档 items['7003']=0、coins['15']=1000002094；16:29:32 重登保持（图 320/r1122）；logcat 无新错误。
 - 测试：新增 2 项 → 127 项全绿；E3 ❌→⚠️（仅货币类；加速/点数/技能点/信物/礼包/活动券待做）；证据 `analysis/e3_item_use_evidence.md`；截图 318–320。
+
+## 94. Round 98（2026-12-28）：D18 调研 + 部分实现（未闭环）
+
+- 定位 `proto_Hero.isCollectorHero(34)`；沙箱为孙武(14)/兰陵王(27) 写 flag 后重登，传奇殿堂兰陵王锁定条消失（图 323/r1142），验证后清除注入（r1153）。
+- 「前往招募」→ `OpenHeroMainLotter(HRPT_YingJieRecruit=8)`，无 type=8 池回退普通点将台（r1150）；枚举传奇战将 20 位与英杰详情（r1131/r1135）。
+- 自建 type=8 池 700 尝试：热更追加行 + 服务端券/抽卡/激活（1288 301→314B）；客户端报 `lotteryCfg 700 sceneId Error`（CfgCheck 缺 sceneId/scenePathId 辅助配置）→ 已回退热更表与池代码，重登无报错（r1153）。
+- 保留：`_hero_entry` field34、`activate_collector_hero`（+10 属性点/幂等）、`1812→1813+552`（仅单测）；新增 2 项测试 → 129 项全绿。
+- 普通万里江山单抽：39002×1、技能点 +10、技能卡“攻城战术”（r1152），未触发 1812。D18 仍 ⚠️；证据 `analysis/d18_collector_evidence.md`；图 321–325。

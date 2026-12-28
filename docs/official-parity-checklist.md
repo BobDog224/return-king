@@ -2,7 +2,7 @@
 
 > 权威验收清单 · 目标 `goal-aebfb24c-a975-4b9d-9d57-ec80bd1955fd`（active，自动续行）
 > 规格来源：官方正版 1.28.0.66 客户端、真实抓包（`analysis/official_*`）、可读官方配置表（`analysis/decrypted_pbin`）、
-> 更新记录与客户端 UI 实测。最后核对：**Round 97（2026-12-28）**：**E3 通用道具使用首个实机闭环（货币类道具）**——① 协议 `178 UseItem_C2S{1:id,2:number,3:expire}` → `179 UseItem_S2C{1:id,2:number,3:itemArray}`；客户端 `ItemNet.lua`（mem15 `0x56e14df4b00`）读 `errorCode`，货币类道具用本地配置 `GetItemRewardValue(id)*number` 显示 `Item_GetSuccess`，背包/货币刷新来自 552 `RootAttrNtf`；② 配置 `ItemConfData` type=19/useType=2：7002/7003「1帝国币」→ CoinType 15（服务端 `COIN_SILVER=15`）、7004/7005/7006=10/50/100 帝国币、7000/7001 宝石→CoinType 1，共 12 种；③ 实机基线 16:26:54 `178 body=6 08db3610c708`（{1:7003,2:1095}）→ generic-empty 179 无效果；修复后 16:29:08 `178 body=6 10c70808db36` → `UseItem id=7003 number=1095 -> ok (coin item)` → `179 (27B)`+552；背包「1帝国币」1095→消失、顶部帝国币 **1000000999→1000002094**、存档 `items['7003']=0`/`coins['15']=1000002094`、16:29:32 重登仍保持（图 318–320）；④ 新增 2 项单测 → **127 项全绿**——E3 由 ❌ 调整为 ⚠️（仅货币类；加速/点数/技能点/信物/礼包/自选箱/活动券待做）；证据 `analysis/e3_item_use_evidence.md`。
+> 更新记录与客户端 UI 实测。最后核对：**Round 98（2026-12-28）**：**D18 调研 + 部分实现（未闭环，仍 ⚠️）**——① 定位英杰状态数据源：`proto_Hero.isCollectorHero`=field 34；客户端 `HeroDataCtrl.GetHeroIsCollector` → `HeroCollectorData` 读 `hero.isCollectorHero`；**沙箱验证**：为孙武(14)/兰陵王(27) 写 flag 后重登，传奇殿堂兰陵王卡片“英杰状态未激活”锁定条消失（图 323/r1142；同屏未注入的汉尼拔/列奥尼达仍锁定；验证后已清除注入，r1153 回到全未激活）；② 定位「前往招募」：`OnClickLotteryBtn` → `OpenHeroMainLotter(HRPT_YingJieRecruit=8)`；`Menu_HeroLotteryMain_UGUI.SelectType(8)` 在 allCfg 找 poolType==8，无匹配则回退普通点将台（图 324/r1150）；原配置无 type=8 行；③ 尝试自建 type=8 池 700（热更 story-1004 + 服务端券/抽卡/激活逻辑，单测曾通过）→ 客户端第三次启动加载后报 `[zonghe] - lotteryCfg 700 sceneId Error`（CfgCheck 缺 sceneId/scenePathId 辅助配置）→ 按口径**已回退**热更行+池代码，重登后无该报错（图 325/r1153）；④ 保留并单测：`player_data._hero_entry` 写 field 34、`activate_collector_hero`（+10 属性点/幂等）、`game_logic` `1812 ActiveCollectorHero → 1813 + 552`（**仅单测**，客户端触发点未定位）；新增 2 项单测 → **129 项全绿**；⑤ 附带实机：普通万里江山单抽（16:52:33）消耗 39002×1、技能点 +10、得技能卡“攻城战术”，未出现 1812。证据：`analysis/d18_collector_evidence.md`；图 321–325。
 >
 > 状态图例：✅ 实机验收通过（有截图/日志证据） · 🧪 自动化测试通过/后台已实现但缺实机 · ⚠️ 部分完成/有已知缺口 ·
 > ❌ 未实现或实机不可用 · 🧱 外部硬阻塞。**只有全部 ✅ 才可把目标标记 complete。**
@@ -70,7 +70,7 @@
 | D15 | 英雄天赋 837/1213/841-844、天赋核心、觉醒 | ❌ | 界面可见“尚天赋/30级解锁/25级解锁” | 未实现（AOEPBIN 天赋表未解密，条件 185/187/191 里程碑有关） |
 | D16 | 英雄装备/武器/将印/皮肤/坐骑/传承 | ❌ | 将印 item 270xx(IT_HeroGoldenSeal) 已识别 | 未实现 |
 | D17 | 英雄重置/技能重置/无损重置 | ❌ | 文本有重置说明 | 未实现（1333/1900/1219 等） |
-| D18 | 传奇殿堂 / 传奇英杰 / 传说信物兑换（`Menu_AdvancedSkillHallofLegends`、`PopupBox_AdvancedHeroExchange`） | ⚠️（**招募券兑换 1804/1805 实机 ✅**；英杰激活/前往招募/传奇战技未通） | **Round 89（招募券兑换实机）**：1804 `SacredExchangeCollectorHero_C2S` → 1805 `{1: ItemArray}` 实现；实机 15:41:35 `1804 body=22`（孙武信物 19014×7、曹操信物 19018×1 = 8 个传说信物）→ 服务端扣 8 信物发 **传奇英杰招募券(2055)×1 + 英雄重置券(2056)×1** → 552(6771B)+1805(37B) → 客户端「恭喜获得」两券（图 297/r1024）；回传奇殿堂招募券 0→1（图 298/r1025）；存档 19014/19018 归 0、2055=1、2056=1；重登保持（图 299/r1026）；单测覆盖满阶校验/8 倍数/不足/空（120 项全绿）；测试资源为沙箱注入 `items['19014']+5`（已标注）。**Round 87**：入口 `Menu_AdvancedSkillHallofLegends`（图 285–288/r984–989）三页签：传奇战技（空）/传奇战将（女帝/陆逊/亚历山大 5★“英杰”、英杰状态未激活、招募券 0）/神策战技（空）；兑换弹窗 传说信物 0/8。 | **未通**：英杰状态激活（需下发 `isCollectorHero=true` 收藏英雄，CollectorHero/HeroConfig 表未解密）；「前往招募」/传奇英杰招募；传奇战技/神策战技（`SacredExchangeSkillData.pbin`/`SacredExchangeSkillOpenData.pbin` 仅 56B 空表，客户端无内容，1744 skillInfo 空即一致）；**Round 91**：「前往招募」→ `Menu_HeroLotteryMain_UGUI`（常规点将台英雄招募，图 303/r1044），无专属传奇英杰池；英杰激活仍需未解密 CollectHero 配置，未伪造 |
+| D18 | 传奇殿堂 / 传奇英杰 / 传说信物兑换（`Menu_AdvancedSkillHallofLegends`、`PopupBox_AdvancedHeroExchange`） | ⚠️（**招募券兑换 1804/1805 实机 ✅**；英杰激活：`isCollectorHero(34)` 映射沙箱实机验证 + `1812/1813` 已实现仅单测；传奇英杰招募未通） | **Round 89（招募券兑换实机）**：1804 `SacredExchangeCollectorHero_C2S` → 1805 `{1: ItemArray}` 实现；实机 15:41:35 `1804 body=22`（孙武信物 19014×7、曹操信物 19018×1 = 8 个传说信物）→ 服务端扣 8 信物发 **传奇英杰招募券(2055)×1 + 英雄重置券(2056)×1** → 552(6771B)+1805(37B) → 客户端「恭喜获得」两券（图 297/r1024）；回传奇殿堂招募券 0→1（图 298/r1025）；存档 19014/19018 归 0、2055=1、2056=1；重登保持（图 299/r1026）；单测覆盖满阶校验/8 倍数/不足/空（120 项全绿）；测试资源为沙箱注入 `items['19014']+5`（已标注）。**Round 87**：入口 `Menu_AdvancedSkillHallofLegends`（图 285–288/r984–989）三页签：传奇战技（空）/传奇战将（女帝/陆逊/亚历山大 5★“英杰”、英杰状态未激活、招募券 0）/神策战技（空）；兑换弹窗 传说信物 0/8。 **Round 98（调研+部分实现，D18 仍未闭环）**：① 英杰状态字段 = `proto_Hero.isCollectorHero(34)`；`HeroDataCtrl.GetHeroIsCollector`→`HeroCollectorData` 读 `hero.isCollectorHero`；`HeroLotteryDataCtrl.cacheAdvanceState.isCollect` 同源；沙箱为孙武(14)/兰陵王(27) 写 flag 后重登，传奇殿堂兰陵王锁定条消失（图 323/r1142；汉尼拔/列奥尼达仍锁；已清除注入，r1153 恢复全锁）；② 「前往招募」→ `OpenHeroMainLotter(HRPT_YingJieRecruit=8)`；`SelectType(8)` 无 type=8 卡池→回退普通池（图 324/r1150）；枚举传奇战将 20 位：女帝15/陆逊154/亚历山大22/汉尼拔23/兰陵王27/列奥尼达13/孙武14/孙尚香40/萨拉丁12/查士丁尼10/秦叔宝30/凯撒3/虞姬28/赵云26/亨利6/贞德1/尉迟恭31/花木兰9/艳后4/影武者2；③ 自建池 700 尝试（热更追加 type=8 行 + 服务端 2055 券/优先未拥有/激活）被客户端 `CfgCheck` 报 `lotteryCfg 700 sceneId Error` 拦截 → 已回退热更行与池代码，重登无该报错（图 325/r1153）；④ 保留：`_hero_entry` field34、`activate_collector_hero`（+10 属性点/幂等）、`1812 ActiveCollectorHero→1813+552`（仅单测）；普通万里江山单抽未触发 1812（r1152）。 | 英杰激活 UI 触发点未定位（1812 仅单测）；前往招募仍回退普通点将台；自建 type=8 池缺 sceneId/scenePathId 辅助配置（需补场景/海报配置或解密 CollectorHeroConfData）；英杰秘宝仅“+10 属性点”，伤害/治疗 +3%、受伤 -1% 未接入战斗；D18 ⚠️ |
 
 ## E. 背包 / 道具 / 货币
 
@@ -127,10 +127,10 @@
 
 | # | 项目 | 状态 | 证据 | 缺口/下一步 |
 |---|---|---|---|---|
-| I1 | 自动化回归测试 | ✅ | 停止编辑后 `run-tests.cmd`（干净环境，不设 `CFDG_HUNT_NEAR_CITY`/`CFDG_MONSTER_MAX_LEVEL`/`CFDG_SEASON_PACKAGE_SELECT`）→ **Ran 127 tests … OK / All tests passed.**；`python -m unittest discover -s server\tests` 同样 **127 项 OK**（Round 97 新增 `test_use_item_178_coin_item_consumes_and_adds_currency`、`test_use_item_178_partial_and_rejections`；Round 96 新增 3 项 NewBieFlow/SubscribeEntity/心跳跑马灯；Round 95 新增 `test_login_includes_marquee_ntf_and_notice_marquee_unlock`；Round 90 新增 test_hero_skill_equip_hero_field_sent；Round 89 新增 test_sacred_exchange_collector_hero_1804_consumes_legendary_shards） | 每轮保持全绿 |
+| I1 | 自动化回归测试 | ✅ | 停止编辑后 `run-tests.cmd`（干净环境，不设 `CFDG_HUNT_NEAR_CITY`/`CFDG_MONSTER_MAX_LEVEL`/`CFDG_SEASON_PACKAGE_SELECT`）→ **Ran 129 tests … OK / All tests passed.**；`python -m unittest discover -s server\tests` 同样 **129 项 OK**（Round 98 新增 `test_active_collector_hero_1812_sets_flag_attr_and_persists`、`test_hero_entry_serializes_collector_flag_only_when_true`；Round 97 新增 `test_use_item_178_coin_item_consumes_and_adds_currency`、`test_use_item_178_partial_and_rejections`；Round 96 新增 3 项；Round 95 新增 marquee 单测） | 每轮保持全绿 |
 
 | I2 | 实机可复现证据（截图/日志/抓包） | ✅ | `docs/screenshots/` 1–146；`server/logs/`；官方抓包 `analysis/official_*` | 每轮补；局部缺口见对应行 |
-| I3 | 文档/对照表/缺口报告同步 | ✅ | README §1–§68；update-record-plan §1–§93；blockers-report；本清单 A–BP；`analysis/d7_evidence.md`、`analysis/g4_evidence.md`、`analysis/d11_evidence.md`、`analysis/d12_skill_upgrade_evidence.md`、`analysis/d13_star_up_evidence.md`、`analysis/legend_hall_evidence.md`、`analysis/star_up_refresh_evidence.md`、`analysis/legend_hall_exchange_evidence.md`、`analysis/event_center_recon.md`、`analysis/h10_shortinfo_evidence.md`（含 §5 R95 更正、§6 R96 最终定位）、`analysis/f5_marquee_evidence.md`（含 Round 96 实机显示）、`analysis/e3_item_use_evidence.md`、`analysis/f3_battle_report_evidence.md`、`analysis/task_reward_evidence.md`；页眉/I1/I3/当前行测试数统一为 **127 项**（Round 97 核对） | 每轮补；本轮统一为 127 项（历史轮次保留当时数字） |
+| I3 | 文档/对照表/缺口报告同步 | ✅ | README §1–§69；update-record-plan §1–§94；blockers-report；本清单 A–BQ；`analysis/d7_evidence.md`、`analysis/g4_evidence.md`、`analysis/d11_evidence.md`、`analysis/d12_skill_upgrade_evidence.md`、`analysis/d13_star_up_evidence.md`、`analysis/legend_hall_evidence.md`、`analysis/star_up_refresh_evidence.md`、`analysis/legend_hall_exchange_evidence.md`、`analysis/event_center_recon.md`、`analysis/h10_shortinfo_evidence.md`、`analysis/f5_marquee_evidence.md`、`analysis/e3_item_use_evidence.md`、`analysis/d18_collector_evidence.md`、`analysis/f3_battle_report_evidence.md`、`analysis/task_reward_evidence.md`；页眉/I1/I3/当前行测试数统一为 **129 项**（Round 98 核对） | 每轮补；本轮统一为 129 项（历史轮次保留当时数字） |
 
 | I4 | 客户端资源完整性（头像/模型/图标/场景） | ⚠️ | 头像/技能/天赋图标+英雄模型+16 场景已补（225 文件/820MB，图 132）；玩家头像恢复 | 招募演出视频 heroCompose_*.mp4、`icon_n_heroskill` bundle 未推 |
 | I5 | 稳定性/长时间运行/内存/存档损坏恢复 | ⚠️ | 单测/多轮重启稳定；player-42 旧档损坏自动备份 | 长稳验收未做 |
@@ -785,3 +785,31 @@
 ### 4. 测试与残留
 - 新增 `test_use_item_178_coin_item_consumes_and_adds_currency`、`test_use_item_178_partial_and_rejections`（7004×2→+20；0 数量/超量/不支持类型拒绝且不改档）→ **127 项全绿**。
 - 残留：仅 type=19 货币类；type=11 加速、type=80 技术/文化/传承点数（服务端无点数池）、type=69 技能点、type=76 信物、type=39/94/108/110 券、type=153/154 活动券、礼包/自选箱未做；未支持类型会显示错误而非静默成功；点击瞬间的“获得帝国币”浮动提示未截到（截图 +3s），以背包/货币/重登为准；本次实机消耗存档 7003×1095（真实持有，非注入）。证据 `analysis/e3_item_use_evidence.md`；截图 318–320。
+
+## BQ. Round 98（2026-12-28）D18 调研 + 部分实现：isCollectorHero(34) 映射验证；1812/1813 已实现仅单测；英杰招募池被 CfgCheck sceneId 拦截（实验已回退）
+
+### 1. 定位（mem14 base 0x402ae000000）
+- **激活字段**：`proto_Hero.isCollectorHero` = field 34（`attr_combine.pb`）；`HeroDataCtrl.lua` L2438 `GetHeroIsCollector` → `HeroCollectorData.lua` L33-40 读 `GetHeroDataById(heroId).isCollectorHero`；`HeroLotteryDataCtrl.lua` L266-289 `cacheAdvanceState[heroId].isCollect = hero.isCollectorHero`。
+- **「前往招募」**：`Menu_AdvancedSkillHallofLegends` `OnClickLotteryBtn`（0x402b5724c80 L364-367）→ `OpenHeroMainLotter(HRPT_YingJieRecruit=8)`；`Menu_HeroLotteryMain_UGUI.SelectType(poolType)`（0x402b0e7eb00 L825-835）遍历 allCfg 找 `cfg.poolType==poolType`，找不到回退 `OnSelectType(1)`（普通点将台）。
+- **配置校验**：`HeroLotteryMgr.GetTimeLotteryInfo`（0x402b0dfd880 L546-562）对 1288 field1 每池 `GetHeroRecruitGeneralPoolById(id)` + `Data:CfgCheck(cfg)` + `CfgMutexCheck`；`CfgCheck`（HeroLotteryDataCtrl 0x402b0e40300 L410-477）要求 `sceneId`/`scenePathId`（`scenePathId % 10 == sceneId`）、posterId、sort 等，失败 `zongheLog.Error('lotteryCfg <id> ...')`。
+- **英杰详情**：点击卡片 → `PopupBox_AdvancedHeroPalace`（陆逊 焚猷刀、自由分配属性点 +10、伤害和治疗 +3.0%、我军受伤降低 +1.0%；未激活提示“点将台使用英杰招募券，概率获得英雄并激活英杰秘宝”）。
+- **传奇战将枚举**（r1131/r1137–r1141）：女帝15、陆逊154、亚历山大22、汉尼拔23、兰陵王27、列奥尼达13、孙武14、孙尚香40、萨拉丁12、查士丁尼10、秦叔宝30、凯撒3、虞姬28、赵云26、亨利6、贞德1、尉迟恭31、花木兰9、艳后4、影武者2（至少 20 位）；右上招募券 1（2055，R89 兑换所得）。
+
+### 2. 实机（16:41–16:54）
+- 16:41:52 传奇殿堂：全部“英杰状态未激活”，招募券 1（图 321/r1131）；点击陆逊 → `PopupBox_AdvancedHeroPalace`（图 322/r1135）。
+- 16:42:04/16:51「前往招募」→ `Menu_HeroLotteryMain_UGUI` 仅 1287→1288+682；页面回退普通点将台（图 324/r1150），无英杰池。
+- **isCollectorHero 沙箱验证**：停服为孙武(14)、兰陵王(27) 写 `is_collector_hero=true`；16:45 重登滑到第二屏（图 323/r1142）：**兰陵王卡片“英杰状态未激活”锁定条消失**，同屏汉尼拔/列奥尼达仍锁定 → field34 → 激活态映射成立。验证后清除注入并复查（图 325/r1153 全锁、券仍 1）。
+- **自建 pool 700 尝试（已回退）**：`analysis/patch_s1004_pool_yingjie.py` 向 story-1004 热更表追加行 700（type=8、cost {3:1,4:5,5:2055}、name 英杰招募、field16=15、group 1052，模板取 600）；服务端 `YINGJIE_POOL_ID=700`、1288/1481 含 700（301→314B）、单抽 1 券/五连 5 券、优先未拥有英杰 + isCollectorHero +10 属性点；单测曾通过。实机需第三次启动才加载热更表；打开点将台客户端报 **`[zonghe] - lotteryCfg 700 sceneId Error`** → CfgCheck 因缺 sceneId/scenePathId 辅助配置拒绝，池仍回退。未能定位按池 id 对应的 scene/poster 辅助配置；按口径恢复 `server/hotfix/HeroRecruitGeneralPool_replace.pbin`（118 行无 700）与 `server/hero_recruit.py`，重登两次后无该报错（图 325/r1153）。
+- 普通万里江山单抽（16:52:33）：`492` → 39002×1（9999→9998）、技能点 +10、技能卡“攻城战术”（`PopupBox_HeroLotteryShowReward`，r1152）；**未**出现 1812 → 普通招募不触发英杰激活。
+
+### 3. 保留的代码（D18 部分进展）
+- `server/player_data.py`：`_hero_entry` 在 `is_collector_hero=True` 时写 `proto_Hero.isCollectorHero(34)`；`activate_collector_hero(p, hero_id)`（仅已拥有；首次 +10 `attr_point`；幂等；`HERO_NOT_FOUND`）。
+- `server/game_logic.py`：`t == 1812`（`ActiveCollectorHero_C2S{1:heroId}`）→ 成功 `[552 RootAttrNtf, 1813]`（note=`active-collector-hero:activated|already-active`），失败 `1813 error_code=1`；存档保存。
+- 测试：`test_active_collector_hero_1812_sets_flag_attr_and_persists`、`test_hero_entry_serializes_collector_flag_only_when_true` → **129 项全绿**。
+
+### 4. 如实状态 / 残留
+- **D18 仍未闭环（⚠️）**：`ActiveCollectorHero 1812/1813` **仅单测**；客户端触发点未定位（普通抽/传奇殿堂/前往招募均未观察到 1812；推测在英杰池抽中英雄后的英杰视频流程）。
+- 传奇英杰招募未通：前往招募回退普通池；自建 type=8 池被 CfgCheck `sceneId` 拦截（不保留报错配置）；需补齐该池在场景/海报等辅助配置（或解密 CollectorHeroConfData/找到官方英杰池 id 与配置）后继续。
+- 英杰秘宝仅“自由分配属性点 +10”；伤害/治疗 +3%、受伤 -1% 未接入战斗公式。
+- 沙箱注入验证已清除；普通单抽消耗 39002×1/技能点 +10/技能卡“攻城战术”为真实操作结果。
+- 截图 321–325；证据 `analysis/d18_collector_evidence.md`；实验脚本 `analysis/patch_s1004_pool_yingjie.py`（未应用）。

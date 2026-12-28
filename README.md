@@ -1102,3 +1102,14 @@ python -m unittest discover -s server\tests -v
 - **测试**：新增 `test_use_item_178_coin_item_consumes_and_adds_currency`、`test_use_item_178_partial_and_rejections` → **127 项全绿**。
 - **E3 状态**：❌ → ⚠️（仅货币类道具）；未实现 type=11 加速、type=80 技术/文化/传承点数、type=69 技能点、type=76 信物、type=39/94/108/110 券、type=153/154 活动券、礼包/自选箱；对未支持类型点“使用”返回 `ITEM_USE_UNSUPPORTED`；点击瞬间的“获得帝国币”浮动提示未截到，以背包条目消失 + 顶部货币变化 + 重登保持为准。
 - 证据：`analysis/e3_item_use_evidence.md`；截图 318–320（基线 r1116）。
+
+## 69. Round 98（2026-12-28）：D18 调研 + 部分实现——isCollectorHero(34) 映射实机验证；ActiveCollectorHero 1812/1813 实现（仅单测）；英杰招募池被 CfgCheck sceneId 拦截（实验已回退）
+
+- **激活字段定位（mem14）**：`proto_Hero.isCollectorHero`=field 34；`HeroDataCtrl.GetHeroIsCollector`→`HeroCollectorData` 读 `hero.isCollectorHero`；`HeroLotteryDataCtrl.cacheAdvanceState.isCollect` 同源。**沙箱实机验证**：为孙武(14)/兰陵王(27) 写 `is_collector_hero=true` 后重登，传奇殿堂兰陵王卡片“英杰状态未激活”锁定条消失（图 323/r1142；同屏汉尼拔/列奥尼达仍锁）；验证后已清除注入，r1153 恢复全未激活。
+- **「前往招募」定位**：`OnClickLotteryBtn` → `OpenHeroMainLotter(HRPT_YingJieRecruit=8)`；`Menu_HeroLotteryMain_UGUI.SelectType(8)` 在 allCfg 找 `poolType==8`，无匹配则回退普通点将台（图 324/r1150）；原配置无 type=8 行。传奇战将枚举 20 位：女帝15/陆逊154/亚历山大22/汉尼拔23/兰陵王27/列奥尼达13/孙武14/孙尚香40/萨拉丁12/查士丁尼10/秦叔宝30/凯撒3/虞姬28/赵云26/亨利6/贞德1/尉迟恭31/花木兰9/艳后4/影武者2；招募券 1（2055）。
+- **自建英杰池尝试（已回退）**：`analysis/patch_s1004_pool_yingjie.py` 追加 type=8 行 700（cost {3:1,4:5,5:2055}，以 600 为模板）；服务端 1288/1481 含 700（301→314B）、单抽 1 券/五连 5 券、优先未拥有英杰+激活；单测曾通过。实机需第三次启动才加载热更表，打开点将台后客户端报 `[zonghe] - lotteryCfg 700 sceneId Error`（CfgCheck 缺 sceneId/scenePathId 辅助配置）→ 池仍回退。按验收口径已恢复热更表（118 行无 700）与 `hero_recruit.py`，重登后无该报错（图 325/r1153）。
+- **保留代码**：`player_data._hero_entry` 写 field 34；`activate_collector_hero`（仅已拥有、首次 +10 `attr_point`、幂等、`HERO_NOT_FOUND`）；`game_logic` `1812 ActiveCollectorHero → 1813 + 552`（**仅单测**，客户端触发点未定位）。
+- **测试**：新增 `test_active_collector_hero_1812_sets_flag_attr_and_persists`、`test_hero_entry_serializes_collector_flag_only_when_true` → **129 项全绿**。
+- **附带实机**：普通万里江山单抽 16:52:33 → 39002×1（9999→9998）、技能点 +10、技能卡“攻城战术”（r1152）；未出现 1812。
+- **D18 状态**：仍 ⚠️（未闭环）。残留：1812 无 UI 触发点、传奇英杰招募未通（需补 scene/poster 辅助配置或解密 CollectorHeroConfData）、英杰秘宝仅 +10 属性点（+3% 伤害治疗/+1% 减伤未接入战斗）；沙箱注入已清除。
+- 证据：`analysis/d18_collector_evidence.md`；截图 321–325。

@@ -2288,6 +2288,11 @@ def _hero_entry(h: dict[str, Any], p: Player | None = None) -> bytes:
     out += proto.vint(16, star)
     out += proto.vint(20, int(h.get("exp", 0)))
     out += proto.vint(22, int(h.get("attr_point", 0) or 0))  # attrPoint (unspent)
+    # Round 98（D18）：proto_Hero.isCollectorHero(34) —— 传奇英杰状态/英杰秘宝激活标志。
+    # 客户端 HeroCollectorData.GetHeroIsCollector 读取 proto_Hero.isCollectorHero；
+    # 传奇殿堂卡片“英杰状态未激活/已激活”与 HeroLotteryDataCtrl.cacheAdvanceState.isCollect 均源自此字段。
+    if h.get("is_collector_hero"):
+        out += proto.boolean(34, True)
     # property(19) repeated proto_HeroProperty{1:type, 2:value(float), 3:addPointCnt}
     adds = hero_attr_adds(h)
     for attr_type in (1, 2, 3, 4):
@@ -3059,6 +3064,27 @@ def use_item(p: Player, item_id: int, number: int) -> tuple[bool, str]:
     key = str(coin_type)
     p.coins[key] = int(p.coins.get(key, 0) or 0) + int(per) * int(number)
     return True, "ok"
+
+
+def activate_collector_hero(p: Player, hero_id: int) -> tuple[bool, str]:
+    """激活英雄的传奇英杰状态（D18 / ActiveCollectorHero 1812）。
+
+    - 仅对已拥有英雄生效；置 ``is_collector_hero=True``（落盘，客户端
+      ``proto_Hero.isCollectorHero(34)``，传奇殿堂卡片去锁 / “已激活”）；
+    - 首次激活发放英杰秘宝“自由分配属性点 +10”（``attr_point += 10``）；
+    - 幂等：已激活英雄再次请求不重复加属性点。
+    其余英杰秘宝加成（伤害/治疗 +3%、受伤 -1%）未接入战斗公式（见文档残留）。
+    """
+    hero = next(
+        (h for h in (p.heroes or []) if int(h.get("id", 0)) == int(hero_id)), None
+    )
+    if hero is None:
+        return False, "HERO_NOT_FOUND"
+    if hero.get("is_collector_hero"):
+        return True, "already-active"
+    hero["is_collector_hero"] = True
+    hero["attr_point"] = int(hero.get("attr_point", 0) or 0) + 10
+    return True, "activated"
 
 
 # ---- mail system (SyncMailListNtf 182 / SyncMailStatusNtf 1428 / DeletedMailListNtf 689) ----

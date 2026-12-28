@@ -2024,6 +2024,60 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual((replies[0].error_code, replies[0].note), (1, "ITEM_USE_UNSUPPORTED"))
             self.assertEqual(p.coins["15"], 1020)
 
+    def test_active_collector_hero_1812_sets_flag_attr_and_persists(self):
+        """Round 98（D18）：ActiveCollectorHero 1812{1:heroId} → 1813 + 552；
+        已拥有英雄 is_collector_hero=True（proto_Hero field 34）、首次激活 attr_point +10；
+        幂等（重复请求不再加点）；未知英雄拒绝；存档/重登保持。"""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            p = state.player
+            hero = next(h for h in p.heroes if int(h.get("id", 0)) == 18)  # 曹操
+            before_points = int(hero.get("attr_point", 0) or 0)
+            self.assertFalse(hero.get("is_collector_hero"))
+            replies = game_logic.handle_message(state, make_frame(1812, 2, proto.vint(1, 18)))
+            self.assertEqual([r.msg_type for r in replies], [552, 1813])
+            self.assertEqual((replies[1].error_code, replies[1].note), (0, "active-collector-hero:activated"))
+            self.assertTrue(hero.get("is_collector_hero"))
+            self.assertEqual(int(hero.get("attr_point", 0) or 0), before_points + 10)
+            # 552 RootAttr：proto_Hero field 34 = true
+            root = proto.as_dict(proto.first_bytes(proto.as_dict(replies[0].body), 1) or b"")
+            ua = proto.as_dict(proto.first_bytes(root, 1) or b"")
+            hero_info = proto.as_dict(proto.first_bytes(ua, 25) or b"")
+            entries = [proto.as_dict(x) for x in hero_info.get(1, [])]
+            e = next(x for x in entries if proto.first_varint(x, 1) == 18)
+            self.assertEqual(proto.first_varint(e, 34), 1)
+            # 幂等：再次 1812 不加属性点，note=already-active
+            replies = game_logic.handle_message(state, make_frame(1812, 3, proto.vint(1, 18)))
+            self.assertEqual((replies[1].error_code, replies[1].note), (0, "active-collector-hero:already-active"))
+            self.assertEqual(int(hero.get("attr_point", 0) or 0), before_points + 10)
+            # 未知英雄拒绝
+            replies = game_logic.handle_message(state, make_frame(1812, 4, proto.vint(1, 999)))
+            self.assertEqual([r.msg_type for r in replies], [1813])
+            self.assertEqual((replies[0].error_code, replies[0].note), (1, "HERO_NOT_FOUND"))
+            # 存档/重登保持：重新加载后 flag 与属性点仍在
+            reloaded = player_data.PlayerStore(tmp).get_or_create(7116277387, "cfdg_x")
+            h2 = next(h for h in reloaded.heroes if int(h.get("id", 0)) == 18)
+            self.assertTrue(h2.get("is_collector_hero"))
+            self.assertEqual(int(h2.get("attr_point", 0) or 0), before_points + 10)
+
+    def test_hero_entry_serializes_collector_flag_only_when_true(self):
+        """Round 98（D18）：proto_Hero.isCollectorHero(34) 仅在 is_collector_hero=True 时下发；
+        普通英雄不写 field 34。"""
+        plain = proto.as_dict(player_data._hero_entry({"id": 18, "level": 30, "star_level": 5}))
+        self.assertNotIn(34, plain)
+        flagged = proto.as_dict(
+            player_data._hero_entry(
+                {"id": 18, "level": 30, "star_level": 5, "is_collector_hero": True}
+            )
+        )
+        self.assertEqual(proto.first_varint(flagged, 34), 1)
+
     def test_sacred_exchange_collector_hero_1804_consumes_legendary_shards(self):
         """Round 89：传奇殿堂「招募券兑换」1804→1805：8 个满阶英雄信物（传说信物）→
         传奇英杰招募券(2055)×1 + 英雄重置券(2056)×1；非满阶/数量不符/不足被拒；存档保持。"""

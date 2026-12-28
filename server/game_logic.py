@@ -2596,6 +2596,25 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             Reply(179, reply_body, note="use-item-coin"),
         ]
 
+    if t == 1812:  # ActiveCollectorHero_C2S_Msg {1:heroId} -> 1813 ActiveCollectorHero_S2C_Msg
+        # Round 98（D18）：英杰状态激活协议（cs_hero.pb）。置 proto_Hero.isCollectorHero(34)=True，
+        # 首次激活发英杰秘宝“自由分配属性点 +10”；回 552 RootAttrNtf + 1813。
+        # 说明：客户端 UI 触发点尚未定位（传奇殿堂卡片点击进入 PopupBox_AdvancedHeroPalace；
+        # 前往招募的 HRPT_YingJieRecruit 池因客户端 CfgCheck sceneId 未通），本协议目前仅单测。
+        fields = proto.as_dict(body)
+        hero_id = proto.first_varint(fields, 1, 0)
+        player = _ensure_player(state)
+        ok, detail = player_data.activate_collector_hero(player, hero_id)
+        if not ok:
+            log.info("ActiveCollectorHero rejected hero=%s: %s", hero_id, detail)
+            return [Reply(1813, b"", note=detail, error_code=1, error_msg=detail)]
+        state.store.save(player)
+        log.info("ActiveCollectorHero hero=%d -> %s", hero_id, detail)
+        return [
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+            Reply(1813, b"", note=f"active-collector-hero:{detail}"),
+        ]
+
     # ---- generic fallback: known request whose response may stay empty ------
     s2c = _PAIRS.get(t)
     if s2c is not None:
