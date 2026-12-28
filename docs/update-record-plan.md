@@ -1541,3 +1541,10 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 服务端：player_data.trans_sacred_to_skill_point 品质 fallback 到 SKILL_ITEM_QUALITY（85 张，ItemConfData type70）；game_logic 新增 1022 DecomposeHeroSkill→1023（只收技能卡；单测；客户端未走）。
 - 实机：19:36:23 铁壁×1 帝国币分解 → coin=15 cost=5 gain=20 consumed={20059:1} skillPoints=600；信物背包 8→7、铁壁消失；顶栏 600 / 帝国币 1000002084→1000002079（图 367–368）。19:36:51 未设置自动分解单抽得 4★ 剑盾突击 20043 入包（图 369）。19:38:41 剑盾突击×1 铜币分解（史诗确认，图 371）→ coin=2 cost=50 gain=40 consumed={20043:1} skillPoints=650；顶栏 650 / 铜币 297562→297512（图 370–372）。最终存档 skill_points=650、copper=297512、silver=1000002079、20043/20059 不在背包。
 - 单测 138 项（新增 test_skill_card_convert_to_skill_points_1211_and_1022）；证据 analysis/e4c_manual_skill_card_resolve_evidence.md；图 363–372；README §79；清单 §CA。
+
+## 105. Round 109（2026-12-28）：E4 状态拆分纠正（监督意见）+ 全部放入批量 1211 实机 + D17 重置入口调查；138 项测试
+
+- E4 拆分（清单 E4 总 + E4a/E4b/E4c/E4d）：E4 总状态改为“⚠️ 部分功能✅ / 未完成项⚠️”；E4a 信物兑换 功能实机✅/官方对照⚠️；E4b 自动分解 功能实机✅/官方对照⚠️；E4c 手动分解技能卡（1211）实机✅、1022/1023 仅协议+单测未实机；E4d 自动进阶 ❌ 未做。剩余项：E4d 自动进阶、1022/1023 真实请求、连续招募自动停止、多卡 index 逐卡核对、自建规则与官方表校对。
+- 全部放入实机（19:50–19:51）：7 件信物（22008×1、22001×2、19003×1、22054×1、22048×2）一次帝国币分解；可获得 290/双倍→580/成本 35；1211 `coin=15 count=7 cost=35 gain=580`，技能点 650→1230、帝国币 1000002079→1000002044、信物背包 0/800；高品+货币双确认（图 373–376）。
+- D17 调查（mem22 base 0x3b51a000000）：协议 1333/1334、1900/1899、1040/1041、1948/1949、2936/2937；Reset_Hero_Des/Reset_Skill_Des 规则；入口 PopupBox_HeroHistoryN_UGUI（m_BtnReset→OnClickResetBtn→PopupBox_Hero_Reset，依赖培养消耗记录）、Menu_HeroSkillDetail m_BtnRefresh、PopupBox_HeroSkillLevelUp m_BtnReset；实机曹操“尚未消耗任何信物”无重置按钮（图 377–378）；仍 ❌ 未实现，下轮补培养消耗记录/resetInfo/GetResetCdTime/1333/1900 返还与冷却。
+- 测试 138 项全绿（本轮无逻辑/测试变更）；证据 analysis/e4_status_split_and_batch_resolve_evidence.md；图 373–378；README §80；清单 §CB。

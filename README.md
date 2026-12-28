@@ -1207,3 +1207,14 @@ python -m unittest discover -s server\tests -v
 - **服务端**：`trans_sacred_to_skill_point` 品质 fallback 到 `SKILL_ITEM_QUALITY`（85 张）；`game_logic` 新增 `1022 DecomposeHeroSkill→1023`（只收技能卡；单测，客户端未走）。
 - **实机**：19:36:23 铁壁×1 帝国币分解 → `coin=15 cost=5 gain=20 consumed={20059:1} skillPoints=600`，信物背包 8→7、铁壁消失、顶栏 600 / 帝国币 1000002084→1000002079（图 368）；19:38:41 剑盾突击×1 铜币分解 → `coin=2 cost=50 gain=40 consumed={20043:1} skillPoints=650`，顶栏 650 / 铜币 297562→297512（图 370–372）；存档 `skill_points=650, coins['2']=297512, coins['15']=1000002079`，20043/20059 不在背包。
 - **测试**：新增 `test_skill_card_convert_to_skill_points_1211_and_1022`（1211 铜/银、拒绝不改档、1022 正反例、存档重载）→ **138 项全绿**。证据 `analysis/e4c_manual_skill_card_resolve_evidence.md`；图 363–372；清单 §CA。
+
+## 80. Round 109（2026-12-28）：E4 状态拆分纠正 + 全部放入批量 1211 实机 + D17 重置入口调查（138 项测试）
+
+- **E4 状态纠正（监督验收意见）**：原 E4 行把 E4a/E4b 实机与 E4c（1022/1023）、自动进阶未完成项合并成“✅ 功能实机”；现拆为 E4 总 + E4a/E4b/E4c/E4d 五行，E4 总状态改为 **⚠️ 部分功能✅ / 未完成项⚠️**：
+  - E4a 信物兑换（1211/1212，含全部放入）：功能实机 ✅ / 官方对照 ⚠️；
+  - E4b 招募自动分解（492/493 + 502/552）：功能实机 ✅ / 官方对照 ⚠️（消耗 50/5 为官方 MiscConf 值，技能点公式自建）；
+  - E4c 手动分解技能卡（1211 技能卡 2000n；1022/1023 协议）：1211 路径功能实机 ✅；1022/1023 仅协议+单测、未实机；
+  - E4d 自动进阶（492 field9/10）：❌ 未做。
+- **全部放入批量实机（19:50–19:51）**：背包信物 7/800 → 全部放入 → 可获得 290、帝国币 35（双倍→580）、铜币 350（图 373/r1493）→ 高品确认（图 374）→ 35 帝国币确认（图 375）→ 1211 body 42 字节 5 个 SacredObject（22008×1、22001×2、19003×1、22054×1、22048×2，coin=15）→ `count=7 cost=35 gain=580 skillPoints=1230`；信物背包 0/800（图 376/r1496）；存档 `skill_points=1230`、`coins['15']=1000002044`、`coins['2']=297512`；7 件扣清。
+- **D17 调查（未实现，不占位）**：协议 1333/1334、1900/1899、1040/1041、1948/1949、2936/2937；规则文本（等级保留、返还养成信物、新手 100%/其他 80% 技能点、冷却 2h→2h→2h→12h→1天→2天→5天；技能重置返还进阶信物恢复 0 阶、冷却 2h→2h→1天）；入口在 `PopupBox_HeroHistoryN_UGUI`（↺ 英雄简介 m_BtnReset→OnClickResetBtn→PopupBox_Hero_Reset；实机“尚未消耗任何信物”无重置按钮，依赖培养消耗记录，图 377/r1481）、`Menu_HeroSkillDetail`/`PopupBox_HeroSkillLevelUp`（图 378/r1482）；下轮补“培养消耗记录 + resetInfo/GetResetCdTime + 1333/1900 返还与冷却”。
+- **测试**：本轮无逻辑/测试变更 → **138 项全绿**。证据 `analysis/e4_status_split_and_batch_resolve_evidence.md`；图 373–378；清单 §CB。
