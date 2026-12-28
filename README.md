@@ -1,4 +1,4 @@
-# 《重返帝国》1.28.0.66 自建本地服务端（CFDG Local Backend）
+﻿# 《重返帝国》1.28.0.66 自建本地服务端（CFDG Local Backend）
 
 针对你提供的客户端 `chongfan1218.apk`（版本 **1.28.0.66**，包名 `com.chongfn.tmaoe`）从零实现的**兼容服务端**。它替代原作者的盒子登录后端、CDN 与游戏服，使客户端可以在本机完成：
 
@@ -719,3 +719,10 @@ python -m unittest discover -s server\tests -v
 - **怪物实体根因修复**：`world._monster_attr` 把 `proto_MonsterAttr.confId/belongCityId` 误写为 field 1/3；官方 994 抓包 `official_capture_world2/994_full_22.json` + proto registry 为 **field 8/10**。修复前 1043 触发 `MapFloatUI_Monster.lua:213 IsFirstKillMonster arithmetic on nil rarity`，修复后报错消失；怪物实体现在可被客户端解析（是否渲染/可点仍需下一轮实机验证）。
 - **未闭环（如实）**：①“当前最高可挑战:”文本仍空白（`1043.reqLevel=30` 未被该文本读取，需继续找真正字段/消息：`ForecastAutoFightMonster 2039/2051` 或 RootAttr 其它字段）；②未实机点到怪物（可能被任务面板遮挡/需缩放），未捕捉 990/1326/982，未完成详情→预览→出征→奖励/经验→怪物消失；③打野托管 2039 未触发；出征面板无目标仍无 1326/982。
 - **测试**：`run-tests.cmd` → **Ran 102 tests … OK / All tests passed.**（`test_hero_hunt.py` 30 项，新增 `test_search_map_entity_recommends_monsters_and_req_level`）。
+
+## 17. Round 44（2026-12-28）：打野实机“怪物可见可点”+ 出征面板卡点
+- **怪物实体修复**：`world.build_monster_world_entity` 增加 `troopComponent(205)`（官方 994 抓包：heroes{7}/mainHeroId=7/soldiers{102002001:300}/monsterConfId=12）；配合 Round 43 的 `proto_MonsterAttr` field8/10 修复。此前怪物不渲染/点不到。
+- **测试场景**：`CFDG_HUNT_NEAR_CITY=1` 时把 1 只普通蛮族（conf 12 Lv15）临时刷新到主城镜头内 (261500,266650)（默认世界与单测不变；`hero_hunt.monster_spawns` 自动跟随 `world.DEFAULT_MONSTERS`）。
+- **实机**（重启带 env）：世界地图主城左侧出现蛮族小队+等级标记（图 `150-world-map-near-city-monster.png`）；点击怪物 → 弹出怪物信息面板（普通蛮族/枪兵/描述/奖励预览/“攻击 8”体力，图 `151-monster-info-panel.png`）；点“攻击” → 打开 `Menu_MarchFloat` 出征面板（孙武队、1,749/24,000 兵、体力 50+50、出征按钮，图 `152-march-panel-from-monster.png`）。
+- **新卡点**：出征面板报 `ListItem_MarchFloatTeam.lua:74 nil cfg`、`Menu_MarchFloat.lua:604 nil cfg`、`Menu_MarchFloat.lua:950 nil teamData`；队伍显示“空闲编队/复活中”，点“出征”无 C2S → 未发 990/1326/982。下一轮需补 `proto_PresetTeam`/队伍配置数据后重试，再打通 990→1326→982→奖励/经验→怪物消失。
+- **测试**：新增 `test_monster_entity_uses_official_monster_and_troop_fields`；`test_hero_hunt.py` 31 项，全量 **103 项**。

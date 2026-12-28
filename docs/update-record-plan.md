@@ -1071,3 +1071,18 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - **关键根因**：`world._monster_attr` 把 `proto_MonsterAttr` 的 `confId/belongCityId` 写成 field 1/3；官方 994 抓包 `official_capture_world2/994_full_22.json`（`proto_MonsterAttr{confId:12, belongCityId:200380}`）+ proto registry = **field 8/10**。修复前客户端读不到 confId → 怪物不渲染/MapFloatUI_Monster nil rarity（日志 `MapFloatUI_Monster.lua:213 arithmetic on nil value (local 'rarity')`）；修复后该错误消失。`world._monster_attr` 改为 `vint(8,confId)+vint(10,belongCityId)`。
 - **仍未闭环**：①“当前最高可挑战:”仍为空白（1043.reqLevel=30 未被该文本读取；需继续找真正绑定字段/消息，候选：2039 ForecastAutoFightMonster 或 RootAttr 其它字段）；②尚未实机点到怪物（可能被左侧任务面板遮挡/需缩放/点地图标记），未捕捉 990/1326/982，未完成详情→预览→出征→奖励/经验→怪物消失；③打野托管 2039 未触发；④出征面板无目标时仍不发 1326/982。
 - 测试：新增 `test_search_map_entity_recommends_monsters_and_req_level`（1042 请求解析→1043 position/entityId 与推荐怪一致、reqLevel 按战力计算、entityArray 4 只怪、弱队 reqLevel=0、空 body 可回）；`test_hero_hunt.py` 30 项；全量 **102 项**。
+
+## 42. Round 44（2026-12-28）：打野怪物“可见可点”实机落地 + 出征面板卡点定位
+
+监督验收（Round 41 e06ef86）要求：每项至少一个可验证进展；打野可把怪物临时放到主城镜头内直接点怪；奖池预览用官方只读抓包/Frida 正确入口；清单口径统一。
+
+### 42.1 清单口径（已在 Round 43 修正并延续）
+- `docs/official-parity-checklist.md` 当前：页眉/页脚 Round 44、单测 **103 项**；D6 ⚠️（活动池完成、赛季卡包未闭环）；G8 已更新 `lordEnergyInfo(4)` 已下发体力 100；I1=103 项、I2 截图 1–152、I3 文档同步；含 §N 入口盘点、§O 完整玩法模式覆盖、§P/§Q 实机记录。
+
+### 42.2 打野：怪物可见可点（本轮落地）
+- 根因补齐：Round 43 修 `proto_MonsterAttr` confId/belongCityId=field8/10；本轮发现官方 994 怪物还带 `troopComponent(205)`，`world.build_monster_world_entity` 新增 `_monster_troop_attr`（heroes{7}/mainHeroId=7/soldiers{102002001:300}/monsterConfId=confId/dressUpAttr{}）+ message(205)。
+- 测试场景：`world.py` 新增 `CFDG_HUNT_NEAR_CITY=1` → 第 1 只普通蛮族(conf12,Lv15) 临时刷新到主城镜头内 (261500,266650)；默认世界/单测不受影响；`hero_hunt.monster_spawns` 跟随 `world.DEFAULT_MONSTERS`。
+- 实机（server 以 env 重启 + client 重开）：世界地图主城左侧出现蛮族小队+绿色等级标记（图 150）；**点击怪物** → `MapFloatUI_Monster` 面板：普通蛮族/枪兵/描述/奖励预览/顶部“攻击 8”体力（图 151）；点“攻击” → `Menu_MarchFloat` 出征面板（孙武队、1,749/24,000 兵、体力 50+50、出征按钮，图 152）。
+- **新卡点**：点攻击后 `ListItem_MarchFloatTeam.lua:74 nil cfg`、`Menu_MarchFloat.lua:604 nil cfg`、`Menu_MarchFloat.lua:950 nil teamData`；队伍栏显示“1 空闲编队/复活中”，点“出征”无 C2S → 未捕捉 990/1326/982。推测 `proto_PresetTeam`/队伍配置缺字段（cfg 为编队/队伍配置，teamData 为空）；下一轮修 `_preset_team`/队伍数据后重试完整链路。
+- 说明：奖池预览（D8）本轮未继续；上轮已确认 1042/1043 搜索链路与 reqLevel=30，但“当前最高可挑战”文本仍空，待继续找绑定字段（候选 2039 ForecastAutoFightMonster / RootAttr）。
+- 测试：`test_hero_hunt.py` 31 项（新增怪物 attr/troop 断言）；全量 **103 项** 全绿。

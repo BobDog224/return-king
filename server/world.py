@@ -76,6 +76,11 @@ DEFAULT_MONSTERS: tuple[tuple[int, int, int], ...] = (
     (12, 263700, 265300),
     (211, 261200, 268000),
 )
+#: 测试场景开关（仅本地验收用，不改变默认世界）：设置 CFDG_HUNT_NEAR_CITY=1 时，
+#: 把 1 只普通蛮族（conf 12, Lv15）临时刷新到主城附近当前镜头可见范围内，便于
+#: 实机直接点怪走 990→1326→982 完整链路（服务端仍按真实坐标/真实结算处理）。
+if str(os.environ.get("CFDG_HUNT_NEAR_CITY", "") or "").strip() not in ("", "0"):
+    DEFAULT_MONSTERS = ((12, 261500, 266650),) + DEFAULT_MONSTERS[1:]
 #: s1004 resource lands around the city, from puffer1004
 #: bytes_story/story_1004/ResLandConfData.pbin (in-range land entries within
 #: 42 cells of grid (1310,1332)): (cellX, cellY, confId, combineId, level).
@@ -347,6 +352,37 @@ def _behavior_attr(x: int, y: int) -> bytes:
     return proto.vint(1, 3) + proto.message(2, target)  # actionType, target
 
 
+def _monster_troop_attr(conf_id: int, soldier_id: int = 102002001, soldier_num: int = 300) -> bytes:
+    """proto_TroopAttr for a wild monster (official 994 capture shape).
+
+    官方 994 怪物带 troopComponent(205)：heroes{7: CombatHero{heroId=7,level=1}}、
+    mainHeroId=7、soldiers{102002001: {id,number=300,alive=300}}、monsterConfId=confId。
+    之前怪物只带 monster/baseCombat/position/move/behavior，缺 troop 组件时客户端
+    不渲染怪物模型/不可点击（实机地图看不到怪）。
+    """
+    hero_entry = proto.message(
+        1,
+        proto.vint(1, 7) + proto.message(2, proto.vint(1, 7) + proto.vint(2, 1)),
+    )
+    soldier_entry = proto.message(
+        3,
+        proto.vint(1, int(soldier_id))
+        + proto.message(
+            2,
+            proto.vint(1, int(soldier_id))
+            + proto.vint(2, int(soldier_num))
+            + proto.vint(8, int(soldier_num)),  # alive
+        ),
+    )
+    return (
+        hero_entry
+        + proto.vint(2, 7)  # mainHeroId
+        + soldier_entry
+        + proto.vint(12, int(conf_id))  # monsterConfId
+        + proto.message(19, b"")  # dressUpAttr
+    )
+
+
 def build_monster_world_entity(
     entity_id: int, conf_id: int, x: int, y: int, belong_city_id: int = 200380
 ) -> bytes:
@@ -356,6 +392,7 @@ def build_monster_world_entity(
     compat = bytearray()
     compat += proto.message(3, _monster_attr(conf_id, belong_city_id))  # monster
     compat += proto.message(201, b"")  # baseCombatComponent
+    compat += proto.message(205, _monster_troop_attr(conf_id))  # troopComponent（怪物模型/兵力）
     compat += proto.message(206, position_attr(x, y))  # positionComponent
     compat += proto.message(207, _move_attr(x, y, now_ms))  # moveComponent
     compat += proto.message(208, _behavior_attr(x, y))  # behaviorComponent

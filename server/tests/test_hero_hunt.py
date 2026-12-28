@@ -618,6 +618,31 @@ class HuntHandlerTests(unittest.TestCase):
         resp3 = hero_hunt.handle_search_map_entity(p, 7, b"")
         self.assertIsNotNone(resp3)
 
+    def test_monster_entity_uses_official_monster_and_troop_fields(self):
+        """怪物实体必须用 proto_MonsterAttr field8/10(confId/belongCityId) + troopComponent(205)。
+
+        官方 994 抓包（official_capture_world2/994_full_22.json）：monster{confId:12,
+        belongCityId:200380} + troopComponent{heroes{7},mainHeroId:7,soldiers{102002001:300},
+        monsterConfId:12}。缺 troop 组件/字段号错会导致地图不渲染怪物、MapFloatUI_Monster
+        nil rarity（Round 43 已修）。
+        """
+        raw = world.build_monster_world_entity(MONSTER_0, 12, 261500, 266650)
+        d = proto.as_dict(raw)
+        self.assertEqual(proto.first_varint(d, 2), world.WET_MONSTER)
+        compat = proto.as_dict(proto.first_bytes(d, 51) or b"")
+        self.assertIn(205, compat)  # troopComponent
+        mon = proto.as_dict(proto.first_bytes(compat, 3) or b"")
+        self.assertEqual(proto.first_varint(mon, 8), 12)  # confId
+        self.assertEqual(proto.first_varint(mon, 10), 200380)  # belongCityId
+        self.assertNotIn(1, mon)
+        self.assertNotIn(3, mon)
+        troop = proto.as_dict(proto.first_bytes(compat, 205) or b"")
+        self.assertEqual(proto.first_varint(troop, 2), 7)  # mainHeroId
+        self.assertEqual(proto.first_varint(troop, 12), 12)  # monsterConfId
+        pos = proto.as_dict(proto.first_bytes(compat, 206) or b"")
+        wp = proto.as_dict(proto.first_bytes(pos, 3) or b"")
+        self.assertEqual((proto.first_varint(wp, 3), proto.first_varint(wp, 4)), (261500, 266650))
+
     def test_forecast_march(self):
         p = self.player
         action = proto.vint(1, hero_hunt.ACTION_FIGHT_ENTITY) + proto.message(
