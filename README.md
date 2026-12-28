@@ -891,3 +891,10 @@ python -m unittest discover -s server\tests -v
 - 实验：WET_Army 实体 compat = `4 army` + `201 baseCombat{combatState=0}` + `205 troop`（真实主将 14/等级、士兵 101001003×1500）+ `206 position`，去掉 `207 move`；112 项单测全绿。
 - 实机（12:49 重启客户端，默认 12s）：`12:50:26.339 1182` → `HeroMarch START march=9700773933391 target=9100000001 conf=211 cost=12s` → `ENTITY push WET_Army MS_Moving`；行军中 **r681（约 +3s，图 236）世界地图出现部队 BattleHead + 真实玩家名“本地领主”**，`combatAttr nil` 与 BattleHead Lua 报错全部消失；**r682（约 +8s，图 237）头像不再显示**（可见性短暂）。到达 `12:50:39.339 tick arrived won=True exp=600 copper=3000` → `12:50:42.612` 奖励弹窗 → 确认后 r684（图 238）怪物+部队消失；存档 heroes 30/30/30、coins['2']=237805。
 - 残留（G4 ⚠️）：头像可见性不持久（r681 可见 → r682 不可见）；无路线描边/移动插值/“前往驾乘中”行军文案；撤回 533/回城、982 其它 action 未做。G5/D7/D8c 未变。
+
+## 44. Round 73（2026-12-28）：F3/G5 战报详情“详情对比”真实 UI 打通（846→847+1471；F3 ❌→⚠️）
+- **客户端研究**：`MailDataCenter.GetBattleDetailReport` → `RequestGetBattleReport` 发 846 `{key:zoneId=1,subReportId=1}`（`_OnBattleReportDetailNtf` 处理 1471，`m_BattleDetailInfo.leftSide/rightSide` 来自 `subReport`；`hasMore` 续拉）；新消息 2782/2783 由 `m_UseNewDetailMsg` 控制。
+- **服务端**：`player_data.build_battle_report_detail`（847/2783：key+totalPartNum=1+双方 `PlayerBattleReportStatistic`；1471：`subReport{leftSide/rightSide}`，`BattleReportTeamPerformance{soldierResults, heroInfo{mainHero,heros,damages}, profiles, uid, battleTimeMs}`，**两端显式 heroInfo** 否则 `Pan_MailBattleAssemblyDetail_P1.lua:163` 报错停留占位）；`game_logic` 处理 846/2782 → 回 847/2783 + 推 1471。数据取自战报邮件 1002 模拟战斗（1500 vs 1600；英雄 14/18/16 均 30 级；每英雄伤害为沙盒自建分配）。
+- **实机**：12:55:13 点“详情对比” → `846 body=8 0a06180108012000`（旧回 generic-empty → `reply error` 无 UI）；修复后 12:58:18 首次打开 `PopupBox_MailBattleAssemblyDetail`（heroInfo nil 报错、模板占位）→ 13:02:18 两端 heroInfo 后 `847(84B)+1471(357B)`，UI 正常：图 239/r703 英雄配置（孙武 30/孙武 30/曹操 30，敌方“无英雄”）、图 240/r704 数据统计（总伤 30000×3、普攻 22000、真实 0、武力 8000、谋略 2000、治疗 0、沉默 0），战斗时长 00:00:42；无 heroInfo Lua 报错。
+- **测试**：新增 `test_battle_report_detail.py` 2 项 → **114 项全绿**（原 112 + 2）。
+- **残留**：`reply ‘RequestGetBattleReport’ error! (curIndex 0/total 1)` 日志仍出现（UI 已打开，待查 totalPartNum/errorCode 口径）；技能详情/部队加成页签未验收；伤害为自建分配非真实回放；MVP/兵力曲线/多子报告/观战未做；G5 仍 ⚠️；F3 ⚠️。

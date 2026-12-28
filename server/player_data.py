@@ -3162,6 +3162,180 @@ def _mail_extra_data(m: dict[str, Any]) -> bytes:
     return b""
 
 
+BATTLE_REPORT_DETAIL_C2S = 846
+BATTLE_REPORT_DETAIL_S2C = 847
+BATTLE_REPORT_DETAIL_NEW_C2S = 2782
+BATTLE_REPORT_DETAIL_NEW_S2C = 2783
+BATTLE_REPORT_DETAIL_NTF = 1471
+
+
+def _battle_report_mail(p: "Player") -> dict[str, Any] | None:
+    cands = [
+        m
+        for m in (p.mails or [])
+        if int(m.get("type", 0)) == MAIL_TYPE_BATTLE and m.get("battle")
+    ]
+    if not cands:
+        return None
+    return sorted(cands, key=lambda m: (-int(m.get("send_time", 0)), -int(m.get("id", 0))))[0]
+
+
+def _battle_report_key(sub_report_id: int = 1, zone_id: int = 1) -> bytes:
+    """BattleSubReportSimpleKey{1:zoneId, 3:subReportId, 4:gmCopyOnline}."""
+    return (
+        proto.vint(1, int(zone_id))
+        + proto.vint(3, int(sub_report_id))
+        + proto.boolean(4, False)
+    )
+
+
+def _player_battle_statistic(uid: int, st: dict[str, Any] | None, kill: int) -> bytes:
+    """PlayerBattleReportStatistic{1:id,2:joinNum,3:killNum,4:dieNum,5:seriouslyInjuredNum,
+    7:minorInjuredNum,8:leftNum,9:uid,10:joinTeamNum}."""
+    s = st or {}
+    return (
+        proto.vint(1, 0)
+        + proto.vint(2, int(s.get("join", 0)))
+        + proto.vint(3, int(kill))
+        + proto.vint(4, int(s.get("die", 0)))
+        + proto.vint(5, int(s.get("serious", 0)))
+        + proto.vint(7, int(s.get("minor", 0)))
+        + proto.vint(8, int(s.get("left", 0)))
+        + proto.vint(9, int(uid))
+        + proto.vint(10, 1)
+    )
+
+
+def _battle_side_performance(
+    uid: int,
+    st: dict[str, Any] | None,
+    kill: int,
+    profile: bytes,
+    battle_time_ms: int,
+    heroes: list[tuple[int, int, int, int]] | None = None,
+) -> bytes:
+    """BattleReportTeamPerformance{1:soldierResults,3:heroInfo,4:profiles,9:uid,11:battleTimeMs}.
+
+    Round 73：详情对比 UI（Pan_MailBattleAssemblyDetail_P1.lua:163）读取 heroInfo；
+    heroes = [(heroId, level, star, power)]，据其构造 BattleReportHeroInfo
+    {3:mainHero, 4:heros[], 5:normalDamage[], 6:realDamage[]}（伤害为沙盒自建分配）。
+    """
+    s = st or {}
+    soldier_id = int(s.get("soldier", 0) or 0)
+    soldier_result = (
+        proto.vint(1, soldier_id)
+        + proto.vint(2, int(s.get("join", 0)))
+        + proto.vint(3, int(kill))
+        + proto.vint(4, int(s.get("die", 0)))
+        + proto.vint(5, int(s.get("serious", 0)))
+        + proto.vint(7, int(s.get("minor", 0)))
+        + proto.vint(8, int(s.get("left", 0)))
+    )
+    hero_info = b""
+    hs = list(heroes or [])
+    if hs:
+        total_each = 30000
+        normal_each = 22000
+        entries = []
+        for hid, level, star, power in hs:
+            hfb = (
+                proto.vint(1, int(hid))
+                + proto.vint(2, int(level))
+                + proto.vint(3, int(star))
+                + proto.vint(7, int(power))
+            )
+            stat = (
+                proto.vint(10, total_each)
+                + proto.vint(11, normal_each)
+                + proto.vint(12, 8000)
+                + proto.vint(13, 2000)
+                + proto.vint(14, 0)
+                + proto.vint(20, 0)
+            )
+            entries.append(proto.message(1, hfb) + proto.message(3, stat))
+        hero_info = (
+            proto.message(3, entries[0])
+            + b"".join(proto.message(4, e) for e in entries)
+            + proto.packed_varints(5, [normal_each] * len(entries))
+            + proto.packed_varints(6, [total_each] * len(entries))
+        )
+    out = proto.message(1, soldier_result)
+    # 两端都显式带 heroInfo（敌方资源地守军无英雄时为空 message），否则
+    # Pan_MailBattleAssemblyDetail_P1.lua:163 读 heroInfo 会 nil 报错、整页停留占位。
+    out += proto.message(3, hero_info)
+    out += proto.message(4, profile) + proto.vint(9, int(uid)) + proto.vint(11, int(battle_time_ms))
+    return out
+
+
+def build_battle_report_detail(
+    p: "Player", sub_report_id: int = 1, zone_id: int = 1, now_ms: int | None = None
+) -> dict[str, bytes]:
+    """战报详情（“详情对比”）：846→847（旧）/ 2782→2783（新）+ BattleReportDetailNtf(1471)。
+
+    数据来自战报邮件的模拟战斗（self_total/enemy_total，与战报概览 F2 同一份数据）。
+    1471.subReport{1:leftSide[],2:rightSide[]}（BattleReportSubDetailInfo）。
+    """
+    now_ms = int(now_ms if now_ms is not None else time.time() * 1000)
+    m = _battle_report_mail(p)
+    b = (m or {}).get("battle") or {}
+    self_t = dict(b.get("self_total") or {})
+    enemy_t = dict(b.get("enemy_total") or {})
+    uid_self = int(getattr(p, "uid", 0) or 7116277387)
+    enemy_uid = int(b.get("enemy_uid", 900001))
+    send = int((m or {}).get("send_time", now_ms))
+    kill_self = int(enemy_t.get("die", 0) or 0)  # 我方击杀 = 敌方阵亡
+    kill_enemy = int(self_t.get("die", 0) or 0)
+    own = _battle_profile(uid_self, "领主", "", "", 1)
+    enemy = _battle_profile(
+        enemy_uid,
+        str(b.get("enemy_name", "资源地守军")),
+        str(b.get("enemy_alliance_short", "")),
+        str(b.get("enemy_alliance_name", "")),
+        4,
+    )
+    key = _battle_report_key(sub_report_id, zone_id)
+    left_stat = _player_battle_statistic(uid_self, self_t, kill_self)
+    right_stat = _player_battle_statistic(enemy_uid, enemy_t, kill_enemy)
+    s2c_old = (
+        proto.message(1, key)
+        + proto.vint(3, 1)  # totalPartNum
+        + proto.message(4, left_stat)
+        + proto.message(5, right_stat)
+    )
+    s2c_new = (
+        proto.message(1, key)
+        + proto.vint(2, 1)  # totalPartNum
+        + proto.vint(3, 1)  # nowPullPartNum
+        + proto.message(4, left_stat)
+        + proto.message(5, right_stat)
+    )
+    self_heroes: list[tuple[int, int, int, int]] = []
+    for h in list(getattr(p, "heroes", None) or [])[:3]:
+        try:
+            self_heroes.append(
+                (
+                    int(h.get("id", 0) or 0),
+                    int(h.get("level", 1) or 1),
+                    int(h.get("star", 5) or 5),
+                    int(h.get("power", 0) or 0),
+                )
+            )
+        except Exception:
+            continue
+    left_perf = _battle_side_performance(
+        uid_self, self_t, kill_self, own, send, heroes=self_heroes
+    )
+    right_perf = _battle_side_performance(enemy_uid, enemy_t, kill_enemy, enemy, send)
+    sub = proto.message(1, left_perf) + proto.message(2, right_perf)
+    ntf = (
+        proto.message(1, key)
+        + proto.message(2, sub)  # subReport{leftSide, rightSide}
+        + proto.vint(3, 0)  # partId
+        + proto.boolean(4, False)  # hasMore
+    )
+    return {"s2c_old": s2c_old, "s2c_new": s2c_new, "ntf": ntf}
+
+
 def mail_tab_from_op_level(op_level: bytes) -> int:
     if not op_level:
         return 0

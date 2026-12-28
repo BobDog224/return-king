@@ -1277,3 +1277,10 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 实验：WET_Army compat 保留 4 army + 201 baseCombat + 205 troop + 206 position，去掉 207 move；单测 112 项全绿。
 - 实机：12:50:26.339 1182 → HeroMarch START march=9700773933391 cost=12s → ENTITY push；r681（+3s，图 236）BattleHead 头像 + 真实名“本地领主”，无 combatAttr/BattleHead 报错（仅既有 COCRaidMgr）；r682（+8s，图 237）头像不再显示；12:50:39.339 tick arrived won exp=600 copper=3000 → 12:50:42.612 奖励弹窗 → 确认后 r684（图 238）怪+部队消失，heroes 30/30/30、coins['2']=237805。
 - 残留：头像可见性短暂/间歇、无路线/移动插值/行军文案、撤回 533/回城、982 其它 action；G4 保持 ⚠️；G5/D7/D8c 未变。
+
+## 69. Round 73（2026-12-28）：F3/G5 战报详情“详情对比”真实 UI 打通（846→847 + 1471）
+
+- 研究：MailDataCenter.GetBattleDetailReport → RequestGetBattleReport 发 846 `{zoneId=1,subReportId=1}`；`_OnBattleReportDetailNtf` 处理 1471（subReport.leftSide/rightSide → m_BattleDetailInfo；hasMore 续拉）；新消息 2782/2783 由 m_UseNewDetailMsg 控制。
+- 实现：`player_data.build_battle_report_detail`（847/2783 + 1471；PlayerBattleReportStatistic 我方 join1500/kill560/die61/serious56/minor57/left1326、敌方 join1600/kill61/die560/serious520/minor520/left0；BattleReportTeamPerformance 含 soldierResults/heroInfo/profiles/uid/battleTimeMs；两端显式 heroInfo）；`game_logic` 846/2782 → 847/2783 + 1471。单测 `test_battle_report_detail.py` 2 项（114 项全绿）。
+- 实机：12:55:13 首次捕获 846 body=8 0a06180108012000（修复前 generic-empty → reply error 无 UI）；12:58:18 打开 PopupBox_MailBattleAssemblyDetail 但 heroInfo nil（模板占位）；13:02:18 两端 heroInfo → 847(84B)+1471(357B)，UI 正常：图 239（英雄配置 孙武30/孙武30/曹操30，敌方无英雄）、图 240（数据统计 总伤 30000×3/普攻 22000/武力 8000/谋略 2000），战斗时长 00:00:42。
+- 残留：reply error 日志仍出现（UI 已打开）、技能详情/部队加成页签未验收、伤害为自建分配、MVP/兵力曲线/多子报告/观战未做；F3 ❌→⚠️；G5 仍 ⚠️。

@@ -1526,6 +1526,41 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             ),
         ]
 
+    if t in (846, 2782):  # GetBattleReportDetail(846) / GetBattleReportDetailNew(2782)
+        # Round 73（F3/G5）：战报详情“详情对比”按钮 → 旧消息 846/847 + BattleReportDetailNtf(1471)；
+        # 新消息 2782/2783 同步支持。数据取自战报邮件（type=3）的模拟战斗统计。
+        player = _ensure_player(state)
+        fields = proto.as_dict(body)
+        key = proto.as_dict(proto.first_bytes(fields, 1) or b"")
+        zone_id = proto.first_varint(key, 1, 0) or 1
+        sub_id = proto.first_varint(key, 3, 0) or 1
+        built = player_data.build_battle_report_detail(
+            player, sub_report_id=sub_id, zone_id=zone_id
+        )
+        reply_id = 847 if t == 846 else 2783
+        s2c = built["s2c_old"] if t == 846 else built["s2c_new"]
+        log.info(
+            "GetBattleReportDetail c2s=%d key{zoneId=%d,subReportId=%d} -> S2C %d + BattleReportDetailNtf(1471)",
+            t,
+            zone_id,
+            sub_id,
+            reply_id,
+        )
+        return [
+            Reply(
+                reply_id,
+                s2c,
+                note="battle-report-detail(key zone=%d sub=%d, totalPartNum=1)" % (zone_id, sub_id),
+            ),
+            Reply(
+                player_data.BATTLE_REPORT_DETAIL_NTF,
+                built["ntf"],
+                ntf=True,
+                note="BattleReportDetailNtf(key zone=%d sub=%d, leftSide/rightSide, hasMore=false)"
+                % (zone_id, sub_id),
+            ),
+        ]
+
     if t == READ_MAIL_C2S:
         fields = proto.as_dict(body)
         mtype = proto.first_varint(fields, 1, 0)
