@@ -905,3 +905,11 @@ python -m unittest discover -s server\tests -v
 - **实机**：Run A `13:09:32.374 1182` → `HeroMarch START march=9700773893741 cost=12s` → `13:09:44.653 tick arrived won=True exp=600 copper=3000` → `13:09:47.913 PopupBox_GetItem2`；**r720（+9.1s）/r721（+10.1s）** 与 Run B `13:12:08.146 1182` → `march=9700773951471` → `13:12:20.938 tick arrived` → `13:12:24.214 PopupBox_GetItem2` 的 **r731（+11.2s）** 均显示 BattleHead（头像+血条 1500+“本地领主”）+ **白色行军路线**（城方向连到部队）；到达 tick 后 r723 头像/路线消失、部队到达目标点；无 combatAttr/BattleHead Lua 报错。
 - **残留（G4 ⚠️）**：头部固定目标点无位置插值移动；路线为白色直线（未用 marchPathPoint/未见随移动更新）；无“前往驾乘中”文案；早期 +1~+8s 未逐秒取证；撤回 533/回城、982 其它 action 未做。
 - 测试 114 项全绿；证据图 241–244、`analysis/g4_evidence.md` §9。
+
+## 46. Round 75（2026-12-28）：F3/G5 战报详情修复——英雄重复/缺失（孙武/曹操/腓力四世）+ reply error 清除 + 四页签验收
+
+- **英雄修复**：`player_data._battle_side_performance` 的 `heroInfo` 由 `mainHero=entries[0]` + `heros=全部 entries` 改为 `heros=entries[1:]`（不含 mainHero；客户端按 mainHero+heros 前两项渲染 3 格）。实机 13:16 点“详情对比”→ `846` → 先 `1471(323B)` 后 `847(84B)`；英雄配置显示 **孙武 30 / 曹操 30 / 腓力四世 30**、敌方无英雄×3；数据统计出手顺位 **孙武/曹操/腓力四世**，总伤 30000×3、普攻 22000、真实 0、武力 8000、谋略 2000、治疗 0、沉默 0。
+- **reply error 清除**：反汇编 `MailDataCenter.RequestGetBattleReport` 确认 847 回调校验 `m_CurIndexPackage == totalPartNum`，而 `_OnBattleReportDetailNtf` 收到 1471 才把 `m_CurIndexPackage` 0→1。`game_logic` 改为先推 `1471` 再回 `847/2783`；实机 logcat 仅 `GetBattleDetailReport index>>>0` → `_OnBattleReportDetailNtf>>>false` → 打开 `PopupBox_MailBattleAssemblyDetail`，**无 `reply ‘RequestGetBattleReport’ error!`**。
+- **页签验收**：技能详情（列头 孙武/曹操/腓力四世 vs 无英雄×3，技能行为空）、部队加成（“队伍加成/兵种”行与蓝红条，兵种名/数值空）可切换；图 245–248。
+- **单测**：`test_battle_report_detail.py` 更新（顺序 [1471,847]/[1471,2783]；mainHero=14、heros=[18,16]、伤害数组 3 项、敌方空 heroInfo）；**114 项全绿**。
+- **残留（F3/G5 仍 ⚠️）**：技能详情无技能明细（skillInfos/技能统计未下发）、部队加成无兵种名/数值（buffers 未下发）；每英雄伤害仍为相同自建分配（非真实回合回放）；MVP/兵力曲线/多子报告/`GetBattleReportV2(1225)`/观战未做。

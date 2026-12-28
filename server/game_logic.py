@@ -1546,18 +1546,23 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             sub_id,
             reply_id,
         )
+        # Round 75：必须先推 BattleReportDetailNtf(1471) 再回 847/2783。
+        # 客户端 RequestGetBattleReport 在 847 回调里校验
+        # `m_CurIndexPackage == totalPartNum`；_OnBattleReportDetailNtf 收到 1471 后
+        # 才把 m_CurIndexPackage 0→1。先 847 会打印
+        # “reply 'RequestGetBattleReport' error! ---curIndex>>>0---total>>>1”。
         return [
-            Reply(
-                reply_id,
-                s2c,
-                note="battle-report-detail(key zone=%d sub=%d, totalPartNum=1)" % (zone_id, sub_id),
-            ),
             Reply(
                 player_data.BATTLE_REPORT_DETAIL_NTF,
                 built["ntf"],
                 ntf=True,
                 note="BattleReportDetailNtf(key zone=%d sub=%d, leftSide/rightSide, hasMore=false)"
                 % (zone_id, sub_id),
+            ),
+            Reply(
+                reply_id,
+                s2c,
+                note="battle-report-detail(key zone=%d sub=%d, totalPartNum=1)" % (zone_id, sub_id),
             ),
         ]
 

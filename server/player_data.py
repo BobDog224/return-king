@@ -3253,9 +3253,13 @@ def _battle_side_performance(
                 + proto.vint(20, 0)
             )
             entries.append(proto.message(1, hfb) + proto.message(3, stat))
+        # Round 75：客户端把 heroInfo 渲染成“mainHero + heros 前两项”共 3 格；
+        # 若 heros 也含 mainHero，会出现“孙武/孙武/曹操”（腓力四世被挤掉）。
+        # 故 mainHero=entries[0]，heros=entries[1:]（不含 mainHero）。
+        # 伤害数组仍按展示的 3 名英雄给 3 项（沙盒自建分配，非真实回合回放）。
         hero_info = (
             proto.message(3, entries[0])
-            + b"".join(proto.message(4, e) for e in entries)
+            + b"".join(proto.message(4, e) for e in entries[1:])
             + proto.packed_varints(5, [normal_each] * len(entries))
             + proto.packed_varints(6, [total_each] * len(entries))
         )

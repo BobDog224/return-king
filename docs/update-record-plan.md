@@ -1291,3 +1291,10 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 修正：world.build_march_world_entity 的 4 army.combatAttr(5) 与 201 baseCombat 设 proto_CombatAttr{6:CS_Fighting(1), 7:enemyEntityId=target, 10:firstEnemyEntityId=target}（无 207 move）；客户端 Fighting → CanShowBatttleHead → ArmyUIState.Battle，名牌不再计时隐藏。
 - 实机：Run A 13:09:32.374 1182 → march=9700773893741 cost=12s → 13:09:44.653 tick arrived（exp=600 copper=3000）→ 13:09:47.913 奖励弹窗；r720(+9.1s)/r721(+10.1s) 与 Run B 13:12:08.146 1182 → march=9700773951471 → 13:12:20.938 tick arrived → 13:12:24.214 奖励弹窗 的 r731(+11.2s) 均见 BattleHead（头像+血条 1500+“本地领主”）+ 白色行军路线；到达后 r723 头像/路线消失、部队到达目标点；无 combatAttr/BattleHead Lua 报错。
 - 残留：头部固定目标点无位置插值移动、白色直线路线未用 marchPathPoint、无“前往驾乘中”文案、早期 +1~+8s 未逐秒取证、撤回 533/回城/982 其它 action 未做；G4 保持 ⚠️；114 项测试全绿。
+
+## 71. Round 75（2026-12-28）：F3/G5 战报详情修复（英雄重复/缺失 + reply error 清除 + 四页签验收）
+
+- 英雄修复：`player_data._battle_side_performance` 的 `heroInfo` 改为 `mainHero=entries[0]` + `heros=entries[1:]`（不含 mainHero）；实机 13:16 英雄配置/数据统计均显示 **孙武/曹操/腓力四世**（与 player.heroes 14/18/16 一致），不再“孙武/孙武/曹操”。
+- reply error：反汇编 `MailDataCenter.RequestGetBattleReport` 证实 847 回调校验 `m_CurIndexPackage == totalPartNum`，`_OnBattleReportDetailNtf` 收到 1471 才 +1；`game_logic` 改为先推 1471 再回 847/2783。实机 logcat 13:16:54 无 reply error，`GetBattleDetailReport index>>>0` → `_OnBattleReportDetailNtf>>>false` → `PopupBox_MailBattleAssemblyDetail`。
+- 页签：技能详情（孙武/曹操/腓力四世列 vs 无英雄，技能行为空）、部队加成（队伍加成/兵种行蓝红条，兵种名/数值空）可切换；图 245–248。
+- 测试 114 项全绿；F3/G5 仍 ⚠️；G4 保持 Round 74 状态 ⚠️。

@@ -32,3 +32,33 @@
 - **已实机**：战报详情“详情对比”按钮 → 846 请求 → 847+1471 应答 → 客户端打开 `PopupBox_MailBattleAssemblyDetail`；英雄配置显示 3 张真实英雄卡（孙武/孙武/曹操 30 级）；数据统计页显示我方英雄统计、敌方无英雄；无 `heroInfo` Lua 报错。F3 由 ❌→⚠️（详情 UI 打开+英雄配置/数据统计已通）。
 - **残留**：① 客户端日志仍打印 `MailDataCenter reply 'RequestGetBattleReport' error! ---curIndex>>>0---total>>>1`（虽然后续 1471 正常处理并打开 UI；疑似 847 的 `errorCode`/`totalPartNum` 判定口径：`m_CurIndexPackage(0) vs totalPartNum(1)`；可尝试 totalPartNum=2 或 pageSize 调整验证，待查）；② 技能详情/部队加成页签未验收；③ 伤害数值为沙盒自建分配（总伤 30000/普攻 22000/武力 8000/谋略 2000），非真实回合回放统计，待接入战斗模拟器逐英雄/技能输出；④ `BattleReportMvp`/`BattleReportHeroInfo` 用于概览的“城池英雄未驻防”仍占位；兵力曲线/多子报告/`GetBattleReportV2(1225)`/观战未做；⑤ G5 仍 ⚠️（真实战斗/CSBattleResult/回放/多队未接，本页基于模拟战斗数据）。
 - 证据图：239 `docs/screenshots/239-f3-battle-detail-hero-config-real-heroes.png`（r703）、240 `docs/screenshots/240-f3-battle-detail-data-stats.png`（r704）。
+
+
+## 6. Round 75（2026-12-28）：英雄重复/缺失修复 + reply error 清除 + 四页签验收
+
+### 6.1 监督验收指出的数据错误
+- 图 239/240 三格显示“孙武/孙武/曹操”，而存档前三英雄是 14 孙武、18 曹操、16 腓力四世 → 腓力四世被挤掉、孙武重复。
+- 根因：`player_data._battle_side_performance` 里 `heroInfo = mainHero(entries[0]) + heros(全部 entries)`；客户端按“mainHero + heros 前两项”渲染 3 格 → entries[0] 重复。
+- 修复：`heros = entries[1:]`（不含 mainHero）；`normalDamage/realDamage` 仍按展示 3 人给 3 项（沙盒自建分配，非真实回合回放）。
+
+### 6.2 reply error 根因与修复
+- 反汇编 `MailDataCenter.lua`（mem8，base=0x4885c000000）：
+  - `GetBattleDetailReport`（0x4885f9fd480）记录 `m_CurSubReportId`，发 846（`Req_GetBattleReportDetail_A2S`）。
+  - `_OnBattleReportDetailNtf`（0x4885f9fbb00 L89-92）：每收到一包 1471，`m_CurIndexPackage = m_CurIndexPackage + 1`。
+  - `RequestGetBattleReport`（0x4885f9fd500）：回包后 `if m_CurIndexPackage ~= totalPartNum then verbaLog.Error("reply 'RequestGetBattleReport' error! ---curIndex>>>%s---total>>>%s")`；`errorCode==127` 时直接返回 255。
+- 此前服务端先回 847、后推 1471：847 回调执行时 `m_CurIndexPackage=0`、`totalPartNum=1` → 打印 error（UI 之后仍由 1471 打开）。
+- 修复：`game_logic` 的 `t in (846,2782)` 回复顺序改为 **先 1471（ntf），再 847/2783**。1471 使 `m_CurIndexPackage` 0→1，随后 847 回调校验 `1 == totalPartNum` 通过，不再打印 error。
+
+### 6.3 实机（13:15 重启服务端+客户端；默认配置）
+- 服务端：`13:16:53,199 CSHeader type=846 body=8 0a06200008011801` → `13:16:53,200 S2C type=1471 (323 bytes)` → `13:16:53,200 S2C type=847 (84 bytes)`（先 1471 后 847）。
+- 客户端 logcat：`13:16:54.428 [MailDataCenter] 'GetBattleDetailReport' index>>>0---zoneId>>>1---subId>>>1` → `13:16:54.461 '_OnBattleReportDetailNtf'>>>false` → `13:16:54.462 Open stack UI, UIName: PopupBox_MailBattleAssemblyDetail`；**无 `reply 'RequestGetBattleReport' error!`**。
+- **图 245/r740 英雄配置**：孙武 30 级 / 曹操 30 级 / 腓力四世 30 级（三张不同真实英雄卡，与 `player.heroes` 14/18/16 顺序一致）；敌方“无英雄”×3。
+- **图 246/r743 数据统计**：出手顺位 孙武 / 曹操 / 腓力四世 vs 无英雄×3；总伤害 30000×3、普攻总伤害 22000、真实伤害 0、武力技能 8000、谋略技能 2000、总治疗 0、沉默 0；战斗时长 00:00:42。
+- **图 247/r741 技能详情**：列头 孙武 / 曹操 / 腓力四世 vs 无英雄×3；技能行为空（未下发 `HeroForBattleReport.skillInfos` / 技能统计）。
+- **图 248/r742 部队加成**：显示“队伍加成 / 兵种”行与蓝/红条；兵种名与加成数值空（未下发 `buffers`/兵种名）。
+- 单测：`test_battle_report_detail.py` 更新为 [1471,847]/[1471,2783]；heroInfo 断言 mainHero=14、heros=[18,16]（三英雄互不重复）、伤害数组 3 项、敌方 heroInfo 为空 message；**114 项全绿**。
+
+### 6.4 结论与残留
+- 已实机：英雄配置/数据统计均为 3 个不同真实英雄（孙武、曹操、腓力四世）；reply error 消失；技能详情/部队加成页签可切换。
+- 残留（F3/G5 仍 ⚠️）：技能详情无技能明细、部队加成无兵种名/数值；每英雄伤害仍为相同自建分配（30000/22000/8000/2000，非真实回合回放）；概览 `BattleReportMvp`/“城池英雄未驻防”仍占位；兵力曲线/多子报告/`GetBattleReportV2(1225)`/观战未做。
+- 证据图：245–248。
