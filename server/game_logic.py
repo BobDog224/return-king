@@ -1487,9 +1487,14 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             hero_id, info.get("from", 0), info.get("to", 0), info.get("item", 0),
             info.get("need", 0), info.get("left", 0),
         )
+        # Round 88：先推 RootAttrNtf(552) 再回 247。客户端 246 成功回调里会立刻
+        # OnClickSelect→RefreshUI 重算当前星级/下一阶/需求数量；若 552 排在 247 之后，
+        # 回调时英雄数据仍是旧星级（进阶成功后回到面板仍提示“请先进阶到四阶”、
+        # 五阶选中越界）。先 552 让英雄星级与背包（item_is_cleared 全量）先落地，
+        # 再处理 247 成功回调，面板即显示当前星级=新星级、下一阶与按钮状态一致。
         return [
-            Reply(247, b"", note="hero-star-up"),
             Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+            Reply(247, b"", note="hero-star-up"),
         ]
 
     if t == 1026:  # HeroSkillStageUp_C2S: {1:skillId}

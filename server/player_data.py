@@ -2984,6 +2984,11 @@ def _client_buffer_cache(p: Player) -> bytes:
 def _item_info(p: Player) -> bytes:
     """proto_ItemInfoDb (userAttr field 67): item(1) repeated proto_Item{1:id, 2:number(int64)}."""
     out = bytearray()
+    # Round 88：全量同步前先清客户端缓存。客户端 UserAttrMerger 对 repeated message
+    # 数组按 id 合并、保留旧条目（同 _city_queue_info 的注释）；此前升星消耗信物后
+    # 19016 从列表消失，客户端仍显示旧的 "2/2" 数量。item_is_cleared(4001)=true 先清空，
+    # 再写入当前全部道具。
+    out += proto.boolean(4001, True)  # item_is_cleared
     for k, v in sorted((p.items or {}).items(), key=lambda kv: int(kv[0])):
         if int(v) > 0:
             out += proto.message(1, proto.vint(1, int(k)) + proto.vint(2, int(v)))

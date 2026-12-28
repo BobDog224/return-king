@@ -1016,3 +1016,12 @@ python -m unittest discover -s server\tests -v
 - **D13（仍 ⚠️）**：满星曹操星标区/“满阶”→ `Menu_HeroUpStarN`：五阶全金、“曹操属性点 +0”、底部“已进阶”（图 284/r983）→ 面板内无升红/突破/一键升星；490 仅 net 绑定，1031/244 UI 未通。
 - **新发现 D18（⚠️：入口与静态展示可开、玩法未通）**：英雄面板“传奇殿堂”→ `Menu_AdvancedSkillHallofLegends`（无 Lua 报错，图 285/r984）：传奇战技（空，图 286/r985）/ 传奇战将（女帝/陆逊/亚历山大 5★“英杰”，英杰状态未激活，招募券 0，“招募券兑换”）/ 神策战技（空，图 287/r987）；“招募券兑换”→ `PopupBox_AdvancedHeroExchange`（图 288/r989：兑换数量 1、传说信物 0/8、传奇英杰招募券×1 + 英雄重置券×1、奖池预览）。服务端无对应请求/数据（客户端默认 0/未激活）→ 未实现，列下一批候选。
 - 无代码改动；118 项测试全绿；`analysis/legend_hall_evidence.md`；图 282–288。
+
+## 59. Round 88（2026-12-28）：修复 246 进阶后面板刷新与信物数量（552 先于 247 + item_is_cleared）；属性点 +0/+20 差异保留
+
+- **根因**：① 246 成功回复 `[247, 552]`，客户端 247 回调立刻 `OnClickSelect→RefreshUI`，此时星级仍旧（进阶成功后回面板仍“请先进阶到四阶”、五阶选中越界）；② `itemInfo.item` 被 `UserAttrMerger` 按 id 增量合并保留旧条目，已消耗信物从 552 消失但客户端仍显示旧数量（`_city_queue_info` 已有 `*_is_cleared` 处理，`_item_info` 遗漏）。
+- **修复**：`game_logic` 246 成功回复顺序改为 **`[552 RootAttrNtf, 247]`**；`player_data._item_info` 前加 **`item_is_cleared(4001)=true`**（全量同步先清缓存再写当前道具）。
+- **客户端核实（mem13 `Menu_HeroUpStarN`）**：`OnClickUpgrade`（0x20f17dce100）`owned < need` → `getPath:ShowView(83)` 并 return（不发 246）；`OnClickSelect`（0x20f17dce300）`Math.Clamp(…, GetHeroMaxStar(heroId))` → `RefreshUI`。
+- **实机 15:31–15:34**：艳后 2★→3★：`Menu_HeroUpStarN`（图 289/r1001：三阶选中、需求 1/1）→ 点进阶 → `246 body 08041003` → `HeroStarUp hero=4 star=2->3 item=19004 cost=1 left=0` → **552(6773B) → 247(21B)** → 成功弹窗（图 290/r1002：属性点 +0、战力 3570）→ 关闭后回面板（图 291/r1003）：**一~三阶金星、四阶选中（+20）、需求“艳后信物 0/2”红色刷新、无“请先进阶到四阶”**；0/2 点进阶 → `PopupBox_ItemGetWay`“进阶需要的信物不足…前往点将台【招募】获得”（图 292/r1004；无 246/无错误框）；重登（图 293/r1005）保持 3★/0/2。
+- **测试**：新增 `test_hero_star_up_sends_root_attr_before_247_and_clears_item_cache` + 更新 `test_hero_items_starup_stageup` → **119 项全绿**。
+- **未解决差异（保留）**：成功弹窗 +0 vs 预览 +20（客户端旧/新阶 `giveAttrPoint` 取值；服务端 246 不改 `attr_point`；官方口径待未解密 HeroStar 配置/抓包确认，本轮未改数值）；D13 490/1031/244 未通；D12 1024/1025 未实机。

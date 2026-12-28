@@ -1381,3 +1381,11 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - D13：满星曹操进阶面板“已进阶”（图 284/r983），无升红/突破/一键升星；490/1031/244 UI 未通，D13 ⚠️。
 - 新发现 D18：`Menu_AdvancedSkillHallofLegends`（传奇战技空/传奇战将 女帝·陆逊·亚历山大 英杰状态未激活/神策战技空，图 285–287/r984–987）→ `PopupBox_AdvancedHeroExchange`（传说信物 0/8、传奇英杰招募券×1、英雄重置券×1，图 288/r989）；无 Lua 报错、无服务端请求（客户端默认数据）；D18 ⚠️。
 - 无代码改动；118 项测试全绿；`analysis/legend_hall_evidence.md`；图 282–288。
+
+## 84. Round 88（2026-12-28）：修复 246 进阶后面板刷新与信物数量（[552,247] + item_is_cleared）；属性点 +0/+20 差异保留
+
+- 根因：247 先于 552（回调 RefreshUI 时星级旧）；itemInfo.item 被客户端按 id 合并保留旧条目（已消耗信物仍显示旧数量）。
+- 修复：246 回复顺序 `[552, 247]`；`_item_info` 加 `item_is_cleared(4001)=true`。
+- 实机：艳后 2★→3★（15:32:05）`246 body 08041003` → `HeroStarUp hero=4 star=2->3 item=19004 cost=1 left=0` → 552(6773B) → 247(21B) → 成功弹窗（+0、战力 3570）→ 回面板：一~三阶金星、四阶选中 +20、需求“艳后信物 0/2”红色刷新（图 291/r1003）；0/2 点进阶→`PopupBox_ItemGetWay` 信物不足引导（无 246，图 292/r1004）；重登保持（图 293/r1005）。
+- 测试 119 项全绿（新增 test_hero_star_up_sends_root_attr_before_247_and_clears_item_cache；更新 test_hero_items_starup_stageup）。
+- 未解决差异保留：成功弹窗 +0 vs 预览 +20（待官方配置/抓包确认）；D13 490/1031/244、D12 1024/1025 未通；G4 撤回仅单测/模拟器边界。

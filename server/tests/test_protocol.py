@@ -1021,8 +1021,22 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual(h18["star_level"], 4)
             attrs_before = player_data.hero_property_values(h18, p)
             r = game_logic.handle_message(state, make_frame(246, 2, proto.vint(1, 18) + proto.vint(2, 5)))
-            self.assertEqual([x.msg_type for x in r], [247, 552], [x.note for x in r])
-            self.assertEqual((r[0].error_code, r[0].note), (0, "hero-star-up"))
+            # Round 88：先 552（新星级+道具清缓存全量）再 247（成功回调按新数据刷新面板）
+            self.assertEqual([x.msg_type for x in r], [552, 247], [x.note for x in r])
+            star_reply = next(x for x in r if x.msg_type == 247)
+            self.assertEqual((star_reply.error_code, star_reply.note), (0, "hero-star-up"))
+            # 552.itemInfo(67)：item_is_cleared(4001)=true + 当前道具（19018: 3→1）
+            ra = proto.as_dict(r[0].body)  # RootAttrNtf{1: rootAttr}
+            root_after = proto.as_dict(proto.first_bytes(ra, 1) or b"")  # rootAttr{1: userAttr}
+            ua_after = proto.as_dict(proto.first_bytes(root_after, 1) or b"")
+            item_db = proto.as_dict(proto.first_bytes(ua_after, 67) or b"")
+            self.assertEqual(proto.first_varint(item_db, 4001, 0), 1)  # item_is_cleared
+            bag_after = {
+                proto.first_varint(proto.as_dict(m), 1): proto.first_varint(proto.as_dict(m), 2)
+                for m in item_db.get(1, [])
+            }
+            self.assertEqual(bag_after.get(19018), 1)
+            self.assertEqual(bag_after.get(19016), 2)  # 此时尚未进阶腓力四世
             self.assertEqual(h18["star_level"], 5)
             self.assertEqual(p.items["19018"], 1)
             attrs_after = player_data.hero_property_values(h18, p)
@@ -1034,13 +1048,24 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual(r[0].note, "HERO_MAX_STAR")
             # 腓力四世 3★→4★ 消耗 2 个（19016: 2→0）；随后 4★→5★ 信物不足
             r = game_logic.handle_message(state, make_frame(246, 5, proto.vint(1, 16) + proto.vint(2, 4)))
-            self.assertEqual((r[0].error_code, r[0].note), (0, "hero-star-up"))
+            self.assertEqual([x.msg_type for x in r], [552, 247], [x.note for x in r])
+            self.assertEqual((r[1].error_code, r[1].note), (0, "hero-star-up"))
+            # 552.itemInfo：19016 已消耗→全量列表不含它（配合 item_is_cleared 清掉旧数量）
+            ra2 = proto.as_dict(r[0].body)
+            root2 = proto.as_dict(proto.first_bytes(ra2, 1) or b"")
+            ua2 = proto.as_dict(proto.first_bytes(root2, 1) or b"")
+            item_db2 = proto.as_dict(proto.first_bytes(ua2, 67) or b"")
+            self.assertEqual(proto.first_varint(item_db2, 4001, 0), 1)
+            bag2 = [proto.first_varint(proto.as_dict(m), 1) for m in item_db2.get(1, [])]
+            self.assertNotIn(19016, bag2)
+            self.assertIn(19014, bag2)  # 其它信物仍在
             self.assertNotIn("19016", p.items)
             r = game_logic.handle_message(state, make_frame(246, 6, proto.vint(1, 16) + proto.vint(2, 5)))
             self.assertEqual((r[0].error_code, r[0].note), (1, "SACRED_NOT_ENOUGH"))
             # 艳后 2★→3★ 消耗 1 个艳后信物（19004: 1→0）
             r = game_logic.handle_message(state, make_frame(246, 7, proto.vint(1, 4) + proto.vint(2, 3)))
-            self.assertEqual((r[0].error_code, r[0].note), (0, "hero-star-up"))
+            self.assertEqual([x.msg_type for x in r], [552, 247], [x.note for x in r])
+            self.assertEqual((r[1].error_code, r[1].note), (0, "hero-star-up"))
             self.assertEqual(next(h for h in p.heroes if h["id"] == 4)["star_level"], 3)
             self.assertNotIn("19004", p.items)
             # 技能升阶：避芒击惰 200065 1 阶→2 阶（信物 22065: 2→1）
@@ -1751,6 +1776,44 @@ class EconomyTests(unittest.TestCase):
                 rr2 = game_logic.handle_message(state, make_frame(1182, 15, recall))
                 self.assertEqual([r.msg_type for r in rr2], [1183])
                 self.assertEqual(rr2[0].note, "change-entity-action+recall-noop")
+
+    def test_hero_star_up_sends_root_attr_before_247_and_clears_item_cache(self):
+        """Round 88：246 成功回复顺序 [552 RootAttrNtf, 247]；552.itemInfo.item_is_cleared(4001)=true
+        且已消耗信物不在全量列表里（修复升星后进阶面板仍显示旧信物数量/旧星级）。"""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            p = state.player
+            # 艳后 2★→3★：消耗 1 个艳后信物（19004: 1→0）
+            r = game_logic.handle_message(state, make_frame(246, 2, proto.vint(1, 4) + proto.vint(2, 3)))
+            self.assertEqual([x.msg_type for x in r], [552, 247], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (0, "RootAttrNtf"))
+            self.assertEqual((r[1].error_code, r[1].note), (0, "hero-star-up"))
+            ra = proto.as_dict(r[0].body)
+            root = proto.as_dict(proto.first_bytes(ra, 1) or b"")
+            ua = proto.as_dict(proto.first_bytes(root, 1) or b"")
+            item_db = proto.as_dict(proto.first_bytes(ua, 67) or b"")
+            self.assertEqual(proto.first_varint(item_db, 4001, 0), 1)  # item_is_cleared
+            bag = {
+                proto.first_varint(proto.as_dict(m), 1): proto.first_varint(proto.as_dict(m), 2)
+                for m in item_db.get(1, [])
+            }
+            self.assertNotIn(19004, bag)  # 已消耗
+            self.assertEqual(bag.get(19014), 2)  # 其它信物仍全量同步
+            self.assertNotIn("19004", p.items)
+            hero4 = next(h for h in p.heroes if h["id"] == 4)
+            self.assertEqual(hero4["star_level"], 3)
+            # 552.heroInfo 里英雄星级已更新为 3（先于 247 落地）
+            hi = proto.as_dict(proto.first_bytes(ua, 25) or b"")
+            raw4 = next(
+                raw for raw in hi.get(1, []) if proto.first_varint(proto.as_dict(raw), 1) == 4
+            )
+            self.assertEqual(proto.first_varint(proto.as_dict(raw4), 16), 3)
 
     def test_sacred_exchange_skill_open_1743_replies_reset_timestamp(self):
         """Round 85：1743 SacredExchangeSkillOpenSkillId → 1744 带 resetTimestamp，
