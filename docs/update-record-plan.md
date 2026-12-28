@@ -1468,3 +1468,10 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 实机 16:58:22 单抽：`492 pool=700 x1 spentItem 2055×1` → 493(41B)+552(7181B) → `PopupBox_NewHeroN`+`Menu_HeroLotteryVideo`（r1162）→ r1163“获得英雄女帝 / 女帝已激活传奇英杰状态”；r1164 券 0；r1166 传奇殿堂女帝去锁红星，陆逊/亚历山大仍锁；16:59:32 重登 r1167 保持；存档 hero15{1级,5★,attr 10,is_collector_hero:true}、2055 消耗、skill_points=310。
 - 测试：新增 2 项 + 数量断言更新 → 131 项全绿；D18 核心标 ✅（自建池/美术沿用 600/仅单抽实机/五连未实机/战技页签空/秘宝仅 +10 属性点/1812 仅单测等边界保留）。
 - 证据 `analysis/d18_collector_evidence.md` §6；截图 326–330。
+
+## 96. Round 100（2026-12-28）：C4 训练加速按钮根因 + E3 训练加速服务端
+
+- E3：`TRAIN_SPEEDUP_ITEMS`（6003/6040–6045）接入 UseItem 178（优先队列、提前时钟、立即结算、无队列/不足拒绝）；单测 +1 → 132 项全绿。
+- 实机：训练 559 剑士（155→156，队列 5，00:46:35）；背包训练加速×12 无使用按钮；建筑/训练面板「加速」无请求；即时截图捕到“今日可用加速不足，无法加速”。
+- C4 mem16 根因：`Menu_SoldierTraining` → `PopupBoxUIUtil.ShowSpeedUpPopupBox`；`remain = max(GetSoldierMaxAllowedSpeedHourPerTime() - ceil(usedTrainSoldierSpeedTimeToday/3600000),0)`，remain==0 → ShowWarnMsg('Text_SpeedUpRunOutToday') 返回；否则检查 GetItemSpeedUp(IST_Speedup_Train) 后 ShowStackUI(PopupBox_SpeedupSoldier) 才发 454。服务端未下发 used 字段，实机仍 remain==0 → max 为 0；getter 来源待定位。
+- 结论：C4 仍 ❌（根因定位）；E3 仍 ⚠️（训练加速仅单测，无 UI 入口）；证据 `analysis/c4_training_speedup_evidence.md`；图 331–335；mem16/dump_proto16。

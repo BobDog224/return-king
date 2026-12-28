@@ -228,6 +228,22 @@ COIN_ITEM_REWARDS: dict[int, tuple[int, int]] = {
     7127: (28, 1),
 }
 
+# 通用道具使用（E3 / UseItem 178）：ItemConfData type=11、useType=2 的「训练加速」道具。
+# 行字段 5=加速类型（4=训练）、7=时长秒(double)。配置来源同 ItemConfData.pbin：
+#   6003=1 分钟、6040=5 分钟、6041=1 小时、6042=2 小时、6043=8 小时、6044=12 小时、6045=24 小时。
+# 自建规则：应用到最后结束的训练队列（多队时取 end_ms 最小者），把每人训练时钟提前
+# 秒数×数量并立即结算已到期的士兵（与 CityEventSpeedUp 训练分支同一机制）。
+# 建造/科技/治疗加速（6020-6025 / 6002,6030-6035 / 6050-6055）暂未实现（ITEM_USE_UNSUPPORTED）。
+TRAIN_SPEEDUP_ITEMS: dict[int, int] = {
+    6003: 60,
+    6040: 300,
+    6041: 3600,
+    6042: 7200,
+    6043: 28800,
+    6044: 43200,
+    6045: 86400,
+}
+
 # 英雄进阶（HeroStarUp 246）信物：进阶面板实机读数 —— 艳后 2★→3★ 需 1 个艳后信物、
 # 腓力四世 3★→4★ 需 2 个、曹操 4★→5★ 需 2 个；五阶为满阶（孙武面板“满阶”）。
 HERO_STAR_MAX = 5
@@ -3045,25 +3061,46 @@ def _item_info(p: Player) -> bytes:
 
 
 def use_item(p: Player, item_id: int, number: int) -> tuple[bool, str]:
-    """通用道具使用（E3 / UseItem 178）：当前支持 ItemConfData type=19 的货币类道具。
+    """通用道具使用（E3 / UseItem 178）：支持货币类（type=19）与训练加速（type=11）。
 
-    校验：数量 > 0、道具存在且足够、道具在 ``COIN_ITEM_REWARDS`` 中（配置映射见常量注释）。
-    效果：扣道具、按每份奖励向 ``p.coins[coinType]`` 加 ``per * number``（无上限截断）。
+    - 货币类（``COIN_ITEM_REWARDS``）：扣道具，向 ``p.coins[coinType]`` 加 ``per*number``；
+    - 训练加速（``TRAIN_SPEEDUP_ITEMS``）：必须有进行中的训练队列（否则 ``NO_TRAINING_QUEUE``，
+      不扣道具）；把所选队列的每人训练时钟提前 ``秒数*number`` 并立即结算到期士兵；
+    - 校验数量>0、道具足够；返回 ``(ok, detail)``，detail 为 ``coin`` / ``train-speedup`` 或错误码。
     调用方负责存档并回 179 + RootAttrNtf(552)。
     """
     if number <= 0:
         return False, "ITEM_NUMBER_INVALID"
-    rule = COIN_ITEM_REWARDS.get(int(item_id))
-    if rule is None:
-        return False, "ITEM_USE_UNSUPPORTED"
     have = int((p.items or {}).get(str(item_id), 0) or 0)
+    rule = COIN_ITEM_REWARDS.get(int(item_id))
+    if rule is not None:
+        if have < number:
+            return False, "ITEM_NOT_ENOUGH"
+        coin_type, per = rule
+        p.items[str(item_id)] = have - number
+        key = str(coin_type)
+        p.coins[key] = int(p.coins.get(key, 0) or 0) + int(per) * int(number)
+        return True, "coin"
+    speed_sec = TRAIN_SPEEDUP_ITEMS.get(int(item_id))
+    if speed_sec is None:
+        return False, "ITEM_USE_UNSUPPORTED"
     if have < number:
         return False, "ITEM_NOT_ENOUGH"
-    coin_type, per = rule
+    active = [
+        e
+        for e in (p.soldier_train_queue or [])
+        if int(e.get("soldier_num", 0)) > int(e.get("gather_num", 0))
+    ]
+    if not active:
+        return False, "NO_TRAINING_QUEUE"
+    entry = min(active, key=lambda e: int(e.get("end_ms", 0) or 0))
+    now = int(time.time() * 1000)
+    add_ms = int(speed_sec) * 1000 * int(number)
+    entry["speed_up_ms"] = int(entry.get("speed_up_ms", 0) or 0) + add_ms
+    entry["last_gather_ms"] = int(entry.get("last_gather_ms", now)) - add_ms
     p.items[str(item_id)] = have - number
-    key = str(coin_type)
-    p.coins[key] = int(p.coins.get(key, 0) or 0) + int(per) * int(number)
-    return True, "ok"
+    advance_soldier_training(p, now)
+    return True, "train-speedup"
 
 
 def activate_collector_hero(p: Player, hero_id: int) -> tuple[bool, str]:

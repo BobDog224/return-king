@@ -2,7 +2,7 @@
 
 > 权威验收清单 · 目标 `goal-aebfb24c-a975-4b9d-9d57-ec80bd1955fd`（active，自动续行）
 > 规格来源：官方正版 1.28.0.66 客户端、真实抓包（`analysis/official_*`）、可读官方配置表（`analysis/decrypted_pbin`）、
-> 更新记录与客户端 UI 实测。最后核对：**Round 99（2026-12-28）**：**D18 英杰招募+激活实机闭环**——① 根因修复：自建英杰池行 700 的 `field16` 改沿用 600 的 **52**（scene/poster 辅助配置随英雄 id 关联）→ 客户端 `CfgCheck` 不再报 `lotteryCfg 700 sceneId Error`；热更行 700（type=8 `HRPT_YingJieRecruit`、cost `{3:1,4:5,5:2055}`、name=英杰招募）+ 服务端 `YINGJIE_POOL_ID=700`：492 单抽消耗 2055×1，优先招募未拥有传奇英杰（首位=女帝 15），新英雄 5★、`is_collector_hero=True`、`attr_point+10`；② 实机 16:58:22 `492 body=29 08bc05...`（pool=700 x1）→ `RecruitHero pool=700 x1 spentItem={'item_id':2055,'amount':1}` → `493(41B)` + `552(7181B)` → 客户端 `PopupBox_NewHeroN` + `Menu_HeroLotteryVideo`（英杰视频，r1162）→ **r1163 显示“获得英雄女帝 / 女帝已激活传奇英杰状态”**（英杰 ★★★★★）；r1164 池页“可招募 0”、招募券 0；③ r1166 传奇殿堂：**女帝卡片去锁、星级红色 ★★★★★**，陆逊/亚历山大仍锁 + 金 ★；16:59:32 重登 → r1167 女帝仍激活、券 0（保持）；存档 `hero15{level:1,star_level:5,attr_point:10,is_collector_hero:true}`、2055 已消耗；④ 券不足（0 券/1 券五连）拒绝不抽不扣；新增 2 项单测 → **131 项全绿**。边界：英杰池为自建（id=700/优先级/单抽 1 券五连 5 券；美术沿用 600）、仅单抽实机、五连未实机、英杰秘宝仅 +10 属性点（+3% 伤害治疗/+1% 减伤未接战斗）、传奇战技/神策战技页签空、1812/1813 仍仅单测。证据：`analysis/d18_collector_evidence.md` §6；图 326–330。
+> 更新记录与客户端 UI 实测。最后核对：**Round 100（2026-12-28）**：**C4 训练加速按钮根因定位 + E3 训练加速道具服务端支持（132 项测试）**——① E3 扩展：`TRAIN_SPEEDUP_ITEMS`（ItemConfData type=11；6003=60s、6040–6045）接入 UseItem 178：有进行中训练队列时提前 `last_gather_ms`/累加 `speed_up_ms` 并立即结算到期士兵；无队列 `NO_TRAINING_QUEUE`、不足 `ITEM_NOT_ENOUGH`；新增单测 → **132 项全绿**；② 实机 17:03:56 剑士营训练 559 精锐剑士（`155` → 队列 5，00:46:35，r1183）后：背包选「训练加速 1分钟×12」**只有说明、无“使用”按钮**（图 332/r1185）；建筑面板/训练面板点「加速」无请求，17:08:17 即时截图捕到红色提示 **“今日可用加速不足，无法加速”**（图 335/r1195）；③ mem16（base 0x5a3a0000000）反汇编：`Menu_SoldierTraining` L1431-1436 点击 → `PopupBoxUIUtil.ShowSpeedUpPopupBox(UIName.PopupBox_SpeedupSoldier, building)`；`PopupBoxUIUtil` 0x5a3a08ee800 先算 `remain = max(GetSoldierMaxAllowedSpeedHourPerTime() - ceil(usedTrainSoldierSpeedTimeToday/3600000),0)`，**remain==0 → ShowWarnMsg('Text_SpeedUpRunOutToday') 并 return**；否则检查 `GetItemSpeedUp(IST_Speedup_Train)`，通过才 `ShowStackUI(PopupBox_SpeedupSoldier)` 并发 454；服务端未下发 used 字段（used=0），实机仍命中 remain==0 → `GetSoldierMaxAllowedSpeedHourPerTime()` 当前为 0（定义/数据源未定位）；④ 结论：C4 仍未修（❌），E3 训练加速服务端就绪但无可达 UI 入口（仅单测，E3 仍 ⚠️）。证据：`analysis/c4_training_speedup_evidence.md`；图 331–335。
 >
 > 状态图例：✅ 实机验收通过（有截图/日志证据） · 🧪 自动化测试通过/后台已实现但缺实机 · ⚠️ 部分完成/有已知缺口 ·
 > ❌ 未实现或实机不可用 · 🧱 外部硬阻塞。**只有全部 ✅ 才可把目标标记 complete。**
@@ -44,7 +44,7 @@
 | C1 | 兵种编队/调兵/部队编辑（预设队伍 1423 保存、英雄槽解锁、带兵上限） | ✅ | 实机 r153_a 部队编辑；单测 | — |
 | C2 | 剑士营训练 155 入队/追加/取消 929/完成 145/收集 619 | ✅ | 实机截图 1–119；单测 | — |
 | C3 | 训练面板进行中 UI（occupiedQueueIds） | ✅ | 实机 r140_0“训练中 02:00:04”；单测 | 取消后同会话残留（P3，重登恢复） |
-| C4 | 训练加速按钮/454 弹窗 | ❌ | 见 blockers C4：toast 今日可用加速不足 | 需定位每日训练加速额度/配置 |
+| C4 | 训练加速按钮/454 弹窗 | ❌（根因已定位到客户端每日额度守卫） | **Round 100（mem16，base 0x5a3a0000000）**：训练面板 `Menu_SoldierTraining` L1431-1436 点击「加速」→ `PopupBoxUIUtil.ShowSpeedUpPopupBox(PopupBox_SpeedupSoldier, building)`；`PopupBoxUIUtil` 0x5a3a08ee800：`remain = max(GetSoldierMaxAllowedSpeedHourPerTime() - ceil(usedTrainSoldierSpeedTimeToday/3600000),0)`，**remain==0 → ShowWarnMsg('Text_SpeedUpRunOutToday') 并 return**（实机 17:08:17 红色提示“今日可用加速不足，无法加速”，图 335/r1195）；否则检查 `GetItemSpeedUp(IST_Speedup_Train)`，再 `ShowStackUI(PopupBox_SpeedupSoldier)` 才发 454。服务端 `_city_queue_info` 未下发 usedTrainSoldierSpeedTimeToday/DayLimit，used=0；实机仍命中 remain==0 → max 当前为 0；实机 17:03:56 训练 559 剑士后，建筑面板/训练面板「加速」均无请求；背包训练加速 6003×12 无“使用”按钮（图 332/r1185）；证据 `analysis/c4_training_speedup_evidence.md` | 定位 `GetSoldierMaxAllowedSpeedHourPerTime` 定义/数据源（systemCfgData，非 Cfg/Config/System/Util 命名文件，待全量源码扫描）或确认是否可由服务端字段驱动每日额度；令 remain>0 后弹窗才会出现，再校验 454/CityEventSpeedUp 的 speedUpType/speedUpSec 与加速道具扣减（当前服务端训练加速分支只移计时不扣道具）；C4 ❌ |
 | C5 | 治疗房舍/伤兵/治疗 | ❌ | 建筑 222 配置有，建造菜单无卡片，无伤兵来源 | 接真实战斗伤亡后做 |
 | C6 | 士兵解散/裁军/回城补兵 | ❌ | 编队有“不补兵”下拉 | 未做协议 |
 
@@ -78,7 +78,7 @@
 |---|---|---|---|---|
 | E1 | 背包展示 userAttr.itemInfo(67)、道具数量同步 | ✅ | 实机 r140_a 等；单测 `test_hero_items_starup_stageup` | 背包容量/整理未做 |
 | E2 | 帝国币/金币/铜币/专用招募券（接近无限） | ✅ | 实机 r140_0/r170_a：帝国币 999999999、金币 999999999、券 9999；`Player.__post_init__`；单测 | 沙盒设定 |
-| E3 | 通用道具使用（经验书/礼包/自选箱/加速道具） | ⚠️（R97 通用 UseItem 178→179 货币类道具已实机；其余类型待做） | **Round 97 实机**：`178 UseItem_C2S{1:id,2:number}` → `179 UseItem_S2C{1:id,2:number}` + 552；背包「1帝国币」×1095（16:29:08）→ `UseItem id=7003 number=1095 -> ok`，背包条目消失、顶部帝国币 1000000999→1000002094、存档/16:29:32 重登保持（图 318–320）；配置 `ItemConfData` type=19 共 12 种（7000/7001 宝石、7002–7006 帝国币、7025/7103/7104/7105/7127 玩法货币）；单测 `test_use_item_178_coin_item_consumes_and_adds_currency`、`test_use_item_178_partial_and_rejections`；证据 `analysis/e3_item_use_evidence.md` | 仅货币类（type=19）；未实现 type=11 加速（6003/6020–6025/6002/6030–6035/6050–6055）、type=80 技术/文化/传承点数、type=69 技能点、type=76 信物、type=39/94/108/110 券、type=153/154 活动券、礼包/自选箱；未支持类型回 `ITEM_USE_UNSUPPORTED`（error_code=1）；E3 ⚠️ |
+| E3 | 通用道具使用（经验书/礼包/自选箱/加速道具） | ⚠️（R97 货币类道具实机；R100 训练加速服务端+单测，UI 入口被 C4 拦截；其余类型待做） | **Round 97 实机**：`178 UseItem_C2S{1:id,2:number}` → `179 UseItem_S2C{1:id,2:number}` + 552；背包「1帝国币」×1095（16:29:08）→ `UseItem id=7003 number=1095 -> ok`，背包条目消失、顶部帝国币 1000000999→1000002094、存档/16:29:32 重登保持（图 318–320）；配置 `ItemConfData` type=19 共 12 种（7000/7001 宝石、7002–7006 帝国币、7025/7103/7104/7105/7127 玩法货币）；单测 `test_use_item_178_coin_item_consumes_and_adds_currency`、`test_use_item_178_partial_and_rejections`；证据 `analysis/e3_item_use_evidence.md` **Round 100**：`TRAIN_SPEEDUP_ITEMS`（ItemConfData type=11；6003=60s、6040=300s、6041–6045=1/2/8/12/24h）接入 UseItem 178：有进行中训练队列时取 end_ms 最早者，`speed_up_ms += 秒×数量×1000`、`last_gather_ms -= 同值` 并 `advance_soldier_training(now)` 立即结算；无队列 `NO_TRAINING_QUEUE` 不扣、不足 `ITEM_NOT_ENOUGH`；detail=`train-speedup`，note=`use-item-train-speedup`；单测 `test_use_item_178_training_speedup_reduces_queue_and_gathers`（6003×2 → gather 2 人/存档保持/无队列与不足拒绝）；实机：训练 559 剑士（155→156，r1183）后背包训练加速×12 无“使用”按钮（图 332/r1185）；建筑/训练面板「加速」命中客户端每日额度守卫只弹“今日可用加速不足，无法加速”（图 335/r1195）→ 训练加速**无实机入口**，仅单测。 | 训练加速服务端就绪但被 C4 每日额度守卫拦截（无 UI 入口），待 C4 定位后实机；建造/科技/治疗加速（6020–6025/6002,6030–6035/6050–6055）未实现；经验书/礼包/自选箱未做；E3 ⚠️ |
 | E4 | 招募自动分解（分解信物换技能点 1014/1022 等） | ❌ | 招募界面有自动分解下拉/兑换技能点弹窗 r109_a | 未实现分解/兑换协议 |
 | E5 | 装备分解/锻造/熔火石 | ❌ | — | 未做 |
 
@@ -127,10 +127,10 @@
 
 | # | 项目 | 状态 | 证据 | 缺口/下一步 |
 |---|---|---|---|---|
-| I1 | 自动化回归测试 | ✅ | 停止编辑后 `run-tests.cmd`（干净环境，不设 `CFDG_HUNT_NEAR_CITY`/`CFDG_MONSTER_MAX_LEVEL`/`CFDG_SEASON_PACKAGE_SELECT`）→ **Ran 131 tests … OK / All tests passed.**；`python -m unittest discover -s server\tests` 同样 **131 项 OK**（Round 99 新增 `test_yingjie_pool_700_recruit_uses_ticket_and_activates_collector`、`test_yingjie_pool_rejects_without_enough_tickets`；Round 98 新增 `test_active_collector_hero_1812_sets_flag_attr_and_persists`、`test_hero_entry_serializes_collector_flag_only_when_true`；Round 97 新增 2 项 E3 道具；Round 96 新增 3 项；Round 95 新增 marquee 单测） | 每轮保持全绿 |
+| I1 | 自动化回归测试 | ✅ | 停止编辑后 `run-tests.cmd`（干净环境，不设 `CFDG_HUNT_NEAR_CITY`/`CFDG_MONSTER_MAX_LEVEL`/`CFDG_SEASON_PACKAGE_SELECT`）→ **Ran 132 tests … OK / All tests passed.**；`python -m unittest discover -s server\tests` 同样 **132 项 OK**（Round 100 新增 `test_use_item_178_training_speedup_reduces_queue_and_gathers`；Round 99 新增 2 项英杰池；Round 98 新增 2 项英杰字段/1812；Round 97 新增 2 项 E3 道具；Round 96 新增 3 项；Round 95 新增 marquee 单测） | 每轮保持全绿 |
 
 | I2 | 实机可复现证据（截图/日志/抓包） | ✅ | `docs/screenshots/` 1–146；`server/logs/`；官方抓包 `analysis/official_*` | 每轮补；局部缺口见对应行 |
-| I3 | 文档/对照表/缺口报告同步 | ✅ | README §1–§70；update-record-plan §1–§95；blockers-report；本清单 A–BR；`analysis/d7_evidence.md`、`analysis/g4_evidence.md`、`analysis/d11_evidence.md`、`analysis/d12_skill_upgrade_evidence.md`、`analysis/d13_star_up_evidence.md`、`analysis/legend_hall_evidence.md`、`analysis/star_up_refresh_evidence.md`、`analysis/legend_hall_exchange_evidence.md`、`analysis/event_center_recon.md`、`analysis/h10_shortinfo_evidence.md`、`analysis/f5_marquee_evidence.md`、`analysis/e3_item_use_evidence.md`、`analysis/d18_collector_evidence.md`（含 §6 Round 99 英杰招募实机）、`analysis/f3_battle_report_evidence.md`、`analysis/task_reward_evidence.md`；页眉/I1/I3/当前行测试数统一为 **131 项**（Round 99 核对） | 每轮补；本轮统一为 131 项（历史轮次保留当时数字） |
+| I3 | 文档/对照表/缺口报告同步 | ✅ | README §1–§71；update-record-plan §1–§96；blockers-report；本清单 A–BS；`analysis/d7_evidence.md`、`analysis/g4_evidence.md`、`analysis/d11_evidence.md`、`analysis/d12_skill_upgrade_evidence.md`、`analysis/d13_star_up_evidence.md`、`analysis/legend_hall_evidence.md`、`analysis/star_up_refresh_evidence.md`、`analysis/legend_hall_exchange_evidence.md`、`analysis/event_center_recon.md`、`analysis/h10_shortinfo_evidence.md`、`analysis/f5_marquee_evidence.md`、`analysis/e3_item_use_evidence.md`、`analysis/d18_collector_evidence.md`、`analysis/c4_training_speedup_evidence.md`、`analysis/f3_battle_report_evidence.md`、`analysis/task_reward_evidence.md`；页眉/I1/I3/当前行测试数统一为 **132 项**（Round 100 核对） | 每轮补；本轮统一为 132 项（历史轮次保留当时数字） |
 
 | I4 | 客户端资源完整性（头像/模型/图标/场景） | ⚠️ | 头像/技能/天赋图标+英雄模型+16 场景已补（225 文件/820MB，图 132）；玩家头像恢复 | 招募演出视频 heroCompose_*.mp4、`icon_n_heroskill` bundle 未推 |
 | I5 | 稳定性/长时间运行/内存/存档损坏恢复 | ⚠️ | 单测/多轮重启稳定；player-42 旧档损坏自动备份 | 长稳验收未做 |
@@ -843,3 +843,33 @@
 - 1812/1813 无 UI 触发点（仅单测）；本次流程不依赖 1812。
 - 测试消耗 2055×1（R89 兑换所得，真实持有）；当前存档女帝已激活。
 - 证据：`analysis/d18_collector_evidence.md` §6；截图 326–330。
+
+## BS. Round 100（2026-12-28）C4 训练加速按钮根因定位（每日额度守卫 toast）+ E3 训练加速道具服务端支持（132 项测试）
+
+### 1. 服务端：E3 训练加速（UseItem 178，单测已过 / 实机无可达入口）
+- `player_data.TRAIN_SPEEDUP_ITEMS`：ItemConfData type=11、useType=2 训练类道具（field5=4；field7 秒）：6003=60、6040=300、6041=3600、6042=7200、6043=28800、6044=43200、6045=86400。
+- `use_item`：货币类保持（detail=`coin`）；训练加速要求存在 `soldier_num>gather_num` 的队列（否则 `NO_TRAINING_QUEUE` 不扣道具），取 `end_ms` 最小队列：`speed_up_ms += 秒*数量*1000`、`last_gather_ms -= 同值`、`advance_soldier_training(now)` 立即结算到期士兵（与 CityEventSpeedUp 训练分支同机制）→ detail=`train-speedup`；不足 `ITEM_NOT_ENOUGH`；其它加速类型 `ITEM_USE_UNSUPPORTED`。
+- `game_logic` 178：成功 `[552 RootAttrNtf, 179 {1:id,2:number}]`，note=`use-item-train-speedup`；失败 179 error_code=1。
+- 测试 `test_use_item_178_training_speedup_reduces_queue_and_gathers`：6003×2（120s）→ 队列 `speed_up_ms=120000`、`gather_num=2`、`in_city+2`、存档重载保持；无队列/数量不足拒绝且不扣不改 → **132 项全绿**。
+
+### 2. 实机（17:03–17:08）
+- 17:03:36 剑士营→训练面板：559 精锐剑士、消耗 5.59 万食物、00:46:35（r1182）；17:03:56 点「训练」→ `155` → 服务端 `SoldierTraining queued queue=5 building=7 soldier=101001003 number=559 cost={2:55900} single_ms=5000` → `156`；存档出现训练队列；城市气泡/面板“训练中 534 / 剩余 00:44:25”（r1183/r1186/r1191/r1193，图 331/333/334）。
+- 背包选中「训练加速 1分钟 ×12」：右侧仅有说明“使用后减少计时器中1分钟剩余时间”，**无使用数量/使用按钮**（图 332/r1185；对比 7003 帝国有使用按钮）。
+- 建筑面板（训练中）出现「加速」项（图 333/r1191），点击后面板关闭、无 UI/无 454/145；训练面板底部黄色「加速」点击同样无 UI/无请求；17:08:17 即时截图捕获红色提示 **“今日可用加速不足，无法加速”**（图 335/r1195）。
+- 存档：训练队列进行中（559 剑士，逐步 gather）；`items['6003']=12` 未消耗。
+
+### 3. C4 根因（mem16，base 0x5a3a0000000；训练面板打开时 dump）
+- `Menu_SoldierTraining.lua` L1431-1436（`./Module/Soldier/UI/Menu_SoldierTraining.lua.bytes`）：`if self.menuType ~= 'Speed' then return end; PopupBoxUIUtil.ShowSpeedUpPopupBox(UIName.PopupBox_SpeedupSoldier, self.building)` —— 加速按钮确实调用了弹窗工具。
+- `PopupBoxUIUtil.ShowSpeedUpPopupBox`（`./Util/PopupBoxUIUtil.lua.bytes` 0x5a3a08ee800 L280-381）：
+  1. `maxHour = mgr.systemCfgData:GetSoldierMaxAllowedSpeedHourPerTime()`；
+  2. `usedHour = ceil((userAttr.query.userAttr.cityQueueInfo.usedTrainSoldierSpeedTimeToday or 0) / 3600000)`；
+  3. `remain = max(maxHour - usedHour, 0)`；**`remain == 0` → `UIUtil.ShowWarnMsg('Text_SpeedUpRunOutToday')` 并 return**（实机红字即该分支）；
+  4. 否则 `floor(#mgr.item:GetItemSpeedUp(IST_Speedup_Train))`；为 0 → `mgr.getPath:ShowView(37)` 并 return；
+  5. 都满足才 `mgr.ui:ShowStackUI(UIName.PopupBox_SpeedupSoldier, building, ...)`，弹窗内才发 `454 CityEventSpeedUp`。
+- 服务端 `_city_queue_info` 目前未下发 `usedTrainSoldierSpeedTimeToday`/`DayLimit`（proto_CityQueueInfo 字段 11/12/13/21），used=0；实机仍命中 remain==0 → `GetSoldierMaxAllowedSpeedHourPerTime()` 当前返回 0。该 getter 的定义/数据源本轮未定位（mem16 扫描 Cfg/Config/System/Util 命名脚本仅见调用处与函数名表；需全量源码扫描或反查 systemCfgData 表）。
+
+### 4. 结论 / 残留
+- **C4 仍 ❌**：根因已定位到客户端每日额度守卫（remain==0 直接 toast 返回）；需定位 `GetSoldierMaxAllowedSpeedHourPerTime` 实现/配置（或确认是否由服务端字段驱动）令 remain>0 后，弹窗与 454 才会出现；弹窗出现后还需校验 454 `CityEventSpeedUp` 的 speedUpType/speedUpSec 与加速道具扣减（服务端训练加速分支当前只平移计时、不扣道具）。
+- **E3 仍 ⚠️**：训练加速服务端已支持但无可达 UI 入口（背包无使用按钮 + 加速按钮被守卫拦截），仅单测，不标实机；建造/科技/治疗加速、经验书/礼包/自选箱未做。
+- 训练队列 559 精锐剑士真实进行中（约 46 分钟，会自动逐人完成）；6003×12 未消耗。
+- 证据：`analysis/c4_training_speedup_evidence.md`；截图 331–335；mem16 dump `analysis/mem16/arena.bin`（base 0x5a3a0000000）、`analysis/dump_proto16.py`。

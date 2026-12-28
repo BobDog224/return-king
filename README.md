@@ -1123,3 +1123,12 @@ python -m unittest discover -s server\tests -v
 - **测试**：新增 `test_yingjie_pool_700_recruit_uses_ticket_and_activates_collector`、`test_yingjie_pool_rejects_without_enough_tickets`；更新 1288/1481/extroInfo/limits/POOL_COST_CFG 数量断言 → **131 项全绿**。
 - **边界（如实）**：英杰池为自建（id=700/单抽 1 券五连 5 券/优先未拥有顺序/概率自建；背景海报沿用 600 资源；官方英杰池规则未知）；仅单抽实机，五连未实机；传奇战技/神策战技页签空；英杰秘宝仅 +10 属性点（+3% 伤害治疗/+1% 减伤未接战斗）；1812/1813 仅单测。
 - 证据：`analysis/d18_collector_evidence.md` §6；截图 326–330。
+
+## 71. Round 100（2026-12-28）：C4 训练加速按钮根因定位（每日额度守卫 toast）+ E3 训练加速道具服务端支持（132 项测试）
+
+- **E3 训练加速（服务端，单测已过/实机无可达入口）**：`TRAIN_SPEEDUP_ITEMS`（6003=60s、6040=300s、6041–6045=1/2/8/12/24h）接入 UseItem 178；有进行中训练队列时取 end_ms 最早者 `speed_up_ms += 秒×数量×1000`、`last_gather_ms -= 同值` 并 `advance_soldier_training(now)` 立即结算；无队列 `NO_TRAINING_QUEUE` 不扣、不足 `ITEM_NOT_ENOUGH`；新增 `test_use_item_178_training_speedup_reduces_queue_and_gathers` → **132 项全绿**。
+- **实机**：17:03:56 剑士营训练 559 精锐剑士（`155`→`156`，队列 5，00:46:35；图 331/r1183）；背包「训练加速 1分钟×12」只有说明、**无“使用”按钮**（图 332/r1185）；建筑面板/训练面板「加速」点击无请求，17:08:17 即时截图捕到 **“今日可用加速不足，无法加速”**（图 335/r1195）。
+- **C4 根因（mem16 base 0x5a3a0000000）**：`Menu_SoldierTraining` L1431-1436 点击 → `PopupBoxUIUtil.ShowSpeedUpPopupBox(PopupBox_SpeedupSoldier, building)`；`PopupBoxUIUtil` 0x5a3a08ee800：`remain = max(GetSoldierMaxAllowedSpeedHourPerTime() - ceil(usedTrainSoldierSpeedTimeToday/3600000),0)`，**remain==0 → ShowWarnMsg('Text_SpeedUpRunOutToday') 并 return**；否则检查 `GetItemSpeedUp(IST_Speedup_Train)`，再 `ShowStackUI(PopupBox_SpeedupSoldier)` 才发 454。服务端未下发 used 字段（used=0），实机仍命中 remain==0 → max 当前为 0；getter 定义/数据源待定位（全量源码扫描或 systemCfgData 表）。
+- **结论**：C4 仍 ❌（根因已定位到客户端每日额度守卫）；E3 仍 ⚠️（训练加速服务端就绪但无 UI 入口，仅单测；建造/科技/治疗加速、经验书/礼包/自选箱未做）。
+- 训练队列 559 精锐剑士真实进行中（约 46 分钟，自动逐人完成）；`6003×12` 未消耗。
+- 证据：`analysis/c4_training_speedup_evidence.md`；截图 331–335；mem16/dump_proto16。

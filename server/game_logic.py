@@ -2595,11 +2595,11 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             log.info("UseItem rejected id=%s number=%s err=%s", item_id, number, err)
             return [Reply(179, b"", note=err, error_code=1, error_msg=err)]
         state.store.save(player)
-        log.info("UseItem id=%s number=%s -> ok (coin item)", item_id, number)
+        log.info("UseItem id=%s number=%s -> ok (%s)", item_id, number, err)
         reply_body = proto.vint(1, item_id) + proto.vint(2, number)
         return [
             Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
-            Reply(179, reply_body, note="use-item-coin"),
+            Reply(179, reply_body, note=f"use-item-{err}"),
         ]
 
     if t == 1812:  # ActiveCollectorHero_C2S_Msg {1:heroId} -> 1813 ActiveCollectorHero_S2C_Msg

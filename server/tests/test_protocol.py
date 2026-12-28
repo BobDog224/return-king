@@ -2082,6 +2082,79 @@ class EconomyTests(unittest.TestCase):
         )
         self.assertEqual(proto.first_varint(flagged, 34), 1)
 
+    def test_use_item_178_training_speedup_reduces_queue_and_gathers(self):
+        """Round 100（E3 加速道具）：6003 训练加速×2（各 60s）用在进行中的训练队列：
+        扣道具、speed_up_ms +120000、last_gather_ms 提前 120000、立即结算 2 名士兵
+        （single_ms=60000）；存档保持；无训练队列 → NO_TRAINING_QUEUE 不扣道具；
+        数量不足 → ITEM_NOT_ENOUGH。"""
+        import tempfile
+        import time as _time
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            p = state.player
+            now_ms = int(_time.time() * 1000)
+            p.items["6003"] = 2
+
+            def queue() -> dict:
+                return {
+                    "id": 5,
+                    "queue_type": 5,
+                    "building_id": 7,
+                    "soldier_id": 101001003,
+                    "soldier_num": 10,
+                    "gather_num": 0,
+                    "start_ms": now_ms,
+                    "last_gather_ms": now_ms,
+                    "end_ms": now_ms + 10 * 60000,
+                    "single_ms": 60000,
+                    "speed_up_ms": 0,
+                    "cost": {},
+                }
+
+            p.soldier_train_queue = [queue()]
+            before = sum(int(s.get("in_city", 0)) for s in p.soldier_counts if int(s.get("id", 0)) == 101001003)
+            replies = game_logic.handle_message(
+                state, make_frame(178, 2, proto.vint(1, 6003) + proto.vint(2, 2))
+            )
+            self.assertEqual([r.msg_type for r in replies], [552, 179])
+            self.assertEqual((replies[1].error_code, replies[1].note), (0, "use-item-train-speedup"))
+            self.assertEqual(p.items.get("6003", 0), 0)
+            e = p.soldier_train_queue[0]
+            self.assertEqual(int(e["speed_up_ms"]), 120000)
+            self.assertEqual(int(e["gather_num"]), 2)
+            self.assertLessEqual(int(e["last_gather_ms"]), now_ms + 5)
+            after = sum(int(s.get("in_city", 0)) for s in p.soldier_counts if int(s.get("id", 0)) == 101001003)
+            self.assertEqual(after - before, 2)
+            # 存档保持：重新加载后进度/加速累计仍在
+            reloaded = player_data.PlayerStore(tmp).get_or_create(7116277387, "cfdg_x")
+            e2 = reloaded.soldier_train_queue[0]
+            self.assertEqual(int(e2["gather_num"]), 2)
+            self.assertEqual(int(e2["speed_up_ms"]), 120000)
+            self.assertEqual(reloaded.items.get("6003", 0), 0)
+            # 无训练队列 → 拒绝且不扣道具
+            p.soldier_train_queue = []
+            p.items["6003"] = 1
+            replies = game_logic.handle_message(
+                state, make_frame(178, 3, proto.vint(1, 6003) + proto.vint(2, 1))
+            )
+            self.assertEqual([r.msg_type for r in replies], [179])
+            self.assertEqual((replies[0].error_code, replies[0].note), (1, "NO_TRAINING_QUEUE"))
+            self.assertEqual(p.items.get("6003"), 1)
+            # 数量不足 → 拒绝且不改变队列
+            p.soldier_train_queue = [queue()]
+            p.items["6003"] = 1
+            replies = game_logic.handle_message(
+                state, make_frame(178, 4, proto.vint(1, 6003) + proto.vint(2, 2))
+            )
+            self.assertEqual((replies[0].error_code, replies[0].note), (1, "ITEM_NOT_ENOUGH"))
+            self.assertEqual(int(p.soldier_train_queue[0]["speed_up_ms"]), 0)
+            self.assertEqual(p.items.get("6003"), 1)
+
     def test_yingjie_pool_700_recruit_uses_ticket_and_activates_collector(self):
         """Round 99（D18）：自建英杰招募池 700（type=8 HRPT_YingJieRecruit）。
         单抽消耗传奇英杰招募券 2055×1，招募首位未拥有传奇英杰（女帝 id=15，5★），

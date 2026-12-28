@@ -1,0 +1,42 @@
+# C4 训练加速按钮 / E3 加速道具（训练加速 6003）证据 — Round 100（2026-12-28）
+
+## 1. 目的
+- 推进 E3 通用道具使用到「加速道具」（ItemConfData type=11；6003 训练加速 1 分钟 ×12 在背包）；
+- 同时定位清单 C4「训练加速按钮/454 弹窗」长期缺口：为何点训练面板/建筑面板的「加速」没有弹窗/454 请求。
+
+## 2. 服务端实现（本轮新增，已单测 / 未实机触发）
+- `player_data.TRAIN_SPEEDUP_ITEMS`：ItemConfData type=11、useType=2 的训练类道具（field5=4 训练；field7=秒）：
+  6003=60s、6040=300s、6041=3600s、6042=7200s、6043=28800s、6044=43200s、6045=86400s。
+- `player_data.use_item`（178）扩展：
+  - 货币类（type=19）保持原逻辑，返回 detail=`coin`；
+  - 训练加速：要求存在进行中的训练队列（`soldier_num > gather_num`），否则 `NO_TRAINING_QUEUE`（不扣道具）；
+    取结束最早的队列，把 `speed_up_ms += 秒数×数量×1000`、`last_gather_ms -= 同值`，随后 `advance_soldier_training(now)` 立即结算到期士兵（与 `CityEventSpeedUp` 训练分支同机制）；返回 detail=`train-speedup`；
+  - 道具不足 `ITEM_NOT_ENOUGH`；建造/科技/治疗加速未实现 `ITEM_USE_UNSUPPORTED`。
+- `game_logic` 178：成功回 `[552 RootAttrNtf, 179 {1:id,2:number}]`，note=`use-item-<detail>`（`use-item-coin` / `use-item-train-speedup`）；失败 179 error_code=1。
+- 测试 `test_use_item_178_training_speedup_reduces_queue_and_gathers`：6003×2 + 训练队列（10 人/5s）→ 扣 2 个、`speed_up_ms=120000`、`gather_num=2`、`已有士兵+2`、存档重载保持；无队列 `NO_TRAINING_QUEUE` 不扣；不足 `ITEM_NOT_ENOUGH`。合计 **132 项全绿**。
+
+## 3. 实机（17:03–17:08，默认配置）
+- 17:03:36 城→剑士营→训练（`Menu_SoldierTraining`）；默认数量 559、消耗 5.59 万食物、预计 00:46:35（r1182）。
+- 17:03:56 点「训练」：`155 body=14 08abce943010af04180728002000` → 服务端 `SoldierTraining queued queue=5 building=7 soldier=101001003 number=559 cost={2:55900} single_ms=5000` → `S2C 156`；存档 `soldier_train_queue` 出现 `{id:5, soldier_num:559, gather_num:0, single_ms:5000, end_ms:...+2795000}`；城市气泡“训练中 00:45:50”（r1186/r1191），训练面板显示“训练中 534 / 剩余时间 00:44:25”（r1193，图 334）。
+- 17:04:15 打开背包→选中「训练加速 1分钟 ×12」（r1184/r1185，图 332）：右侧只有图标+说明“使用后减少计时器中1分钟剩余时间”，**没有“使用数量”滑块与“使用”按钮**（对比 7003 帝国有→可点使用），即背包无法直接使用加速道具。
+- 17:05:48 建筑面板（训练中）点「加速」（r1191，图 333）：面板关闭，无 UI、无 454/145 请求。
+- 17:06:16 / 17:08:17 训练面板点底部「加速」（r1193→r1194/r1195）：无 UI/无请求；**17:08:17 即时截图（r1195，图 335）捕到红色提示“今日可用加速不足，无法加速”**。
+- 存档（17:08）：`soldier_train_queue` 仍在（已逐步 gather 士兵）；`items['6003']=12` 未消耗；另 R98/R99 后 `skill_points=310`、`hero15` 英杰激活等状态保持。
+
+## 4. C4 根因定位（mem16，base 0x5a3a0000000，训练面板打开时 dump）
+- 训练面板 `Menu_SoldierTraining.lua`（`./Module/Soldier/UI/Menu_SoldierTraining.lua.bytes`）L1431-1436：
+  `if self.menuType ~= 'Speed' then return end; PopupBoxUIUtil.ShowSpeedUpPopupBox(UIName.PopupBox_SpeedupSoldier, self.building)` — 点「加速」确实调用了弹窗工具。
+- `PopupBoxUIUtil.ShowSpeedUpPopupBox`（`./Util/PopupBoxUIUtil.lua.bytes` 0x5a3a08ee800 L280-381）：
+  1. `maxHour = mgr.systemCfgData:GetSoldierMaxAllowedSpeedHourPerTime()`
+  2. `usedHour = math.ceil((userAttr.query.userAttr.cityQueueInfo.usedTrainSoldierSpeedTimeToday or 0) / 3600000)`
+  3. `remain = math.max(maxHour - usedHour, 0)`；**`remain == 0` → `UIUtil.ShowWarnMsg('Text_SpeedUpRunOutToday')` 并 return**（实机提示“今日可用加速不足，无法加速”即此分支）；
+  4. 否则检查 `mgr.item:GetItemSpeedUp(IST_Speedup_Train)` 数量；若为 0 → `mgr.getPath:ShowView(37)` 并 return；
+  5. 都满足才 `mgr.ui:ShowStackUI(UIName.PopupBox_SpeedupSoldier, building, ...)`，弹窗内才发 `454 CityEventSpeedUp`。
+- 服务端 `_city_queue_info` 目前未下发 `usedTrainSoldierSpeedTimeToday`/`usedTrainSoldierSpeedTimeDayLimit` 等字段（proto_CityQueueInfo 字段 11/12/13/21；实机存档/Builder 未写），所以 usedHour=0；实机仍命中 remain==0 → 说明 `GetSoldierMaxAllowedSpeedHourPerTime()` 当前返回 0（或其配置/数据源为 0）。该 getter 的定义文件/数据源本轮未定位（mem16 源码扫描仅见调用处与函数名表；非 Cfg/Config/System/Util 命名脚本，需继续全量扫描或反查配置）。
+- 结论：**C4 未修**；「训练加速按钮/454 弹窗」被客户端每日额度守卫拦截，且背包对训练加速不提供“使用”按钮。E3 训练加速服务端已就绪但**当前无可达 UI 入口**（仅单测），不标实机。
+
+## 5. 残留 / 下一步
+- C4：定位 `GetSoldierMaxAllowedSpeedHourPerTime` 实现与配置来源（systemCfgData）、或确认是否由服务端下发字段控制每日额度；若能令 remain>0，弹窗出现后校验 `454 CityEventSpeedUp` 的 speedUpType/speedUpSec/道具扣减路径（当前服务端 `CITY_EVENT_SPEED_UP_C2S` 训练分支只平移计时，不扣加速道具，届时需补扣 6003）。
+- E3：加速道具（6003/6040-6045）服务端已支持 UseItem 178；待 C4 或背包使用入口打通后实机验证；建造/科技/治疗加速未实现。
+- 训练队列：559 精锐剑士真实训练进行中（约 46 分钟，会自动逐人完成）；6003×12 未消耗；不影响存档一致性。
+- 截图：331（r1183 训练开始 559）、332（r1185 背包训练加速无使用按钮）、333（r1191 建筑面板加速）、334（r1193 训练面板加速/进行中）、335（r1195 即时捕获“今日可用加速不足，无法加速”）。
