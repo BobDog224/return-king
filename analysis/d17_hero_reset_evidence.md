@@ -113,3 +113,20 @@
   - 本服 IsGlobal=false 且孙武/曹操技能不满足可替换条件 → 技能页 `m_BtnDetail` 实际不显示/不可点（实机点击技能槽/描述/标题/“主”/↻ 均无响应），`Menu_HeroSkillDetail` 无法打开 → **1346 无真实请求**，保持协议+单测（`skill_cost_sacred={'200065':{'22065':1}}` 留档）。
 - **D13 入口勘查（20:19:04）**：英雄页星级「+」(1832,270) → `Menu_HeroUpStarN`（进阶面板）可开（图 391/r1563），但面板仅有一个「进阶」按钮（=246，已实机）；**未见“一键升星(490)”“升红(1031)”“合成(244)”按钮/入口**；D13 仍 ⚠️（490/1031/244 UI 未定位）。
 - 存档：`19018` 空、曹操 5★（`base_star=4, cost_sacred={'19018':2}`）、孙武/腓力四世 4★、`hero_reset_info={'heroResetCnt':1,'heroCoolingEnd':1798466599}`、`skill_cost_sacred={'200065':{'22065':1}}`、`skill_points=1230`、`coins['15']=1000002044`。
+
+## 10. Round 114：冷却结束后“免费重置”实机（D17 最后一项可实机路径）
+
+- 前置：存档把 `hero_reset_info.heroCoolingEnd` 设为过去时刻（模拟冷却结束）；腓力四世(16) 仍保留种子 `base_star=3, cost_sacred={'19016':2}`、当前 4★；无 2056/2057。
+- 实机（20:27；服务端 20:27 重启；客户端冷启动 pid 58325）：
+  - 英雄页（图 1570/r1570）：曹操 5★ 排第 1、腓力四世 4★ 第 2、孙武 4★ 第 3、艳后第 4；选腓力四世 → ↺ 英雄简介显示培养消耗 腓力四世信物×2、无损重置灰/重置英雄黄。
+  - 点重置英雄 → **`1563 type=0 resetCnt=2 -> cdTime=0`**（冷却已结束）→ `PopupBox_Hero_Reset`：显示“重置后冷却00秒”；右按钮先“6秒”倒计时（图 394/r1572），倒计时结束变 **「免费重置」高亮可用**（图 395/r1573）；左「重置」保持灰（2056=0）。
+  - 点「免费重置」→ **1333 `body=08101000`**（field1=16 heroId；field2/3/4 全 0，无支付）→ 服务端 `ResetHero hero=16 star=4->3 refund={19016: 2} paid={} resetCnt=2 coolingSec=7200 skillPoints=1230`。
+  - 存档：`19016` 0→2（返还）、腓力四世 5?→**3★**（4→3）、等级 30 保留、`base_star`/`cost_sacred` 清空、`hero_reset_info={'heroResetCnt':2,'heroCoolingEnd':1798468064}`（now+7200，按第 2 次冷却仍 2h）；图 396/r1574 为重置后界面。
+- 结论：1333 四条路径全部实机：2056 重置券（R110）、2057 无损券（R111，不触发冷却）、帝国币（R112 单测/冷却逻辑，实机为自建兜底未点）、**免费重置（R114，冷却结束后）**；1563 冷却查询三态实机：未冷却/冷却中/已结束（0 / 6491→6378 / 0）。
+- 存档最终：曹操 5★（真实 cost 记录）、孙武 4★、腓力四世 3★、艳后 3★；`19018` 空、`19016=2`、`19014` 空、2056/2057 空；`hero_reset_info={'heroResetCnt':2,'heroCoolingEnd':1798468064}`；`skill_cost_sacred={'200065':{'22065':1}}`；`skill_points=1230`、`coins['15']=1000002044`。
+
+## 11. Round 114：H3 里程碑入口调查（未完成，记录）
+
+- 成长里程碑/天下大势（TXDS）UI：`MilestoneMgr` 的 `OpenMenuView` 打开 `Menu_Event_TXDS`（另有 `PopupBox_Event_TXDS_Start`），入口为 `UI/Hud_Common/HudCommonRTBtn/HudCommonRTBtn_TXDS.lua` 的 `m_BtnTXDS → BtnTXDSOnClick → milestone:OpenMenuView(txdsBtnMilestoneId, ...)`；按钮显隐依赖 `GetNowSeasonState()==GSS_Open`、赛季结算时间与 `milestoneOpenTimeConfData{balanceTime}`/`GetMilestoneNetInfoByMilestoneId` 的 `closeTime` 比较（`HudCommonRTBtn_TXDS` 0x3b522f03800 L13-54）。
+- 客户端 `playerBaseInfo.milestoneInfo`（timeline/state/heroInitLevel）由登录 682 `MilestoneNtf` 初始化（服务端已发 556B，milestoneId=14、16 条时间轴、state=1）；`userAttr.milestoneInfo(62)` 的 challengeInfo 18 条/allianceChallengeInfo 16 条已下发（值 0=未完成）。
+- 实机主城 HUD（r1442/r1466/r1570）未见 TXDS/天下大势按钮；`HudCommonRTBtn_Milestone` 的 `Menu_EmpireMileStone` 属回归玩家系统（NFUE_ReturningPlayer），不是成长里程碑。→ H3 里程碑 UI/领奖/进度仍未打开未验（需进一步满足按钮状态/赛季状态或找到其它入口）；本轮不伪造进度/领奖。

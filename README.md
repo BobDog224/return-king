@@ -1247,3 +1247,9 @@ python -m unittest discover -s server\tests -v
 - **1346 最终结论**：`PopupBox_HeroSkillLevelUp` RefreshUI 中 `m_BtnDetail` 在 IsGlobal=true 时隐藏、IsGlobal=false 仅在可替换技能分支显示；本服英雄不满足 → 实机多点点击无响应、`Menu_HeroSkillDetail` 未打开 → 1346 无真实请求，保持单测；`skill_cost_sacred` 留档。
 - **D13 勘查**：`Menu_HeroUpStarN` 面板仅「进阶」按钮（246）；未见一键升星 490/升红 1031/合成 244 入口 → D13 仍 ⚠️。
 - **存档**：曹操 5★（真实 cost 记录）、孙武/腓力四世 4★、`hero_reset_info={'heroResetCnt':1,'heroCoolingEnd':1798466599}`、`skill_cost_sacred={'200065':{'22065':1}}`、`skill_points=1230`、`coins['15']=1000002044`；本轮无逻辑变更 → **139 项全绿**。证据 `analysis/d17_hero_reset_evidence.md` §9；图 391–393；清单 §CF。
+
+## 85. Round 114（2026-12-28）：D17 免费重置路径实机（冷却结束）+ H3 里程碑入口调查（139 项测试）
+
+- **免费重置实机（20:27）**：存档把 `heroCoolingEnd` 设为过去；腓力四世(16) 4★、种子 cost_sacred={'19016':2}、无 2056/2057；点重置英雄 → **`1563 type=0 resetCnt=2 -> cdTime=0`** → 弹窗“重置后冷却00秒”：右按钮先“6秒”倒计时（图 394/r1572）→ 变 **「免费重置」高亮**（图 395/r1573）、左「重置」灰 → 点免费重置 → **1333 `body=08101000`**（heroId=16、无支付）→ `ResetHero hero=16 star=4->3 refund={19016: 2} paid={} resetCnt=2 coolingSec=7200`；19016 0→2、4★→3★、等级 30 保留、`hero_reset_info={'heroResetCnt':2,'heroCoolingEnd':1798468064}`（新冷却 2h）。→ **1333 四路径全部实机**（2056 券/2057 无损券/免费重置/帝国币仅单测）；1563 三态 0/6491→6378/0 实机。
+- **H3 调查**：成长里程碑/天下大势 UI 为 `Menu_Event_TXDS`，入口 `HudCommonRTBtn_TXDS`（`m_BtnTXDS→BtnTXDSOnClick→milestone:OpenMenuView`），显隐依赖赛季 `GSS_Open`/结算时间/`milestoneOpenTimeConfData{balanceTime}` 与 `closeTime`；主城 HUD 未见该按钮；`Menu_EmpireMileStone` 属回归系统（NFUE_ReturningPlayer）；682 MilestoneNtf 与 userAttr.milestoneInfo(62) 已下发；H3 仍未打开/未验。
+- **存档**：曹操 5★（真实 cost）、孙武 4★、腓力四世 3★、艳后 3★；`19016=2`、`19018` 空、2056/2057 空；`hero_reset_info={'heroResetCnt':2,'heroCoolingEnd':1798468064}`；`skill_cost_sacred={'200065':{'22065':1}}`；`skill_points=1230`、`coins['15']=1000002044`；本轮无逻辑变更 → **139 项全绿**。证据 `analysis/d17_hero_reset_evidence.md` §10–§11；图 394–396；清单 §CG。
