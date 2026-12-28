@@ -1624,3 +1624,11 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 存档 tick 对账（54.36s）：铜币 +6.357 → ≈421/小时 = 1+30×14 英雄，精确吻合。
 - D10 心愿勘查：2199 ChooseRecruitWish / 2205 GetWishRecruitActiveReward；OnClickWishBtn2 需 showCfg.wishControl + GetWishCfgByPoolId；无心愿配置表（仅协议 tba 命中）→ 心愿不可开、不实现不伪造；D10 心愿仍 ❌。
 - 存档：learned 5 节点、coins['15']=1000001644、铜币≈349522（421/时）、训练队列 1000 精锐剑士进行中；证据 analysis/h11_national_strategy_evidence.md §10；图 428–430；README §90；清单 §CL。
+
+## 116. Round 120（2026-12-28）：C4 训练加速再调查——config 原值 48/240（非缺失）、守卫/取数重读、MiscConf 热更实验已回滚（145 项测试，净变更 0）
+
+- 实机（21:24–21:25；客户端 pid 1851；训练队列 1000 精锐剑士进行中）：剑士营建筑面板含「加速」（图 431/r1692）；训练面板进行中（已有 3760/训练中 840/剩余 01:10:00，图 432/r1695）点底部「加速」(1495,991) → 红字“今日可用加速不足，无法加速”（图 433/r1696），无 454。
+- 代码：SystemConfigDataCenter 0x3b51cd8de00 maxHour=miscConfList[1].soldierMiscConf.maxAllowedSpeedHourPerDay；0x3b51cd8de80 used=cityQueueInfo.usedTrainSoldierSpeedTimeDayLimit；0x3b51cd8df80 tech=innerCity.techMaxAllowedSpeedHourPerDay；PopupBoxUIUtil.ShowSpeedUpPopupBox 0x3b51a9fe800 L280-381：usedHour=ceil((usedTrainSoldierSpeedTimeToday or 0)/1000)（更正 R100）、remain==0→提示、否则 6003 检查→PopupBox_SpeedupSoldier。proto_CityQueueInfo 无 usedTrainSoldierSpeedTimeToday（仅 11/12/13/21），服务端未发 → usedHour=0；6003×12 在包。
+- 更正：analysis/ResMisc.pb 解析字段号（MiscConf.soldierMiscConf=6→SoldierMiscConf.maxAllowedSpeedHourPerDay=8 float；innerCity=2→MiscInnerCityConf.techMaxAllowedSpeedHourPerDay=4 float）；设备原始 MiscConf.pbin（5893B，12-26 安装）与 analysis 副本均 48.0/240.0 → 配置非缺失。
+- 热更实验（MiscConf_replace.pbin 追加 field8/field4）经 1379 落盘成功（overlay 5896B、update finish file length>>>3）但冷启动仍被拦 → 方向错误，已回滚（删 hotfix/脚本/设备 overlay；HOTFIX_FILES 与登录断言恢复 2 项；服务端重启）；145 项测试全绿、净变更 0。C4 仍 ❌，下一步查 GetMiscConf 生成/命名与 miscConfList[1].soldierMiscConf 可达性。
+- 证据 analysis/c4_training_speedup_evidence.md §6；图 431–433；README §91；清单 §CM。

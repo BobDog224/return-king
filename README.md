@@ -1302,3 +1302,12 @@ python -m unittest discover -s server\tests -v
 - **D10 心愿勘查（未实现，配置缺失）**：协议 2199 `ChooseRecruitWish_C2S` / 2205 `GetWishRecruitActiveReward_C2S`；`HeroLotteryNet` `Req_ChooseRecruitWish_A2S(poolId,slots)`；`Menu_HeroLotteryMain_UGUI.OnClickWishBtn2`（0x3b51ce7e580）依赖 `showCfg.wishControl` 与 `GetWishCfgByPoolId`（wishCfg nil 即 fail）；全表搜索仅协议 tba 命中、无心愿配置表 → 心愿 UI 不可开，不实现不伪造；D10 心愿仍 ❌，奖池推荐留待后续。
 - 存档：`lord_skill_learned={'50101':1,'50201':1,'60102':1,'60201':1,'60301':1}`、`coins['15']=1000001644`、铜币 ≈349522（421/时增长中）、训练队列 1000 精锐剑士进行中。
 - 证据 [h11_national_strategy_evidence.md](</D:/Codes/重返帝国测试服/analysis/h11_national_strategy_evidence.md>) §10；清单页眉/D10/H11/I1/I3 + §CL；截图 428–430；update-record §115。
+
+## 91. Round 120（2026-12-28）：C4 训练加速再调查——config 原值 48/240（非缺失）、守卫/取数重读、MiscConf 热更实验已回滚（145 项测试，净变更 0）
+
+- **实机（21:24–21:25；客户端冷启动 pid 1851；训练队列 1000 精锐剑士进行中）**：剑士营建筑面板出现「加速」项（图 431/r1692；点它仅关面板无弹窗）；`Menu_SoldierTraining` 进行中（已有 3760/训练中 840/剩余 01:10:00，图 432/r1695）点底部「加速」(1495,991) → 仍弹红字“今日可用加速不足，无法加速”（图 433/r1696），无 454。
+- **代码重读（mem22）**：`SystemConfigDataCenter 0x3b51cd8de00` maxHour=`miscConfList[1].soldierMiscConf.maxAllowedSpeedHourPerDay`、`0x3b51cd8de80` used=`cityQueueInfo.usedTrainSoldierSpeedTimeDayLimit`、`0x3b51cd8df80` tech=`innerCity.techMaxAllowedSpeedHourPerDay`；`PopupBoxUIUtil.ShowSpeedUpPopupBox 0x3b51a9fe800`：`usedHour=ceil((usedTrainSoldierSpeedTimeToday or 0)/1000)`（更正 R100 的 /3600000）、`remain==0`→提示、否则 `GetItemSpeedUp(IST_Speedup_Train)`→`PopupBox_SpeedupSoldier`。`proto_CityQueueInfo` 无 `usedTrainSoldierSpeedTimeToday`（只有 11/12/13/21）且服务端未发 → usedHour=0；6003×12 在包。
+- **更正 R100 推断**：`analysis/ResMisc.pb` 解析字段号（MiscConf.soldierMiscConf=6→SoldierMiscConf.maxAllowedSpeedHourPerDay=8 float；innerCity=2→MiscInnerCityConf.techMaxAllowedSpeedHourPerDay=4 float）；设备原始 `MiscConf.pbin`（5893B，12-26 安装）与 analysis 副本均有 **48.0 / 240.0** → 配置原本有值，不是“缺失=0”。
+- **实验与回滚**：曾构造 `MiscConf_replace.pbin`（追加 field8/field4）经 1379 热更（overlay 5896B、`update finish file length>>>3`）但冷启动仍被拦 → 方向错误，已全部回滚（删 hotfix/生成脚本/设备 overlay；`HOTFIX_FILES` 与登录断言恢复 2 项；服务端重启）。145 项测试全绿，**本轮净代码变更 0**。
+- C4 仍 ❌；下一步查 `mgr.cfg:GetMiscConf()` 生成/命名与 `miscConfList[1].soldierMiscConf` 可达性。
+- 证据 [c4_training_speedup_evidence.md](</D:/Codes/重返帝国测试服/analysis/c4_training_speedup_evidence.md>) §6；清单页眉/C4/I1/I3 + §CM；截图 431–433；update-record §116。

@@ -50,3 +50,33 @@
 - 用 K 表索引反查 proto 归属：两处 K 引用分别属于上述两个调用方 proto，**没有任何 Lua 函数 proto 以常量形式定义该方法** → `mgr.systemCfgData:GetSoldierMaxAllowedSpeedHourPerTime` 不是已加载 Lua 脚本里的函数（可能为 C#/XLua 绑定或配置层方法），无法通过修改 Lua/服务端字段直接改变其返回值。
 - 因此 C4 的 `remain = max(maxHour - usedHour, 0)` 中 `maxHour` 在本客户端为 0（实机 remain==0 命中 toast），且 `usedTrainSoldierSpeedTimeToday` 服务端未下发；C4 属**客户端/配置层边界**：需修改客户端配置表或官方修复，服务端侧暂无可达修正点。E3 训练加速 UseItem 178 服务端实现保留（仅单测，UI 入口被该守卫阻断）。
 - 备注：`Menu_Package` 中同样调用该 getter，说明背包侧可能也有每日额度展示/判断；后续若找到 `systemCfgData` 配置表来源，可同时影响两处。
+
+## 6. Round 120：C4 再调查——config 原值 48/240（非缺失）、守卫与取数代码重读、MiscConf 热更实验已回滚
+
+### 6.1 实机复现（21:24–21:25；客户端冷启动 pid 1851；训练队列 1000 精锐剑士进行中）
+- 主城剑士营 (955,483 命中上沿；(1000,625) 在部分镜头偏移时落空) → 建筑面板出现 **「加速」项**（升级/加速/训练/改造/移动，图 431/r1692）；点建筑面板「加速」→ 面板关闭、无 UIName、无 C2S（与 R100 一致：只有训练面板底部的加速走 `ShowSpeedUpPopupBox`）。
+- 剑士营→「训练」(1304,625) → `Menu_SoldierTraining` 进行中状态：已有数量 3760、训练中 840、剩余时间 01:10:00、红色 ✕、底部黄色 **「加速」**(1495,991)（图 432/r1695）。
+- 点「加速」→ 1 秒内弹出红色提示 **“今日可用加速不足，无法加速”**（图 433/r1696），无 454、无 `PopupBox_SpeedupSoldier`。
+
+### 6.2 代码重读（mem22）
+- `SystemConfigDataCenter.lua`：
+  - `0x3b51cd8de00` L297-300：`miscConfList[1].soldierMiscConf.maxAllowedSpeedHourPerDay`（`miscConfList = mgr.cfg:GetMiscConf()`，OnInit/OnLoggedIn 赋值；nil→0）；
+  - `0x3b51cd8de80` L303-306：`mgr.userAttr.query.userAttr.cityQueueInfo.usedTrainSoldierSpeedTimeDayLimit:Get() or 0`（另一个 used getter）；
+  - `0x3b51cd8df80` L313-316：`miscConfList[1].innerCity.techMaxAllowedSpeedHourPerDay`（nil→0）。
+- `PopupBoxUIUtil.ShowSpeedUpPopupBox`（`./Util/PopupBoxUIUtil.lua.bytes 0x3b51a9fe800` L280-381）训练分支：
+  `maxHour = mgr.systemCfgData:GetSoldierMaxAllowedSpeedHourPerTime()`；
+  `usedHour = math.ceil((mgr.userAttr.query.userAttr.cityQueueInfo.usedTrainSoldierSpeedTimeToday or 0) / 1000)`；
+  `remain = math.max(maxHour - usedHour, 0)`；`remain == 0` → `UIUtil.ShowWarnMsg('Text_SpeedUpRunOutToday')`；
+  否则 `math.floor(mgr.item:GetItemSpeedUp(IST_Speedup_Train)) == 0` → `getPath:ShowView(37)`；否则 `ShowStackUI(PopupBox_SpeedupSoldier, ...)`。
+  （科技分支：`maxHour = GetTechMaxAllowedSpeedHourPerDay() * 3600`；`usedHour = ceil(usedTechSpeedTimeTodayMs/1000)`；`IST_Speedup_Tech`；否则 `PopupBox_SpeedupTech`。）
+- `proto_CityQueueInfo` 全字段：**不存在 `usedTrainSoldierSpeedTimeToday`**（有 `usedTechSpeedTimeTodayMs(11)`、`usedBuildingSpeedTimeByPoolTodayMs(12)`、`usedBuildingSpeedTimeBySliverTodayMs(13)`、`usedTrainSoldierSpeedTimeDayLimit(21)`、`isDailyFill*PoolUsed(15-17)` 等）；服务端 `_city_queue_info` 未发 11/12/13/21 → 客户端该属性为 nil → usedHour=0；背包 6003×12 在包（`GetItemSpeedUp(IST_Speedup_Train)` 应 >0）。
+
+### 6.3 关键更正：MiscConf 原值并非 0/缺失
+- `analysis/ResMisc.pb`（配置表 FileDescriptorSet）解析：`MiscConf.soldierMiscConf`=field **6**（`SoldierMiscConf`），其 `maxAllowedSpeedHourPerDay`=field **8**(float)；`MiscConf.innerCity`=field **2**（`MiscInnerCityConf`），其 `techMaxAllowedSpeedHourPerDay`=field **4**(float)，另有 `buildingMaxAllowedSpeedPoolPerDay`=22、`buildingMaxAllowedSpeedSliverPerDay`=23(int32)。
+- 核对 `analysis/decrypted_pbin/MiscConf.pbin` 与设备原始 `res/main/protobuf/cfg/pbin/MiscConf.pbin`（5893B，mtime 2026-12-26 23:24 安装时间）：`soldierMiscConf.maxAllowedSpeedHourPerDay = 48.0`、`innerCity.techMaxAllowedSpeedHourPerDay = 240.0` —— **配置原本有值**，R100 “maxHour=0/缺失”的推断不成立。
+- 但实机仍命中 `remain == 0` 提示（usedHour=0、6003×12 在包）→ 推断客户端 `maxHour` 实际解析为 0（`miscConfList[1].soldierMiscConf` 取数/字段命名或 `GetMiscConf()` 结构问题），**真实根因仍未定位**。
+
+### 6.4 热更实验与回滚
+- 曾按上述字段号构造 `MiscConf_replace.pbin`（给 field6 子消息追加 field8=5.0、field2 追加 field4=5.0），加入 `HOTFIX_FILES` 经 1379 登录热更：设备 overlay 落盘成功（`.../res/cfg/protobuf/cfg/pbin_story/data_story_1004/MiscConf_replace.pbin` 5896B；logcat `[UpdateConfigMgr] update finish, file length>>>3`），但冷启动后点「加速」仍弹同提示（图 432/433）；且核对原值 48/240 后确认该补丁方向错误（还可能把 48 覆盖为 5）。
+- **已回滚**：删除 `server/hotfix/MiscConf_replace.pbin`；`HOTFIX_FILES` 恢复 2 项（HeroRecruitGeneralPool / RecruitPoolPackageConfig）；`test_login_emits_rootattr_then_login` 断言恢复 2 项；删除生成脚本 `analysis/build_misc_hotfix.py` 与拉取对照文件；删除设备 overlay `MiscConf_replace.pbin`；服务端重启恢复旧热更集。**145 项测试全绿**（本轮净代码变更 = 0）。
+- C4 仍 ❌；下一步：查 `mgr.cfg:GetMiscConf()` 生成/命名与 `miscConfList[1].soldierMiscConf` 可达性（或实机取 `miscConfList` 值），再决定修配置/协议路径。
