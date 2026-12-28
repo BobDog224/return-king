@@ -1139,3 +1139,10 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 
 ### 48.1 附带真实修复：10 连 featured 保底失效
 - 新增赛季卡包测试偶发失败（10 连未触发 featured 保底）：根因 `_ensure_card(p, featured)` 在 featured 已拥有时改送其它未拥有英雄；改为 `pulls[0]=[_apply_hero_card(p, featured)]`（未拥有→英雄卡；已拥有→信物 19000+id）。测试改为从 493 回包 pulls 判断。连续 8 次全量 103 项稳定 OK。
+
+## 49. Round 51（2026-12-28）：presetTeam S2C 修复成功 + 1182 ChangeEntityAction 真实出征 C2S
+
+- 监督纠错：sceneUserAttr.presetTeam 用 S2C proto_PresetTeamUnit（2 name/8 soldierId/9 autoUse/10 autoAdd/12 autoReturnHome/14 unAssemble/22 teamType）；C2S PresetTeamUnit 才用 3/6/8/9/10。已按 S2C 重写 `_preset_team`，并把旧档 team1 的 `soldier_id:0, hero_owner_uids:[101001003]` 迁移为 `soldierId=101001003`、清空 heroOwnerUid。
+- 实机：出征面板正常（见图 161），无 cfg/teamData nil、无复活中、无 _t 错位。
+- 实机包序列：1326→1327 forecast-monster(80B)；出征确认链（风险提示→强行出征→舰船装配提醒→坚持出征）→ **1182 ChangeEntityAction_C2S**（actionType=2,target=9100000000,presetTeam=1），不是 982/159。已实现 1182→1183 resultList；客户端关闭弹窗回地图但未发 982，怪物未消失/无奖励。
+- 下一步：1182 上接打野真实结算与通知推送，或核对 1183 期望字段。G3/D14 ⚠️；D8/D7 未推进；103 项全绿。

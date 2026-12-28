@@ -2,7 +2,7 @@
 
 > 权威验收清单 · 目标 `goal-aebfb24c-a975-4b9d-9d57-ec80bd1955fd`（active，自动续行）
 > 规格来源：官方正版 1.28.0.66 客户端、真实抓包（`analysis/official_*`）、可读官方配置表（`analysis/decrypted_pbin`）、
-> 更新记录与客户端 UI 实测。最后核对：**Round 50（2026-12-28）**：D7 选中态重复按监督方案做两个单变量实验并回退（均未修好）：实验 A 已选池 203 从 1288 field5 移除 → 列表 4 条且重复变“割据卡包”（群雄/问鼎/割据/割据，图 159）；实验 B field1 去掉 201-203、仅 field5 → 列表只剩 1 条“割据卡包”（无活动标签，图 160）→ field1 的 201-203 是渲染必需。结论：赛季条目由 field1(201-203)+field5 共同驱动，选中态多出条目来源仍未定位（非 field5 隐藏；下一步查 recruitLimit/extroInfo 或官方选中态抓包）。D7 保持 ⚠️；高级招募官方能力/选池 2644/补丁/D8 均未推进（D8 连续零进展）。103 项测试。详见 §W。
+> 更新记录与客户端 UI 实测。最后核对：**Round 51（2026-12-28）**：**按监督纠错用 S2C `proto_PresetTeamUnit` 重写 sceneUserAttr.presetTeam（2 name/8 soldierId/9-10 auto/12 autoReturnHome/14 unAssemble/22 teamType）并迁移旧档 team1（soldier_id=101001003、清空 heroOwnerUids）→ 出征面板恢复正常**（图 161：1 孙武/枪兵/1,749/24,000/自动回城✓/行军时间 00:00:05/体力8/优势明显/出征；无 cfg/teamData nil、无“复活中”、无 `_t` 错位）；实机真实 C2S 顺序：打开面板 **1326→1327 forecast-monster(80B)**；点出征→风险提示→强行出征→舰船装配提醒→坚持出征→**1182 ChangeEntityAction_C2S**(actionType=2,target=9100000000,presetTeam=1)→已实现 1183 resultList；客户端关闭弹窗回地图，**未再发 982**、怪物未消失/无奖励 → 下一步在 1182 上接真实打野结算与推送（或核对 1183 期望字段）。G3/D14 仍 ⚠️；D8 仍零进展。103 项测试。详见 §X。
 >
 > 状态图例：✅ 实机验收通过（有截图/日志证据） · 🧪 自动化测试通过/后台已实现但缺实机 · ⚠️ 部分完成/有已知缺口 ·
 > ❌ 未实现或实机不可用 · 🧱 外部硬阻塞。**只有全部 ✅ 才可把目标标记 complete。**
@@ -302,3 +302,18 @@
 - **未完成（如实）**：选中态重复未修；官方高级招募(5 连/10 连)能力未核对；选池 2644 实机未通；CDN/hotfix 补丁未验；官方同值（level=3）复测“当前最高可挑战”未做；D8 奖池预览连续零进展。
 - **附带真实修复（10 连 featured 保底）**：写测试时暴露 `_ensure_card(p, featured)` 在 featured 已拥有时会改送“其它未拥有英雄” → 10 连 featured 保底失效。已改为 `pulls[0]=[_apply_hero_card(p, featured)]`（未拥有→英雄卡 1000+id；已拥有→信物 19000+id）；测试改从 493 回包 pulls 判断 featured（1000+id 或 19000+id），连续 8 次全量运行 103 项稳定通过（此前偶发失败已修）。
 - 测试：103 项全绿（连续 8 次稳定）。
+
+## X. Round 51 实机记录（2026-12-28，presetTeam S2C schema 修复成功 + 1182 真实出征 C2S 捕获）
+
+- **根因/纠错（监督指出）**：`sceneUserAttr.presetTeam` 的单元是 **S2C `proto_PresetTeamUnit`**（attr_combine.pb），字段 1 id、**2 name**、5 hero、6 heroOwnerUid(repeated)、7 soldierNum、**8 soldierId**、9 autoUseHeroSkill、10 autoAddSoldierWhenReturn、11 armyId、12 autoReturnHome、13 maxSoliderNum、14 unAssemble、15 svrArmyId、16 lastMoveFollowLeaderId、17 autoGather、22 teamType。此前把 C2S `PresetTeamUnit` 字段号（3 name/6 soldierId/8 auto…）套上去，导致队伍一直解析失败。
+- **修复**：`_preset_team` 按 S2C 字段重写（teamCnt=非空队伍数=1）；旧档 team1 `soldier_id:0, hero_owner_uids:[101001003]` 迁移→`soldierId=101001003`、清空 heroOwnerUid；保留 C2S 1423 解析按 C2S 字段（1/3/5/6/7/8/9/10）。
+- **实机（图 161 `161-march-panel-fixed.png`）**：出征面板完全正常——`1 孙武`（孙武/曹操/腓力四世）、枪兵图标、1,749/24,000、克制（绿色）、战斗后自动回城✓、行军时间 00:00:05、消耗体力 8、优势明显稳操胜券、出征按钮；**无 cfg/teamData nil 报错、无“复活中/00:00”、无 `_t` 错位占位**。
+- **真实 C2S 顺序（实机日志 09:20/09:24）**：
+  1. 点攻击打开面板：`CSHeader type=1326`（body `3a01000a010110041a0a12060880f69bf3210802`）→ 服务端 `1327 forecast-monster` 80B；
+  2. 点“出征”→ `PopupBox_MarchConfirm`（风险提示：我军 1,749 vs 敌军 1,500，确定出征/再考虑下，图 162）；
+  3. 确定出征 → `PopupBox_Common2_h`（“士兵数量差距悬殊…确定强行出征吗？”强行出征/返回）；
+  4. 强行出征 → `PopupBox_Common2_h`（“舰船装配提醒…是否前往装配舰船？”坚持出征/装配舰船）；
+  5. 坚持出征 → **`CSHeader type=1182 ChangeEntityAction_C2S`**（body `32021001420c76313a303b303b303b303b301a0a080212060880f69bf3213800` → `{6:[{2:presetTeamId=1}], 3:{1:actionType=2 EA_FightEntity, 2:{1:targetEntityId=9100000000}}, 8:"v1:0;0;0;0;0;0"}`）。**客户端实际发的不是 159/982，而是 1182**；此前无 1182 处理只回空 1183。
+- **本轮已实现 1182→1183**（`game_logic.py`）：解析 entityAction/target entityId/presetTeamId，回 `ChangeEntityAction_S2C.resultList[{1:entityId=9100000000, 2:presetTeamId=1, 3:ret=0}]`。实机：客户端关闭所有弹窗并回到世界地图（图 163），但**未再发送 982**，怪物仍在、无 994 删除/1028 奖励/英雄经验变化。
+- **仍未闭环/下一步**：1183 回包后客户端不再发 982 → 1182 很可能就是本版本“出征/攻怪”的最终 C2S（应在 1182 上执行打野结算并推送 983/1028/994/1415/552），或 1183.resultList 需要其它字段（如玩家 army entityId）才触发 982。下一步按 1182 接 `hero_hunt.resolve_hunt` + 通知推送并实机验证奖励/经验/怪物消失；若仍缺触发再核对官方 1182/1183 语义。
+- 未推进（如实）：D8 奖池预览、D7 选中态重复/选池/高级招募/CDN 补丁；官方同值 level=3 复测未做。103 项测试全绿（presetTeam S2C 断言、1182 handler）。

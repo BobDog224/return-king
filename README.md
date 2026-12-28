@@ -767,3 +767,9 @@ python -m unittest discover -s server\tests -v
 ### 23.1 附带修复：10 连 featured 保底（真实 bug）
 - 测试偶发失败暴露：`_ensure_card(p, featured)` 在 featured **已拥有**时会改送其它未拥有英雄 → 10 连 featured 保底失效。
 - 修复：10 连保底直接 `_apply_hero_card(p, featured)`（未拥有→英雄卡 1000+id；已拥有→信物 19000+id）；测试改为从 493 回包 pulls 判断 featured（1000+id/19000+id）。连续 8 次全量 103 项稳定通过。
+
+## 24. Round 51（2026-12-28）：presetTeam S2C schema 修复成功（出征面板正常）+ 捕获真实出征 C2S 1182 ChangeEntityAction
+- 按监督纠错：`sceneUserAttr.presetTeam` 用 S2C `proto_PresetTeamUnit`（2 name/8 soldierId/9-10 auto/12 autoReturnHome/14 unAssemble/22 teamType），迁移旧档 team1→soldierId=101001003、清空 heroOwnerUid。
+- 实机：出征面板正常（1 孙武/枪兵/1,749-24,000/自动回城✓/行军时间 00:00:05/体力 8/优势明显/出征），无 cfg/teamData nil、无复活中、无 `_t` 错位（图 161）。
+- 真实 C2S：点怪→攻击发 `1326`（回 1327 forecast 80B）；出征→风险提示→强行出征→舰船装配提醒→坚持出征→**`1182 ChangeEntityAction_C2S`**（actionType=2,target=9100000000,presetTeam=1），**不是 982**；已实现 1183 resultList；客户端关闭弹窗回地图但未再发 982，怪物未消失/无奖励（图 163）。
+- 下一步：在 1182 上执行打野结算+推送（983/1028/994/1415/552）或核对 1183 期望字段。G3/D14 ⚠️；D8/D7 未推进；103 项全绿。

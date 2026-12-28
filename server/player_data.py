@@ -2436,48 +2436,64 @@ def _hero_recruit_attr(p: Player) -> bytes:
 
 
 def _preset_team(p: Player) -> bytes:
-    """proto_PresetTeam (sceneUserAttr field 15)，对齐官方 552_003。
+    """proto_PresetTeam (sceneUserAttr field 15)，S2C 类型 proto_PresetTeamUnit。
 
-    官方 552_003：teamCnt=1，presetTeamData 单个 PresetTeamUnit{id:1, name:"",
-    hero:[108], soldierNum:4000, soldierId:101001001, autoUseHeroSkill:1,
-    autoAddSoldierWhenReturn:0, autoReturnHome:1, unAssemble:0, armyId:0,
-    svrArmyId:0, autoGather:0, teamType:0}；无 heroOwnerUids/maxSoliderNum。
-    关键修复（Round 49）：
-      * teamCnt 必须等于实际提供的非空队伍数（此前写死 max(3,len(teams))=3，
-        实际只有 2 队且第 2 队为空 → 客户端多取 1 队 teamData=nil，MarchFloat 报
-        `ListItem_MarchFloatTeam:74 cfg nil` / `Menu_MarchFloat:604 cfg nil` /
-        `:950 teamData nil`，队伍显示“空闲编队/复活中”）；
-      * 删除空队（只下发 heroes 非空的队伍），先做“1 个满编主队 + teamCnt=1”最小验证；
-      * 字段号按官方：1 id, 3 name, 5 hero[], 6 soldierId, 7 soldierNum,
-        8 autoUseHeroSkill, 9 autoAddSoldierWhenReturn, 10 unAssemble,
-        11 armyId, 12 autoReturnHome, 15 svrArmyId, 16 teamType, 17 autoGather。
+    重要（Round 51 监督纠错）：sceneUserAttr.presetTeam 里的单元是 **S2C**
+    `proto_PresetTeamUnit`（attr_combine.pb），不是 C2S `PresetTeamUnit`（cs_soldier.pb）。
+    `python analysis/proto_dump.py proto_PresetTeamUnit` 字段：
+      1 id, 2 name, 5 hero[], 6 heroOwnerUid(int64 repeated), 7 soldierNum,
+      8 soldierId, 9 autoUseHeroSkill, 10 autoAddSoldierWhenReturn, 11 armyId,
+      12 autoReturnHome, 13 maxSoliderNum, 14 unAssemble, 15 svrArmyId,
+      16 lastMoveFollowLeaderId, 17 autoGather, 22 teamType
+    之前把 C2S 字段号（3 name/6 soldierId/8 auto…）套到 S2C 上，所以客户端一直把
+    team 解析成“空闲编队/复活中”，并报 ListItem_MarchFloatTeam:74 / Menu_MarchFloat:604
+    cfg nil、:950 teamData nil。
+    另外旧档 team1 是 `soldier_id:0, hero_owner_uids:[101001003]`（旧错位数据）：序列化前
+    归一——把像兵种 id 的旧 owner 值落到 soldier_id，并清空 heroOwnerUid。
     """
+    known_soldiers: set[int] = set()
+    try:
+        for s in p.soldier_counts or []:
+            sid0 = int((s or {}).get("id", 0) or 0)
+            if sid0 >= 1000:
+                known_soldiers.add(sid0)
+    except Exception:
+        pass
     active = [t for t in (p.teams or []) if [int(h) for h in (t.get("heroes") or []) if int(h) > 0]]
     out = bytearray()
     out += proto.vint(1, len(active))  # teamCnt = 实际非空队伍数
     for t in active:
+        sid = int(t.get("soldier_id", 0) or 0)
+        owners = [int(x) for x in (t.get("hero_owner_uids") or []) if int(x)]
+        true_owners: list[int] = []
+        for o in owners:
+            # 旧档 hero_owner_uids 里混入的多是兵种 id（如 101001003）→ 迁到 soldier_id；
+            # 真实 owner uid（玩家 uid，通常 >= 1e8 且不在兵种表）保留到 field6。
+            if sid < 1000 and (o in known_soldiers or (100_000_000 <= o < 200_000_000)):
+                sid = o
+            else:
+                true_owners.append(o)
+        if sid < 1000:
+            sid = next(iter(sorted(known_soldiers)), 101001003)
         unit = proto.vint(1, int(t.get("id", 1)))
-        unit += proto.string(3, str(t.get("name", "") or ""))
+        unit += proto.string(2, str(t.get("name", "") or ""))  # S2C name=field2
         heroes = [int(h) for h in (t.get("heroes") or []) if int(h) > 0]
         if heroes:
             unit += proto.packed_varints(5, heroes)
-        sid = int(t.get("soldier_id", 0) or 0)
-        if sid < 1000:
-            try:
-                sid = int((p.soldier_counts[0] or {}).get("id", 0) or 0)
-            except Exception:
-                sid = 101001003
-        if sid >= 1000:
-            unit += proto.vint(6, sid)  # soldierId
+        for owner in true_owners:
+            unit += proto.vint(6, int(owner))  # heroOwnerUid（正常为空）
         unit += proto.vint(7, int(t.get("soldier_num", 0) or 0))  # soldierNum
-        unit += proto.boolean(8, bool(t.get("auto_use_hero_skill", True)))  # autoUseHeroSkill
-        unit += proto.boolean(9, bool(t.get("auto_add_soldier_when_return", False)))  # autoAddSoldierWhenReturn
-        unit += proto.boolean(10, bool(t.get("un_assemble", False)))  # unAssemble
+        unit += proto.vint(8, sid)  # soldierId
+        unit += proto.boolean(9, bool(t.get("auto_use_hero_skill", True)))  # autoUseHeroSkill
+        unit += proto.boolean(10, bool(t.get("auto_add_soldier_when_return", False)))  # autoAddSoldierWhenReturn
         unit += proto.vint(11, 0)  # armyId
         unit += proto.boolean(12, True)  # autoReturnHome（官方 1）
+        unit += proto.vint(13, 0)  # maxSoliderNum
+        unit += proto.boolean(14, False)  # unAssemble
         unit += proto.vint(15, 0)  # svrArmyId
-        unit += proto.vint(16, int(t.get("team_type", 0) or 0))  # teamType
+        unit += proto.vint(16, 0)  # lastMoveFollowLeaderId
         unit += proto.boolean(17, False)  # autoGather
+        unit += proto.vint(22, int(t.get("team_type", 0) or 0))  # teamType
         out += proto.message(2, unit)
     return bytes(out)
 

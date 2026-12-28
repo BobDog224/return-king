@@ -433,6 +433,34 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
         return replies
 
     # ---- wild monster hunt (打野): entity detail / forecast / attack march ----
+    if t == 1182:  # ChangeEntityAction_C2S: {3: entityAction{1:actionType,2:target{1:entityId}}, 6: entityList[{2:presetTeamId}], 8: clientReportExtraMsg}
+        # 实机捕获（Round 51）：打怪确认出征后客户端实际发送的是 1182（不是 982）：
+        #   body 320210011a0a080212060880f69bf3213800420c... →
+        #   {6:[{2:presetTeamId=1}], 3:{1:2(EA_FightEntity), 2:{1:targetEntityId}}, 7:0, 8:"v1:0;0;..."}
+        # 之前无 1182 处理 → 回空 1183 → 客户端不再发 982/不结算。这里按真实协议回
+        # ChangeEntityAction_S2C.resultList[{1:entityId, 2:presetTeamId, 3:ret=0}]。
+        fields = proto.as_dict(body)
+        action = proto.as_dict(proto.first_bytes(fields, 3) or b"")
+        target = proto.as_dict(proto.first_bytes(action, 2) or b"")
+        target_id = proto.first_varint(target, 1, 0)
+        team_id = 0
+        for raw_item in fields.get(6, []):
+            if isinstance(raw_item, (bytes, bytearray)):
+                item = proto.as_dict(bytes(raw_item))
+                team_id = proto.first_varint(item, 2, 0) or proto.first_varint(item, 1, 0) or team_id
+        player = _ensure_player(state)
+        log.info(
+            "ChangeEntityAction actionType=%d target=%d presetTeam=%d player=%d",
+            proto.first_varint(action, 1, 0),
+            target_id,
+            team_id,
+            player.uid,
+        )
+        action_res = proto.vint(1, target_id) + proto.vint(2, team_id) + proto.vint(3, 0)
+        return [
+            Reply(1183, proto.message(4, action_res), note="change-entity-action"),
+        ]
+
     if t == hero_hunt.SEARCH_MAP_ENTITY_C2S:  # 1042 -> 1043: hunt search panel "搜索"
         player = _ensure_player(state)
         resp = hero_hunt.handle_search_map_entity(player, state.uid, body)
