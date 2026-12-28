@@ -2524,6 +2524,18 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             Reply(1805, reply_body, note="sacred-exchange-collector-hero"),
         ]
 
+    if t == 1445:  # ShortInfo 订阅（SubscribeEntity 系列）-> 1446
+        # Round 94：主城打开 PopupBox_Video / 周期订阅时客户端发 1445（如
+        # 08 a5 f8 0c 10 02），此前走 generic-empty → 1446 无 body；
+        # 客户端 Data/ShortInfo/PlayerAndAllianceShortInfoMgr.requestNetCallback
+        # 读取 result.data.players / result.data.alliances → data nil →
+        # LUA: PlayerAndAllianceShortInfoMgr.lua.bytes:126 attempt to index a nil value。
+        # 回 1446 `{1: SubscribeEntityArray data}`：当前沙盒无其他玩家/联盟订阅对象，
+        # data 为空消息（alliances/players 空列表），客户端按空处理，不再报错。
+        out = proto.message(1, b"")  # SubscribeEntity_S2C{1: data(SubscribeEntityArray)}
+        log.info("ShortInfo subscribe(1445) -> 1446 empty data message")
+        return [Reply(1446, out, note="short-info-subscribe")]
+
     # ---- generic fallback: known request whose response may stay empty ------
     s2c = _PAIRS.get(t)
     if s2c is not None:

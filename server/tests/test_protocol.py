@@ -1805,6 +1805,31 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual(hero_skill_equip.get(200065), [18])
             self.assertEqual(hero_skill_equip.get(200008), [18])
 
+    def test_short_info_subscribe_1445_replies_data_message(self):
+        """Round 94：1445 ShortInfo 订阅 → 1446 带 data 子消息（修复 PlayerAndAllianceShortInfoMgr
+        requestNetCallback 读 result.data 为 nil 的 Lua 报错）。"""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            # 实机请求样本：{1: 212005, 2: 2}
+            replies = game_logic.handle_message(
+                state, make_frame(1445, 2, proto.vint(1, 212005) + proto.vint(2, 2))
+            )
+            self.assertEqual([r.msg_type for r in replies], [1446])
+            self.assertEqual((replies[0].error_code, replies[0].note), (0, "short-info-subscribe"))
+            body = proto.as_dict(replies[0].body)
+            # field 1 (data) 必须存在（空消息即可），否则客户端 result.data == nil
+            self.assertIn(1, body)
+            self.assertEqual(proto.first_bytes(body, 1), b"")
+            data = proto.as_dict(proto.first_bytes(body, 1) or b"")
+            self.assertEqual(data.get(1, []), [])  # alliances 空
+            self.assertEqual(data.get(2, []), [])  # players 空
+
     def test_sacred_exchange_collector_hero_1804_consumes_legendary_shards(self):
         """Round 89：传奇殿堂「招募券兑换」1804→1805：8 个满阶英雄信物（传说信物）→
         传奇英杰招募券(2055)×1 + 英雄重置券(2056)×1；非满阶/数量不符/不足被拒；存档保持。"""
