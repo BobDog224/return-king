@@ -2,7 +2,7 @@
 
 > 权威验收清单 · 目标 `goal-aebfb24c-a975-4b9d-9d57-ec80bd1955fd`（active，自动续行）
 > 规格来源：官方正版 1.28.0.66 客户端、真实抓包（`analysis/official_*`）、可读官方配置表（`analysis/decrypted_pbin`）、
-> 更新记录与客户端 UI 实测。最后核对：**Round 49（2026-12-28）**：按官方 552_003 对齐 `sceneUserAttr.presetTeam`：只下发非空主队、`teamCnt=1`、字段按 1 id/3 name/5 hero/6 soldierId/7 soldierNum/8 autoUse/9 autoAdd/10 unAssemble/11 armyId/12 autoReturnHome/15 svrArmyId/16 teamType/17 autoGather；实机出征面板队伍槽由 4 格变 2 格（teamCnt 生效），但队伍仍显示“1 空闲编队/复活中/00:00”，`ListItem_MarchFloatTeam:74 cfg nil`、`Menu_MarchFloat:604 cfg nil`、`:950 teamData nil` 依旧，未能修复；选池/高级招募/补丁/D8 未推进。D7 保持 ⚠️；103 项测试。详见 §V。
+> 更新记录与客户端 UI 实测。最后核对：**Round 50（2026-12-28）**：D7 选中态重复按监督方案做两个单变量实验并回退（均未修好）：实验 A 已选池 203 从 1288 field5 移除 → 列表 4 条且重复变“割据卡包”（群雄/问鼎/割据/割据，图 159）；实验 B field1 去掉 201-203、仅 field5 → 列表只剩 1 条“割据卡包”（无活动标签，图 160）→ field1 的 201-203 是渲染必需。结论：赛季条目由 field1(201-203)+field5 共同驱动，选中态多出条目来源仍未定位（非 field5 隐藏；下一步查 recruitLimit/extroInfo 或官方选中态抓包）。D7 保持 ⚠️；高级招募官方能力/选池 2644/补丁/D8 均未推进（D8 连续零进展）。103 项测试。详见 §W。
 >
 > 状态图例：✅ 实机验收通过（有截图/日志证据） · 🧪 自动化测试通过/后台已实现但缺实机 · ⚠️ 部分完成/有已知缺口 ·
 > ❌ 未实现或实机不可用 · 🧱 外部硬阻塞。**只有全部 ✅ 才可把目标标记 complete。**
@@ -292,3 +292,13 @@
 - 结论/下一步：teamCnt 不一致不是唯一根因（已排除）；`cfg` 仍 nil 说明队伍数据/配置仍缺关键字段或客户端实际 schema 与 registry 不一致（官方 hero 无 status 字段，故“复活中”非 hero.status 直接导致）。需官方客户端点怪→攻击时下发/变更的 `sceneUserAttr` 原始字节（含 presetTeam 与队伍状态字段）做逐字节 diff；或反查 `ListItem_MarchFloatTeam.lua:74` 的 cfg 来源。
 - 未推进（如实）：高级招募官方能力、选池 2644 实机、CDN/hotfix 补丁、D7 选中态重复、D8 奖池预览；G3/D14 保持 ⚠️。
 - 测试：`run-tests.cmd` → 103 项全绿。
+
+## W. Round 50 实机记录（2026-12-28，D7 选中态重复：两个单变量实验均回退）
+
+- **实验 A（隐藏 field5 中当前选中池）**：state 选中 poolId=203 时，1288 field5 只发 201/202（问鼎/割据），其它字段不变。实机（图 159）左侧赛季条目：**群雄/问鼎/割据/割据**（仍 4 条，重复从“群雄”变成“割据”）。→ 隐藏 field5 当前池不能去重；多出的条目并非来自“当前池在 field5 中渲染一次”。
+- **实验 B（field1 移除 201-203，仅保留 field5）**：1288 field1 只发 17 活动池，field5 发 2 条（A 的 skip 仍开）。实机（图 160）左侧仅出现 **1 条“割据卡包”**（且无“活动”标签、显示“29天23小时 后结束”），活动池正常；提示赛季条目的正常渲染需要 field1 含 201-203 + field5 共同参与。
+- **结论**：未选中 3 条 = field1(201-203)+field5(3) 经客户端去重后的结果；选中后多出 1 条（白边选中项）来源仍未知，已排除“field5 里当前池重复渲染”的假设。下一步候选：`recruitLimit` 中 poolTotal>0 的池、`extroInfo.poolId`、`recruitSeason.packageId/selectPools`（选中态与未选中态的剩余差异），或官方选中态抓包对照。
+- 两实验均已回退（代码恢复 Round 49 下发：field1 含 201-203、field5 3 条）；未改变未选中态 3 条/选中态 4 条的现状。
+- **未完成（如实）**：选中态重复未修；官方高级招募(5 连/10 连)能力未核对；选池 2644 实机未通；CDN/hotfix 补丁未验；官方同值（level=3）复测“当前最高可挑战”未做；D8 奖池预览连续零进展。
+- **附带真实修复（10 连 featured 保底）**：写测试时暴露 `_ensure_card(p, featured)` 在 featured 已拥有时会改送“其它未拥有英雄” → 10 连 featured 保底失效。已改为 `pulls[0]=[_apply_hero_card(p, featured)]`（未拥有→英雄卡 1000+id；已拥有→信物 19000+id）；测试改从 493 回包 pulls 判断 featured（1000+id 或 19000+id），连续 8 次全量运行 103 项稳定通过（此前偶发失败已修）。
+- 测试：103 项全绿（连续 8 次稳定）。

@@ -758,3 +758,12 @@ python -m unittest discover -s server\tests -v
 - `_preset_team` 只下发非空队伍、`teamCnt=1`、字段对齐官方 552_003（1/3/5/6/7/8/9/10/11/12/15/16/17，含 autoReturnHome=1）。
 - 实机：出征面板队伍槽 4→2 格（teamCnt 生效）；第 1 队仍“空闲编队/复活中/00:00”，`ListItem_MarchFloatTeam:74/Menu_MarchFloat:604 cfg nil`、`:950 teamData nil` 仍在；未发 990/1326/982。
 - 结论：teamCnt 不是唯一根因；需官方点怪→攻击的 sceneUserAttr 原始字节 diff。G3/D14 ⚠️；D7 ⚠️；D8 未推进；103 项全绿。
+
+## 23. Round 50（2026-12-28）：D7 选中态重复两个单变量实验（均回退，未修好）
+- 实验 A：选中池 203 从 field5 移除 → 列表 4 条（群雄/问鼎/割据/割据），重复变成割据 → 排除“当前池在 field5 重复渲染”。
+- 实验 B：field1 去掉 201-203、仅 field5 → 列表只剩 1 条割据卡包（无活动标签）→ field1 的 201-203 是正常渲染必需。
+- 结论：赛季条目由 field1+field5 共同驱动；选中态多出条目的来源仍待查（候选 recruitLimit.extroInfo/recruitSeason 或官方选中态抓包）。代码已回退到 Round 49 逻辑。D7 ⚠️；高级招募官方能力/选池/CDN/D8 未推进；103 项全绿。
+
+### 23.1 附带修复：10 连 featured 保底（真实 bug）
+- 测试偶发失败暴露：`_ensure_card(p, featured)` 在 featured **已拥有**时会改送其它未拥有英雄 → 10 连 featured 保底失效。
+- 修复：10 连保底直接 `_apply_hero_card(p, featured)`（未拥有→英雄卡 1000+id；已拥有→信物 19000+id）；测试改为从 493 回包 pulls 判断 featured（1000+id/19000+id）。连续 8 次全量 103 项稳定通过。

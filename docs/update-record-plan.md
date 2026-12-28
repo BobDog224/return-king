@@ -1127,3 +1127,15 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 实机：出征面板队伍槽 4→2 格（teamCnt 生效）；但队伍仍“1 空闲编队/复活中/00:00”，`ListItem_MarchFloatTeam:74 cfg nil`、`Menu_MarchFloat:604 cfg nil`、`:950 teamData nil` 仍在（图 158）。teamCnt 不是唯一根因。
 - 仍未推进：高级招募官方能力、选池 2644 实机、CDN 补丁、D7 选中态重复、D8 奖池预览。G3/D14 ⚠️、D7 ⚠️。
 - 测试 103 项全绿（presetTeam 断言更新为 teamCnt=1/官方字段布局）。注：单测须在干净环境（不设 CFDG_HUNT_NEAR_CITY）。
+
+## 48. Round 50（2026-12-28）：D7 选中态重复——单变量实验 A/B（均回退，未修好）
+
+- 监督验收（46b2cc0）建议：选中态把当前赛季池从 field5 移除，看是否 3 条。
+- 实验 A（skip 已选池 field5，其它不动）：实机 4 条“群雄/问鼎/割据/割据”——重复从群雄变割据，未减少 → 假设“当前池在 field5 重复渲染”不成立。
+- 实验 B（field1 仅 17 活动池 + field5 2 条）：实机仅 1 条“割据卡包”（无活动标签）→ field1 含 201-203 是赛季条目正常渲染的必要条件。
+- 已回退两实验。选中态多出条目的来源仍未定位；下一步查 recruitLimit/extroInfo/recruitSeason 差异或官方选中态抓包。D7 ⚠️。
+- 未完成：高级招募官方能力核对、选池 2644 实机、CDN 补丁、官方同值 level=3 复测、D8（连续零进展）。
+- 测试 103 项全绿。
+
+### 48.1 附带真实修复：10 连 featured 保底失效
+- 新增赛季卡包测试偶发失败（10 连未触发 featured 保底）：根因 `_ensure_card(p, featured)` 在 featured 已拥有时改送其它未拥有英雄；改为 `pulls[0]=[_apply_hero_card(p, featured)]`（未拥有→英雄卡；已拥有→信物 19000+id）。测试改为从 493 回包 pulls 判断。连续 8 次全量 103 项稳定 OK。

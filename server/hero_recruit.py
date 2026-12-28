@@ -284,7 +284,10 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
         featured = _featured_hero(pool_id)
         featured_card = 1000 + featured
         if not any(featured_card in [iid for iid, _n in pull] for pull in pulls):
-            pulls[0] = _ensure_card(p, featured)
+            # 10 连保底必须给 featured 本体：未拥有→新英雄卡；已拥有→信物 19000+heroId。
+            # 之前用 _ensure_card(p, featured) 在 featured 已拥有时会改送“其它未拥有英雄”，
+            # 等于 10 连 featured 保底失效（测试偶发失败暴露）。
+            pulls[0] = [_apply_hero_card(p, featured)]
     # recompute new heroes after guarantees (cards may have added heroes)
     new_heroes = [int(h.get("id", 0)) for h in p.heroes if int(h.get("id", 0)) not in before]
     orange_gained = sum(1 for pull in pulls for iid, _n in pull if _is_card(iid))
@@ -629,12 +632,16 @@ def build_time_limit_pool_s2c(now: int | None = None, player: Any = None) -> byt
     now = int(now if now is not None else time.time())
     out = bytearray()
     # field 1: 限时/活动池 + 赛季卡包（问鼎/割据/群雄）
+    # Round 50 实验 B 已回退：field1 移除 201-203 后官方列表只剩 1 条赛季条目（割据卡包，
+    # 且无“活动”标签）→ field1 的 201-203 是正常渲染所必需，不能去掉。
     for pid in DISPLAY_POOL_IDS:
         out += proto.message(1, _time_limit_info(pid, now))
     # field 3: explicit guarantee counters (per-pool netInfo read by HeroLotteryMgr)
     if player is not None:
         out += proto.message(3, build_explicit_info(player))
     # field 5: season cards (问鼎/割据/群雄卡包)
+    # Round 50 实验 A 已回退：已选池(203)时从 field5 移除该池后，选中态仍 4 条且重复变成
+    # “割据卡包”（群雄/问鼎/割据/割据）→ 隐藏 field5 当前池不能去重；field5 3 条照常下发。
     for cid, rtype, end_ms, package_id, pool_ids in season_card_infos(now):
         card = (
             proto.vint(1, int(cid))

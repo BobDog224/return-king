@@ -2360,8 +2360,19 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual([x.msg_type for x in r], [493, 552])
             self.assertEqual(int(p.coins["15"]), before_silver - 4000)
             self.assertEqual(int(p.skill_points), before_sp + 200)
-            got_featured = featured in ({int(h["id"]) for h in p.heroes} - before_owned) or (
-                player_data.item_count(p, 19000 + featured) > before_sacred
+            # 10 连 featured 保底：检查 493 回包内的抽卡道具（未拥有→1000+heroId 英雄卡；
+            # 已拥有→19000+heroId 信物）。沙盒不把信物写入背包，故必须从 493 pulls 判断。
+            reply493 = proto.as_dict(r[0].body)
+            item_ids: set[int] = set()
+            for raw_pull in reply493.get(1, []):
+                pull_d = proto.as_dict(raw_pull)
+                for raw_item in pull_d.get(1, []):
+                    item_d = proto.as_dict(raw_item)
+                    item_ids.add(proto.first_varint(item_d, 1, 0))
+            got_featured = (
+                featured in ({int(h["id"]) for h in p.heroes} - before_owned)
+                or (1000 + featured) in item_ids
+                or (19000 + featured) in item_ids
             )
             self.assertTrue(got_featured, "10 连未触发 featured 保底")
             # 抽后服务端 state 记录当前池 201 与已用次数；下发客户端仍 poolId=0（去重）
