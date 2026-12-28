@@ -11,6 +11,7 @@ import json
 import logging
 import struct
 import time
+import hashlib
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -40,6 +41,10 @@ PRESYNC_CONFIG_S2C = 2092
 LOGIN_C2S = 108
 LOGIN_S2C = 109
 ROOT_ATTR_NTF = 552
+#: 活动配置热更通知（ActivityConfigureUpdateNtf，名称表 1379：HorsePartUpgrade_S2C(1378)
+#: 与 OperateAllianceHonorVideoStatus_C2S(1380) 之间；官方登录抓包也含 1379）。
+HOTFIX_NTF = 1379
+HOTFIX_RECRUIT_POOL_FILE = "HeroRecruitGeneralPool_replace.pbin"
 UPDATE_PLAYER_VIEW_C2S = 115
 UPDATE_PLAYER_VIEW_S2C = 116
 
@@ -330,6 +335,42 @@ def build_chat_group_echo(body: bytes) -> bytes:
 # ---------------------------------------------------------------------------
 # Dispatcher
 # ---------------------------------------------------------------------------
+def build_recruit_hotfix_ntf() -> bytes | None:
+    """ActivityConfigureUpdateNtf(1379)：内联热更 story-1004 招募总池配置。
+
+    背景（D7）：本地 story-1004 `HeroRecruitGeneralPool_replace.pbin` 原始只有 115 行，
+    缺赛季卡包 201/202/203 三行；客户端 `GetHeroRecruitGeneralPoolById(201/202/203)`
+    返回 nil → 1288 的赛季卡包不渲染（页面回落到错误的默认池）。官方热更通道
+    `ActivityConfigureUpdateConfData` 中 `HeroRecruitGeneralPool.pbin` 映射到
+    `HeroRecruitGeneralPool_replace.pbin`。客户端 `UpdateConfigMgr` 收到 1379 后：
+      configures[i].filename -> `_GetFileFullPath(filename)`（当前故事 overlay 目录：
+      files/doc/ifs/res/cfg/protobuf/cfg/pbin_story/data_story_<story>/）
+      `FileUncompressAndSave(content, path, checksum)`（LZ4 block 无长度前缀 + md5）
+      → 写 overlay 文件；下次加载配置（或下次启动）即使用热更后的表。
+    实测：filename=`HeroRecruitGeneralPool_replace.pbin`、content=lz4.block
+    (store_size=False)、checksum=md5(raw) 可成功（update finish, file length 1）。
+    """
+    hotfix_path = Path(__file__).with_name("hotfix") / HOTFIX_RECRUIT_POOL_FILE
+    if not hotfix_path.is_file():
+        return None
+    raw = hotfix_path.read_bytes()
+    try:
+        import lz4.block  # type: ignore
+
+        content = lz4.block.compress(raw, store_size=False)
+    except Exception:
+        log.exception("recruit hotfix: lz4 compress failed; skip push")
+        return None
+    checksum = hashlib.md5(raw).hexdigest()
+    cfg = (
+        proto.string(1, HOTFIX_RECRUIT_POOL_FILE)
+        + proto.string(2, checksum)
+        + proto.message(3, content)
+        + proto.boolean(4, False)
+    )
+    return proto.message(1, cfg)
+
+
 def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply]:
     t = msg.header_type
     body = msg.body
@@ -366,7 +407,8 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
         state.player = player
         ntf = player_data.build_root_attr_ntf(player)
         login = game_protocol.build_login_response(uid=uid)
-        return [
+        hotfix = build_recruit_hotfix_ntf()
+        replies = [
             Reply(ROOT_ATTR_NTF, ntf, ntf=True, note="RootAttrNtf"),
             # Round 57（D8 根因修复）：官方登录 682 首条为 MilestoneNtf（milestoneId=14
             # +16 条 timeLine + state=1 + 44 条 heroInitLevel）。客户端
@@ -388,6 +430,16 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
                 % sum(1 for m in (player.mails or []) if not m.get("read")),
             ),
         ]
+        if hotfix is not None:
+            replies.append(
+                Reply(
+                    HOTFIX_NTF,
+                    hotfix,
+                    ntf=True,
+                    note="ActivityConfigureUpdateNtf(hotfix %s)" % HOTFIX_RECRUIT_POOL_FILE,
+                )
+            )
+        return replies
 
     # ---- post-login session initialisation ---------------------------------
     if t == HEARTBEAT_C2S:

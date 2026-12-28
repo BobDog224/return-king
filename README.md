@@ -833,3 +833,10 @@ python -m unittest discover -s server\tests -v
 - 默认配置（不设 `CFDG_HUNT_NEAR_CITY`/`CFDG_MONSTER_MAX_LEVEL`）搜索定位到 9100000001（Lv30/conf211）后：`攻击` → `1326→1327(81B)` → `Menu_MarchFloat` 出征面板（图 194）→ `PopupBox_MarchConfirm` 风险提示（图 195）→ `PopupBox_Common2_h` 舰船提醒（图 196）→「坚持出征」→ **11:19:22 1182** → `HeroHunt WIN conf=211 Lv30 exp=600`（14/18 21→23、16 16→18）→ `1183/1028/994(delete)/1415/552` → `PopupBox_GetItem2` 奖励弹窗（图 197：2020/2021 各 200+500、7003 10+30）→ 确认后怪消失、铜币 +3000（图 198）。
 - 存档核验：2020/2021=1300、7003=55；`hunt_state` kills 211:1 / dead 9100000001。全链无 Lua 报错。
 - **G3b / G3b-kill ✅**；真实行军/战报仍属 G4/G5 ⚠️；D8c ⚠️（自建映射已达成，官方对照/概率详情待补）；D7 ⚠️。测试 110 项全绿；证据 193–198、`analysis/g3b_evidence.md` Round 63。
+
+## 35. Round 64（2026-12-28）：D7——1379 纯服务端热更 + 赛季条目去重 + 赛季页 5/10 连确认
+- **热更（解除客户端表补丁依赖）**：官方 1379 `ActivityConfigureUpdateNtf` 支持内联 `configures[{filename,checksum,content}]`；实测 filename=`HeroRecruitGeneralPool_replace.pbin`（短名）、content=LZ4 block 无长度前缀、checksum=md5(raw) 可写入 story overlay 目录 `files/doc/ifs/res/cfg/protobuf/cfg/pbin_story/data_story_1004/`（55546B/118 行，update finish）。服务端 `server/hotfix/HeroRecruitGeneralPool_replace.pbin` + `game_logic.build_recruit_hotfix_ntf()` 在登录回复附带 1379；**主配置保持原始 115 行（md5 a0971fab…）未手工修改**。清空 overlay、重启登录后自动热更 → 招募页显示 3 条赛季卡包（图 204/205）；无热更时页面回落“周年限定·周瑜”（图 203）。
+- **选中态去重**：1288 field5 `SeasonCardInfo` 是 singular；旧实现发 3 次被合并（poolIdList=[201,202,203]）+ field1 201-203 → 4 条；改为 `_on_shelf_season_pool()`（默认问鼎 201/选中池优先）单条 field5 + field1 其余 2 池 → 实机 3 条：问鼎/群雄/割据（图 199），各页 398 帝国币/20 技能点（图 200–202）。
+- **5/10 连确认**：客户端脚本对 `HRPT_SeasonCardPackage` 隐藏 `m_BtnLotteryRight`、`m_BtnLottery3` 默认隐藏 → 赛季页仅单抽 398 + 累计 10 抽保底文案；服务端 492 支持 5/10 连（单测）。
+- **2644 选池实机仍 ⚠️**：`CFDG_SEASON_PACKAGE_SELECT=1` 下点赛季条目仍直接进抽卡页、无弹窗/无 2644（图 206）；2644→2645 单测通过。
+- 测试：更新登录断言（1379）与赛季 1288 断言；`run-tests.cmd` **110 项全绿**。证据 199–206、`analysis/d7_evidence.md`。D7 仍 ⚠️（2644 实机/高级池 5/10 实机）；D8c ⚠️；D14/G3b/G3b-kill ✅。

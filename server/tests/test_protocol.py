@@ -163,8 +163,16 @@ class DispatcherTests(unittest.TestCase):
     def test_login_emits_rootattr_then_login(self):
         body = proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)
         replies = game_logic.handle_message(self.state, make_frame(108, 1, body))
-        self.assertEqual([r.msg_type for r in replies], [552, 682, 109, 182])
+        self.assertEqual([r.msg_type for r in replies], [552, 682, 109, 182, 1379])
         self.assertTrue(replies[0].ntf)
+        # Round 64（D7）：登录附带 ActivityConfigureUpdateNtf(1379) 内联热更
+        # story-1004 HeroRecruitGeneralPool_replace.pbin（201/202/203 赛季卡池行）。
+        self.assertTrue(replies[4].ntf)
+        hotfix = proto.as_dict(replies[4].body)
+        cfg = proto.as_dict(proto.first_bytes(hotfix, 1) or b"")
+        self.assertEqual(proto.first_bytes(cfg, 1), b"HeroRecruitGeneralPool_replace.pbin")
+        self.assertEqual(len(proto.first_bytes(cfg, 2) or b""), 32)  # md5 hex
+        self.assertGreater(len(proto.first_bytes(cfg, 3) or b""), 1000)  # lz4 content
         # Round 57（D8 根因）：登录在 552 之后、109 之前下发 MilestoneNtf(682)，
         # 客户端 PlayerBaseInfoMgr 用它初始化 mgr.playerBaseInfo.milestoneInfo。
         self.assertEqual(replies[1].msg_type, 682)
@@ -770,7 +778,7 @@ class EconomyTests(unittest.TestCase):
             replies = game_logic.handle_message(state, make_frame(108, 1, login))
             p = state.player
             # 登录即推送邮件列表：3 封初始邮件（2 系统 + 1 战报），均未读
-            self.assertEqual([r.msg_type for r in replies], [552, 682, 109, 182])
+            self.assertEqual([r.msg_type for r in replies], [552, 682, 109, 182, 1379])
             self.assertTrue(replies[3].ntf)
             self.assertEqual(mail_ids(replies[3]), [1001, 1002, 1003])
             self.assertEqual(
@@ -1092,14 +1100,19 @@ class EconomyTests(unittest.TestCase):
             r = game_logic.handle_message(state, make_frame(1287, 2, b""))
             self.assertEqual([x.msg_type for x in r], [682, 1288])
             f = proto.as_dict(next(x for x in r if x.msg_type == 1288).body)
-            # 只展示活动/限时池(17) + 赛季卡包(201/202/203)：共 20 个页签；普通卡池隐藏
+            # 只展示活动/限时池(17) + 赛季卡包：field1 承载 17 活动池 + 2 个赛季池
+            # （默认 on_shelf=问鼎 201 由 field5 单条 SeasonCardInfo 承载）→ 共 19 条；
+            # field5 + field1 合计恰好 3 条赛季条目，不再重复（Round 64 D7 修复）。
             shown_ids = [proto.first_varint(proto.as_dict(x), 1) for x in f.get(1, [])]
-            self.assertEqual(len(shown_ids), 20)
-            self.assertEqual(set(shown_ids), set(hero_recruit.DISPLAY_POOL_IDS))
+            self.assertEqual(len(shown_ids), 19)
+            self.assertEqual(
+                set(shown_ids), set(hero_recruit.DISPLAY_POOL_IDS) - {201}
+            )
             for hidden in (1, 2, 3, 4):
                 self.assertNotIn(hidden, shown_ids)
-            for season_pid in (201, 202, 203):
+            for season_pid in (202, 203):
                 self.assertIn(season_pid, shown_ids)
+            self.assertNotIn(201, shown_ids)  # 问鼎由 field5 单条承载
             self.assertEqual(int(proto.first_varint(f, 2, 0)), 0)  # 启程之光隐藏
             explicit = proto.as_dict(proto.first_bytes(f, 3) or b"")
             self.assertEqual(
@@ -1111,7 +1124,17 @@ class EconomyTests(unittest.TestCase):
                 (600, 10, 10),  # 默认活动池 600（万里江山）
             )
             self.assertEqual(f.get(4, []), [])  # 精锐招募/传奇现世隐藏
-            self.assertEqual(len(f.get(5, [])), 3)  # season cards
+            # field5 是 singular SeasonCardInfo：只发 on_shelf=问鼎 201 一条
+            season_card = proto.as_dict(proto.first_bytes(f, 5) or b"")
+            self.assertEqual(
+                (
+                    proto.first_varint(season_card, 1),
+                    proto.first_varint(season_card, 2),
+                    proto.first_varint(season_card, 4),
+                ),
+                (201, 1, 10201),
+            )
+            self.assertEqual(proto.first_bytes(season_card, 5), b"\xc9\x01")  # [201]
             self.assertEqual(f.get(6, []), [])  # 英雄祈愿隐藏
 
             # ---- 492 免费单抽（pool 2，isFree=1，recruitType=1）----
@@ -1328,11 +1351,22 @@ class EconomyTests(unittest.TestCase):
             pools = {
                 proto.first_varint(proto.as_dict(x), 1): proto.as_dict(x) for x in f.get(1, [])
             }
-            self.assertEqual(len(pools), 20)
+            # Round 64：field5 单条 SeasonCardInfo 承载 on_shelf=201，补齐后仍 20 个页签
+            card5 = proto.as_dict(proto.first_bytes(f, 5) or b"")
+            self.assertEqual(len(pools), 19)  # 17 活动池 + 2 赛季池(202/203)
             self.assertEqual(proto.first_varint(pools[5], 4), 720)  # 30 天
             self.assertEqual(proto.first_varint(pools[15], 4), 120)  # 潜龙出渊 5 天
             self.assertEqual(proto.first_varint(pools[600], 4), 168)  # 万里江山 7 天
-            self.assertEqual(proto.first_varint(pools[201], 4), 720)  # 问鼎卡包
+            # 问鼎卡包(201) 由 field5 单条 SeasonCardInfo 承载（packageId=10201）
+            self.assertEqual(
+                (
+                    proto.first_varint(card5, 1),
+                    proto.first_varint(card5, 2),
+                    proto.first_varint(card5, 4),
+                ),
+                (201, 1, 10201),
+            )
+            self.assertTrue({202, 203}.issubset(set(pools)))
 
             # 24 个卡池逐一：5 连必得新英雄；10 连必得 featured；按配置扣对应币种/道具
             self.assertEqual(len(hero_recruit.POOL_COST_CFG), 24)
@@ -2384,12 +2418,21 @@ class EconomyTests(unittest.TestCase):
             # 1288：seasonCardInfo（type=1/2/4）、待选池卡包、每包可选卡池
             r = game_logic.handle_message(state, make_frame(1287, 2, b""))
             f = proto.as_dict(next(x for x in r if x.msg_type == 1288).body)
-            cards = [proto.as_dict(x) for x in f.get(5, [])]
+            # Round 64：field5 是 singular SeasonCardInfo，只承载 on_shelf=201；
+            # 202/203 由 field1 承载 → 合计 3 条赛季条目，不再重复。
+            card = proto.as_dict(proto.first_bytes(f, 5) or b"")
             self.assertEqual(
-                [(proto.first_varint(c, 1), proto.first_varint(c, 2), proto.first_varint(c, 4)) for c in cards],
-                [(201, 1, 10201), (202, 2, 10202), (203, 4, 10203)],
+                (
+                    proto.first_varint(card, 1),
+                    proto.first_varint(card, 2),
+                    proto.first_varint(card, 4),
+                ),
+                (201, 1, 10201),
             )
-            self.assertEqual([unpack(proto.first_bytes(c, 5) or b"") for c in cards], [[201], [202], [203]])
+            self.assertEqual(unpack(proto.first_bytes(card, 5) or b""), [201])
+            f1_ids = {proto.first_varint(proto.as_dict(x), 1) for x in f.get(1, [])}
+            self.assertNotIn(201, f1_ids)
+            self.assertTrue({202, 203}.issubset(f1_ids))
             waits = [proto.as_dict(x) for x in f.get(7, [])]
             self.assertEqual([proto.first_varint(w, 1) for w in waits], [10201, 10202, 10203])
             infos = [proto.as_dict(x) for x in f.get(8, [])]
@@ -2476,6 +2519,34 @@ class EconomyTests(unittest.TestCase):
             # totalCount 是总次数上限常量（20），剩余次数由客户端 totalCount-poolTotal 计算
             self.assertEqual(proto.first_varint(season, 7), 20)
             self.assertEqual(proto.first_varint(season, 3), 5)  # 未用免费次数
+
+            # 再选群雄(10203/203)：on_shelf 切到 203 → field5=203，field1 含 201/202
+            r = game_logic.handle_message(
+                state,
+                make_frame(2644, 8, proto.vint(1, 10203) + proto.packed_varints(2, [203])),
+            )
+            self.assertEqual([x.msg_type for x in r], [2645, 552])
+            self.assertEqual(p.hero_recruit["season"]["poolId"], 203)
+            f3 = proto.as_dict(
+                next(
+                    x
+                    for x in game_logic.handle_message(state, make_frame(1287, 9, b""))
+                    if x.msg_type == 1288
+                ).body
+            )
+            card3 = proto.as_dict(proto.first_bytes(f3, 5) or b"")
+            self.assertEqual(
+                (
+                    proto.first_varint(card3, 1),
+                    proto.first_varint(card3, 2),
+                    proto.first_varint(card3, 4),
+                ),
+                (203, 4, 10203),
+            )
+            self.assertEqual(unpack(proto.first_bytes(card3, 5) or b""), [203])
+            f1_ids3 = {proto.first_varint(proto.as_dict(x), 1) for x in f3.get(1, [])}
+            self.assertNotIn(203, f1_ids3)
+            self.assertTrue({201, 202}.issubset(f1_ids3))
 
 
 class WorldEntityWireTests(unittest.TestCase):

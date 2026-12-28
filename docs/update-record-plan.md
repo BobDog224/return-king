@@ -1214,3 +1214,10 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 默认世界搜索定位 9100000001（Lv30/conf211）：11:18:45 `1326→1327(81B)` → `Menu_MarchFloat`（图 194）→ `PopupBox_MarchConfirm` 风险提示（图 195）→ `PopupBox_Common2_h` 舰船提醒（图 196）→「坚持出征」→ 11:19:22.379 `1182`（target=9100000001）→ `HeroHunt WIN conf=211 Lv30 exp=600`（14/18 21→23、16 16→18）→ `1183(36B)`/`1028(82B)`/`994(24B delete)`/`1415(277B,52)`/`552(6375B)` → `PopupBox_GetItem2` 奖励弹窗（图 197）→ 确认后怪消失、铜币 21.6万→21.9万（+3000，图 198）。
 - 存档：2020/2021=1300、7003=55；`hunt_state` kills `{211:1}` / dead `9100000001`。
 - **G3b / G3b-kill ✅**；G4/G5 真实行军/战报仍 ⚠️；D8c ⚠️（自建映射✅/官方对照+概率详情⚠️）；D7 ⚠️；110 项全绿。
+
+## 60. Round 64（2026-12-28）：D7——1379 热更解除客户端表补丁依赖 + 赛季条目去重 + 5/10 连确认
+
+- 热更：`ActivityConfigureUpdateConfData` 可热更 `HeroRecruitGeneralPool.pbin→_replace`；官方 1379 为 CDN `notify`（SyncSessionNotify）而客户端同时支持内联 `configures{filename,checksum,content}`。试错确认：filename 短名 `HeroRecruitGeneralPool_replace.pbin`、content=`lz4.block(store_size=False)`、checksum=md5(raw)；写 overlay `res/cfg/protobuf/cfg/pbin_story/data_story_1004/`（55546B/118 行，`update finish`）。服务端 `server/hotfix/…` + 登录回复附带 1379（`game_logic.build_recruit_hotfix_ntf`）。主配置保持原始 115 行（md5 a0971fab…）未改；清空 overlay + 重启登录 → 图 204/205 正常 3 赛季卡包；无热更回落“周年限定·周瑜”（图 203）。
+- 去重：field5 SeasonCardInfo singular 语义修正（on_shelf 单条 + field1 其余 2 赛季池）→ 实机 3 条（图 199），选池页 398/20 技能点（图 200–202）；单测更新。
+- 5/10 连：反汇编确认赛季页隐藏五连(right)/十连(3)按钮，仅单抽 398 + “每10次必赠传奇”累计保底；492 的 5/10 连服务端支持仍由单测覆盖。
+- 2644 选池实机未触发（env 下无弹窗/无 2644，图 206）；D7 仍 ⚠️。测试 110 项全绿。

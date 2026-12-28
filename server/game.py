@@ -166,6 +166,7 @@ class GameServer:
         """Development helper: when data/push_root_attr.flag appears, reload all
         player saves from disk and re-push RootAttrNtf to connected clients."""
         flag = self.player_store.dir.parent / "push_root_attr.flag"
+        hotfix_flag = self.player_store.dir.parent / "push_hotfix.flag"
         while True:
             try:
                 if flag.exists():
@@ -174,11 +175,99 @@ class GameServer:
                     except OSError:
                         pass
                     await self._push_root_attr_all()
+                if hotfix_flag.exists():
+                    try:
+                        spec = hotfix_flag.read_text(encoding="utf-8").strip()
+                    except OSError:
+                        spec = ""
+                    try:
+                        hotfix_flag.unlink()
+                    except OSError:
+                        pass
+                    await self._push_hotfix_all(spec)
             except asyncio.CancelledError:
                 raise
             except Exception:
                 log.exception("dev push watcher failed")
             await asyncio.sleep(0.5)
+
+    async def _push_hotfix_all(self, spec: str) -> None:
+        """Dev helper: push ActivityConfigureUpdateNtf(1379) carrying an inline
+        ActivityConfigureUpdate{filename,checksum,content,compress}.
+
+        ``spec`` = ``"<mode>|<filename>"`` (mode: raw|lz4).  The client's
+        UpdateConfigMgr._OnActivityConfigureUpdateNtfHandler writes the content
+        via FileUncompressAndSave(content, _GetFileFullPath(filename), checksum)
+        and reloads the config (NotifyCfgPbinUpdateEnd).  Used to deliver the
+        story-1004 HeroRecruitGeneralPool_replace.pbin with season pools
+        201/202/203 without manually patching the device.
+        """
+        import hashlib
+
+        import proto
+
+        hotfix_file = Path(__file__).with_name("hotfix") / "HeroRecruitGeneralPool_replace.pbin"
+        raw = hotfix_file.read_bytes()
+        parts = [p.strip() for p in (spec or "").split("|")]
+        mode = (parts[0] if parts else "") or "raw"
+        checksum_kind = (parts[1] if len(parts) > 1 else "") or "md5"
+        filename = (
+            parts[2]
+            if len(parts) > 2 and parts[2]
+            else "pbin_story/data_story_1004/HeroRecruitGeneralPool_replace.pbin"
+        )
+        content = raw
+        try:
+            import lz4.block  # type: ignore
+
+            if mode == "lz4":
+                content = lz4.block.compress(raw, store_size=True)
+            elif mode == "lz4ns":
+                content = lz4.block.compress(raw, store_size=False)
+            elif mode == "lz4be":
+                content = len(raw).to_bytes(4, "big") + lz4.block.compress(
+                    raw, store_size=False
+                )
+            elif mode == "lz4le":
+                content = len(raw).to_bytes(4, "little") + lz4.block.compress(
+                    raw, store_size=False
+                )
+            elif mode == "frame":
+                import lz4.frame  # type: ignore
+
+                content = lz4.frame.compress(raw)
+        except Exception:
+            log.exception("hotfix: %s compress failed; fallback raw", mode)
+            content = raw
+        if checksum_kind == "sha1":
+            checksum = hashlib.sha1(raw).hexdigest()
+        else:
+            checksum = hashlib.md5(raw).hexdigest()
+        cfg = (
+            proto.string(1, filename)
+            + proto.string(2, checksum)
+            + proto.message(3, content)
+            + proto.boolean(4, False)
+        )
+        body = proto.message(1, cfg)
+        for conn_id, (session, state, writer) in list(self._peers.items()):
+            if state.uid <= 0:
+                continue
+            frame = game_protocol.encode_game_frame(1379, 0, body)
+            try:
+                writer.write(session.data(frame))
+                await writer.drain()
+            except Exception:
+                continue
+            log.info(
+                "dev push: ActivityConfigureUpdateNtf(1379) -> client #%d (%d frame bytes, mode=%s, file=%s, md5=%s, content=%d)",
+                conn_id,
+                len(frame),
+                mode,
+                filename,
+                checksum,
+                len(content),
+            )
 
     async def _push_root_attr_all(self) -> None:
         for conn_id, (session, state, writer) in list(self._peers.items()):

@@ -551,6 +551,26 @@ def season_card_infos(now: int | None = None) -> list[tuple[int, int, int, int, 
     return out
 
 
+def _on_shelf_season_pool(player: Any) -> int:
+    """当前由 1288 field5 SeasonCardInfo（单条 message）承载的赛季卡池。
+
+    协议里 field5 是 singular `SeasonCardInfo{id,type,endTime,packageId,poolIdList}`，
+    不是 repeated；旧实现连发 3 次会被 protobuf 合并成 1 条（packageId 取最后一次，
+    poolIdList 拼接为 [201,202,203]），再叠加 field1 的 201-203 → 客户端多出 1 条
+    “已选卡包”重复条目。修复：field5 只承载 1 个卡池（优先已选池，否则问鼎 201），
+    field1 只下发其余赛季池，合计 3 条且互不重复。
+    """
+    try:
+        st = _season_state(player)
+    except Exception:
+        return 201
+    if st.get("selected"):
+        sel = int(st.get("poolId", 0) or 0)
+        if sel in SEASON_POOL_CFG:
+            return sel
+    return 201
+
+
 def build_recruit_season(player: Any, now: int | None = None) -> bytes:
     """heroInfo.heroRecruit.recruitSeason(31) proto_SeasonPoolControl。
 
@@ -681,19 +701,24 @@ def build_time_limit_pool_s2c(now: int | None = None, player: Any = None) -> byt
     选池页数据（待选卡包 + 可选卡池列表），客户端选择后发 2644。
     """
     now = int(now if now is not None else time.time())
+    on_shelf = _on_shelf_season_pool(player) if player is not None else 201
     out = bytearray()
     # field 1: 限时/活动池 + 赛季卡包（问鼎/割据/群雄）
-    # Round 50 实验 B 已回退：field1 移除 201-203 后官方列表只剩 1 条赛季条目（割据卡包，
-    # 且无“活动”标签）→ field1 的 201-203 是正常渲染所必需，不能去掉。
+    # Round 64 修复选中态重复：field1 承载 17 个活动池 + “除 on_shelf 外的 2 个赛季池”，
+    # on_shelf（默认问鼎 201，选中其他池则为其已选池）由 field5 单条 SeasonCardInfo 承载。
+    # 两者合计恰好 3 条赛季条目（问鼎/割据/群雄各 1 条），不再出现 4 条重复“群雄卡包”。
     for pid in DISPLAY_POOL_IDS:
+        if int(pid) == int(on_shelf):
+            continue
         out += proto.message(1, _time_limit_info(pid, now))
     # field 3: explicit guarantee counters (per-pool netInfo read by HeroLotteryMgr)
     if player is not None:
         out += proto.message(3, build_explicit_info(player))
-    # field 5: season cards (问鼎/割据/群雄卡包)
-    # Round 50 实验 A 已回退：已选池(203)时从 field5 移除该池后，选中态仍 4 条且重复变成
-    # “割据卡包”（群雄/问鼎/割据/割据）→ 隐藏 field5 当前池不能去重；field5 3 条照常下发。
+    # field 5: 单条 SeasonCardInfo（singular message！）承载 on_shelf 卡池；
+    # 不能连发多条——protobuf 会合并成一条并拼接 poolIdList，导致左侧重复条目。
     for cid, rtype, end_ms, package_id, pool_ids in season_card_infos(now):
+        if int(cid) != int(on_shelf):
+            continue
         card = (
             proto.vint(1, int(cid))
             + proto.vint(2, int(rtype))
@@ -702,6 +727,7 @@ def build_time_limit_pool_s2c(now: int | None = None, player: Any = None) -> byt
             + proto.packed_varints(5, [int(x) for x in pool_ids])
         )
         out += proto.message(5, card)
+        break
     # 注意：field7 packageWaitSelect / field8 packageInfo 属于「自选卡包」选池流程
     # （对应 heroRecruit.recruitSeason 的 packageId/selectPools 待选池包）；赛季卡包页
     # 只应由 field5 seasonCardInfo（3 条：问鼎/割据/群雄）驱动。之前同时下发 field5+7/8

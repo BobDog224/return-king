@@ -305,6 +305,17 @@ class ServerE2ETests(unittest.TestCase):
             self.assertEqual(len(mail_d.get(4, [])), 3)  # 3 starter mails
             self.assertEqual(proto.first_varint(mail_d, 2), 3)  # unreadCnt
 
+            # Round 64（D7）：登录附带 ActivityConfigureUpdateNtf(1379) 内联热更
+            # story-1004 HeroRecruitGeneralPool_replace.pbin（赛季卡包 201/202/203 行）。
+            hf_frame = self._recv_frame(sock, buf)
+            hf_msg = game_protocol.decode_game_frame(hf_frame.body)
+            self.assertEqual(hf_msg.header_type, 1379)
+            hf = proto.as_dict(hf_msg.body)
+            hf_cfg = proto.as_dict(proto.first_bytes(hf, 1) or b"")
+            self.assertEqual(
+                proto.first_bytes(hf_cfg, 1), b"HeroRecruitGeneralPool_replace.pbin"
+            )
+
             # Post-login session init: birth state, heartbeat, selection.
             rsp = request(1279, 5, b"\x08\x00")
             self.assertEqual(rsp.header_type, 1280)
