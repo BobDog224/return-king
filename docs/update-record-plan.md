@@ -1053,3 +1053,21 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
   自选池 UI，非独立赛季卡包选池页，赛季卡包真正选池页仍需继续定位。
 - 下一步优先：修赛季页剩余次数语义、找高级招募/10 连实机入口、打通选池 2644 实机；
   复刻日历/活动入口逐项核对；奖池预览 milestoneInfo；打野实机；英雄升级/技能升级入口。
+
+## 41. Round 43（2026-12-28）：清单修正（监督验收 Round 42 后）+ 打野 1042/1043 实证与 MonsterAttr 修复
+
+监督验收（基于 Round 40 交付）要求：①统一清单陈旧/矛盾项（页眉、I1、G8、D6 等）；②补全完整玩法模式覆盖 + 客户端可见入口盘点表；③继续打野 G3/D14 实机（对照官方 552/抓包、静态反查 proto/net 确认真正 C2S，不要再按假设）；④优先级 G3/D14 → D7 → D8 → D11/D12。
+
+### 41.1 清单口径修正与补全（本轮先做）
+- `docs/official-parity-checklist.md`：页眉更新为 Round 43；页脚/单测统一为 **102 项**（旧“99 项”“70+29”删除）；D6 改 ⚠️ 并明确“活动池完成、赛季卡包未闭环”；D14/G3 更新为最新实证；G8 改为 `lordEnergyInfo(4)` 已下发（体力 100，Round 40 修复），实机未观察消耗；I1/I2/I3 更新（截图 1–146）。
+- 新增 **§N 客户端可见入口盘点表**：世界地图、招募、英雄、编队、技能、联盟、议政厅、邮件、序章任务、特权/社区/尊享/攻略、活动/新君专属/商城、复刻日历、招募豪礼、奖池预览、赛季卡包、打野搜索/托管、出征面板 —— 入口 → 预期协议/状态 → 当前状态 → 实机证据。
+- 新增 **§O 完整玩法模式覆盖**：内城/英雄/世界地图/邮件/任务/成就（✅/⚠️）之外，逐项列 ❌：新手战役、帝国军演、失落遗迹、海岛探索、巴别塔、全境远征、锋线护送、塔防、云游/市集/拍卖/交易、帝国报纸、飞艇、观战、集结/攻城/迁城/驻防、联盟/社交/排行/商城/充值、签到/七日/战令/回归/节日、伤兵/治疗/解散等。
+- J 优先队列按监督要求重排：G3/D14 打野 → D7 赛季卡包收尾（选池/10 连/计数）→ D8 奖池预览/D9 招募豪礼 → D11/D12 英雄升级/技能升级入口 → G4/G5 → 其它。
+
+### 41.2 打野协议实证（静态 + 动态）
+- 协议表核对：`990=GetWorldEntityDetail`（cs_world）、`1326=ForecastMarch`（cs_march）、`982=CreateMarch2`、`159=CreateMarch`、`1042=SearchMapEntity`、`2039=ForecastAutoFightMonster`（2051 S2C：presetTeamPower/monsterPower/eneryCost）。`hero_hunt.py` 既有 990/1326/982 方向正确；搜索面板真正发送的是 **1042**。
+- 实机复测（00:08/00:14）：点“搜索”→ `CSHeader type=1042 seq=… body=16 10681a0a0a0808011800100020010801`；此前服务端无 1042 处理 → `1043 generic-empty`，面板“当前最高可挑战:”一直为空。
+- 实现 `hero_hunt.handle_search_map_entity` + `game_logic` 1042 分支：解析 type/level/condition；按最强预设队伍战力 vs 怪物战力计算 `reqLevel`（当前队伍战力 17394 → 最高可挑战 Lv30 稀有蛮族）；返回 `1 position`（推荐怪坐标）、`2 entityId`、`3 monsterSearchRecommendInfo{entityArray[4 只存活怪，各带 monster WorldEntityAttr]}`、`4 reqLevel=30`。实机验证：1043 回包 610B（`note=search-map-entity(monster recommend)`），地图镜头随搜索移动到推荐怪附近，无 Lua 报错。
+- **关键根因**：`world._monster_attr` 把 `proto_MonsterAttr` 的 `confId/belongCityId` 写成 field 1/3；官方 994 抓包 `official_capture_world2/994_full_22.json`（`proto_MonsterAttr{confId:12, belongCityId:200380}`）+ proto registry = **field 8/10**。修复前客户端读不到 confId → 怪物不渲染/MapFloatUI_Monster nil rarity（日志 `MapFloatUI_Monster.lua:213 arithmetic on nil value (local 'rarity')`）；修复后该错误消失。`world._monster_attr` 改为 `vint(8,confId)+vint(10,belongCityId)`。
+- **仍未闭环**：①“当前最高可挑战:”仍为空白（1043.reqLevel=30 未被该文本读取；需继续找真正绑定字段/消息，候选：2039 ForecastAutoFightMonster 或 RootAttr 其它字段）；②尚未实机点到怪物（可能被左侧任务面板遮挡/需缩放/点地图标记），未捕捉 990/1326/982，未完成详情→预览→出征→奖励/经验→怪物消失；③打野托管 2039 未触发；④出征面板无目标时仍不发 1326/982。
+- 测试：新增 `test_search_map_entity_recommends_monsters_and_req_level`（1042 请求解析→1043 position/entityId 与推荐怪一致、reqLevel 按战力计算、entityArray 4 只怪、弱队 reqLevel=0、空 body 可回）；`test_hero_hunt.py` 30 项；全量 **102 项**。

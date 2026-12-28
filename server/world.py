@@ -249,8 +249,14 @@ def _group_attr(p: Any) -> bytes:
 
 
 def _monster_attr(conf_id: int, belong_city_id: int = 200380) -> bytes:
-    """proto_MonsterAttr (official monsters carried confId + belongCityId)."""
-    return proto.vint(1, int(conf_id)) + proto.vint(3, int(belong_city_id))
+    """proto_MonsterAttr (official 994 capture: confId=12, belongCityId=200380).
+
+    重要：proto_MonsterAttr 的 confId 是 field 8、belongCityId 是 field 10
+    （见 analysis/official_capture_world2/994_full_22.json + proto registry）。
+    此前误写成 field 1/3，客户端读不到 confId → 怪物不渲染、MapFloatUI_Monster
+    报 rarity=nil、世界地图看不到可点怪物（打野实机卡点的根因之一）。
+    """
+    return proto.vint(8, int(conf_id)) + proto.vint(10, int(belong_city_id))
 
 
 def player_city_entity_id(p: Any) -> int:

@@ -433,6 +433,18 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
         return replies
 
     # ---- wild monster hunt (打野): entity detail / forecast / attack march ----
+    if t == hero_hunt.SEARCH_MAP_ENTITY_C2S:  # 1042 -> 1043: hunt search panel "搜索"
+        player = _ensure_player(state)
+        resp = hero_hunt.handle_search_map_entity(player, state.uid, body)
+        if resp is not None:
+            return [
+                Reply(
+                    hero_hunt.SEARCH_MAP_ENTITY_S2C,
+                    resp,
+                    note="search-map-entity(monster recommend)",
+                )
+            ]
+
     if t == hero_hunt.GET_WORLD_ENTITY_DETAIL_C2S:  # 990 -> 991
         player = _ensure_player(state)
         detail = hero_hunt.handle_get_world_entity_detail(player, state.uid, body)

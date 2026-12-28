@@ -573,6 +573,51 @@ class HuntHandlerTests(unittest.TestCase):
         )
         self.assertIsNone(hero_hunt.handle_get_world_entity_detail(p, 7, b""))
 
+    def test_search_map_entity_recommends_monsters_and_req_level(self):
+        """1042 SearchMapEntity_C2S → 1043：推荐怪、reqLevel=当前最高可挑战等级。"""
+        p = self.player
+        # 客户端实测 body：{2:101, 3:{1:{1:1, 4:1}}, 1:1}
+        cond = proto.message(1, proto.vint(1, 1) + proto.boolean(4, True))
+        body = proto.vint(2, 101) + proto.message(3, cond) + proto.vint(1, 1)
+        resp = hero_hunt.handle_search_map_entity(p, 7, body)
+        self.assertIsNotNone(resp)
+        f = proto.as_dict(resp)
+        # 1 position / 2 entityId：推荐怪物的坐标与 entityId 一致
+        pos = proto.as_dict(proto.first_bytes(f, 1))
+        eid = proto.first_varint(f, 2)
+        spawn = hero_hunt.find_monster(eid)
+        self.assertIsNotNone(spawn)
+        self.assertEqual((proto.first_varint(pos, 3), proto.first_varint(pos, 4)), (spawn[2], spawn[3]))
+        # 4 reqLevel：最强预设队伍可击败的最高怪物等级（默认队伍应能打 Lv15/30 中至少 Lv15）
+        req_level = proto.first_varint(f, 4)
+        power = hero_hunt._best_team_power(p)
+        expected = max(
+            (hero_hunt.monster_def(c).level for _e, c, _x, _y in hero_hunt.monster_spawns()
+             if power >= hero_hunt.monster_def(c).power),
+            default=0,
+        )
+        self.assertEqual(req_level, expected)
+        self.assertIn(req_level, (15, 30))
+        primary_level = hero_hunt.monster_def(spawn[1]).level
+        self.assertEqual(primary_level, req_level)
+        # 3 monsterSearchRecommendInfo：包含全部存活怪物（4 只），各带 WorldEntityAttr
+        info = proto.as_dict(proto.first_bytes(f, 3))
+        ents = [proto.as_dict(x) for x in info.get(1, [])]
+        self.assertEqual(len(ents), 4)
+        ids = {proto.first_varint(proto.as_dict(proto.first_bytes(e, 2)), 1) for e in ents}
+        self.assertEqual(ids, {MONSTER_0, MONSTER_1, MONSTER_2, MONSTER_3})
+        # 无可挑战怪物时 reqLevel=0，但仍给出推荐目标
+        weak = player_data.Player(uid=8, openid="hunt-weak")
+        weak.heroes = []
+        weak.teams = []
+        resp2 = hero_hunt.handle_search_map_entity(weak, 8, body)
+        f2 = proto.as_dict(resp2)
+        self.assertEqual(proto.first_varint(f2, 4), 0)
+        self.assertTrue(proto.first_varint(f2, 2))
+        # 空 body 也能给出推荐（客户端可能只发空/部分字段）
+        resp3 = hero_hunt.handle_search_map_entity(p, 7, b"")
+        self.assertIsNotNone(resp3)
+
     def test_forecast_march(self):
         p = self.player
         action = proto.vint(1, hero_hunt.ACTION_FIGHT_ENTITY) + proto.message(

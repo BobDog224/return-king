@@ -53,6 +53,10 @@ GET_WORLD_ENTITY_DETAIL_C2S = 990
 GET_WORLD_ENTITY_DETAIL_S2C = 991
 FORECAST_MARCH_C2S = 1326
 FORECAST_MARCH_S2C = 1327
+#: 打野搜索面板「搜索」：SearchMapEntity_C2S(1042) → SearchMapEntity_S2C(1043)
+#: （客户端 body 实测 10651a0a0a0808012001100018000801：{2:level=101, 3:condition.monster{1:rarity=1,4:isIdle=1}, 1:type=1}）
+SEARCH_MAP_ENTITY_C2S = 1042
+SEARCH_MAP_ENTITY_S2C = 1043
 MONSTER_REWARD_NTF = 1028
 WORLD_ENTITY_NTF = 994
 IN_VIEW_ENTITY_LIST_NTF = 1415
@@ -643,6 +647,77 @@ def build_world_entity_detail_response(
         int(x if cur_x is None else cur_x), int(y if cur_y is None else cur_y)
     )
     return proto.message(1, detail) + proto.message(2, pos)
+
+
+def _best_team_power(player: Any) -> int:
+    """Best preset-team power (heroes + soldiers); fallback to first 3 heroes."""
+    best = 0
+    for team in getattr(player, "teams", None) or []:
+        heroes = [int(h) for h in (team.get("heroes") or []) if int(h) > 0]
+        if not heroes:
+            continue
+        best = max(best, team_power(player, heroes, int(team.get("soldier_num", 0) or 0)))
+    if best <= 0:
+        heroes = list(_owned_heroes(player).keys())[:3]
+        best = team_power(player, heroes, 1500)
+    return best
+
+
+def handle_search_map_entity(
+    player: Any,
+    uid: int,
+    body: bytes,
+    *,
+    monsters: Sequence[tuple[int, int, int]] | None = None,
+    now_ms: int | None = None,
+) -> bytes | None:
+    """Reply to ``SearchMapEntity_C2S(1042)`` with ``SearchMapEntity_S2C(1043)``.
+
+    实测客户端打开打野搜索面板后点「搜索」会发 1042；之前的服务端没有 1042 处理，
+    回空 1043 导致面板「当前最高可挑战:」为空、无法给出怪物推荐。
+    这里返回：
+      1 position(proto_WorldPosition)：推荐怪物坐标
+      2 entityId：推荐怪物 entityId（用于随后 990 详情 / 1326 预览 / 982 出征）
+      3 monsterSearchRecommendInfo{1: repeated MonsterSearchRecommendEntity{1:recommendType,
+        2:proto_WorldEntityAttr, 3:isMarching}}：全部存活怪物（按等级升序）
+      4 reqLevel：当前最高可挑战等级（按最强预设队伍战力与怪物战力比较；打不过则 0）
+    """
+    if now_ms is None:
+        now_ms = int(time.time() * 1000)
+    spawns_all = monster_spawns(monsters)
+    dead = set(dead_entity_ids(default_store().get(uid), int(now_ms)))
+    spawns = [s for s in spawns_all if s[0] not in dead]
+    if not spawns:
+        return None
+    power = _best_team_power(player)
+
+    def level_of(s: Spawn) -> int:
+        return int(monster_def(s[1]).level)
+
+    challengeable = [s for s in spawns if power >= int(monster_def(s[1]).power)]
+    req_level = max((level_of(s) for s in challengeable), default=0)
+    if challengeable:
+        primary = max(challengeable, key=lambda s: (level_of(s), -s[0]))
+    else:
+        primary = min(spawns, key=lambda s: level_of(s))
+    entity_id, _conf_id, x, y = primary
+    recs = bytearray()
+    for eid, cid, sx, sy in sorted(spawns, key=lambda s: (level_of(s), s[0])):
+        lvl = int(monster_def(cid).level)
+        if lvl <= req_level:
+            rtype = 2  # MSRT_SameRarityHighLevel（可挑战中的高等级）
+        else:
+            rtype = 1  # MSRT_SameRarityLowLevel（超出可挑战范围的低等级占位）
+        attr = world.build_monster_world_entity(int(eid), int(cid), int(sx), int(sy))
+        recs += proto.message(
+            1,
+            proto.vint(1, rtype) + proto.message(2, attr) + proto.boolean(3, False),
+        )
+    out = proto.message(1, world.world_position(int(x), int(y)))
+    out += proto.vint(2, int(entity_id))
+    out += proto.message(3, bytes(recs))
+    out += proto.vint(4, int(req_level))
+    return out
 
 
 def build_create_march2_ack(march_id: int) -> bytes:
