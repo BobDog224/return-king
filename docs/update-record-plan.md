@@ -1584,3 +1584,11 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - D17 实机总览：1333 四路径（2056/2057/免费/帝国币仅单测）与 1563 三态均实机；1346 仍单测（入口不可达）。
 - H3 调查：成长里程碑 UI Menu_Event_TXDS 由 HudCommonRTBtn_TXDS 打开（m_BtnTXDS→BtnTXDSOnClick→milestone:OpenMenuView），显隐依赖 GSS_Open/赛季结算时间/milestoneOpenTimeConfData{balanceTime}/closeTime；主城 HUD 未见按钮；Menu_EmpireMileStone 为回归系统；682 MilestoneNtf 与 userAttr.milestoneInfo(62) 已发；H3 仍未打开未验。
 - 存档：曹操 5★（真实 cost）、孙武 4★、腓力四世 3★、艳后 3★；19016=2、19018 空、2056/2057 空；hero_reset_info 如上；skill_cost_sacred={'200065':{'22065':1}}；skill_points=1230、coins['15']=1000002044；本轮无逻辑变更 139 项全绿；证据 analysis/d17_hero_reset_evidence.md §10–§11；图 394–396；README §85；清单 §CG。
+
+## 111. Round 115（2026-12-28）：E3 通用道具扩展——铜币道具（type=79）+ 领主发展方略点数道具（type=80）实机（141 项测试）
+
+- 铜币道具实机（20:35；客户端冷启动 pid 59234）：背包选中 1000 铜币×2（图 397/r1582）→使用→178 body=5 100208e036→UseItem id=7008 number=2 -> ok (copper-coin)→顶部铜币 29.7万→29.9万（图 398/r1583）；50000 铜币×1→二次确认→178 body=5 100108ad38→ok (copper-coin)→顶部 29.9万→34.9万（图 399/r1585）；存档 coins['2']=349513、resources['7'].stock≈349513.6、7008/7213→0。铜币镜像：coins[2] 与资源 #7 stock 同步，settle/重载以 stock 回写。
+- 领主发展方略点数实机（20:37:40/20:39:18；服务端 20:37 重启载入新代码）：基线 2020×19500 被拒 ITEM_USE_UNSUPPORTED、客户端弹 protoId:178 errorCode:1（图 400/r1586）；实现后 2020×19500→178 10ac980108e40f→ok (lord-skill-point)→lord_skill_points.techSkillPoints=19500；2021×19500→178 10ac980108e50f→ok→cultureSkillPoints=19500；发展方略 Menu_NationalStgyMain 技术改良页顶栏 1.95万（图 403/r1592）、文化发展页 0→1.95万 节点点亮（图 404/r1593→406/r1599）。
+- 服务端：player_data.py 新增 COPPER_ITEM_REWARDS/LORD_SKILL_POINT_ITEMS、use_item 两分支、Player.lord_skill_points、_lord_skill_info（lordInfo.lordSkillInfo 6/7/8）；game_logic 178 无需改；单测+2（141 项全绿）。
+- 发展方略交互探测：点 1000 阈值节点(888,438)/标签(776,519) 无 UIName/无 C2S → 改良选择/重置未通，新增清单 H11 ⚠️（点数池+展示 实机）。
+- 存档：items 2020/2021/7008/7213=0、coins['2']=349513、lord_skill_points={'techSkillPoints':19500,'cultureSkillPoints':19500}；证据 analysis/e3_item_use_evidence.md §7；图 397–406；README §86；清单 §CH。

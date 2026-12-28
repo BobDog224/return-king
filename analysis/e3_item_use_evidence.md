@@ -32,3 +32,34 @@
 - 未实现：type=11 加速道具（6003/6040-6045 训练、6020-6025 建造、6002/6030-6035 科技、6050-6055 治疗）、type=80 技术/文化/传承点数（2020/2021/2022，服务端无点数池）、type=69 技能点、type=76 信物、type=39/94/108/110 招募/重置券、type=153/154 活动券、IT_RewardPackage 礼包/自选箱；对未支持类型点“使用”会返回 ITEM_USE_UNSUPPORTED（error_code=1）而非静默成功。
 - 未截到点击瞬间的“获得帝国币”浮动提示（截图在 +3s），可见效果以背包条目消失 + 顶部货币变化 + 重登保持为准。
 - 测试消耗了存档中 7003×1095（此前累积的真实道具，非本轮注入）；现已为 0，帝国币余额 1000002094。
+
+## 7. Round 115：铜币道具（type=79）+ 领主发展方略点数道具（type=80，2020/2021/2022）实机
+
+### 7.1 配置与协议依据（ItemConfData.pbin / mem22）
+- type=79（IT_Resource_Copper，useType=2，背包可「使用」）：6681/6682=1、7007=100、7008=1000、7009=10000、7213=50000、7215=100000 铜币（field7 每份数量）。客户端 `ItemNet.UseItem`（mem22 0x3b51cdf4b00）对 type=79 走 `IsItemRes` 分支，按本地配置 `GetItemRewardValue(id)*number` 显示“获得 铜币×N”，不读 itemArray。
+- type=80（IT_LordSkillPoint，useType=3，背包仍显示「使用」）：2020 技术点数（field5=1）、2021 文化点数（field5=2）、2022 传承点数（field5=3），field7=1/份。背包详情文案：“增加技术点数/文化点数，可用于发展方略”。
+- 客户端 `LordDataCtrl`（mem22 0x3b51cfb1900 L823-837）读取 `userAttr.lordInfo(18).lordSkillInfo(3)` 的 `techSkillPoints(6)` / `cultureSkillPoints(7)` / `focusSkillPoints(8)`；`proto_LordSkillInfo` 另有 techLevel(9)/cultureLevel(10)/skillTreeGroup(5)。
+- 铜币镜像：`p.coins['2']` 与 RT_Copper 资源 #7 `resources['7'].stock` 互为镜像（`settle_resources`/重载以 stock 回写 coins[2]），故铜币道具必须同时加资源 #7 stock。
+
+### 7.2 服务端改动（Round 115）
+- `player_data.py`：
+  - `COPPER_ITEM_REWARDS`（7 项 type=79）：`use_item` 扣道具、coins[2] += 每份×数量、`resources['7'].stock += 同值`，返回 `copper-coin`；
+  - `LORD_SKILL_POINT_ITEMS`（2020/2021/2022 → tech/culture/focusSkillPoints）：`use_item` 扣道具、`p.lord_skill_points[key] += number`，返回 `lord-skill-point`；
+  - 新增 `Player.lord_skill_points`；`_lord_skill_info(p)` 输出 6/7/8 并作为 `_lord_info(p)` 的 `lordSkillInfo(3)` 随 552 RootAttrNtf 下发。
+- `game_logic.py`：178 处理无需改动（成功回 `[552 RootAttrNtf, 179 {1:id,2:number}]`，note=`use-item-<detail>`）。
+- 单测（141 项全绿）：
+  - `test_use_item_178_copper_coin_items_consume_and_add_copper`：7008×2→+2000、7007×1→+100、7213×2→+100000（含 552 money/coinType 2 与 itemInfo 校验、超量 ITEM_NOT_ENOUGH、30136 ITEM_USE_UNSUPPORTED、重载保持 103100）；
+  - `test_use_item_178_lord_skill_point_items_add_points_and_emit_lord_skill_info`：2020×19500→tech=19500（实机样本 178 body=7 `10ac980108e40f`）、2021×2→culture=2、2022×5→focus=5，552 的 `lordInfo(18).lordSkillInfo(3)` 字段 6/7/8 正确；超量拒绝、2005 不支持、重载保持。
+
+### 7.3 实机（20:34–20:40；服务端 20:37 重启载入新代码；客户端冷启动 pid 59234）
+- **铜币道具 7008「1000铜币」×2（20:35:10）**：主城展开菜单(1686,1034)→背包(1068,863)→`Menu_Package`；选中 1000 铜币（图 397/r1582，右侧“使用后获得铜币”、使用数量 2/2、使用按钮）→ 点「使用」(1500,995) → **178 body=5 `100208e036`**（{1:7008,2:2}）→ `UseItem id=7008 number=2 -> ok (copper-coin)`；背包刷新该道具消失、顶部铜币 **29.7万→29.9万**（图 398/r1583）；存档 `items['7008']` 2→0、`coins['2']` 297513→**299513**、`resources['7'].stock` 297513.6→299513.6。
+- **铜币道具 7213「50000铜币」×1（20:35:28）**：选中 50000 铜币 → 点「使用」→ 二次确认弹窗“确认使用道具 50000铜币”→ 点「确定」(1144,787) → **178 body=5 `100108ad38`**（{1:7213,2:1}）→ `UseItem id=7213 number=1 -> ok (copper-coin)`；顶部铜币 **29.9万→34.9万**（图 399/r1585，两件铜币道具均已从背包消失，选中跳到技术点数）；存档 7213→0、`coins['2']` **349513**、`resources['7'].stock` 349513.6。
+- **type=80 基线（20:36:10，未实现时）**：选中「技术点数」（2020，19500/19500，图 401/r1588）→ 点「使用」→ **178 body=7 `10ac980108e40f`**（{1:2020,2:19500}）→ 服务端 `ITEM_USE_UNSUPPORTED` → 客户端错误弹窗“protoId: 178 errorCode: 1”（图 400/r1586；确定按钮(961,787)）。
+- **技术点数 2020×19500（20:37:40，重启后）**：点「使用」→ `UseItem id=2020 number=19500 -> ok (lord-skill-point)`；背包中 2020 消失（图 402/r1589，选中跳到文化点数）；存档 `items['2020']`→0、`lord_skill_points={'techSkillPoints':19500}`；→ 主城展开菜单→**发展方略**(1568,874)→`Menu_NationalStgyMain`：顶栏技术点数显示 **1.95万**（图 403/r1592，技术改良树 1000/3000/6000 节点点亮；未使用前文化页顶栏为 0，图 404/r1593）。
+- **文化点数 2021×19500（20:39:18）**：背包选「文化点数」（图 405/r1596，19500/19500）→ 点「使用」→ **178 body=7 `10ac980108e50f`**（{1:2021,2:19500}）→ `UseItem id=2021 number=19500 -> ok (lord-skill-point)`；存档 2021→0、`lord_skill_points={'techSkillPoints':19500,'cultureSkillPoints':19500}`；再开发展方略→文化发展页：顶栏文化点数 **0→1.95万**、树节点点亮（图 406/r1599）。
+- **发展方略交互探测（20:39:53 / 20:40:03）**：点击文化发展 1000 阈值节点(888,438) 与“1000”标签(776,519) 均无 UIName 弹窗、服务端无对应 C2S（仅周期 ClientPerformance）；改良选择（二选一）/重置按钮的功能与协议**未通**，留待后续专门轮次。
+
+### 7.4 结论与边界
+- E3 已实机：type=19 货币类（R97）、type=79 铜币道具（R115）、type=80 领主发展方略点数（R115，技术/文化）；type=11 训练加速服务端+单测（UI 被 C4 守卫）；建造/科技/治疗加速未实现。
+- 发展方略（`Menu_NationalStgyMain`）本轮仅打通“点数池 + 展示”：E3 道具使用→552→UI 顶栏数值真实变化；改良选择/激活/重置与天赋树效果未实现（清单新增 H11 ⚠️）。
+- 存档现状：`items` 中 7008/7213/2020/2021 均为 0；`coins['2']=349513`、`resources['7'].stock≈349513.6`；`lord_skill_points={'techSkillPoints':19500,'cultureSkillPoints':19500}`。

@@ -2032,6 +2032,170 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual((replies[0].error_code, replies[0].note), (1, "ITEM_USE_UNSUPPORTED"))
             self.assertEqual(p.coins["15"], 1020)
 
+    def test_use_item_178_copper_coin_items_consume_and_add_copper(self):
+        """Round 115（E3）：背包使用铜币道具（ItemConfData type=79 / useType=2）——
+        7008「1000铜币」×2 → 179 + 552、道具 3→1、coins['2'] 铜币 +2000；
+        7007「100铜币」×1 → +100；7213「50000铜币」×2 → +100000；
+        数量不足 → ITEM_NOT_ENOUGH 不改存档；type=80（2020 技术点数）仍 ITEM_USE_UNSUPPORTED；
+        存档/重登保持。"""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            p = state.player
+            p.items["7008"] = 3
+            p.items["7007"] = 1
+            p.items["7213"] = 2
+            p.items["30136"] = 5
+            # 铜币与 RT_Copper 资源 #7 stock 互为镜像（settle_resources/重载会回写 coins[2]）
+            p.coins["2"] = 1000
+            p.resources["7"]["stock"] = 1000.0
+            # 7008「1000铜币」×2
+            replies = game_logic.handle_message(
+                state, make_frame(178, 2, proto.vint(1, 7008) + proto.vint(2, 2))
+            )
+            self.assertEqual([r.msg_type for r in replies], [552, 179])
+            self.assertTrue(replies[0].ntf)
+            self.assertEqual((replies[1].error_code, replies[1].note), (0, "use-item-copper-coin"))
+            body = proto.as_dict(replies[1].body)
+            self.assertEqual(proto.first_varint(body, 1), 7008)
+            self.assertEqual(proto.first_varint(body, 2), 2)
+            self.assertEqual(p.items["7008"], 1)
+            self.assertEqual(p.coins["2"], 3000)
+            # 552 RootAttrNtf：money 含新铜币余额（CoinType 2）；itemInfo 同步剩余 7008=1
+            root = proto.as_dict(proto.first_bytes(proto.as_dict(replies[0].body), 1) or b"")
+            ua = proto.as_dict(proto.first_bytes(root, 1) or b"")
+            money = proto.as_dict(proto.first_bytes(ua, 3) or b"")
+            coins = {
+                proto.first_varint(proto.as_dict(x), 1): proto.first_varint(proto.as_dict(x), 2)
+                for x in money.get(10, [])
+            }
+            self.assertEqual(coins.get(2), 3000)
+            items = proto.as_dict(proto.first_bytes(ua, 67) or b"")
+            item_map = {
+                proto.first_varint(proto.as_dict(x), 1): proto.first_varint(proto.as_dict(x), 2)
+                for x in items.get(1, [])
+            }
+            self.assertEqual(item_map.get(7008), 1)
+            # 7007「100铜币」×1；7213「50000铜币」×2 → +100000
+            replies = game_logic.handle_message(
+                state, make_frame(178, 3, proto.vint(1, 7007) + proto.vint(2, 1))
+            )
+            self.assertEqual((replies[1].error_code, replies[1].note), (0, "use-item-copper-coin"))
+            self.assertEqual(p.items["7007"], 0)
+            self.assertEqual(p.coins["2"], 3100)
+            replies = game_logic.handle_message(
+                state, make_frame(178, 4, proto.vint(1, 7213) + proto.vint(2, 2))
+            )
+            self.assertEqual((replies[1].error_code, replies[1].note), (0, "use-item-copper-coin"))
+            self.assertEqual(p.items["7213"], 0)
+            self.assertEqual(p.coins["2"], 103100)
+            # 拒绝：数量不足（7008 只剩 1，请求 2）→ 不改存档
+            replies = game_logic.handle_message(
+                state, make_frame(178, 5, proto.vint(1, 7008) + proto.vint(2, 2))
+            )
+            self.assertEqual([r.msg_type for r in replies], [179])
+            self.assertEqual((replies[0].error_code, replies[0].note), (1, "ITEM_NOT_ENOUGH"))
+            self.assertEqual(p.items["7008"], 1)
+            self.assertEqual(p.coins["2"], 103100)
+            # 拒绝：30136（type=83 活动代币）不走通用 UseItem → ITEM_USE_UNSUPPORTED，不改存档
+            replies = game_logic.handle_message(
+                state, make_frame(178, 6, proto.vint(1, 30136) + proto.vint(2, 1))
+            )
+            self.assertEqual((replies[0].error_code, replies[0].note), (1, "ITEM_USE_UNSUPPORTED"))
+            self.assertEqual(p.items["30136"], 5)
+            # 存档保持：重新加载后 7008=1 / 铜币 103100
+            reloaded = player_data.PlayerStore(tmp).get_or_create(7116277387, "cfdg_x")
+            self.assertEqual(reloaded.items.get("7008", 0), 1)
+            self.assertEqual(reloaded.coins.get("2"), 103100)
+
+    def test_use_item_178_lord_skill_point_items_add_points_and_emit_lord_skill_info(self):
+        """Round 115（E3）：背包使用 2020 技术点数 / 2021 文化点数 / 2022 传承点数
+        （ItemConfData type=80、field5=1/2/3）→ 179 + 552；552 RootAttrNtf 的
+        lordInfo(18).lordSkillInfo(3) 发出 techSkillPoints(6) / cultureSkillPoints(7) /
+        focusSkillPoints(8)（客户端“发展方略”读取）；道具扣减、存档保持；
+        超量 → ITEM_NOT_ENOUGH 不改存档；非 type=80 道具仍 ITEM_USE_UNSUPPORTED。"""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            p = state.player
+            p.items["2020"] = 19500
+            p.items["2021"] = 19500
+            p.items["2022"] = 5
+            p.items["2005"] = 1
+
+            def lord_skill_points(ntf_body: bytes) -> dict[str, int]:
+                root = proto.as_dict(proto.first_bytes(proto.as_dict(ntf_body), 1) or b"")
+                ua = proto.as_dict(proto.first_bytes(root, 1) or b"")
+                li = proto.as_dict(proto.first_bytes(ua, 18) or b"")
+                lsi = proto.as_dict(proto.first_bytes(li, 3) or b"")
+                return {
+                    "tech": proto.first_varint(lsi, 6, 0),
+                    "culture": proto.first_varint(lsi, 7, 0),
+                    "focus": proto.first_varint(lsi, 8, 0),
+                }
+
+            # 实机样本：178 body=7 10ac980108e40f = {1:2020, 2:19500}
+            replies = game_logic.handle_message(
+                state, make_frame(178, 2, proto.vint(1, 2020) + proto.vint(2, 19500))
+            )
+            self.assertEqual([r.msg_type for r in replies], [552, 179])
+            self.assertTrue(replies[0].ntf)
+            self.assertEqual((replies[1].error_code, replies[1].note), (0, "use-item-lord-skill-point"))
+            body = proto.as_dict(replies[1].body)
+            self.assertEqual(proto.first_varint(body, 1), 2020)
+            self.assertEqual(proto.first_varint(body, 2), 19500)
+            self.assertEqual(p.items["2020"], 0)
+            self.assertEqual(p.lord_skill_points.get("techSkillPoints"), 19500)
+            self.assertEqual(
+                lord_skill_points(replies[0].body), {"tech": 19500, "culture": 0, "focus": 0}
+            )
+            # 2021 文化点数×2 → cultureSkillPoints 2；2022 传承点数×5 → focusSkillPoints 5
+            replies = game_logic.handle_message(
+                state, make_frame(178, 3, proto.vint(1, 2021) + proto.vint(2, 2))
+            )
+            self.assertEqual((replies[1].error_code, replies[1].note), (0, "use-item-lord-skill-point"))
+            self.assertEqual(p.items["2021"], 19498)
+            self.assertEqual(
+                lord_skill_points(replies[0].body), {"tech": 19500, "culture": 2, "focus": 0}
+            )
+            replies = game_logic.handle_message(
+                state, make_frame(178, 4, proto.vint(1, 2022) + proto.vint(2, 5))
+            )
+            self.assertEqual((replies[1].error_code, replies[1].note), (0, "use-item-lord-skill-point"))
+            self.assertEqual(p.items["2022"], 0)
+            self.assertEqual(
+                lord_skill_points(replies[0].body), {"tech": 19500, "culture": 2, "focus": 5}
+            )
+            # 拒绝：2020 已为 0，请求 1 → ITEM_NOT_ENOUGH 不改存档/点数
+            replies = game_logic.handle_message(
+                state, make_frame(178, 5, proto.vint(1, 2020) + proto.vint(2, 1))
+            )
+            self.assertEqual([r.msg_type for r in replies], [179])
+            self.assertEqual((replies[0].error_code, replies[0].note), (1, "ITEM_NOT_ENOUGH"))
+            self.assertEqual(p.lord_skill_points.get("techSkillPoints"), 19500)
+            # 拒绝：2005 招募券仍不走通用 UseItem
+            replies = game_logic.handle_message(
+                state, make_frame(178, 6, proto.vint(1, 2005) + proto.vint(2, 1))
+            )
+            self.assertEqual((replies[0].error_code, replies[0].note), (1, "ITEM_USE_UNSUPPORTED"))
+            self.assertEqual(p.items["2005"], 1)
+            # 存档保持：重新加载后点数池与道具一致
+            reloaded = player_data.PlayerStore(tmp).get_or_create(7116277387, "cfdg_x")
+            self.assertEqual(reloaded.lord_skill_points.get("techSkillPoints"), 19500)
+            self.assertEqual(reloaded.lord_skill_points.get("cultureSkillPoints"), 2)
+            self.assertEqual(reloaded.lord_skill_points.get("focusSkillPoints"), 5)
+            self.assertEqual(reloaded.items.get("2020", 0), 0)
+
     def test_active_collector_hero_1812_sets_flag_attr_and_persists(self):
         """Round 98（D18）：ActiveCollectorHero 1812{1:heroId} → 1813 + 552；
         已拥有英雄 is_collector_hero=True（proto_Hero field 34）、首次激活 attr_point +10；

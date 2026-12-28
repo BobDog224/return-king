@@ -228,6 +228,36 @@ COIN_ITEM_REWARDS: dict[int, tuple[int, int]] = {
     7127: (28, 1),
 }
 
+# 通用道具使用（E3 / UseItem 178）：ItemConfData type=79（IT_Resource_Copper，铜币道具）、
+# useType=2 的背包直接使用道具。配置来源 analysis/decrypted_pbin/ItemConfData.pbin：
+#   field4=itemType(79)、field7=每份铜币数量(double)、field22=useType(2)。
+#   6681/6682=1 铜币、7007=100、7008=1000、7009=10000、7213=50000、7215=100000。
+# 自建规则（与货币类道具同一机制）：扣道具、p.coins[str(COIN_COPPER)] += 每份数量×数量，
+# 并同步提高 RT_Copper 资源 #7 的 stock（settle_resources/重载会以 stock 回写 coins[2]）；
+# 客户端 ItemNet.UseItem 对 type=79 走 IsItemRes 分支，用本地配置 GetItemRewardValue(id)*number
+# 显示“获得 铜币×N”；背包/顶部铜币栏由 552 RootAttrNtf 驱动刷新。
+COPPER_ITEM_REWARDS: dict[int, int] = {
+    6681: 1,
+    6682: 1,
+    7007: 100,
+    7008: 1000,
+    7009: 10000,
+    7213: 50000,
+    7215: 100000,
+}
+
+# 通用道具使用（E3 / UseItem 178）：ItemConfData type=80（IT_LordSkillPoint）、useType=3 的
+# 「技术点数/文化点数/传承点数」道具（2020/2021/2022；field5=1/2/3，field7=每份点数=1）。
+# 实机背包详情文案：“增加技术点数，可用于发展方略”，有「使用数量」滑块与「使用」按钮；
+# 客户端 ItemNet.UseItem 对 type=80 走普通成功分支（Item_UseSuccess xN），数值由
+# 552 RootAttrNtf.lordInfo(18).lordSkillInfo(3) 的 techSkillPoints(6) /
+# cultureSkillPoints(7) / focusSkillPoints(8) 驱动（LordDataCtrl 0x3b51cfb1900 读取）。
+LORD_SKILL_POINT_ITEMS: dict[int, str] = {
+    2020: "techSkillPoints",
+    2021: "cultureSkillPoints",
+    2022: "focusSkillPoints",
+}
+
 # 通用道具使用（E3 / UseItem 178）：ItemConfData type=11、useType=2 的「训练加速」道具。
 # 行字段 5=加速类型（4=训练）、7=时长秒(double)。配置来源同 ItemConfData.pbin：
 #   6003=1 分钟、6040=5 分钟、6041=1 小时、6042=2 小时、6043=8 小时、6044=12 小时、6045=24 小时。
@@ -484,6 +514,10 @@ class Player:
     # Round 107：招募自动分解设置 78=LST_LotteryDecomposition1（1 铜币/2 帝国币/0 无）、
     # 79=LST_LotteryDecomposition2；128/129=LST_LotteryAutoLvStage3/4（0/1）。
     lord_settings: dict[str, int] = field(default_factory=dict)
+    # Round 115（E3）：领主「发展方略」点数池（userAttr.lordInfo(18).lordSkillInfo(3)）：
+    # {techSkillPoints(6), cultureSkillPoints(7), focusSkillPoints(8)}；
+    # 由背包使用 2020 技术点数 / 2021 文化点数 / 2022 传承点数累加（ItemConfData type=80）。
+    lord_skill_points: dict[str, int] = field(default_factory=dict)
     # Round 103（D9）：英雄图鉴/招募豪礼任务状态（heroInfo.atlasTask 21）：[{id,cur,num,hasReward}]
     hero_atlas_tasks: list[dict[str, Any]] = field(default_factory=list)
     soldier_counts: list[dict[str, Any]] = field(default_factory=list)
@@ -1715,10 +1749,27 @@ def _money(p: Player) -> bytes:
     return bytes(out)
 
 
+def _lord_skill_info(p: Player) -> bytes:
+    """proto_LordSkillInfo（userAttr.lordInfo(18).lordSkillInfo(3)）：“发展方略”点数池。
+
+    客户端 LordDataCtrl（0x3b51cfb1900 L823-837）读取 techSkillPoints(6) /
+    cultureSkillPoints(7) / focusSkillPoints(8)；Round 115 起由背包使用
+    2020 技术点数 / 2021 文化点数 / 2022 传承点数（UseItem 178，type=80）累加。
+    """
+    lsp = p.lord_skill_points if isinstance(getattr(p, "lord_skill_points", None), dict) else {}
+    return (
+        proto.vint(6, int(lsp.get("techSkillPoints", 0) or 0))
+        + proto.vint(7, int(lsp.get("cultureSkillPoints", 0) or 0))
+        + proto.vint(8, int(lsp.get("focusSkillPoints", 0) or 0))
+    )
+
+
 def _lord_info(p: Player) -> bytes:
     return (
         proto.vint(1, p.lord_level)
         + proto.vint(2, p.lord_exp)
+        # lordSkillInfo(3)：「发展方略」点数池（Round 115，E3 2020/2021/2022 道具使用）
+        + proto.message(3, _lord_skill_info(p))
         # lordEnergyInfo(4)：体力 100/100（官方抓包 552_004：energy=100）。
         # 世界地图打野搜索/出征预览会读取体力，缺失时搜索按钮无响应。
         + proto.message(
@@ -3522,12 +3573,18 @@ def _item_info(p: Player) -> bytes:
 
 
 def use_item(p: Player, item_id: int, number: int) -> tuple[bool, str]:
-    """通用道具使用（E3 / UseItem 178）：支持货币类（type=19）与训练加速（type=11）。
+    """通用道具使用（E3 / UseItem 178）：支持货币类（type=19）、铜币道具（type=79）、
+    领主发展方略点数（type=80）与训练加速（type=11）。
 
     - 货币类（``COIN_ITEM_REWARDS``）：扣道具，向 ``p.coins[coinType]`` 加 ``per*number``；
+    - 铜币道具（``COPPER_ITEM_REWARDS``）：扣道具，向 ``p.coins[str(COIN_COPPER)]`` 加每份铜币×数量，
+      并同步提高 RT_Copper 资源 #7 的 stock（重载/结算以 stock 回写 coins[2]）；
+    - 领主点数（``LORD_SKILL_POINT_ITEMS``）：扣道具，向 ``p.lord_skill_points`` 的
+      techSkillPoints/cultureSkillPoints/focusSkillPoints 加数量（552 lordInfo.lordSkillInfo 输出）；
     - 训练加速（``TRAIN_SPEEDUP_ITEMS``）：必须有进行中的训练队列（否则 ``NO_TRAINING_QUEUE``，
       不扣道具）；把所选队列的每人训练时钟提前 ``秒数*number`` 并立即结算到期士兵；
-    - 校验数量>0、道具足够；返回 ``(ok, detail)``，detail 为 ``coin`` / ``train-speedup`` 或错误码。
+    - 校验数量>0、道具足够；返回 ``(ok, detail)``，detail 为 ``coin`` / ``copper-coin`` /
+      ``lord-skill-point`` / ``train-speedup`` 或错误码。
     调用方负责存档并回 179 + RootAttrNtf(552)。
     """
     if number <= 0:
@@ -3542,6 +3599,29 @@ def use_item(p: Player, item_id: int, number: int) -> tuple[bool, str]:
         key = str(coin_type)
         p.coins[key] = int(p.coins.get(key, 0) or 0) + int(per) * int(number)
         return True, "coin"
+    copper_per = COPPER_ITEM_REWARDS.get(int(item_id))
+    if copper_per is not None:
+        if have < number:
+            return False, "ITEM_NOT_ENOUGH"
+        gain = int(copper_per) * int(number)
+        p.items[str(item_id)] = have - number
+        key = str(COIN_COPPER)
+        p.coins[key] = int(p.coins.get(key, 0) or 0) + gain
+        # settle_resources() mirrors RT_Copper resource #7 stock back into coins[2] on
+        # every tick/save reload, so the copper resource stock must be increased too.
+        res = p.resources.get(str(COPPER_RESOURCE_ID))
+        if res is not None:
+            res["stock"] = float(res.get("stock", 0.0)) + gain
+        return True, "copper-coin"
+    lord_key = LORD_SKILL_POINT_ITEMS.get(int(item_id))
+    if lord_key is not None:
+        if have < number:
+            return False, "ITEM_NOT_ENOUGH"
+        lsp = p.lord_skill_points if isinstance(getattr(p, "lord_skill_points", None), dict) else {}
+        lsp[lord_key] = int(lsp.get(lord_key, 0) or 0) + int(number)
+        p.lord_skill_points = lsp
+        p.items[str(item_id)] = have - number
+        return True, "lord-skill-point"
     speed_sec = TRAIN_SPEEDUP_ITEMS.get(int(item_id))
     if speed_sec is None:
         return False, "ITEM_USE_UNSUPPORTED"
