@@ -1679,3 +1679,15 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 单测 +1 → 150 项全绿（test_hunt_respawn_boundary_300s_search_recommend）；本轮无服务端逻辑变更。
 - 顺带：ENERGY spend=15 left=58（72+1 恢复点→58）；到点后存档 items 2500/2500/150、coins['2']=365529、kills {211:6}、energy 59（23:40:48 恢复 1 点）。
 - 证据 analysis/g8_stamina_evidence.md §6、analysis/r125_respawn_boundary_server_log.txt、图 467–469、README §96、清单 §CR。
+
+## 122. Round 126（2026-12-28）：story-1004 覆盖表对齐审计（建筑升级实机=合并值、MonsterUnit 消费字段无差异、HeroLv 自建偏差、H3 基线、招募池/奖励对齐）
+
+- 方法：拉取 data_story_1004 217 文件 + base 22 表；analysis/audit_story1004.py 逐表 diff（_merge/_replace/_tmerge）。
+- 已对齐：CityBuildingLevelUpConfData（building_levelup.json 已叠加 _merge；427/427 行失配 0；实机 TC 升级页 90万×3/繁荣度 118,050/220,000，图 470–471/r1801–r1802；服务端 prosperity 118050、门槛 220000、时长 166815s 一致；BUILDING_POWER_NOT_ENOUGH 未提交升级）；CastleTechConfData 用 _replace；HeroRecruitGeneralPool（POOL_NAMES 21/21；hotfix=replace+{201,202,203,700}）、HeroRecruitTotalPool_1（55/55）、RecruitPoolPackageConfig（hotfix==replace）、SoldierConf 无覆盖。
+- 消费字段无差异：MonsterUnitConf（12/211 level/soldiers/rewardGroup 未变；仅文本/f6；RewardConfData_3_merge 0 差异）；CityBuildingBasic 仅文本。
+- 未消费/仅文本：HeroLotteryPreview、HeroRecommend_1、HeroRecruitMiscConf、BaseHeroRecruitPool、HeroOpenConf、GeneralRecruitController_1、BuildingPowerConf、InnerResourceLandConfData、CombatHeroSkillConf_24（12 技能 desc/效果改动）、MonsterHurtRewardGroupConfData（210 行全改）。
+- 自建偏差：HeroLvConfigData（merge 100 行 expId1/2×Lv1–50；expNeed 累计 Lv2=300/Lv30=1,047,400/Lv50=28,697,400；服务端未消费 flat 300/cap30）；基线 server/hero_lv.json。
+- H3 基线：MilestoneItem 合并 66 行（server/milestone_item.json）；MilestoneChallenge/OpenTime/Alliance/Zone replace 16/12/15/13 行；552 milestoneInfo 旧 18/16 形状待 H3 对齐。
+- 新增：analysis/audit_story1004.py、server/hero_lv.json、server/milestone_item.json、test_story1004_override_alignment（150→151 全绿）；存档未变（build_queue 空；energy 61、items 2500/2500/150、coins['2']=365585、kills {211:6}）。
+- 遗留：CombatHeroSkillConf_replace/_1_merge 未拆解；HeroRecruitGeneralConfig 177 新组未逐一验证；MonsterUnit f6 语义未定；其余 200+ 表后续逐项审计。
+- 证据 analysis/r126_story1004_audit.md、analysis/audit_story1004.py、图 470–471、README §97、清单 §CS。

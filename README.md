@@ -1368,3 +1368,16 @@ python -m unittest discover -s server\tests -v
 - **未完成（如实）**：体力购买、打野次数限制、营地/活动怪/世界 Boss；恢复速率长等待未实机；服务端“体力不足拒绝”仅单测；C4 ❌。
 - **下一批**：D13 490/1031/244 → H3 成长里程碑 → E3 礼包/自选箱及建造/科技/治疗加速 → G5 真实战报/多队 → D12 技能升级入口 → C4。
 - 证据 [g8_stamina_evidence.md](</D:/Codes/重返帝国测试服/analysis/g8_stamina_evidence.md>) §6、`analysis/r125_respawn_boundary_server_log.txt`；清单页眉/G8/I1/I3 + §CR；截图 467–469；update-record §121。
+
+## 97. Round 126（2026-12-28）：story-1004 覆盖表对齐审计（监督新增强制项）——建筑升级实机=合并值、怪物消费字段无差异、HeroLv 自建偏差、H3 基线固化、招募池/奖励映射对齐
+
+- **审计**：拉取 story-1004 `data_story_1004/` 217 文件 + base 22 表；`analysis/audit_story1004.py` 逐表 diff；详表见 [r126_story1004_audit.md](</D:/Codes/重返帝国测试服/analysis/r126_story1004_audit.md>)。
+- **已对齐**：CityBuildingLevelUpConfData（`building_levelup.json` 已叠加 `_merge`，427/427 行失配 0；**实机** 城镇中心升级页 木/石/金 各 90万、繁荣度 118,050/220,000 = 合并值，图 470–471/r1801–r1802；服务端 prosperity 118050/门槛 220000/时长 166815s 一致，因不足门槛未发起升级）；CastleTechConfData（`_replace`→castle_tech.json）；HeroRecruitGeneralPool（POOL_NAMES 21/21；hotfix=replace+{201,202,203,700}）、HeroRecruitTotalPool_1（奖励 55/55）、RecruitPoolPackageConfig（hotfix==replace）、SoldierConf 无覆盖。
+- **消费字段无差异**：MonsterUnitConf（12/211 的 level/soldiers/rewardGroup 未变；仅文本/f6；RewardConfData_3_merge 0 差异）；CityBuildingBasic 仅文本。
+- **未消费/仅文本**：HeroLotteryPreview、HeroRecommend_1、HeroRecruitMiscConf、BaseHeroRecruitPool、HeroOpenConf、GeneralRecruitController_1、BuildingPowerConf、InnerResourceLandConfData、CombatHeroSkillConf_24（12 技能 desc/效果改动，服务端仅 id 引用）、MonsterHurtRewardGroupConfData（210 行全改）。
+- **自建偏差 ⚠️**：HeroLvConfigData（merge 100 行 expId1/2×Lv1–50；expNeed 累计 Lv2=300、Lv30=1,047,400、Lv50=28,697,400；服务端未消费，flat 300/cap30；基线 `server/hero_lv.json`）。
+- **H3 基线**：MilestoneItem 合并 **66 行**（base 44+新增 22：17 奇迹玩法/19 联盟艇坞/20 联盟奇迹…，`server/milestone_item.json`）；MilestoneChallenge/OpenTime/Alliance/Zone replace 分别 **16/12/15/13 行**（base 19/15/18/16）；现 552 milestoneInfo 18/16 旧形状待 H3 按 replace 重建。
+- **新增/测试**：`analysis/audit_story1004.py`、`server/hero_lv.json`、`server/milestone_item.json`、`test_story1004_override_alignment` → **151 项全绿**；存档未变（build_queue 空；energy 61、items 2500/2500/150、coins['2']=365585、kills {211:6}）。
+- **遗留（如实）**：CombatHeroSkillConf_replace/_1_merge 未拆解；HeroRecruitGeneralConfig 177 新组未逐一验证；MonsterUnit f6 语义未定；其余 200+ story-1004 表后续逐项审计。
+- **下一批**：D13 490/1031/244、H3 成长里程碑、E3 礼包/自选箱与建造/科技/治疗加速、G5 真实战报/多队、D12 技能升级入口、C4。
+- 证据：`analysis/r126_story1004_audit.md`、`analysis/audit_story1004.py`、图 470–471；清单页眉/I1/I3/I6/H3/D11b + §CS；update-record §122。

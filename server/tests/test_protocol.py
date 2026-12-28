@@ -2708,6 +2708,96 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual(player_data.lord_skill_copper_hour_bonus(p), 0.0)
             self.assertAlmostEqual(player_data.lord_skill_production_rate_bonus(p, 7), 0.0, places=6)
 
+    def test_story1004_override_alignment(self):
+        """Round 126（story-1004 覆盖表对齐审计回归）：
+
+        - CityBuildingLevelUp：building_levelup.json（生成器已叠加 story-1004 `_merge`）→ TC 201 Lv16
+          合并值 资源 900000×3 / 166815s / needBuildingPower 220000（base 旧值 2500000×3 / 252908s / 160000）；
+          剑士营 206 Lv11 合并 216000×3 / 28305s；升级函数（cost/duration/繁荣度门槛）用合并值；
+        - MonsterUnit：MONSTER_DEFS 12/211 的 level/soldier_count/reward_group/items = 合并后配置（8/9/14 未变）；
+        - HeroLvConfig：合并基线 server/hero_lv.json（expId1 Lv2 expNeed=300、Lv30=1047400；expId2 Lv50=28697400）——
+          服务端升级仍为自建 flat 300 / cap 30（未消费该表，如实标注）；
+        - MilestoneItem：合并基线 server/milestone_item.json 66 行（base 44 + merge 新增 22，含 17/19/20）；
+        - 英雄招募：story-1004 replace 池名与 POOL_NAMES 一致（21 池）、201/202/203 赛季池存在；hotfix 池文件存在。
+        """
+        import json
+        from pathlib import Path
+        import hero_hunt
+        import hero_recruit
+
+        srv = Path(player_data.__file__).resolve().parent
+
+        # ---- CityBuildingLevelUp（合并值；服务端 JSON 已叠加 _merge）
+        row = player_data.building_levelup_row(201, 16)
+        self.assertIsNotNone(row)
+        self.assertEqual(row["cost"], {"1": 900000, "3": 900000, "4": 900000})
+        self.assertEqual(row["cost_sec"], 166815)
+        self.assertEqual(row["need_building_power"], 220000)
+        self.assertEqual(row["fight_power"], 48160)
+        self.assertEqual(
+            player_data.upgrade_duration_sec({"type": 201, "level": 15}), 166815
+        )
+        self.assertEqual(
+            player_data.upgrade_duration_sec({"type": 206, "level": 10}), 28305
+        )
+        self.assertEqual(
+            player_data.upgrade_cost({"type": 206, "level": 10}),
+            {1: 216000, 3: 216000, 4: 216000},
+        )
+        self.assertEqual(player_data.building_levelup_row(203, 11)["cost_sec"], 1573)
+        # 繁荣度门槛（合并 220000）：118050 不足 → 拦截；抬高繁荣度后放行
+        p = player_data.Player(uid=1, openid="cfdg_x")
+        p.buildings = [{"id": 1, "type": 201, "level": 15}]
+        self.assertLess(player_data.building_prosperity_total(p), 220000)
+        self.assertEqual(
+            player_data.upgrade_block_reason(p, {"id": 1, "type": 201, "level": 15}),
+            "BUILDING_POWER_NOT_ENOUGH",
+        )
+        p.buildings.append({"id": 2, "type": 201, "level": 1000})
+        self.assertGreaterEqual(player_data.building_prosperity_total(p), 220000)
+        self.assertEqual(
+            player_data.upgrade_block_reason(p, {"id": 1, "type": 201, "level": 15}), ""
+        )
+
+        # ---- MonsterUnit（消费字段：level/soldiers/reward_group/items 与合并表一致）
+        m12 = hero_hunt.monster_def(12)
+        self.assertEqual((m12.level, m12.soldier_count, m12.reward_group), (15, 1500, 1700621))
+        self.assertIn((2020, 500), m12.items)
+        self.assertIn((2021, 500), m12.items)
+        self.assertIn((7003, 10), m12.items)
+        m211 = hero_hunt.monster_def(211)
+        self.assertEqual((m211.level, m211.soldier_count, m211.reward_group), (30, 1500, 1700623))
+        self.assertIn((7003, 30), m211.items)
+        self.assertEqual(hero_hunt.monster_energy_cost(12), 8)
+        self.assertEqual(hero_hunt.monster_energy_cost(211), 15)
+
+        # ---- HeroLvConfig 合并基线（服务端未消费；flat 300 为自建）
+        hero_lv = json.loads((srv / "hero_lv.json").read_text("utf-8"))
+        rows = hero_lv["rows"]
+        self.assertEqual(len(rows), 100)
+        self.assertEqual(rows["1:2"]["exp_need"], 300)
+        self.assertEqual(rows["1:30"]["exp_need"], 1047400)
+        self.assertEqual(rows["2:50"]["exp_need"], 28697400)
+        self.assertEqual(rows["1:30"]["march_soldier_limit_up"], 12000)
+        self.assertEqual(rows["1:30"]["power"], 570)
+        self.assertEqual(player_data.HERO_EXP_PER_LEVEL, 300)  # 自建 flat 300（如实保留）
+
+        # ---- MilestoneItem 合并基线（H3 未实现，未消费）
+        mi = json.loads((srv / "milestone_item.json").read_text("utf-8"))
+        mrows = mi["rows"]
+        self.assertEqual(len(mrows), 66)
+        self.assertEqual(mrows["17"]["title"], "奇迹玩法")
+        self.assertEqual(mrows["19"]["title"], "联盟艇坞")
+        self.assertEqual(mrows["20"]["title"], "联盟奇迹")
+        self.assertIn("1", mrows)
+
+        # ---- 英雄招募（story-1004 replace 池名对齐；赛季池/hotfix）
+        self.assertEqual(hero_recruit.POOL_NAMES[600], "万里江山")
+        for pid in (201, 202, 203):
+            self.assertIn(pid, hero_recruit.POOL_NAMES)
+            self.assertIn(pid, hero_recruit.SEASON_POOLS)
+        self.assertTrue((srv / "hotfix" / "HeroRecruitGeneralPool_replace.pbin").is_file())
+
     def test_lord_energy_spend_recover_and_march_deduction(self):
         """Round 123（G8）：打野体力——消耗 ceil(level/2)（Lv15→8、Lv30→15）、恢复 360s/点封顶 100、
         1182 出征实扣、体力不足拒绝且不发兵、_lord_info 下发 energy/lastEnergyIncTime。"""
