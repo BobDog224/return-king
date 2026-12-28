@@ -1298,3 +1298,9 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - reply error：反汇编 `MailDataCenter.RequestGetBattleReport` 证实 847 回调校验 `m_CurIndexPackage == totalPartNum`，`_OnBattleReportDetailNtf` 收到 1471 才 +1；`game_logic` 改为先推 1471 再回 847/2783。实机 logcat 13:16:54 无 reply error，`GetBattleDetailReport index>>>0` → `_OnBattleReportDetailNtf>>>false` → `PopupBox_MailBattleAssemblyDetail`。
 - 页签：技能详情（孙武/曹操/腓力四世列 vs 无英雄，技能行为空）、部队加成（队伍加成/兵种行蓝红条，兵种名/数值空）可切换；图 245–248。
 - 测试 114 项全绿；F3/G5 仍 ⚠️；G4 保持 Round 74 状态 ⚠️。
+
+## 72. Round 76（2026-12-28）：G4 207 ECT_Common_Move 插值实验（默认回退）+ 行军注册 marchInfo/armies
+
+- 207 实验：`world.build_march_world_entity` 追加 207 `ECT_Common_Move`（完整 `pathPoint.coordPath` + `moveTickOffset`、targetInfo）；实机 13:23/13:26：3D 兵模型+选中环+橙色目标标记出现，但 BattleHead 隐藏、无白色路线、位置不变；endTick 外扩 1h 对照无效 → 默认 `CFDG_MARCH_MOVE_COMPONENT=0` 回退 R74；r770（13:33）验证 R74 BattleHead+路线仍正常。
+- 点选部队：`Cant find army, entityId`；mem8 `ArmyDataUtil.GetArmiesData` → `sceneUserAttr.armies`；补 `userAttr.marchInfo(48)` + `sceneUserAttr.armies(4)`、1182 回复 [1183,552,994,1415]；实机 552 6740/6788B 下发但点选仍报错 → 撤回/回城 UI 不可达；RecallMarch 272/279、ReturnMarch 533/534 未实现（schema 缺失）。
+- 取证：mem9（base 0x3de86000000）+ 客户端 Lua tba 175 文件（本地）；测试 114 项全绿；G4 仍 ⚠️；图 249–252。

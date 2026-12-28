@@ -913,3 +913,11 @@ python -m unittest discover -s server\tests -v
 - **页签验收**：技能详情（列头 孙武/曹操/腓力四世 vs 无英雄×3，技能行为空）、部队加成（“队伍加成/兵种”行与蓝红条，兵种名/数值空）可切换；图 245–248。
 - **单测**：`test_battle_report_detail.py` 更新（顺序 [1471,847]/[1471,2783]；mainHero=14、heros=[18,16]、伤害数组 3 项、敌方空 heroInfo）；**114 项全绿**。
 - **残留（F3/G5 仍 ⚠️）**：技能详情无技能明细（skillInfos/技能统计未下发）、部队加成无兵种名/数值（buffers 未下发）；每英雄伤害仍为相同自建分配（非真实回合回放）；MVP/兵力曲线/多子报告/`GetBattleReportV2(1225)`/观战未做。
+
+## 47. Round 76（2026-12-28）：G4 207 ECT_Common_Move 插值实验（默认回退）+ 行军注册 marchInfo(48)/armies(4)（点选仍 Cant find army）
+
+- **207 实验**：`world.build_march_world_entity` 新增可选 `207 ECT_Common_Move`（完整 `pathPoint.coordPath{zoneId,xArray=[sx,dx],yArray=[sy,dy]}` + `moveTickOffset=[0,dur]`、`targetInfo`）；默认 `CFDG_MARCH_MOVE_COMPONENT=0` 回退 R74。实机 13:23（12s）与 13:26（`CFDG_MARCH_END_PAD_MS=3600000` 对照）：出现 **3D 兵模型+白色选中环+蓝色“3”徽标+橙色目标标记**，但 **BattleHead 隐藏、无白色路线、位置在 +7.4s~到达后不变（无插值）** → 207 保留可选；默认 R74 模式 13:33（r770，图 252）BattleHead+白色路线仍正常。
+- **点选部队**：客户端报 `Cant find army, entityId: <marchId>`（13:44:05.796/13:48:42.512/13:55:13.129）。mem8 `ArmyDataUtil.GetArmiesData` 读 `sceneUserAttr.armies:Get()`、`OutsideNormalArmyEntity.OnArmySelect`（0x48868623100）调用 `UtilArmyEntity.IsMyselfArmyById`/`StaticGetArmyPos`；`Cant find army` 不在 Lua 堆（疑 native）。已补 `userAttr.marchInfo(48)`（`march_is_cleared`+`proto_March{id,generals,soldiers,active,category=0,action=22}`）与 `sceneUserAttr.armies(4)`（`armies_is_cleared`+`SelfArmyAttr{id,armyAttr,actionType=2}`），1182 回复 [1183,552,994,1415]（552 6740/6788B），到达后清空；**实机点选仍报错** → 撤回/回城 UI 仍不可达。
+- **撤回/回城**：RecallMarch 272/279、ReturnMarch 533/534 **未实现**（schema 在 apk_net_pb 缺失，mem8 仅 ReqResFunc 表项）。
+- **取证**：新增 mem9（1GB Lua 堆，base 0x3de86000000，120s 行军中点选后抓取）与客户端 Lua tba 全量 175 文件（`analysis/lua_tba/`，本地、不入库）。
+- **测试**：`test_protocol` 1182 用例更新（[1183,552,994,1415] + marchInfo/armies 断言 + 到达后清空），**114 项全绿**；G4 保持 ⚠️；图 249–252。

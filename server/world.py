@@ -534,24 +534,42 @@ def build_march_world_entity(p: Any, march: dict[str, Any], *, now_ms: int | Non
     start = int(march.get("startedAt", now_ms) or now_ms)
     end = int(march.get("arriveAt", start + 1000) or (start + 1000))
     team = int(march.get("presetTeamId", 1) or 1)
-    path = proto.message(
-        4,
-        proto.packed_varints(3, [sx, dx])
-        + proto.packed_varints(4, [sy, dy]),
+    # 调试旋钮（仅用于定位客户端 gameTick/插值口径，默认 0=不偏移）：
+    # CFDG_MARCH_START_PAD_MS / CFDG_MARCH_END_PAD_MS 把行军的 startTick/endTick 窗口外扩。
+    tick_start = start - int(os.environ.get("CFDG_MARCH_START_PAD_MS", "0") or 0)
+    tick_end = end + int(os.environ.get("CFDG_MARCH_END_PAD_MS", "0") or 0)
+    dur = max(1, tick_end - tick_start)
+    # Round 76：pathPoint 按 proto_PathAttr 完整构造：coordPath(WorldPositionArray
+    # {zoneId, xArray, yArray}) + moveTickOffset；客户端
+    # OutsideUtilsMarch.StaticGetArmyPos 用 startTick/endTick/gameTick +
+    # pathPoint.coordPath.xArray/yArray + pathPoint.moveTickOffset 做位置插值。
+    coord_path = (
+        proto.vint(1, WORLD_ZONE_ID)
+        + proto.packed_varints(3, [sx, dx])
+        + proto.packed_varints(4, [sy, dy])
+    )
+    path_point = (
+        proto.packed_varints(3, [0, dur])  # moveTickOffset
+        + proto.message(4, coord_path)  # coordPath
+    )
+    enemy_id = int(march.get("targetEntity", 0) or 0)
+    target_info = (
+        proto.vint(1, enemy_id)  # targetId
+        + proto.vint(2, WET_MONSTER)  # targetType
+        + proto.message(5, world_position(dx, dy))  # targetPos
     )
     move = (
         proto.message(1, world_position(sx, sy))  # srcPoint
         + proto.message(2, world_position(dx, dy))  # dstPoint
-        + proto.message(5, path)  # pathPoint -> coordPath
-        + proto.vint(10, start)  # startTick
-        + proto.vint(11, end)  # endTick
-        + proto.message(16, b"")  # targetInfo
+        + proto.message(5, path_point)  # pathPoint{coordPath, moveTickOffset}
+        + proto.vint(10, tick_start)  # startTick
+        + proto.vint(11, tick_end)  # endTick
+        + proto.message(16, target_info)  # targetInfo
     )
     pos_attr = proto.vint(1, 3) + proto.message(3, world_position(sx, sy))
     # Round 74：行军中让客户端保持 BattleHead 可见：给 baseCombat/army.combatAttr 设
     # CombatState.CS_Fighting(1)+enemyEntityId/firstEnemyEntityId=目标怪（否则 ArmyUIState.Name
     # 名牌约 3~5s 后自动隐藏，r710 可见→r712 不可见）。
-    enemy_id = int(march.get("targetEntity", 0) or 0)
     combat = proto.vint(6, 1) + proto.vint(7, enemy_id) + proto.vint(10, enemy_id)
     army = (
         proto.vint(1, mid)  # armyId
@@ -611,6 +629,13 @@ def build_march_world_entity(p: Any, march: dict[str, Any], *, now_ms: int | Non
         + proto.message(205, troop)  # ECT_Common_Troop → 主将/士兵
         + proto.message(206, pos_attr)  # ECT_Common_Position
     )
+    # Round 76 实验：ECT_Common_Move=207（proto_MoveAttr）→ 客户端 mapEntityData.moveAttr，
+    # 触发 OutsideNormalArmyEntity.OnRefresh_moveComponent → ui:OnMoveBegin() 与
+    # StaticCalculateArmyPos 位置插值/路线。实机：207 会出现 3D 兵模型+选中环+目标标记，
+    # 但 BattleHead 不可见且位置未插值 → 默认关闭（保持 R74 的 BattleHead+路线 已验收状态），
+    # 仅 CFDG_MARCH_MOVE_COMPONENT=1 时启用做后续对照。
+    if str(os.environ.get("CFDG_MARCH_MOVE_COMPONENT", "0") or "0").strip() in ("1", "true", "on"):
+        compat += proto.message(207, move)
     out = bytearray()
     out += proto.vint(1, mid)  # entityId = marchId
     out += proto.vint(2, WET_ARMY)  # entityType = WET_Army(4)

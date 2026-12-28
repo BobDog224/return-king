@@ -143,3 +143,22 @@
 - **已实机**：行军中后段 BattleHead 持续可见（头像+血条 1500+真实玩家名“本地领主”），白色行军路线出现；到达 tick 后头像/路线消失、到达结算与奖励正常；无 `combatAttr` Lua 报错。
 - **残留（G4 仍 ⚠️）**：① 部队头部/图标固定在目标点（r720/r721/r731 位置相同），未见沿路线的位置插值移动动画；② 路线仅为从城方向到部队的白色直线（是否随移动更新/真实路径点未验证，未使用 marchPathPoint）；③ 撤回 533/回城行军、`CreateMarch2 982` 其它 action 未做；④ 早期 +1~+8s 未逐秒取证；⑤ 战斗态标签/“前往驾乘中”行军文案未出现（当前为战斗态 UI 血条 1500）。
 - 证据图：241（r720 +9.1s）、242（r721 +10.1s）、243（r731 +11.2s）、244（r723 到达后）。
+
+## 10. Round 76：207 ECT_Common_Move 插值实验（默认回退）+ 行军注册 marchInfo/armies（点选仍 Cant find army）
+
+### 10.1 207 ECT_Common_Move 实机（CFDG_MARCH_MOVE_COMPONENT=1）
+- 代码：`world.build_march_world_entity` 在 compat 追加 `207 ECT_Common_Move = proto_MoveAttr`；`pathPoint` 完整化：`coordPath{zoneId, xArray=[sx,dx], yArray=[sy,dy]}` + `moveTickOffset=[0,dur]`；`targetInfo{targetId=monster, targetType=WET_Monster, targetPos=dst}`；仍保留 4/201/205/206。默认 `CFDG_MARCH_MOVE_COMPONENT=0`（回退 R74 状态），`CFDG_MARCH_START_PAD_MS`/`CFDG_MARCH_END_PAD_MS` 为调试旋钮。
+- **Run A（13:23，默认 12s，无 pad）**：`13:23:29.056 1182` → `HeroMarch START march=9700773960561 cost=12s` → `13:23:41.064 tick arrived`；r750（约 +7.4s，图 249）/r752（+10.2s）/r753（+11.5s，图 250）与到达后 r755（图 251）：**3D 兵模型 + 白色选中环 + 蓝色“3”徽标 + 橙色目标标记**出现，但 **BattleHead（头像/血条/名字）不可见、白色路线不再出现、部队位置在 +7.4s~到达后完全相同（未沿路线移动）**；无新增 Lua 报错（仅既有 `COCRaidMgr.lua:224`）。
+- **Run B（13:26，`CFDG_MARCH_END_PAD_MS=3600000` 把 endTick 外扩 1h）**：`13:26:54.577 1182` → `march=9700773915781` → `13:27:07.281 tick arrived`；r760（+7.8s）/r762 等仍为同一静止位置 → endTick/gameTick 窗口不是位置固定的原因；pathPoint 解析/位置刷新路径待另查。
+- **回退**：`CFDG_MARCH_MOVE_COMPONENT` 默认 0；13:33 实机 r770（图 252，R74 模式）仍见 BattleHead+白色路线并正常到达（`13:33:26.082 1182` → march=9700773930831 cost=12s → `13:33:38.924 tick arrived`）。→ 207 实验保留为可选，不改变已验收默认行为。
+
+### 10.2 行军注册（userAttr.marchInfo 48 + sceneUserAttr.armies 4）
+- 现象：点选行军中部队/头像 → 客户端日志 `Cant find army, entityId: <marchId>`（13:44:05.796 / 13:48:42.512 / 13:55:13.129），不弹行军面板；撤回/回城按钮不可达。
+- 客户端数据源（mem8）：`ArmyDataUtil.GetArmiesData` 读 `mgr.userAttr.query.sceneUserAttr.armies:Get()`；`OutsideNormalArmyEntity.OnArmySelect`（0x48868623100）调用 `UtilArmyEntity.IsMyselfArmyById`、`StaticGetArmyPos`、`ui:OnArmySelect`；`Cant find army` 字符串不在 mem8/mem9 Lua 堆（疑 native/C# `StaticGetArmyPos` 或 army 注册表）。
+- 实现：`player_data._march_info` → `userAttr.marchInfo(48 proto_PlayerMarchInfo)`（`march_is_cleared` 4001 + `proto_March{id=marchId, generals=[14,18,16], soldiers=[{101001003,1500,alive 1500}], active=1, category=0, action=22 MA_FightMonster}`）；`player_data._self_army_attr` → `sceneUserAttr.armies(4 proto_SelfArmyAttr)`（`armies_is_cleared` 4004 + `{id, armyAttr{armyId, armyState=MS_Moving, posAttr}, actionType=EA_FightEntity}`）；1182 回复序列变为 `[1183, 552(marchInfo +march), 994, 1415]`；到达后 tick 的 552 清空（is_cleared）。单测：`test_protocol` 1182 用例更新（顺序 + marchInfo/armies 断言 + 到达后清空），**114 项全绿**。
+- 实机：`13:48:28.297 S2C 552 (6740 bytes) RootAttrNtf(marchInfo +march 9700773952871)`、`13:54:58.914 S2C 552 (6788 bytes)`；但 13:48:42.512 / 13:55:13.129 点选仍报 `Cant find army, entityId: 9700773952871/9700773959071` → **仅 marchInfo/armies 不足**；撤回 272/279、回城 533/534 未实现、未实机。
+- 取证工具：新增 mem9（`CFDG_HUNT_MARCH_SECONDS=120` 期间点选部队后抓 1GB Lua 堆，base `0x3de86000000`；`analysis/mem9/arena.bin` 本地、不提交）；从设备提取完整客户端 Lua `*.tba` 包（`/data/data/com.chongfn.tmaoe/files/doc/ifs/res/main/bundle/lua`，175 文件 20MB → `analysis/lua_tba/`，本地、不提交；多数 tba 为混淆容器，未解码）。
+
+### 10.3 结论与残留
+- G4 仍 ⚠️：默认 R74 模式（BattleHead 持续可见+白色路线）保持；207 插值/移动未成功；撤回/回城协议 272/279、533/534 未实现（RecallMarch/ReturnMarch C2S/S2C schema 在 `apk_net_pb` 缺失，mem8 仅 ReqResFunc 表项）；点选部队 `Cant find army` 未解（疑 native）。
+- 下一步：定位 `Cant find army` 的 native 查询（或补全 army 注册/阵营数据）；用 mem9/tba 找行军面板与撤回/回城入口；继续 pathPoint/插值。

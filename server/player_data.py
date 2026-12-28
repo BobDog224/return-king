@@ -3634,6 +3634,9 @@ def build_user_attr(p: Player) -> bytes:
     out += proto.message(72, _tax_info(p))
     out += proto.message(73, _client_buffer_cache(p))
     out += proto.message(62, _milestone_info(p))  # 成长里程碑（奖池预览/里程碑 UI）
+    # Round 76（G4）：userAttr.marchInfo(48 proto_PlayerMarchInfo) —— 把未抵达行军注册到
+    # 客户端（此前缺失 → 点选行军中部队报 “Cant find army, entityId”，不弹行军面板）。
+    out += proto.message(48, _march_info(p))
     # 世界地图打野信息 userAttr.monsterInfo(81 proto_SimplePlayerMonsterInfo)：
     # 注意 field1 是 message（不是 bool），只能填合法子消息；缺失时打野搜索面板
     # “当前最高可挑战”为空且搜索按钮无 C2S。这里只给 field2 bool（首杀标记）。
@@ -3646,6 +3649,76 @@ def build_user_attr(p: Player) -> bytes:
         + proto.vint(13, 10087),  # showSeasonId
     )
     return bytes(out)
+
+
+def _pending_march_list(p: Player) -> list[dict[str, Any]]:
+    """该玩家未抵达的行军（hunt_state.json marches）；读取失败返回 []。"""
+    try:
+        import hero_hunt
+
+        st = hero_hunt.default_store().get(int(getattr(p, "uid", 0) or 0))
+        return list(hero_hunt.pending_marches(st))
+    except Exception:
+        return []
+
+
+def _march_info(p: Player) -> bytes:
+    """proto_PlayerMarchInfo（userAttr field 48）：未抵达行军列表。
+
+    与 cityQueue 相同，先 march_is_cleared(4001)=true 清客户端缓存再写当前条目；
+    到达/撤回后列表为空 → 客户端清除。字段：1 id, 2 generals[{id}], 3 soldiers
+    [{id, number, alive}], 6 active, 11 category(MC_Normal=0), 13 action(MA_FightMonster=22)。
+    """
+    out = bytearray()
+    out += proto.boolean(4001, True)  # march_is_cleared
+    for m in _pending_march_list(p):
+        mid = int(m.get("marchId", 0) or 0)
+        if mid <= 0:
+            continue
+        entry = proto.vint(1, mid)  # id
+        for hid in m.get("heroIds") or []:
+            entry += proto.message(2, proto.vint(1, int(hid)))  # generals{id}
+        for s in (m.get("req") or {}).get("soldiers") or []:
+            try:
+                if isinstance(s, (list, tuple)):
+                    sid, num = int(s[0]), int(s[1])
+                else:
+                    sid, num = int(s.get("id", 0) or 0), int(s.get("number", 0) or 0)
+            except Exception:
+                continue
+            if sid <= 0:
+                continue
+            entry += proto.message(
+                3, proto.vint(1, sid) + proto.vint(2, num) + proto.vint(8, num)
+            )
+        entry += proto.vint(6, 1)  # active
+        entry += proto.vint(11, 0)  # category = MC_Normal
+        entry += proto.vint(13, 22)  # action = MA_FightMonster
+        out += proto.message(1, entry)
+    return bytes(out)
+
+
+def _self_army_attr(p: Player, m: dict[str, Any]) -> bytes:
+    """proto_SelfArmyAttr（sceneUserAttr.armies field 4）：行军中部队的军队记录。
+
+    客户端 ArmyDataUtil.GetArmies() 读 ``mgr.userAttr.query.sceneUserAttr.armies:Get()``；
+    点选 WET_Army 时按 entityId(=marchId) 在 armies 里查找——Round 76 实机只下发
+    userAttr.marchInfo(48) 仍报 “Cant find army, entityId: ...”，故同时写入 armies。
+    最小形状：id + armyAttr{armyId, armyState=MS_Moving, posAttr} + actionType=EA_FightEntity。
+    """
+    mid = int(m.get("marchId", 0) or 0)
+    sx = int(m.get("srcX", 0) or 0)
+    sy = int(m.get("srcY", 0) or 0)
+    army = (
+        proto.vint(1, mid)  # armyId
+        + proto.vint(9, 1)  # armyState = MS_Moving
+        + proto.message(27, world.position_attr(sx, sy))  # posAttr
+    )
+    return (
+        proto.vint(1, mid)  # id
+        + proto.message(2, army)  # armyAttr
+        + proto.vint(11, 2)  # actionType = EA_FightEntity
+    )
 
 
 def _castle_tech_info(p: Player) -> bytes:
@@ -3708,6 +3781,14 @@ def build_scene_user_attr(p: Player) -> bytes:
     out = bytearray()
     out += proto.vint(1, p.uid)  # id
     out += proto.vint(2, 1)  # sceneId (inner city)
+    # Round 76（G4）：sceneUserAttr.armies(4 proto_SelfArmyAttr) —— 客户端 ArmyDataUtil
+    # 读取 armies 查找行军中部队；只写 userAttr.marchInfo 不够（实机仍 “Cant find army”）。
+    # 先 armies_is_cleared(4004)=true 清客户端缓存（重复字段按 id 合并会保留陈旧条目），
+    # 到达/撤回后列表为空即从客户端清除。
+    out += proto.boolean(4004, True)  # armies_is_cleared
+    for m in _pending_march_list(p):
+        if int(m.get("marchId", 0) or 0) > 0:
+            out += proto.message(4, _self_army_attr(p, m))
     out += proto.message(6, build_resource_attr(p))  # resourceAttr
     for h in p.heroes:
         out += proto.message(10, _hero_entry(h, p))  # heroData (scene)

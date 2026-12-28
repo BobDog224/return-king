@@ -603,6 +603,20 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
                     % int(march_entry["costTime"]),
                 )
             ]
+            # Round 76（G4）：把新行军写入 userAttr.marchInfo(48) 并推 552，
+            # 让客户端行军/部队列表认识 entityId=marchId（否则点选部队报
+            # “Cant find army” 且不弹行军面板，撤回/回城按钮不可达）。
+            try:
+                replies.append(
+                    Reply(
+                        ROOT_ATTR_NTF,
+                        player_data.build_root_attr_ntf(player),
+                        ntf=True,
+                        note="RootAttrNtf(marchInfo +march %d)" % int(result_entity),
+                    )
+                )
+            except Exception:
+                log.exception("marchInfo RootAttrNtf push failed")
             # Round 70（G4 客户端可见行军试验）：随 1183 推送 WET_Army(4) 部队实体
             # （entityId=marchId，army 组件含 moveAttr 起止点/路径/startTick/endTick + position），
             # 并把 marchId 加入 InViewEntityListNtf；到达时由 tick 删除该实体。

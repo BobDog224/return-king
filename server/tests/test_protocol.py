@@ -1536,17 +1536,50 @@ class EconomyTests(unittest.TestCase):
             )
             with mock.patch.object(hero_hunt, "default_store", return_value=hstore):
                 replies = game_logic.handle_message(state, make_frame(1182, 10, body))
-                # 阶段 1：回 1183（行军被接受）+ 994/1415 推送 WET_Army(4) 行军实体（Round 70）；
+                # 阶段 1：回 1183（行军被接受）+ 552（Round 76：userAttr.marchInfo 注册行军，
+                # 客户端点选部队不再 “Cant find army”）+ 994/1415 推送 WET_Army(4) 行军实体（Round 70）；
                 # 不立即结算/不给奖励、不杀怪
-                self.assertEqual([r.msg_type for r in replies], [1183, 994, 1415])
+                self.assertEqual([r.msg_type for r in replies], [1183, 552, 994, 1415])
                 res = proto.as_dict(proto.first_bytes(proto.as_dict(replies[0].body), 4) or b"")
                 march_entity = proto.first_varint(res, 1, 0)
                 self.assertGreater(march_entity, 0)
                 self.assertNotEqual(march_entity, monster_id)
                 self.assertEqual(proto.first_varint(res, 2, 0), 1)  # presetTeamId
                 self.assertEqual(proto.first_varint(res, 3, 0), 0)  # ret=0
+                # Round 76：552.rootAttr.userAttr.marchInfo(48) 含本次行军（id=marchId）
+                root = proto.as_dict(proto.first_bytes(proto.as_dict(replies[1].body), 1) or b"")
+                uattr = proto.as_dict(proto.first_bytes(root, 1) or b"")
+                minfo = proto.as_dict(proto.first_bytes(uattr, 48) or b"")
+                self.assertTrue(bool(proto.first_varint(minfo, 4001, 0)))  # march_is_cleared
+                mentries = [proto.as_dict(x) for x in minfo.get(1, [])]
+                self.assertEqual(len(mentries), 1)
+                self.assertEqual(proto.first_varint(mentries[0], 1), march_entity)
+                self.assertEqual(
+                    [proto.first_varint(proto.as_dict(x), 1) for x in mentries[0].get(2, [])],
+                    [14, 18, 16],
+                )
+                msold = proto.as_dict(proto.first_bytes(mentries[0], 3) or b"")
+                self.assertEqual(
+                    (
+                        proto.first_varint(msold, 1),
+                        proto.first_varint(msold, 2),
+                        proto.first_varint(msold, 8),
+                    ),
+                    (101001003, 1500, 1500),
+                )
+                self.assertEqual(proto.first_varint(mentries[0], 6), 1)  # active
+                self.assertEqual(proto.first_varint(mentries[0], 13), 22)  # MA_FightMonster
+                # Round 76：sceneUserAttr.armies(4 proto_SelfArmyAttr) 含本次行军
+                # （客户端 ArmyDataUtil 读 sceneUserAttr.armies 查找行军中部队）
+                sattr = proto.as_dict(proto.first_bytes(root, 9) or b"")
+                self.assertTrue(bool(proto.first_varint(sattr, 4004, 0)))  # armies_is_cleared
+                armies = [proto.as_dict(x) for x in sattr.get(4, [])]
+                self.assertEqual([proto.first_varint(a, 1) for a in armies], [march_entity])
+                a_attr = proto.as_dict(proto.first_bytes(armies[0], 2) or b"")
+                self.assertEqual(proto.first_varint(a_attr, 1), march_entity)  # armyId
+                self.assertEqual(proto.first_varint(a_attr, 9), 1)  # armyState=MS_Moving
                 # 994 full：包含 WET_Army(4) 实体 entityId=marchId、army 组件(4)/position(206)
-                full = proto.as_dict(replies[1].body)
+                full = proto.as_dict(replies[2].body)
                 ents = [proto.as_dict(e) for e in full.get(3, [])]
                 march_ent = next(
                     (e for e in ents if proto.first_varint(e, 1, 0) == march_entity), None
@@ -1557,7 +1590,7 @@ class EconomyTests(unittest.TestCase):
                 self.assertIn(4, compat)  # army component
                 self.assertIn(206, compat)  # position component
                 # 1415 field1 may be packed varints
-                view_d = proto.as_dict(replies[2].body)
+                view_d = proto.as_dict(replies[3].body)
                 packed = view_d.get(1)
                 if isinstance(packed, list):
                     packed = packed[0] if packed else b""
@@ -1597,6 +1630,17 @@ class EconomyTests(unittest.TestCase):
                 # 到达后：怪物死亡、行军列表清空、英雄经验/等级变化、奖励物品
                 saved2 = hstore.get(state.uid)
                 self.assertEqual(hero_hunt.pending_marches(saved2), [])
+                # Round 76：到达后 552 的 marchInfo 清空（仅 is_cleared，无条目）
+                root2 = proto.as_dict(
+                    proto.first_bytes(proto.as_dict(player_data.build_root_attr_ntf(p)), 1) or b""
+                )
+                uattr2 = proto.as_dict(proto.first_bytes(root2, 1) or b"")
+                minfo2 = proto.as_dict(proto.first_bytes(uattr2, 48) or b"")
+                self.assertTrue(bool(proto.first_varint(minfo2, 4001, 0)))
+                self.assertEqual(minfo2.get(1, []), [])
+                sattr2 = proto.as_dict(proto.first_bytes(root2, 9) or b"")
+                self.assertTrue(bool(proto.first_varint(sattr2, 4004, 0)))
+                self.assertEqual(sattr2.get(4, []), [])
                 self.assertIn(monster_id, hero_hunt.dead_entity_ids(saved2))
                 after = {int(h["id"]): (int(h.get("level", 1)), int(h.get("exp", 0))) for h in p.heroes}
                 self.assertNotEqual(before, after)
