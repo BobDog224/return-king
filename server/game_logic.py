@@ -2555,6 +2555,26 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             Reply(1805, reply_body, note="sacred-exchange-collector-hero"),
         ]
 
+    if t == 1466:  # GrantAtlasReward_C2S {1:id} -> 1467 GrantAtlasReward_S2C {1:ItemArray items}
+        # Round 103（D9）：招募豪礼「进度豪礼」领奖（Menu_HeroCollect 列表项 m_BtnDetail →
+        # mgr.hero.Net:RequestCollectGetRewardA2S(qualityCfg.id)，实机抓包 cmd=1466 body=0801）。
+        # 校验行存在/完成/未领取 → hasReward=true → 自建奖励发奖（add_item）→ 1467 items +
+        # RootAttrNtf（刷新 heroInfo.atlasTask、进度红点 RPK_Hero_Collect_Book）。
+        fields = proto.as_dict(body)
+        task_id = proto.first_varint(fields, 1, 0)
+        player = _ensure_player(state)
+        ok, err, info = player_data.claim_hero_atlas_reward(player, task_id)
+        if not ok:
+            log.info("GrantAtlasReward rejected id=%s: %s %s", task_id, err, info)
+            return [Reply(1467, b"", note=err, error_code=1, error_msg=err)]
+        state.store.save(player)
+        log.info("GrantAtlasReward id=%d granted=%s", task_id, info.get("rewards"))
+        reply_body = proto.message(1, player_data._mail_reward_info(info["rewards"]))
+        return [
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+            Reply(1467, reply_body, note=f"grant-atlas-reward id={task_id}"),
+        ]
+
     if t == 1445:  # NewBieFlow_C2S_Msg {1:int32 id, 2:int32 state} -> 1446 NewBieFlow_S2C_Msg
         # Round 96：1445/1446 是 NewBieFlow 新手引导流程消息（不是 ShortInfo 订阅）。
         # R94 曾把 1446 当 SubscribeEntity_S2C 回 `{1: bytes}`，客户端按 int32 解码失败，

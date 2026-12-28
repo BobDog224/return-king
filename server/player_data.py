@@ -463,6 +463,8 @@ class Player:
     teams: list[dict[str, Any]] = field(default_factory=list)
     # 招募状态（heroInfo.heroRecruit）：totalRecruitCnt/dailyRecruitCnt/... 与免费次数
     hero_recruit: dict[str, Any] = field(default_factory=dict)
+    # Round 103（D9）：英雄图鉴/招募豪礼任务状态（heroInfo.atlasTask 21）：[{id,cur,num,hasReward}]
+    hero_atlas_tasks: list[dict[str, Any]] = field(default_factory=list)
     soldier_counts: list[dict[str, Any]] = field(default_factory=list)
     last_settle_ms: int = 0
     # resource id -> {stock, rate}
@@ -2366,7 +2368,147 @@ def _hero_info(p: Player) -> bytes:
         out += proto.message(13, msg)
     out += proto.vint(8, int(p.skill_points))
     out += proto.message(2, _hero_recruit_attr(p))  # proto_HeroRecruit
+    # Round 103（D9）：heroInfo.atlasTask(21) repeated proto_HeroAtlasTask{1:id,2:cur,3:num,4:hasReward}。
+    # 客户端 HeroCollectData.GetHeroCollectNetInfo(id) 读取
+    # mgr.userAttr.query.userAttr.heroInfo.atlasTask:Get()[id]；缺失时 Menu_HeroCollect
+    # InitUIWithParam 第 260 行 netInfo.cur 报 nil。任务行由 _hero_atlas_tasks 提供。
+    for t in _hero_atlas_tasks(p):
+        msg = (
+            proto.vint(1, int(t.get("id", 0)))
+            + proto.vint(2, int(t.get("cur", 0)))
+            + proto.vint(3, int(t.get("num", 0)))
+        )
+        if t.get("hasReward"):
+            msg += proto.boolean(4, True)
+        out += proto.message(21, msg)
     return bytes(out)
+
+
+# Round 103（D9）：招募豪礼 / 英雄图鉴（heroInfo.atlasTask 21）。
+# 行 id 由实机探测反推（客户端 showCfg 的 17 个配置行，列表前 5 行可见、其余横向滑动可见）：
+# 传说（橙，HeroQuality 5）id 1–10 共 10 行；史诗（紫，HeroQuality 4）id 13–19 共 7 行。
+# 官方 AtlasRewardData 为 AOEPBIN(AES-GCM) 容器，服务端无法解出官方档位阈值 num 与
+# rewardId → 以下阈值与奖励为**自建规则**；界面上的奖励图标/数量仍由客户端官方配置
+# （showCfg.rewardId）绘制。顶部“传说数量/史诗数量 x/max”的 max 为各行 num 的最大值。
+# cur = 已拥有英雄数 + 已拥有技能数（按品质分别统计，文案“按照英雄与技能合并计数”）。
+ATLAS_TASK_DEFS: tuple[dict[str, Any], ...] = (
+    {"id": 1, "quality": 5, "num": 1},
+    {"id": 2, "quality": 5, "num": 2},
+    {"id": 3, "quality": 5, "num": 3},
+    {"id": 4, "quality": 5, "num": 4},
+    {"id": 5, "quality": 5, "num": 5},
+    {"id": 6, "quality": 5, "num": 6},
+    {"id": 7, "quality": 5, "num": 7},
+    {"id": 8, "quality": 5, "num": 8},
+    {"id": 9, "quality": 5, "num": 9},
+    {"id": 10, "quality": 5, "num": 10},
+    {"id": 13, "quality": 4, "num": 1},
+    {"id": 14, "quality": 4, "num": 2},
+    {"id": 15, "quality": 4, "num": 3},
+    {"id": 16, "quality": 4, "num": 5},
+    {"id": 17, "quality": 4, "num": 8},
+    {"id": 18, "quality": 4, "num": 12},
+    {"id": 19, "quality": 4, "num": 19},
+)
+
+# 自建奖励映射：id -> [(itemId, num)]。官方 rewardId 无法读取（AOEPBIN），奖励内容为自建：
+# 传说档 帝国金币(30137, 品质5)×1；史诗档 霸主金币(30136, 品质4)×2（数量与列表显示一致）。
+# 注：客户端列表图标来自官方 showCfg.rewardId（胡须头像金币），与自建发放的道具图标不一致，
+# 待官方 AtlasRewardData 可解后再校正为官方奖励。
+ATLAS_TASK_REWARDS: dict[int, list[tuple[int, int]]] = {
+    **{i: [(30137, 1)] for i in range(1, 11)},
+    **{i: [(30136, 2)] for i in range(13, 20)},
+}
+
+
+def hero_atlas_counts(p: Player) -> dict[int, int]:
+    """已拥有英雄 + 已拥有技能按品质合并计数（传说 5 / 史诗 4）。"""
+    import hero_collect_data as _hcd
+
+    counts: dict[int, int] = {}
+    for h in p.heroes:
+        q = _hcd.HERO_QUALITY.get(int(h.get("id", 0)))
+        if q:
+            counts[int(q)] = counts.get(int(q), 0) + 1
+    for sk in p.skills:
+        q = _hcd.SKILL_QUALITY.get(int(sk.get("id", 0)))
+        if q:
+            counts[int(q)] = counts.get(int(q), 0) + 1
+    return counts
+
+
+def default_hero_atlas_tasks(p: Player) -> list[dict[str, Any]]:
+    counts = hero_atlas_counts(p)
+    return [
+        {
+            "id": int(d["id"]),
+            "cur": int(counts.get(int(d["quality"]), 0)),
+            "num": int(d["num"]),
+            "hasReward": False,
+        }
+        for d in ATLAS_TASK_DEFS
+    ]
+
+
+def ensure_hero_atlas_tasks(p: Player) -> list[dict[str, Any]]:
+    """确保存档中有 10 行图鉴任务，并把 cur 同步为当前英雄+技能合并计数。"""
+    if not isinstance(getattr(p, "hero_atlas_tasks", None), list) or not p.hero_atlas_tasks:
+        p.hero_atlas_tasks = default_hero_atlas_tasks(p)
+    counts = hero_atlas_counts(p)
+    by_id = {
+        int(t.get("id", 0)): t
+        for t in p.hero_atlas_tasks
+        if isinstance(t, dict)
+    }
+    for d in ATLAS_TASK_DEFS:
+        tid = int(d["id"])
+        row = by_id.get(tid)
+        if row is None:
+            row = {
+                "id": tid,
+                "cur": int(counts.get(int(d["quality"]), 0)),
+                "num": int(d["num"]),
+                "hasReward": False,
+            }
+            p.hero_atlas_tasks.append(row)
+            by_id[tid] = row
+        row["id"] = tid
+        row["cur"] = int(counts.get(int(d["quality"]), 0))
+        row["num"] = int(d["num"])
+        row["hasReward"] = bool(row.get("hasReward", False))
+    return p.hero_atlas_tasks
+
+
+def _hero_atlas_tasks(p: Player) -> list[dict[str, Any]]:
+    """下发用：heroInfo.atlasTask(21) 行（id/cur/num/hasReward）。"""
+    return ensure_hero_atlas_tasks(p)
+
+
+def claim_hero_atlas_reward(p: Player, task_id: int) -> tuple[bool, str, dict[str, Any]]:
+    """领取招募豪礼/图鉴奖励（1466 GrantAtlasReward_C2S）。
+
+    校验行存在、未领取、cur>=num；置 hasReward=true 并按自建映射发奖（add_item）。
+    """
+    rows = ensure_hero_atlas_tasks(p)
+    row = next((t for t in rows if int(t.get("id", 0)) == int(task_id)), None)
+    if row is None:
+        return False, "ATLAS_TASK_UNKNOWN", {"id": int(task_id)}
+    if row.get("hasReward"):
+        return False, "ATLAS_TASK_CLAIMED", {"id": int(task_id)}
+    if int(row.get("cur", 0)) < int(row.get("num", 0)):
+        return False, "ATLAS_TASK_NOT_COMPLETE", {
+            "id": int(task_id),
+            "cur": int(row.get("cur", 0)),
+            "num": int(row.get("num", 0)),
+        }
+    rewards = list(ATLAS_TASK_REWARDS.get(int(task_id), []))
+    for item_id, num in rewards:
+        add_item(p, int(item_id), int(num))
+    row["hasReward"] = True
+    return True, "", {
+        "id": int(task_id),
+        "rewards": [{"id": int(i), "n": int(n)} for i, n in rewards],
+    }
 
 
 def _recruit_extro_info(e: dict[str, Any], now: int) -> bytes:

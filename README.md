@@ -1149,3 +1149,13 @@ python -m unittest discover -s server\tests -v
 - **C4**：mem16（base 0x5a3a0000000）中 `GetSoldierMaxAllowedSpeedHourPerTime` 仅 2 处 K 常量引用，均为调用方（`PopupBoxUIUtil` 0x5a3a08ee800、`Menu_Package` 0x5a3ad4f0600），无任何 Lua 函数 proto 定义该方法 → 疑 C#/XLua 绑定或配置层；`maxHour` 在本客户端为 0，服务端无法直接令 `remain>0`；C4 属客户端/配置层边界（❌ 保持）；`usedTrainSoldierSpeedTimeToday` 服务端未下发（used=0）。E3 训练加速服务端实现保留（仅单测，UI 入口被守卫阻断）。
 - **D12**：`PopupBox_HeroSkillLevelUp` 刷新函数（0x5a3a73c9580 L257-606）`m_BtnR:SetVisible(not R21)`；R21 初始 true，仅当 `R14~=nil` 时经 `GetSkillLevelInMax` 求值；R14 来自内部 helper 0x5a3ae4b5200 L955-994 的 `HeroTeamUtil:GetHeroSkillNetDataByTeamType(selctIndex, teamType, heroData)` 第一返回值。实机曹操(18) `hero.skills=[200065,200008]`（200065=对酒当歌）、`p.skills` 含两者、presetTeam 含曹操，仍无升级按钮（r1171）→ helper 返回 nil；其定义未在已加载 Hero*/Team* 源码中找到（仅调用处/函数名表），需继续定位实现/入参；D12 仍 ⚠️。
 - 本轮无代码/测试变更（**133 项测试保持全绿**）；证据 `analysis/c4_training_speedup_evidence.md` §6、`analysis/d12_skill_upgrade_evidence.md` Round 102。
+
+
+## 74. Round 103（2026-12-28）：D9「招募豪礼」实机闭环（heroInfo.atlasTask 21 + 1466/1467 领奖；自建阈值/奖励；134 项测试）
+
+- **根因**：`Menu_HeroCollect` L260/L625 读 `collectData:GetHeroCollectNetInfo(id)`；`HeroCollectData` 0x3c0e0e4da80 实现为 `mgr.userAttr.query.userAttr.heroInfo.atlasTask:Get()[id]`；服务端未下发 `heroInfo.atlasTask(21)` → netInfo=nil。补发后页面无报错。
+- **配置行反推**：实机 num=id 探针 + 横向滑动列表 → 传说（橙）id 1–10（10 行）、史诗（紫）id 13–19（7 行），共 17 行；仅下发 10 行时隐藏行仍报 625 行 nil；顶部“传说/史诗数量 x/max”的 max=各行 num 最大值；cur=已拥有英雄+技能按品质合并计数（当前 23 / 3）。
+- **服务端**：新增 `server/hero_collect_data.py`（HERO_QUALITY/SKILL_QUALITY）；`player_data.py`：`ATLAS_TASK_DEFS`/`ATLAS_TASK_REWARDS`/`hero_atlas_counts`/`ensure_hero_atlas_tasks`/`claim_hero_atlas_reward`，`_hero_info` 追加 atlasTask(21)；`game_logic.py` 新增 **1466 `GrantAtlasReward_C2S{1:id}` → 1467 `{1:ItemArray}` + 552 RootAttrNtf**。
+- **实机**：18:04 领取 id=1（`08 01`）→ 弹窗「恭喜获得」帝国金币×1（r1251）；id=13（`08 0d`）→ 霸主金币×2（r1252）；两行绿勾已领取（r1253）；18:06 重登保持（r1254）。进度豪礼 17 行渲染、完成行高亮、页签红点、赛季特权页签打开（r1230/r1211）。截图 336–343。
+- **官方对照 ⚠️**：官方 `AtlasRewardData` 为 AOEPBIN(AES-GCM) 不可读 → 档位阈值（传说 1..10；史诗 1,2,3,5,8,12,19）与奖励（30137×1/30136×2）为自建；客户端列表图标来自官方 rewardId（胡须头像金币），与自建发放道具不一致（40+ 候选探针未匹配）；VIP 招募进度/权益未接。D9 状态：**功能实机 ✅ / 官方对照 ⚠️**。
+- **测试**：新增 `test_hero_atlas_task_1466_grants_reward` → **134 项全绿**；证据 `analysis/d9_herocollect_evidence.md`。

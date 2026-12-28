@@ -2359,6 +2359,75 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual(player_data.item_count(p2, 2056), 1)
             self.assertEqual(player_data.item_count(p2, 19014), 4)
 
+    def test_hero_atlas_task_1466_grants_reward(self):
+        """Round 103（D9）：招募豪礼/英雄图鉴 1466 GrantAtlasReward_C2S{1:id} → 1467
+        {1:ItemArray}。完成且未领取 → 置 hasReward、发奖（自建映射）、552 带 atlasTask；
+        重复领取/未完成/未知 id 被拒；存档重登保持；cur=已拥有英雄+技能合并计数。"""
+        import tempfile
+        import json
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            p = state.player
+            counts = player_data.hero_atlas_counts(p)
+            # 登录 552 已携带 heroInfo.atlasTask(21) 17 行（传说 1–10 / 史诗 13–19）
+            tasks = {int(t["id"]): t for t in player_data.ensure_hero_atlas_tasks(p)}
+            self.assertEqual(sorted(tasks), list(range(1, 11)) + list(range(13, 20)))
+            for d in player_data.ATLAS_TASK_DEFS:
+                row = tasks[int(d["id"])]
+                self.assertEqual(row["cur"], counts.get(int(d["quality"]), 0))
+                self.assertEqual(row["num"], int(d["num"]))
+                self.assertFalse(row["hasReward"])
+
+            before = player_data.item_count(p, 30137)
+            r = game_logic.handle_message(state, make_frame(1466, 2, proto.vint(1, 1)))
+            self.assertEqual([x.msg_type for x in r], [552, 1467], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (0, "RootAttrNtf"))
+            self.assertEqual((r[1].error_code, r[1].note), (0, "grant-atlas-reward id=1"))
+            # 1467 body: field1 ItemArray{1: repeated ItemInfo{1:itemId, 2:itemNum}}
+            arr = proto.as_dict(proto.first_bytes(proto.as_dict(r[1].body), 1) or b"")
+            got = [
+                (proto.first_varint(proto.as_dict(x), 1), proto.first_varint(proto.as_dict(x), 2))
+                for x in arr.get(1, [])
+            ]
+            self.assertEqual(got, [(30137, 1)])  # 自建奖励：帝国金币×1
+            self.assertEqual(player_data.item_count(p, 30137), before + 1)
+            # 552 RootAttrNtf 中 heroInfo.atlasTask 的 id=1 hasReward(4)=true
+            ra = proto.as_dict(r[0].body)
+            root = proto.as_dict(proto.first_bytes(ra, 1) or b"")
+            ua = proto.as_dict(proto.first_bytes(root, 1) or b"")
+            hi = proto.as_dict(proto.first_bytes(ua, 25) or b"")
+            tasks_sent = {
+                proto.first_varint(proto.as_dict(m), 1): proto.as_dict(m) for m in hi.get(21, [])
+            }
+            self.assertEqual(len(tasks_sent), 17)
+            self.assertEqual(proto.first_varint(tasks_sent[1], 4, 0), 1)  # hasReward
+            self.assertEqual(proto.first_varint(tasks_sent[1], 2, 0), counts.get(5, 0))  # cur
+            self.assertEqual(proto.first_varint(tasks_sent[19], 3, 0), 19)  # num
+
+            # 重复领取 → 拒绝且不再发奖
+            r = game_logic.handle_message(state, make_frame(1466, 3, proto.vint(1, 1)))
+            self.assertEqual([x.msg_type for x in r], [1467])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "ATLAS_TASK_CLAIMED"))
+            self.assertEqual(player_data.item_count(p, 30137), before + 1)
+            # 未完成（id=17 需 19，史诗计数不足）→ 拒绝
+            r = game_logic.handle_message(state, make_frame(1466, 4, proto.vint(1, 17)))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "ATLAS_TASK_NOT_COMPLETE"))
+            # 未知 id → 拒绝
+            r = game_logic.handle_message(state, make_frame(1466, 5, proto.vint(1, 999)))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "ATLAS_TASK_UNKNOWN"))
+            # 存档保持：重读 JSON，id=1 hasReward=true，7003 +1
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            p2 = player_data.Player(**saved)
+            t2 = {int(t["id"]): t for t in p2.hero_atlas_tasks}
+            self.assertTrue(t2[1]["hasReward"])
+            self.assertFalse(t2[2]["hasReward"])
+            self.assertEqual(player_data.item_count(p2, 30137), before + 1)
+
     def test_hero_star_up_sends_root_attr_before_247_and_clears_item_cache(self):
         """Round 88：246 成功回复顺序 [552 RootAttrNtf, 247]；552.itemInfo.item_is_cleared(4001)=true
         且已消耗信物不在全量列表里（修复升星后进阶面板仍显示旧信物数量/旧星级）。"""

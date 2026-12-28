@@ -1489,3 +1489,12 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - C4：mem16 中 `GetSoldierMaxAllowedSpeedHourPerTime` 仅调用方 K 引用（PopupBoxUIUtil/Menu_Package），无 Lua 函数定义 → 非已加载 Lua 函数（疑 C#/XLua 或配置层），服务端无法改 maxHour；C4 客户端/配置边界，❌ 保持；E3 训练加速仅单测。
 - D12：`PopupBox_HeroSkillLevelUp` 0x5a3a73c9580 L257-606 `m_BtnR:SetVisible(not R21)`；R14 来自 helper 0x5a3ae4b5200 L955-994 的 `HeroTeamUtil:GetHeroSkillNetDataByTeamType(selctIndex, teamType, heroData)`；曹操(18) skill 200065/200008 与 preset team 均在，实机仍隐藏（r1171）→ helper 返回 nil；定义未在已加载 Hero*/Team* 源码中找到；D12 ⚠️。
 - 无代码/测试变更，133 项保持全绿；证据 c4 §6、d12 Round 102；README §73；清单 §BU。
+
+
+## 99. Round 103（2026-12-28）：D9 招募豪礼实机闭环（atlasTask 21 + 1466/1467；自建阈值/奖励）
+
+- 根因：`Menu_HeroCollect` L260/L625 `GetHeroCollectNetInfo(id)` → `HeroCollectData` 0x3c0e0e4da80 = `userAttr.heroInfo.atlasTask:Get()[id]`；补 `proto_HeroInfo.atlasTask(21)` 后不再报 nil。
+- 反推：17 行（传说 id 1–10 / 史诗 id 13–19）；顶部 x/max 的 max=max(num)；cur=已拥有英雄+技能按品质合并计数（现有 23 / 3）。
+- 服务端：`hero_collect_data.py`（品质映射）、`player_data.py`（atlasTask 下发/自建阈值与奖励/领奖校验）、`game_logic.py` 1466→1467+552；实机 id1（0801）、id13（080d）领奖弹窗、绿勾、重登保持（图 336–343）。
+- 自建边界：官方 AtlasRewardData AOEPBIN 不可读 → 阈值 1..10 / 1,2,3,5,8,12,19、奖励 30137×1 / 30136×2 自建；列表图标与发放道具不一致；VIP 招募权益未接；D9 = 功能实机 ✅ / 官方对照 ⚠️。
+- 测试 134 项全绿（新增 test_hero_atlas_task_1466_grants_reward）；证据 analysis/d9_herocollect_evidence.md；README §74；清单 §BV。
