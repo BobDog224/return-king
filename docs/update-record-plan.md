@@ -1332,3 +1332,9 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 实机 60s 行军 march=9700773964521 +12.5s 点头盔图标 (1772,264) → r900 无选中/无面板/无请求；部队在右边缘头部被裁。
 - KeyBoardConfig（34 行）：行19 “选中部队返回主城”=F（KB_SelectArmyGoHome→ArmyReturn）、行20 “多选所有部队”=F2（ArmyMultiSelect）；实机 14:44 60s 行军 march=9700773938301 选中后 input keyevent 34(F) 无效（r910 选中保持、无请求）。
 - 测试：recall 用例增 EA_Retreat(5) 分支断言；116 项全绿；撤回/回城仍仅单测；G4 ⚠️；图 265–266、g4_evidence §14.5。
+
+## 77. Round 81（2026-12-28）：G4 键盘快捷键接收诊断（KEYCODE_M 不开邮件 → 快捷键未启用）
+
+- 14:46:20 关弹窗后发 input keyevent 41 (M=邮件) → r922 世界地图（误选金矿）、无 Menu_MailList、无邮件请求。
+- 源码：InputKeyboardHanlder 首行 if not IsOpenKeyBoardInput() then return；OnInit 仅 IsOpenKeyBoardInput() 才调度 OnUpdate；GameKeyBoardUtil 含 IsEmulatorDevice/isCastrateRightArmyFun 门控、GM_DebugOpenKeyBoard。→ F/F2 快捷键在模拟器不可用。
+- 回城/撤回入口仍未通；撤回/回城仍仅单测；116 项测试全绿；G4 ⚠️；图 267、g4_evidence §15。

@@ -248,3 +248,10 @@
 - 这与 `Float_ArmyOptionBtn.InitBtnList` 中 `ArmyReturn` 作为 `keyBoardItem/SetKeyBoardTips/keyBoardItemKey` 一致 → 官方“回城/撤回”在 PC/键盘模式下可由选中部队后按 **F** 触发（`KB_SelectArmyGoHome → ArmyReturn`）。
 - 实机（14:44，60s 行军 `march=9700773938301`，start 14:44:16.832）：设备时钟 +35s 点 (1436,390) 选中部队 → 约 +1.4s 发 `adb shell input keyevent 34`（KEYCODE_F）→ **r910（图 266）**：选中保持（绿环/主将头像/倒计时 `00:00:21`/行军规划仍在），无面板、无新请求；服务端无 `ChangeEntityAction actionType=7`、无 1182（仅既有 START/ENTITY push）。→ Android 模拟器/当前客户端设置下 F 快捷键未生效（可能需 PC 端或 `IsOpenKeyBoardInput`/快捷键设置开启）。
 - 下一步候选（Round 81 优先）：① 通过客户端设置开启快捷键/PC 模式（或尝试 `input keyevent` 其它键位如 F2=多选所有部队 `ArmyMultiSelect`、Space/M 等验证按键是否被接收）；② 多选模式 `TogMulSelect`/`Hud_Common_Army.m_BtnRecall`；③ `HudCommon_RightPanelArmyList` 右侧部队列表；④ WorldBtnConfig id 275 “全部回城”(funType 3)/id 206 “快速召回”(funType 831) 的前端绑定。
+
+## 15. Round 81：键盘快捷键接收诊断（KEYCODE_M 不开邮件 → 模拟器快捷键未启用；F/F2 回城路线不可用）
+
+- **诊断**：关闭奖励弹窗后（`14:46:20.512 Close PopupBox_GetItem2`；r921 世界地图），发 `adb shell input keyevent 41`（M，KeyBoardConfig 行 3 “邮件”=M→OpenMail）→ 3s 后 r922（图 267）仍为世界地图（确认按钮二次点击把地图上的金矿选中，显示 金矿/攻占/侦察/开荒攻略/影夺 面板）；logcat **无新的 Open stack UI / Menu_MailList**，服务端**无 137/170/1554 邮件请求**。
+- 结论：adb 按键事件未送达客户端快捷键处理（F 键 R80 同理）。源码：`GameKeyBoardMgr.InputKeyboardHanlder`（0x4885dc8ed00 L51-101）首行 `if not IsOpenKeyBoardInput() then return end`；`OnInit` 仅当 `IsOpenKeyBoardInput()` 为真才 `ScheduleEntity(OnUpdate)` 轮询键盘；`GameKeyBoardUtil`（0x4885dcf1900 L30-37）还含 `SysUtil.IsEmulatorDevice`/`isCastrateRightArmyFun` 模拟器门控；存在 `GM_DebugOpenKeyBoard`（GM 命令）。
+- 因此 **F=选中部队返回主城(ArmyReturn)/F2=多选所有部队** 的快捷键路线在 Android 模拟器/当前客户端下不可用（除非找到开启快捷键/PC 模式的开关）；R80 的 F 键负结果与 R81 的 M 键负结果一致。
+- 残留（G4 仍 ⚠️）：回城/撤回实机入口仍未找到——候选仅剩：① 多选/召回 HUD `Hud_Common_Army.m_BtnRecall`（如何进入多选 `TogMulSelect`？）；② 右侧 `HudCommon_RightPanelArmyList` 部队列表（当前 HUD 未出现）；③ WorldBtnConfig “全部回城”(id275,funType3)/“快速召回”(id206,funType831) 的前端绑定；④ `GM_DebugOpenKeyBoard`/PC 模式开关（若能开启快捷键）。撤回/回城仍**仅单测**（含 R80 EA_Retreat(5) 覆盖）；实机未发出 1182 EA_Return(7)/EA_Retreat(5)。

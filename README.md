@@ -952,3 +952,10 @@ python -m unittest discover -s server\tests -v
 - **单测**：`test_change_entity_action_1182_recall_cancels_march` 增 `EA_Retreat(5)` 分支（再次出征→actionType=5→[1183,994,1415,552]、pending 清空、怪物未死）；**116 项全绿**。
 - **KeyBoardConfig 快捷键（新发现）**：行19 “选中部队返回主城”=**F**（`KB_SelectArmyGoHome`→**ArmyReturn**）、行20 “多选所有部队”=**F2**（`ArmyMultiSelect`）；实机 14:44 60s 行军 `march=9700773938301` 选中（倒计时 00:00:21）后 `adb input keyevent 34`(F) → r910（图 266）选中保持、无请求（Android/当前设置下快捷键未生效；`IsOpenKeyBoardInput`/PC 模式待查）。
 - **残留（G4 仍 ⚠️）**：回城/撤回实机入口未通（候选：开启 PC 快捷键/PC 模式后按 F 或 F2 多选 → `Hud_Common_Army.m_BtnRecall`、右侧 `HudCommon_RightPanelArmyList`、WorldBtnConfig “全部回城” id275/“快速召回” id206 前端绑定）；实机未发 1182 `EA_Return(7)`；撤回/回城仍**仅单测**；图 265–266、`analysis/g4_evidence.md` §14。
+
+## 52. Round 81（2026-12-28）：G4 键盘快捷键接收诊断（KEYCODE_M 不开邮件 → 模拟器快捷键未启用，F/F2 回城路线不可用）
+
+- **诊断**：14:46:20 关闭奖励弹窗后发 `adb shell input keyevent 41`（M=邮件快捷键）→ r922（图 267）仍世界地图（确认键二次点击误选金矿）、logcat 无 Menu_MailList、服务端无邮件请求 → adb 按键未送达客户端快捷键处理。
+- **源码**：`GameKeyBoardMgr.InputKeyboardHanlder`（0x4885dc8ed00）首行 `if not IsOpenKeyBoardInput() then return end`；`OnInit` 仅 `IsOpenKeyBoardInput()` 为真才调度 OnUpdate；`GameKeyBoardUtil` 含 `SysUtil.IsEmulatorDevice`/`isCastrateRightArmyFun` 模拟器门控、`GM_DebugOpenKeyBoard`。→ R80 的 F 键（keyevent 34）负结果一致：**F=选中部队返回主城(ArmyReturn)/F2=多选所有部队** 快捷键路线在 Android 模拟器不可用。
+- **G4 回城/撤回入口仍未通**：候选仅剩多选 HUD `Hud_Common_Army.m_BtnRecall`/`TogMulSelect`、右侧 `HudCommon_RightPanelArmyList`、WorldBtnConfig “全部回城”(id275)/“快速召回”(id206) 前端绑定、PC 模式/`GM_DebugOpenKeyBoard` 开启快捷键；撤回/回城仍**仅单测**（含 EA_Retreat(5)）；实机未发 1182 `EA_Return/EA_Retreat`。
+- **测试**：116 项全绿；G4 ⚠️；图 267、`analysis/g4_evidence.md` §15。
