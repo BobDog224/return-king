@@ -1777,6 +1777,34 @@ class EconomyTests(unittest.TestCase):
                 self.assertEqual([r.msg_type for r in rr2], [1183])
                 self.assertEqual(rr2[0].note, "change-entity-action+recall-noop")
 
+    def test_hero_skill_equip_hero_field_sent(self):
+        """Round 90：proto_HeroSkill.equipHero(6)（装备该技能的英雄 id 列表）在
+        userAttr.heroInfo.skill(13) 与 proto_Hero.skill(7) 两处下发（客户端 GetSkillNetInfo 读取）。"""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            p = state.player
+            ua = proto.as_dict(player_data.build_user_attr(p))
+            hi = proto.as_dict(proto.first_bytes(ua, 25) or b"")
+            learned = {}
+            for raw in hi.get(13, []):
+                m = proto.as_dict(raw)
+                learned[proto.first_varint(m, 1)] = [int(x) for x in m.get(6, [])]
+            self.assertEqual(learned.get(200065), [18])  # 曹操(18) 的 对酒当歌/技能 200065
+            self.assertEqual(learned.get(200016), [14])  # 孙武(14) 的技能 200016
+            raw18 = next(raw for raw in hi.get(1, []) if proto.first_varint(proto.as_dict(raw), 1) == 18)
+            hero_skill_equip = {}
+            for raw in proto.as_dict(raw18).get(7, []):
+                m = proto.as_dict(raw)
+                hero_skill_equip[proto.first_varint(m, 1)] = [int(x) for x in m.get(6, [])]
+            self.assertEqual(hero_skill_equip.get(200065), [18])
+            self.assertEqual(hero_skill_equip.get(200008), [18])
+
     def test_sacred_exchange_collector_hero_1804_consumes_legendary_shards(self):
         """Round 89：传奇殿堂「招募券兑换」1804→1805：8 个满阶英雄信物（传说信物）→
         传奇英杰招募券(2055)×1 + 英雄重置券(2056)×1；非满阶/数量不符/不足被拒；存档保持。"""

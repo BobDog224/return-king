@@ -1033,3 +1033,12 @@ python -m unittest discover -s server\tests -v
 - **实现**：`game_logic` 1804→1805（校验满阶/8 倍数/数量/非空，扣信物发券，回 `[552, 1805]`，存档）；单测 `test_sacred_exchange_collector_hero_1804_consumes_legendary_shards` → **120 项全绿**。
 - **实机 15:41:35**（沙箱注入 `items['19014'] +5`，7+1=8，已标注）：`1804 body=22 0a141208100708c6940118011208100108ca94011801` → `consumed={19014:7, 19018:1} times=1 granted=[{2055:1},{2056:1}]` → `552(6771B)` → `1805(37B)` → 客户端「恭喜获得」传奇英杰招募券×1 + 英雄重置券×1（图 297/r1024）；回传奇殿堂招募券 0→1（图 298/r1025）；存档 19014/19018 归 0、2055=1、2056=1；重登保持（图 299/r1026）；无 Lua 报错。
 - **残留（D18 仍 ⚠️）**：英杰状态激活（需下发 `isCollectorHero=true` 收藏英雄，CollectorHero/HeroConfig 未解密）；「前往招募」/传奇英杰招募；传奇战技/神策战技配置为空。
+
+## 61. Round 90（2026-12-28）：D12 补发 `equipHero(6)` 后升级按钮仍隐藏（负结果）；`GetSkillLevelInMax` 条件仍未满足
+
+- **改动**：`_skill_equip_heroes` + `_hero_entry`（`hero.skill(7)`）/`_hero_info`（`heroInfo.skill(13)`）补发 **`proto_HeroSkill.equipHero(6)`**（装备该技能的英雄 id 列表）：200065→[18] 曹操、200016→[14] 孙武等。客户端 `HeroDataCtrl.GetSkillNetInfo`（0x402b0e4b680）读 `skill.equipHero`。
+- **实机 15:46**：重启默认配置，曹操技能弹窗（图 300/r1030）仍无升级按钮/费用，无 Lua 报错 → `equipHero` 不是唯一条件。
+- **已排除**：技能点 290 显示正常；固有技能 天下归心 显示 技能等级 1 / 16.10%▶17.20%（R87）；曹操/艳后均无按钮。
+- **仍待定位**：`A21 := HeroDataCtrl:GetSkillLevelInMax(...)`（`GetHeroSkillNetDataBySlotId`/`GetHeroTalentFirstOnType(HTET_SkillUnlock)`/`GetTalantActive`/`skillQuality`，返回 `equipSkillIndex`/`tuPoIndex` 或 nil）、`GetSkillStatus`、候选数据 `heroSkillSlot(21)`/`category(5)`；1024/1025 仍未实机。
+- **测试**：新增 `test_hero_skill_equip_hero_field_sent` → **121 项全绿**；`analysis/d12_skill_upgrade_evidence.md`；图 300。
+- 其余未变：D18 招募券兑换（R89 实机 ✅；英杰激活/前往招募未做）；+0/+20 差异保留；D13 490/1031/244 未通；G4 撤回仅单测/模拟器边界；F3 仅队伍加成自建；D7/D8c/H 未做。

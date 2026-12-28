@@ -2285,8 +2285,25 @@ def _hero_entry(h: dict[str, Any], p: Player | None = None) -> bytes:
             sk = next((s for s in p.skills if int(s.get("id", 0)) == int(sid)), None)
             if sk is not None:
                 level, stage = int(sk.get("level", 1)), int(sk.get("stage", 1))
-        out += proto.message(7, proto.vint(1, int(sid)) + proto.vint(2, level) + proto.vint(3, stage))
+        msg = proto.vint(1, int(sid)) + proto.vint(2, level) + proto.vint(3, stage)
+        # Round 90：proto_HeroSkill.equipHero(6) repeated int32 —— 装备该技能的英雄 id 列表。
+        # 客户端 HeroDataCtrl.GetSkillNetInfo/GetHeroSkillNetData 读 equipHero；缺省会导致
+        # PopupBox_HeroSkillLevelUp 里 GetHeroSkillNetData 取不到技能（m_BtnR 升级按钮隐藏）。
+        if p is not None:
+            for _ehid in _skill_equip_heroes(p, int(sid)):
+                msg += proto.vint(6, _ehid)
+        out += proto.message(7, msg)
     return bytes(out)
+
+
+def _skill_equip_heroes(p: Player, skill_id: int) -> list[int]:
+    """装备(拥有)某技能的英雄 id 列表（proto_HeroSkill.equipHero(6)）。"""
+    out: list[int] = []
+    for h in p.heroes:
+        sids = h.get("skills") or HERO_SKILLS.get(int(h.get("id", 0)), [])
+        if int(skill_id) in [int(x) for x in sids]:
+            out.append(int(h.get("id", 0)))
+    return out
 
 
 def _hero_info(p: Player) -> bytes:
@@ -2296,12 +2313,16 @@ def _hero_info(p: Player) -> bytes:
         out += proto.message(1, _hero_entry(h, p))
     # learned skills: proto_HeroInfo.skill(13) repeated proto_HeroSkill
     for sk in p.skills:
-        out += proto.message(
-            13,
-            proto.vint(1, int(sk.get("id", 0)))
+        sid = int(sk.get("id", 0))
+        msg = (
+            proto.vint(1, sid)
             + proto.vint(2, int(sk.get("level", 1)))
-            + proto.vint(3, int(sk.get("stage", 1))),
+            + proto.vint(3, int(sk.get("stage", 1)))
         )
+        # Round 90：equipHero(6) repeated int32 —— 装备该技能的英雄 id 列表（见 _skill_equip_heroes）。
+        for _ehid in _skill_equip_heroes(p, sid):
+            msg += proto.vint(6, _ehid)
+        out += proto.message(13, msg)
     out += proto.vint(8, int(p.skill_points))
     out += proto.message(2, _hero_recruit_attr(p))  # proto_HeroRecruit
     return bytes(out)

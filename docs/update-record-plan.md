@@ -1397,3 +1397,10 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 实现 `game_logic` 1804→1805（校验/扣/发/回 `[552,1805]`/存档）；新增单测 → **120 项全绿**。
 - 实机 15:41:35（沙箱注入 19014 +5 → 7+1=8）：`1804 body=22` → `consumed={19014:7,19018:1} times=1 granted=[{2055:1},{2056:1}]` → 552(6771B)+1805(37B) → 「恭喜获得」两券（图 297/r1024）；招募券 0→1（图 298/r1025）；存档/重登保持（图 299/r1026）。
 - 残留：英杰激活/前往招募/传奇英杰招募未做；D18 仍 ⚠️。
+
+## 86. Round 90（2026-12-28）：D12 补发 equipHero(6) 后升级按钮仍隐藏（负结果）
+
+- `_skill_equip_heroes` + `_hero_entry`/`_hero_info` 补发 `proto_HeroSkill.equipHero(6)`（200065→[18]、200016→[14] 等）；客户端 GetSkillNetInfo 读取该字段。
+- 实机 15:46 曹操技能弹窗仍无升级按钮（图 300/r1030），无 Lua 报错 → equipHero 非唯一条件；已排除技能点/等级显示问题。
+- 仍待定位 `A21:=GetSkillLevelInMax(...)`/`GetSkillStatus`/`heroSkillSlot(21)`/`category(5)`；1024/1025 未实机；D12 ⚠️。
+- 新增 `test_hero_skill_equip_hero_field_sent` → **121 项全绿**；`analysis/d12_skill_upgrade_evidence.md`。
