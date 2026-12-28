@@ -449,17 +449,90 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
                 item = proto.as_dict(bytes(raw_item))
                 team_id = proto.first_varint(item, 2, 0) or proto.first_varint(item, 1, 0) or team_id
         player = _ensure_player(state)
+        action_type = proto.first_varint(action, 1, 0)
         log.info(
             "ChangeEntityAction actionType=%d target=%d presetTeam=%d player=%d",
-            proto.first_varint(action, 1, 0),
+            action_type,
             target_id,
             team_id,
             player.uid,
         )
-        action_res = proto.vint(1, target_id) + proto.vint(2, team_id) + proto.vint(3, 0)
-        return [
-            Reply(1183, proto.message(4, action_res), note="change-entity-action"),
-        ]
+        # Round 53：1182 是本客户端“出征/攻怪”的最终提交（不再发 982）。把 1182 的
+        # target.entityId + presetTeamId 转成等价 CreateMarch2 请求，复用
+        # hero_hunt.resolve_hunt 做真实结算，并推送 1028 奖励 / 994 删除+1415 列表 /
+        # 552（英雄经验、等级、道具、铜币）。1183.resultList.entityId 填本次行军的
+        # march id（玩家部队实体），不是怪物目标 id。
+        outcome = None
+        notes = []
+        result_entity = target_id
+        if action_type == hero_hunt.ACTION_FIGHT_ENTITY and target_id:
+            try:
+                heroes, soldier_num = hero_hunt._team_for_forecast(player, team_id or 1)
+                soldier_id = 101001003
+                try:
+                    soldier_id = int((player.soldier_counts[0] or {}).get("id", 0) or 0) or 101001003
+                except Exception:
+                    pass
+                synth = bytearray()
+                synth += proto.vint(1, 1)  # sceneId
+                synth += proto.vint(2, world.player_city_entity_id(player))  # srcCityId
+                synth += proto.message(
+                    4, proto.vint(1, soldier_id) + proto.vint(2, max(1, int(soldier_num or 1500)))
+                )
+                if heroes:
+                    synth += proto.vint(5, int(heroes[0]))
+                    if len(heroes) > 1:
+                        synth += proto.packed_varints(6, [int(h) for h in heroes[1:]])
+                act = proto.vint(1, hero_hunt.ACTION_FIGHT_ENTITY) + proto.message(
+                    2, proto.vint(1, int(target_id))
+                )
+                synth += proto.message(8, act)
+                synth += proto.vint(9, int(team_id or 1))
+                outcome, notes = hero_hunt.handle_create_march2(
+                    player, None, state.uid, bytes(synth)
+                )
+            except Exception as exc:  # pragma: no cover - 防御性
+                log.warning("ChangeEntityAction hunt resolve failed: %s", exc)
+                outcome, notes = None, []
+        if outcome is not None:
+            state.store.save(player)
+            if outcome.ok and outcome.march_id:
+                result_entity = int(outcome.march_id)
+            if outcome.ok and outcome.won:
+                log.info(
+                    "HeroHunt WIN(1182) entity=%d conf=%d Lv%d teamPower=%d/%d heroes=%s exp=%d "
+                    "heroResults=%s items=%s firstKill=%s copper=%d march=%d",
+                    outcome.entity_id,
+                    outcome.conf_id,
+                    outcome.monster_level,
+                    outcome.team_power,
+                    outcome.monster_power,
+                    outcome.hero_ids,
+                    outcome.hero_exp,
+                    outcome.hero_results,
+                    outcome.items,
+                    outcome.first_kill,
+                    outcome.copper,
+                    outcome.march_id,
+                )
+            elif outcome.ok:
+                log.info(
+                    "HeroHunt LOSE(1182) entity=%d conf=%d teamPower=%d/%d heroes=%s",
+                    outcome.entity_id,
+                    outcome.conf_id,
+                    outcome.team_power,
+                    outcome.monster_power,
+                    outcome.hero_ids,
+                )
+            else:
+                log.info("HeroHunt rejected(1182) entity=%d: %s", outcome.entity_id, outcome.error)
+        action_res = proto.vint(1, int(result_entity)) + proto.vint(2, int(team_id)) + proto.vint(3, 0)
+        replies = [Reply(1183, proto.message(4, action_res), note="change-entity-action+resolved")]
+        if outcome is not None and outcome.ok and outcome.won:
+            replies += [
+                Reply(n.msg_type, n.body, ntf=True, tag=n.tag, note=n.note) for n in notes
+            ]
+        return replies
 
     if t == hero_hunt.SEARCH_MAP_ENTITY_C2S:  # 1042 -> 1043: hunt search panel "搜索"
         player = _ensure_player(state)

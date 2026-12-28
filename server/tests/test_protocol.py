@@ -1432,6 +1432,56 @@ class EconomyTests(unittest.TestCase):
         self.assertEqual(proto.first_varint(smi, 4, 0), 1)  # rarity Normal
         self.assertEqual(proto.first_varint(smi, 3, 0), 102)  # armyType
 
+    def test_change_entity_action_1182_hunt_settlement(self):
+        """1182 ChangeEntityAction 作为最终攻怪提交：1183(march id)+1028+994+1415+552。"""
+        import os as _os
+        import tempfile
+        from unittest import mock
+        import hero_hunt
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            login = proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)
+            game_logic.handle_message(state, make_frame(108, 1, login))
+            p = state.player
+            before = {int(h["id"]): (int(h.get("level", 1)), int(h.get("exp", 0))) for h in p.heroes}
+            hstore = hero_hunt.HuntStore(_os.path.join(tmp, "hunt_state.json"))
+            monster_id = 9_100_000_000  # world.monster_entity_id(0)（conf 12, Lv15）
+            # 实机 1182 body：entityList{2:presetTeamId=1} + entityAction{1:2,2:{1:monsterId}} + extraMsg
+            body = (
+                proto.message(6, proto.vint(2, 1))
+                + proto.message(
+                    3,
+                    proto.vint(1, hero_hunt.ACTION_FIGHT_ENTITY)
+                    + proto.message(2, proto.vint(1, monster_id)),
+                )
+                + proto.vint(7, 0)
+                + proto.string(8, "v1:0;0;0;0;0;0")
+            )
+            with mock.patch.object(hero_hunt, "default_store", return_value=hstore):
+                replies = game_logic.handle_message(state, make_frame(1182, 10, body))
+            types = [r.msg_type for r in replies]
+            self.assertEqual(types[0], 1183)
+            for need in (1028, 994, 1415, 552):
+                self.assertIn(need, types, types)
+            # 1183.resultList{1:entityId,2:presetTeamId,3:ret}：entityId 是行军/部队 id（非怪物 id）
+            res = proto.as_dict(proto.first_bytes(proto.as_dict(replies[0].body), 4) or b"")
+            march_entity = proto.first_varint(res, 1, 0)
+            self.assertGreater(march_entity, 0)
+            self.assertNotEqual(march_entity, monster_id)
+            self.assertEqual(proto.first_varint(res, 2, 0), 1)  # presetTeamId
+            self.assertEqual(proto.first_varint(res, 3, 0), 0)  # ret=0
+            # 怪物标记死亡（994 delete + InView 列表移除）
+            self.assertIn(monster_id, hero_hunt.dead_entity_ids(hstore.get(state.uid)))
+            del_ntf = next(r for r in replies if r.msg_type == 994)
+            self.assertIn(proto.varint(monster_id), del_ntf.body)
+            # 英雄经验/等级变化 + 奖励（2020/2021/7003）在 1028 / 552 中
+            after = {int(h["id"]): (int(h.get("level", 1)), int(h.get("exp", 0))) for h in p.heroes}
+            self.assertNotEqual(before, after)
+            reward = next(r for r in replies if r.msg_type == 1028)
+            for iid in (2020, 2021, 7003):
+                self.assertIn(proto.varint(iid), reward.body)
     def test_hero_equip_skill_protocol(self):
         """英雄技能装配/卸下协议：1018/1019、1020/1021、1842/1843（服务器状态+存档）。"""
         import tempfile

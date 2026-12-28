@@ -779,3 +779,9 @@ python -m unittest discover -s server\tests -v
 - 点击前后无新 C2S（纯客户端读取）；proto 全量仅 `userAttr.62 milestoneInfo`（已下发 19 条且 552 正常）。
 - Frida attach 后数秒 SIGSEGV @ `0xdead1007`（反调试哨兵），347 模块无 lua 模块；目标脚本在混淆 tba 中，milestoneInfo 明文 grep 不到。
 - 未拿到 milestoneInfo 真实对象/字段来源；下一步：绕过反调试/异常前 hook、解混淆 tba 字符串、官方只读对照。103 项测试全绿。
+
+## 26. Round 53（2026-12-28）：打野全链路实机闭环（1326→1182→1183→1028/994/1415/552，怪物消失/奖励/升级）
+- 1182 作为最终攻击提交：1183.resultList.entityId 改为真实 march id（9700773874931），复用 `hero_hunt.handle_create_march2`/resolve_hunt 结算（不重复发奖）。
+- 实机：`HeroHunt WIN(1182) entity=9100000000 conf=12 Lv15 exp=300`；孙武 20→21、曹操 20→21、腓力四世 15→16；道具 2020×500/2021×500/7003×10（首胜 100/100/5）；铜币 +1500。
+- 推送：1183 → 1028(80B) → 994 delete=[9100000000] → 1415 InView(52) → 552(6281B)；客户端“恭喜获得”弹窗（图 165）→ 确认后地图怪物消失、铜币 21.5万→21.6万（图 166），无 Lua 报错。
+- G3/D14 标 ✅；G4 真实行军动画/战报仍未做；`CFDG_HUNT_NEAR_CITY=1` 仅测试场景。测试 104 项全绿。

@@ -1152,3 +1152,9 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 按监督指令本轮只做 D8。证据：`analysis/d8_evidence.md`。
 - 事实：①点击“奖池预览”稳定报 `Menu_HeroLotteryMain_UGUI.lua.bytes:2679 OnClickRewardBtn nil (field 'milestoneInfo')`；②server.log 对照点击前后无新 C2S；③全量 proto 中 milestoneInfo 仅 userAttr.62（已下发 19 条 challengeInfo、552 正常）；④Frida attach 后数秒 SIGSEGV @0xdead1007（反调试），347 模块无 lua 模块；⑤脚本/chunk 名在混淆 tba（12 字节重复块，未解）。
 - 未达到 A（修复）或完整 B（确切根因）：milestoneInfo 真实对象仍未知。D7/G3/D14 未动；103 项测试全绿。
+
+## 51. Round 53（2026-12-28）：打野全链路实机闭环
+
+- 按监督语义：1182 是最终攻击提交（非 982/159）；1183.resultList.entityId 改为真实 march id（非怪物 id），复用 hero_hunt.resolve_hunt 结算并按真实顺序推送 1028/994/1415/552。
+- 实机（09:32:40）：1182 → HeroHunt WIN entity=9100000000 conf12 Lv15 exp=300；heroes 14/18 20→21、16 15→16；items 2020×500/2021×500/7003×10（首胜 100/100/5）；copper +1500；march=9700773874931。推送 1183(35B)/1028(80B)/994(delete 9100000000)/1415(52)/552(6281B)；客户端弹“恭喜获得”（图 165）→确认后地图怪物消失、铜币 +1500（图 166）；logcat 无 Lua 报错。
+- G3/D14 ✅；G4/G5（真实行军动画/战报）未做；`CFDG_HUNT_NEAR_CITY` 仅场景。新增 1182 集成测试（104 项全绿）。

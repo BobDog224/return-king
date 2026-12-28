@@ -2,7 +2,7 @@
 
 > 权威验收清单 · 目标 `goal-aebfb24c-a975-4b9d-9d57-ec80bd1955fd`（active，自动续行）
 > 规格来源：官方正版 1.28.0.66 客户端、真实抓包（`analysis/official_*`）、可读官方配置表（`analysis/decrypted_pbin`）、
-> 更新记录与客户端 UI 实测。最后核对：**Round 52（2026-12-28）D8 专项**（只做 D8）：实机复现 + 点击前后无 C2S 对照 + proto 全量搜索（milestoneInfo 仅 userAttr.62 且已下发）+ Frida 反调试证据（attach 后 SIGSEGV@0xdead1007）+ 混淆 tba 定位；证据见 `analysis/d8_evidence.md` 与 §Y。**未达 A（修复）或完整 B（确切根因）**：OnClickRewardBtn 内 milestoneInfo 真实对象仍未知。D7 ⚠️；G3/D14 ⚠️；103 项测试。
+> 更新记录与客户端 UI 实测。最后核对：**Round 53（2026-12-28）打野全链路实机闭环**：出征面板正常（presetTeam S2C 修复，图 161）→ 点怪/攻击 → 1326→1327 预览 → 出征确认链 → **1182 ChangeEntityAction**（真实最终提交）→ 1183(返回 march id 9700773874931) → **1028 MonsterRewardNtf**（2020×500/2021×500/7003×10 + 首胜 100/100/5）→ **994 delete=[9100000000]** → **1415 InView(52)** → **552**（英雄经验/等级/道具/铜币）→ 客户端“恭喜获得”奖励弹窗（图 165）→ 确认后地图怪物消失、铜币 21.5万→21.6万（+1500，图 166）；logcat 无 Lua 报错。G3/D14 标 ✅（实机链路；`CFDG_HUNT_NEAR_CITY=1` 仅用于把怪刷到近城便于点击；战斗为服务端即时结算，真实行军动画/战报仍属 G4/G5）。104 项测试。D7 ⚠️；D8 未达 A/B（Round 52 证据）。详见 §Z。
 >
 > 状态图例：✅ 实机验收通过（有截图/日志证据） · 🧪 自动化测试通过/后台已实现但缺实机 · ⚠️ 部分完成/有已知缺口 ·
 > ❌ 未实现或实机不可用 · 🧱 外部硬阻塞。**只有全部 ✅ 才可把目标标记 complete。**
@@ -329,3 +329,14 @@
   5. 目标脚本所在 bundle chunk 名/字符串被混淆（12 字节重复块模式，非单字节 XOR/单表替换），`milestoneInfo` 明文不可 grep。
 - **未达 A/B**：尚未拿到 OnClickRewardBtn 中 `milestoneInfo` 的真实对象/字段与 nil 原因（需绕过反调试或解混淆 tba，或官方只读对照）。
 - D7/G3/D8 其余项本轮未动；103 项测试全绿。
+
+## Z. Round 53 实机记录（2026-12-28，打野全链路闭环）
+
+- **1182 是真实最终攻击提交**：实机日志 09:32:40 `CSHeader type=1182 body=32 1a0a080212060880f69bf32132021001420c76313a303b3b3b3b303800`（actionType=2 target=9100000000 presetTeam=1）。1183.resultList.entityId 已改为 **march id 9700773874931**（hero_hunt 生成的真实部队/行军 id，不是怪物 id），presetTeamId=1、ret=0。
+- **1182 复用打野结算**：`game_logic` 1182 handler 将 target/presetTeam 转为等价 CreateMarch2 请求调用 `hero_hunt.handle_create_march2`（resolve_hunt，不重复发奖）；实机服务端日志：
+  `HeroHunt WIN(1182) entity=9100000000 conf=12 Lv15 teamPower=17394/6000 heroes=[14,18,16] exp=300 heroResults=[{'heroId':14,'levelFrom':20,'levelTo':21,'exp':0,'gainedExp':300},{'heroId':18,'levelFrom':20,'levelTo':21,'exp':0,'gainedExp':300},{'heroId':16,'levelFrom':15,'levelTo':16,'exp':0,'gainedExp':300}] items={2020:500,2021:500,7003:10} firstKill=True copper=1500 march=9700773874931`。
+- **推送顺序（实机 server.log 09:32:40）**：`1183(35B) → 1028 MonsterRewardNtf(80B, conf12 items 2020×500/2021×500/7003×10 first 100/100/5) → 994 WorldEntityNtf(delete=[9100000000] reason=MOCR_MonsterKilled) → 1415 InViewEntityListNtf(52, killed=[9100000000]) → 552 RootAttrNtf(6281B, hero exp/level/items/copper)`。
+- **客户端表现（实机）**：弹窗链自动关闭 → `PopupBox_GetItem2` 奖励弹窗“恭喜获得”（首胜 5/10/100/100/500/500，图 165 `165-hunt-reward-popup.png`）→ 点确认后回到世界地图：**主城旁怪物消失**、铜币 21.5万→21.6万（+1500，图 166 `166-monster-gone-after-hunt.png`）、领地资源上涨；logcat 无 Lua 报错。
+- **英雄等级/经验**：孙武 20→21、曹操 20→21、腓力四世 15→16（各 +300 exp），由 552 下发；待下轮可截英雄面板等级条（已有日志/552 证据）。
+- **验收口径**：G3/D14 标记 ✅（实机点怪→详情面板→出征预览 1326→出征确认→1182→奖励/经验/等级/怪物消失，截图+日志+包齐全）。`CFDG_HUNT_NEAR_CITY=1` 仅测试场景（默认世界怪物在 263300 等原位，最终需默认世界也能搜索/找到，待办）；战斗即时结算，无真实行军动画/战报（G4/G5 仍未做）。
+- **测试**：新增 `test_change_entity_action_1182_hunt_settlement`（1183/1028/994/1415/552、march id≠怪物 id、怪物 dead、英雄等级/经验变化、奖励）；全量 **104 项**全绿。
