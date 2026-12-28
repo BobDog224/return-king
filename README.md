@@ -803,10 +803,10 @@ python -m unittest discover -s server\tests -v
 - 本轮先补打野验收：英雄面板实机图 170（曹操 21 级）/171（孙武 21 级）/172（腓力四世 16 级）已入库；背包数量 2020=600、2021=600、7003=15 由玩家存档与奖励弹窗（图 165）佐证。尝试从主城界面、君主信息、更多玩法、商城入口寻找客户端背包 UI，未定位到入口（商城坐标实际命中 EventList/新君专属），背包 UI 截图仍未补 → D14 保持 ⚠️。
 - 清单/README/update-plan/I1/I3 测试数统一 105；G3a ✅ / G3b ⚠️；D7 ⚠️。测试 105 项全绿。
 
-## 30. Round 59（2026-12-28）：D8b 奖池预览列表真实渲染（D8a+D8b 合并 D8 ✅）
+## 30. Round 59（2026-12-28）：D8b 奖池预览列表真实渲染（D8a/D8b ✅；D8c ⚠️）
 - 根因：`OnClickRewardBtn`→`ShowLotterRewardView(showCfg.id,nil,nil,lv)`→`HeroLotteryMgr:GetAllRewardIdByType`→`RequestGetHeroRecruitPoolPreview`；`allRewardId` 取自 **1337 S2C `package` 的 packageId**。旧 1337 仅回 packageId/sequence 存根（21B/28B；600 为空）→ 列表空。客户端 `GetRewardConfigByID(packageId)→GetItemConfDataById→Pan_HeroLotteryRewardCell`。
 - 映射：`HeroRecruitGeneralPool.f50`=总池 id；`HeroRecruitTotalPool_1_replace`（story-1004）按 f2 分组、f3.field1=奖励 ID（2000003=凯撒等）。改动 `server/hero_recruit.py`：内嵌 7 组奖励 ID 常量、`pool_preview_reward_ids()`、`build_pool_preview_s2c()` 返回真实 `package` 列表（600/201/202/203 回退 group 1001 的 55 个；有配置的池精确）。
-- 实机：1338(600)→1337(461B)→英雄列表图 173 + 技能 tab 图 174；1338(203)→群雄卡包列表图 175；1338(201)→问鼎卡包列表图 176；无 milestoneInfo 报错。D8a+D8b 合并 **D8 ✅**。
+- 实机：1338(600)→1337(461B)→英雄列表图 173 + 技能 tab 图 174；1338(203)→群雄卡包列表图 175；1338(201)→问鼎卡包列表图 176；无 milestoneInfo 报错。D8a/D8b ✅；D8c 内容准确性 ⚠️（Round 61 按监督意见拆分）。
 - 如实：无官方 1337 抓包，600/201-203 为回退组、非各池专属；D14 仍 ⚠️（缺背包 UI 截图）；G3a ✅/G3b ⚠️；D7 ⚠️。测试 106 项全绿。
 
 ## 31. Round 60（2026-12-28）：D14 收口——背包 UI 实机确认 2020/2021/7003
@@ -814,3 +814,10 @@ python -m unittest discover -s server\tests -v
 - 实机：10:31:40 `Open stack UI, UIName: Menu_Package`；背包总览图 177，点选详情：2020 技术点数 600/600（图 178）、2021 文化点数 600/600（图 179）、7003 1帝国币 15/15（图 180），与存档 600/600/15 与 Round 53 奖励一致。
 - **D14 ✅**（英雄面板图 170–172、奖励弹窗 165、怪消失/铜币图 166、背包 UI 177–180）。G3b ⚠️（默认世界/当前最高可挑战）；D7 ⚠️。测试 106 项全绿。
 
+## 32. Round 61（2026-12-28）：G3b——1056→1057 网格信息修复「当前最高可挑战」+ 默认世界搜索定位
+- 根因：客户端打开世界/搜索面板前发 `1056 BatchGetGridPointInfo_C2S_Msg`（请求城格 1141/1/1310/1332），旧服务端落入通用空回包 `1057`（21B）→ `outsideMap` 无 `gridInfoArray/maxMonsterLevel`；`PopupBox_Search:RefreshMaxSearchLevel` 因 `GetCurMaxMonsterLevel()==0` 直接清空标签/滑条并 return → 「当前最高可挑战：」空白、等级滑条锁死。
+- 修复：`server/world.py` 新增 `build_grid_point_info_response()` 回 `1057`（逐格回显 `proto_WorldGrid` + `belongCityId=200380` + `belongProvinceConfId=10`，并下发 `maxMonsterLevel`/`maxResourceLevel=15`）；`server/game_logic.py` 增加 `1056` 分支；`player_data._monster_max_level` 与 `hero_hunt.build_search_response` 支持 `CFDG_MONSTER_MAX_LEVEL` 官方同值覆盖。
+- 实机 A（`CFDG_MONSTER_MAX_LEVEL=3`，`hunt_state.json={}`）：10:54:00 `1056→1057(25B body): maxMonsterLevel=3`；图 181「当前最高可挑战：**3级**」「搜索等级 **3/3级**」；10:54:16 `1042→1043(775B)` → 镜头定位 (1304,1337) + 怪详情/攻击（图 182）。
+- 实机 B（默认）：10:56:13 `1056→1057: maxMonsterLevel=30`；图 183「**30级**」「30/30级」；图 184 定位同一怪。
+- **D8 按监督意见拆分**：D8a 弹窗+无报错 ✅ / D8b 列表真实渲染 ✅ / **D8c 各池预览内容/概率/已有数量与官方同池一致 ⚠️**（600/201/202/203 仍回退 group 1001 的 55 个奖励包；不同池预览相同、与各池抽取不一致；概率详情/已有数量未点开验证）。D14 ✅；G3b 搜索/定位/等级显示 ✅；G3b-kill（默认世界完整击杀）⚠️；D7 ⚠️。
+- 测试：新增 `test_batch_get_grid_point_info_1056_returns_1057`、`test_monster_max_level_env_override_official_value`；干净环境 `run-tests.cmd` **108 项全绿**。证据 181–184、`analysis/g3b_evidence.md`。

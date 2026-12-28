@@ -123,7 +123,7 @@ logcat：
 
 ---
 
-# Round 59（2026-12-28）：D8b 奖池预览列表真实渲染（D8a+D8b 合并 D8 ✅）
+# Round 59（2026-12-28）：D8b 奖池预览列表真实渲染（D8a/D8b ✅；D8c ⚠️）
 
 ## 1. 空列表根因（数据流，mem5 反汇编 0x4576ca66700 / 0x4576edfce80 / 0x457783e1f00）
 - `OnClickRewardBtn`（2 行 `2679`）→ `HeroLotteryUtil.ShowLotterRewardView(self.showCfg.id, nil, nil, lv)`。
@@ -145,3 +145,11 @@ logcat：
 - 全程 logcat 无 `OnClickRewardBtn`/`milestoneInfo` 报错；`Menu_HeroLotteryReward` 正常打开；D8a+D8b 合并 **D8 ✅**。
 - **已知近似（如实）**：无官方 1337 抓包/官方同池预览截图，无法逐项对照；600/201/202/203 当前渲染的是回退 group 1001 的 55 个真实奖励包（英雄/技能内容真实但非各池专属）。有 TotalPool 配置的池（1/2/3/5/6/7/17/18）为配置精确映射。后续若取得官方 1337 或 story 中 1052/1019-1021 分组，仅需替换常量。
 - 测试：`RecruitPreviewTests.test_pool_preview_1337_returns_reward_packages`；干净环境 `run-tests.cmd` **Ran 106 tests … OK / All tests passed.**
+
+---
+
+## D8c（Round 61 监督拆分，⚠️ 未通过）
+
+- 监督验收意见：D8 不能整体标 ✅。拆为 **D8a 弹窗+无报错 ✅** / **D8b 列表渲染 ✅** / **D8c 各池预览内容/概率/已有数量与官方同池一致 ⚠️**。
+- 现状（如实）：600/201/202/203 的 f50（1052/1019/1020/1021）在 story-1004 与 story-65535 的 `HeroRecruitTotalPool_1_replace` 均无分组；当前仍回退 group 1001 的 55 个奖励包 → 万里江山(600) 与群雄卡包(203) 等显示相同英雄/技能列表，与各池抽取规则不一致。`HeroRecruitPosterData`/`HeroRecruitGeneralConfig` 无 600/201-203 的 pool 映射；`GameSeasonRewardConfData` 的 1020/1021/1052 是赛季奖励条目（非 1337 奖励包）。
+- 待办：①为 600/201/202/203 分配与各自抽取（featured/up 英雄与技能）一致的专属奖励包（或取得官方 1337 抓包逐项对照）；②实机点开「概率详情」「显示已有数量」验证内容；完成前不得写“D8 完整闭环”。

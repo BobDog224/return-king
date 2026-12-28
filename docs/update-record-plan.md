@@ -1180,11 +1180,11 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 打野证据补齐：英雄面板图 170–172（曹操/孙武 21 级、腓力四世 16 级）；背包数量 2020=600/2021=600/7003=15（玩家存档 + 奖励弹窗图 165）。
 - Round 58 尝试从主城/君主信息/更多玩法/商城入口打开背包 UI，未定位到入口（商城点击实际进入 EventList/新君专属）；背包 UI 截图仍缺，D14 保持 ⚠️；G3a ✅ / G3b ⚠️；D7 ⚠️。测试 105 项全绿。
 
-## 55. Round 59（2026-12-28）：D8b 奖池预览列表真实渲染（D8 ✅）
+## 55. Round 59（2026-12-28）：D8b 奖池预览列表真实渲染（D8a/D8b ✅；D8c ⚠️）
 
 - 反汇编 mem5：`ShowLotterRewardView`→`GetAllRewardIdByType`→`RequestGetHeroRecruitPoolPreview`（1338/1337）；`Menu_HeroLotteryReward` 默认视图遍历 `allRewardId` 并 `GetRewardConfigByID(id)→item→GetItemConfDataById` 按 Hero/HeroSkillItem/Common 分类渲染 `Pan_HeroLotteryRewardCell`。
 - 旧 1337 存根导致 `allRewardId` 空 → 空列表。修复：`hero_recruit.py` 内嵌 story-1004 `HeroRecruitTotalPool_1_replace` 分组奖励 ID（1001:55,1002:2,1003:6,1004:42,1005:4,1006:48,1007:8），按 `HeroRecruitGeneralPool.f50` 映射；600/201/202/203 回退 1001（55）。1337 返回 repeated PackageInfo{packageId=rewardId,sequence}。
-- 实机：600 万里江山英雄/技能列表（图 173/174）、203 群雄卡包（图 175）、201 问鼎卡包（图 176）；无 Lua 报错。D8b ✅，D8 合并 ✅。
+- 实机：600 万里江山英雄/技能列表（图 173/174）、203 群雄卡包（图 175）、201 问鼎卡包（图 176）；无 Lua 报错。D8a/D8b ✅；D8c 内容准确性 ⚠️（Round 61 按监督意见拆分）。
 - 已知近似：无官方 1337 抓包，600/201-203 为回退组非专属；D14 ⚠️（缺背包 UI）、G3b ⚠️、D7 ⚠️；测试 106 项全绿。
 
 ## 56. Round 60（2026-12-28）：D14 收口（背包 UI 实机）
@@ -1193,3 +1193,10 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 背包总览（图 177）+ 详情：2020 技术点数 600/600（图 178）、2021 文化点数 600/600（图 179）、7003 1帝国币 15/15（图 180）；与存档/结算一致。
 - D14 标 ✅；G3b ⚠️（默认世界/“当前最高可挑战”）；D7 ⚠️；测试 106 项全绿。
 
+## 57. Round 61（2026-12-28）：G3b——1056→1057 网格信息修复「当前最高可挑战」+ 默认世界搜索定位
+
+- 根因（mem6 反汇编 `PopupBox_Search`）：标签 `m_PanNormalLabHint` 只在 `RefreshSlider` 写（`Text_Monster_Atk_Level_Max`="{0}级"）；`RefreshMaxSearchLevel` 先看 `GetCurMaxMonsterLevel()`，为 0 则清空标签并 return；它依赖 `outsideMap.maxMonsterLevelInMap`。客户端进世界/开面板前发 `1056 BatchGetGridPointInfo_C2S_Msg`，旧服务端通用空回包 `1057`（21B）→ outsideMap 无数据 → 空白/滑条锁死。
+- 修复：`world.build_grid_point_info_response()` 回 `1057`（回显请求格+belongCityId=200380+belongProvinceConfId=10+maxMonsterLevel+maxResourceLevel=15）；`game_logic.py` 1056 分支；`player_data._monster_max_level`/`hero_hunt.build_search_response` 支持 `CFDG_MONSTER_MAX_LEVEL`。
+- 实机（官方同值 3，hunt_state={}）：10:54:00 `1056→1057 maxMonsterLevel=3`；图 181「当前最高可挑战：3级」「搜索等级 3/3级」；10:54:16 1042→1043(775B)→镜头 (1304,1337)+攻击面板（图 182）。
+- 实机（默认 30）：10:56:13 `1056→1057 maxMonsterLevel=30`；图 183「30级/30/30级」；图 184 定位。
+- D8 拆分为 D8a ✅ / D8b ✅ / D8c ⚠️（600/201/202/203 回退 group 1001；概率详情/已有数量未验）；D14 ✅；G3b-kill（默认世界完整击杀）⚠️；D7 ⚠️。新增 2 项单测，**108 项全绿**。

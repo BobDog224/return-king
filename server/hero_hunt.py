@@ -696,6 +696,13 @@ def handle_search_map_entity(
 
     challengeable = [s for s in spawns if power >= int(monster_def(s[1]).power)]
     req_level = max((level_of(s) for s in challengeable), default=0)
+    # G3b：与 sceneUserAttr 保持一致的官方同值覆盖（CFDG_MONSTER_MAX_LEVEL=3）。
+    _max_override = str(os.environ.get("CFDG_MONSTER_MAX_LEVEL", "") or "").strip()
+    if _max_override:
+        try:
+            req_level = max(0, int(_max_override))
+        except ValueError:
+            pass
     if challengeable:
         primary = max(challengeable, key=lambda s: (level_of(s), -s[0]))
     else:

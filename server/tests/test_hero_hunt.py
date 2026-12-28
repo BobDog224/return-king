@@ -618,6 +618,69 @@ class HuntHandlerTests(unittest.TestCase):
         resp3 = hero_hunt.handle_search_map_entity(p, 7, b"")
         self.assertIsNotNone(resp3)
 
+    def test_batch_get_grid_point_info_1056_returns_1057(self):
+        """G3b：1056 BatchGetGridPointInfo → 1057 带 gridInfoArray/maxMonsterLevel/maxResourceLevel。"""
+        grid = (
+            proto.vint(1, world.WORLD_ZONE_ID)
+            + proto.vint(2, world.WORLD_SCENE_ID)
+            + proto.vint(3, 1310)
+            + proto.vint(4, 1332)
+        )
+        resp = world.build_grid_point_info_response(proto.message(1, grid), 3)
+        f = proto.as_dict(resp)
+        infos = [proto.as_dict(x) for x in f.get(1, [])]
+        self.assertEqual(len(infos), 1)
+        g = proto.as_dict(proto.first_bytes(infos[0], 1))
+        self.assertEqual(
+            (
+                proto.first_varint(g, 1),
+                proto.first_varint(g, 2),
+                proto.first_varint(g, 3),
+                proto.first_varint(g, 4),
+            ),
+            (1141, 1, 1310, 1332),
+        )
+        self.assertEqual(proto.first_varint(infos[0], 2), 200380)
+        # s1004 MapGridInformation(1310,1332)=10，对应 BigWorldProvinceConfData 10 号省
+        self.assertEqual(proto.first_varint(infos[0], 3), 10)
+        self.assertEqual(proto.first_varint(f, 2), 3)  # maxMonsterLevel
+        self.assertEqual(proto.first_varint(f, 3), 15)  # maxResourceLevel
+        # 多个请求格分别按最近省中心归属： (900,800)->7, (1310,1332)->10
+        body2 = proto.message(
+            1,
+            proto.vint(1, 1141) + proto.vint(2, 1) + proto.vint(3, 900) + proto.vint(4, 800),
+        ) + proto.message(
+            1,
+            proto.vint(1, 1141) + proto.vint(2, 1) + proto.vint(3, 1310) + proto.vint(4, 1332),
+        )
+        f2 = proto.as_dict(world.build_grid_point_info_response(body2, 30))
+        infos2 = [proto.as_dict(x) for x in f2.get(1, [])]
+        self.assertEqual([proto.first_varint(x, 3) for x in infos2], [7, 10])
+        self.assertEqual(proto.first_varint(f2, 2), 30)
+
+    def test_monster_max_level_env_override_official_value(self):
+        """G3b：CFDG_MONSTER_MAX_LEVEL=3 时 curMaxLevel / 1043.reqLevel 均按官方同值 3 下发。"""
+        import os
+
+        old = os.environ.get("CFDG_MONSTER_MAX_LEVEL")
+        os.environ["CFDG_MONSTER_MAX_LEVEL"] = "3"
+        try:
+            self.assertEqual(player_data._monster_max_level(self.player), 3)
+            body = proto.vint(2, 101) + proto.message(
+                3, proto.message(1, proto.vint(1, 1) + proto.boolean(4, True))
+            ) + proto.vint(1, 1)
+            f = proto.as_dict(hero_hunt.handle_search_map_entity(self.player, 7, body))
+            self.assertEqual(proto.first_varint(f, 4), 3)
+            attr = proto.as_dict(player_data.build_scene_user_attr(self.player))
+            mi = proto.as_dict(proto.first_bytes(attr, 27))
+            cm = proto.as_dict(proto.first_bytes(mi, 1))
+            self.assertEqual(proto.first_varint(cm, 2), 3)  # curMaxLevel
+        finally:
+            if old is None:
+                os.environ.pop("CFDG_MONSTER_MAX_LEVEL", None)
+            else:
+                os.environ["CFDG_MONSTER_MAX_LEVEL"] = old
+
     def test_monster_entity_uses_official_monster_and_troop_fields(self):
         """怪物实体必须用 proto_MonsterAttr field8/10(confId/belongCityId) + troopComponent(205)。
 

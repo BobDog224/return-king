@@ -40,6 +40,77 @@ FOG_MAP_GET_NTF = 695
 #: sub-frame tag used by the server for full entity snapshot batches (994)
 WORLD_FULL_ENTITY_TAG = 0x40
 
+# ---- BatchGetGridPointInfo (1056 -> 1057) ---------------------------------
+#: C2S 1056 {@1: repeated proto_WorldGrid{1 zoneId,2 sceneId,3 gridx,4 gridy}}
+#: S2C 1057 {@1: repeated CSWorldGridInfo{1 grid,2 belongCityId,3 belongProvinceConfId},
+#:           @2: maxMonsterLevel, @3: maxResourceLevel}
+#: 打野搜索面板打开时客户端会请求当前城格；1057 的 gridInfoArray /
+#: maxMonsterLevel / maxResourceLevel 写入 outsideMap，并驱动
+#: PopupBox_Search 的 RefreshMaxSearchLevel →「当前最高可挑战」/等级滑条。
+#: 大世界州/省配置：BigWorldProvinceConfData.pbin 10 行，f4..f8 为
+#: foodLevel/woodLevel/stoneLevel/goldenLevel/rareLevel（均为 15），f10/f11 为
+#: 中心格（用于按最近中心归属省份；实测 s1004 城格 (1310,1332) 属于 10）。
+WORLD_PROVINCE_CENTERS: tuple[tuple[int, int, int], ...] = (
+    (1, 200, 860),
+    (2, 1150, 233),
+    (3, 2200, 440),
+    (4, 2200, 1750),
+    (5, 1400, 2150),
+    (6, 400, 2100),
+    (7, 900, 800),
+    (8, 1900, 1200),
+    (9, 1000, 1600),
+    (10, 1350, 1111),
+)
+WORLD_PROVINCE_MAX_RESOURCE_LEVEL = 15
+WORLD_BELONG_CITY_ID = 200380
+
+
+def grid_province_conf_id(gridx: int, gridy: int) -> int:
+    """Return belongProvinceConfId for a big-world cell (nearest province centre)."""
+    best = min(
+        WORLD_PROVINCE_CENTERS,
+        key=lambda t: (t[1] - int(gridx)) ** 2 + (t[2] - int(gridy)) ** 2,
+    )
+    return int(best[0])
+
+
+def build_grid_point_info_response(
+    body: bytes,
+    max_monster_level: int,
+    max_resource_level: int = WORLD_PROVINCE_MAX_RESOURCE_LEVEL,
+) -> bytes:
+    """Reply to ``BatchGetGridPointInfo_C2S_Msg(1056)`` with 1057.
+
+    Echo each requested ``proto_WorldGrid`` and attach its province/city
+    ownership plus the current max searchable monster/resource levels.
+    """
+    fields = proto.as_dict(body)
+    out = bytearray()
+    for raw in fields.get(1, []):
+        if not isinstance(raw, (bytes, bytearray)):
+            continue
+        g = proto.as_dict(bytes(raw))
+        zone_id = int(proto.first_varint(g, 1, 0) or 0)
+        scene_id = int(proto.first_varint(g, 2, 0) or 0)
+        gx = int(proto.first_varint(g, 3, 0) or 0)
+        gy = int(proto.first_varint(g, 4, 0) or 0)
+        grid = (
+            proto.vint(1, zone_id)
+            + proto.vint(2, scene_id)
+            + proto.vint(3, gx)
+            + proto.vint(4, gy)
+        )
+        info = (
+            proto.message(1, grid)
+            + proto.vint(2, WORLD_BELONG_CITY_ID)
+            + proto.vint(3, grid_province_conf_id(gx, gy))
+        )
+        out += proto.message(1, info)
+    out += proto.vint(2, int(max_monster_level))
+    out += proto.vint(3, int(max_resource_level))
+    return bytes(out)
+
 # ---- enums / constants (from the official capture + s1004 map grid) -------
 WORLD_ZONE_ID = 1141
 WORLD_SCENE_ID = 1

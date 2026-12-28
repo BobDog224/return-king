@@ -2146,6 +2146,18 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
         ]
 
+    if t == 1056:  # BatchGetGridPointInfo_C2S_Msg -> 1057
+        player = _ensure_player(state)
+        max_monster = int(player_data._monster_max_level(player))
+        resp = world.build_grid_point_info_response(body, max_monster)
+        log.info(
+            "BatchGetGridPointInfo(1056) -> 1057 (%d bytes): maxMonsterLevel=%d, maxResourceLevel=%d",
+            len(resp),
+            max_monster,
+            world.WORLD_PROVINCE_MAX_RESOURCE_LEVEL,
+        )
+        return [Reply(1057, resp, note="batch-get-grid-point-info")]
+
     # ---- generic fallback: known request whose response may stay empty ------
     s2c = _PAIRS.get(t)
     if s2c is not None:

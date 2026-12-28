@@ -17,6 +17,7 @@ and the server re-pushes a complete RootAttrNtf so the client UI stays in sync.
 from __future__ import annotations
 
 import json
+import os
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -3561,7 +3562,17 @@ def build_scene_user_attr(p: Player) -> bytes:
 
 
 def _monster_max_level(p: Player) -> int:
-    """当前最高可挑战怪物等级：按最强预设队伍战力 vs 怪物战力计算（无则可挑战=0）。"""
+    """当前最高可挑战怪物等级（sceneUserAttr.monsterInfo.commonMonster.curMaxLevel）。
+
+    优先取环境变量 ``CFDG_MONSTER_MAX_LEVEL``（官方同值复测用，例如 3）；
+    未设置时按最强预设队伍战力 vs 怪物战力计算（无则可挑战=0）。
+    """
+    override = str(os.environ.get("CFDG_MONSTER_MAX_LEVEL", "") or "").strip()
+    if override:
+        try:
+            return max(0, int(override))
+        except ValueError:
+            pass
     try:
         import hero_hunt
 
