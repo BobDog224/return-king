@@ -679,15 +679,58 @@ def build_all_pool_info_s2c(now: int | None = None) -> bytes:
     return bytes(out)
 
 
-def build_pool_preview_s2c(pool_id: int, now: int | None = None) -> bytes:
-    """GetHeroRecruitPoolPreview_S2C (1337): package lists (empty if not a pack)."""
-    # PackageInfo {1: packageId, 2: sequence}; only season packs map to 1020x.
-    now = int(now if now is not None else time.time())
-    out = bytearray()
+# ---------------------------------------------------------------------------
+# Round 59（D8b）：奖池预览真实列表数据来源
+# 客户端 1338 GetHeroRecruitPoolPreview -> 1337 S2C 的 package/selfChoosePackage
+# 均为 repeated PackageInfo{1:packageId,2:sequence}；客户端
+#   HeroLotteryUtil.ShowLotterRewardView -> HeroLotteryMgr:GetAllRewardIdByType
+# 取出 package 的 packageId 列表作为 allRewardId，再逐个
+#   ItemCfgData:GetRewardConfigByID(rewardId) -> items -> GetItemConfDataById
+# 渲染 Pan_HeroLotteryRewardCell。因此 packageId 必须是 RewardConfData 的奖励包
+# ID（如 2000001..2000216、2020xxx），不是 1020x 的卡包选择 ID（那是 2644 用的）。
+# 奖池 -> 总池 f50 -> HeroRecruitTotalPool_1/2/3/4 的 f2 分组 -> f3.field1 奖励 ID。
+# 以下由 story-1004 的 HeroRecruitTotalPool_1_replace.pbin 生成（仅真机可读，
+# 故内嵌为常量）：group 1001=55、1002=2、1003=6、1005=4、1006=48、1007=8。
+# pool 600/201/202/203 等较新奖池在 TotalPool_1..4 无对应分组，回退默认 group 1001
+# （与官方 1337 无法抓包对照，作为已知近似；见 docs/d8_evidence.md Round 59）。
+RECRUIT_TOTAL_POOL_REWARD_IDS: dict[int, tuple[int, ...]] = {
+    1001: (2000003, 2000007, 2000001, 2000009, 2000008, 2000017, 2000002, 2000006, 2000011, 2000031, 2000201, 2000202, 2000207, 2000208, 2020061, 2020060, 2020047, 2020042, 2020041, 2020009, 2020019, 2020007, 2020011, 2020138, 2020001, 2020002, 2020003, 2020004, 2020014, 2020015, 2020017, 2020020, 2020021, 2020024, 2020025, 2020026, 2020027, 2020030, 2020032, 2020034, 2020035, 2020039, 2020040, 2020043, 2020044, 2020045, 2020062, 2020069, 2020070, 2020048, 2020049, 2020050, 2020051, 2020052, 2020053),
+    1002: (2000006, 2000002),
+    1003: (2020060, 2020047, 2020042, 2020009, 2020007, 2020011),
+    1004: (2000009, 2000017, 2000002, 2000006, 2000201, 2000202, 2000207, 2000208, 2020061, 2020060, 2020047, 2020042, 2020041, 2020009, 2020019, 2020007, 2020011, 2020001, 2020002, 2020003, 2020004, 2020014, 2020015, 2020017, 2020020, 2020021, 2020024, 2020025, 2020026, 2020027, 2020030, 2020032, 2020034, 2020035, 2020039, 2020040, 2020043, 2020044, 2020045, 2020062, 2020069, 2020070),
+    1005: (2000201, 2000202, 2000207, 2000208),
+    1006: (2000009, 2000017, 2000006, 2000002, 2000201, 2000202, 2000207, 2000208, 2020061, 2020060, 2020047, 2020042, 2020041, 2020009, 2020019, 2020007, 2020011, 2020001, 2020002, 2020003, 2020004, 2020014, 2020015, 2020017, 2020020, 2020021, 2020024, 2020025, 2020026, 2020027, 2020030, 2020032, 2020034, 2020035, 2020039, 2020040, 2020043, 2020044, 2020045, 2020062, 2020069, 2020070, 2020048, 2020049, 2020050, 2020051, 2020052, 2020053),
+    1007: (2000003, 2000007, 2000001, 2000009, 2000008, 2000017, 2000002, 2000006),
+}
+
+#: 奖池 id -> 总池 id（HeroRecruitGeneralPool.f50）
+POOL_TOTAL_POOL_ID: dict[int, int] = {
+    1: 1001, 2: 1002, 3: 1003, 5: 1005, 6: 1006, 7: 1007, 17: 1007, 18: 1006,
+}
+DEFAULT_PREVIEW_TOTAL_POOL_ID = 1001
+
+
+def pool_preview_reward_ids(pool_id: int) -> tuple[int, ...]:
+    """奖池预览的奖励包 ID 列表（1337 package[].packageId）。"""
     try:
-        package_id = SEASON_POOLS.get(int(pool_id))
+        pool = int(pool_id)
     except Exception:
-        package_id = None
-    if package_id:
-        out += proto.message(2, proto.vint(1, int(package_id)) + proto.vint(2, 1))
+        pool = 0
+    total = POOL_TOTAL_POOL_ID.get(pool, DEFAULT_PREVIEW_TOTAL_POOL_ID)
+    return RECRUIT_TOTAL_POOL_REWARD_IDS.get(
+        total, RECRUIT_TOTAL_POOL_REWARD_IDS[DEFAULT_PREVIEW_TOTAL_POOL_ID]
+    )
+
+
+def build_pool_preview_s2c(pool_id: int, now: int | None = None) -> bytes:
+    """GetHeroRecruitPoolPreview_S2C (1337): 奖池预览奖励包列表。
+
+    返回 repeated PackageInfo{1: rewardId, 2: sequence}（字段 2 = package）。
+    客户端据此拉取 RewardConfData 并渲染英雄/技能/道具预览列表。
+    """
+    out = bytearray()
+    for seq, reward_id in enumerate(pool_preview_reward_ids(pool_id), 1):
+        out += proto.message(
+            2, proto.vint(1, int(reward_id)) + proto.vint(2, int(seq))
+        )
     return bytes(out)

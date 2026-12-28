@@ -2605,6 +2605,33 @@ class WorldEntityWireTests(unittest.TestCase):
         self.assertEqual(proto.first_varint(pfields, 4), 266500)
 
 
+class RecruitPreviewTests(unittest.TestCase):
+    """Round 59（D8b）：1337 奖池预览返回真实奖励包 ID 列表（packageId=RewardConfData id）。"""
+
+    def test_pool_preview_1337_returns_reward_packages(self):
+        body = hero_recruit.build_pool_preview_s2c(600)
+        f = proto.as_dict(body)
+        pkgs = [proto.as_dict(x) for x in f.get(2, [])]
+        # 万里江山(600) 回退 total pool 1001：55 个英雄/技能奖励包
+        self.assertEqual(len(pkgs), 55)
+        self.assertEqual(proto.first_varint(pkgs[0], 1), 2000003)  # 凯撒
+        self.assertEqual(proto.first_varint(pkgs[0], 2), 1)
+        self.assertEqual(
+            [proto.first_varint(x, 1) for x in pkgs],
+            list(hero_recruit.RECRUIT_TOTAL_POOL_REWARD_IDS[1001]),
+        )
+        # pool 2(传奇现世) 使用 total pool 1002：2 个奖励包
+        ids2 = [
+            proto.first_varint(proto.as_dict(x), 1)
+            for x in proto.as_dict(hero_recruit.build_pool_preview_s2c(2)).get(2, [])
+        ]
+        self.assertEqual(ids2, [2000006, 2000002])
+        # 问鼎/割据/群雄(201/202/203) 与 600 一样回退 total pool 1001，不应为空
+        for pid in (201, 202, 203):
+            ps = proto.as_dict(hero_recruit.build_pool_preview_s2c(pid)).get(2, [])
+            self.assertEqual(len(ps), 55, pid)
+
+
 class MilestoneNtfTests(unittest.TestCase):
     """Round 57（D8 根因）：官方登录 682 首条 MilestoneNtf 逐字节复刻并下发。"""
 

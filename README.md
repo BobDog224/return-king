@@ -803,3 +803,8 @@ python -m unittest discover -s server\tests -v
 - 本轮先补打野验收：英雄面板实机图 170（曹操 21 级）/171（孙武 21 级）/172（腓力四世 16 级）已入库；背包数量 2020=600、2021=600、7003=15 由玩家存档与奖励弹窗（图 165）佐证。尝试从主城界面、君主信息、更多玩法、商城入口寻找客户端背包 UI，未定位到入口（商城坐标实际命中 EventList/新君专属），背包 UI 截图仍未补 → D14 保持 ⚠️。
 - 清单/README/update-plan/I1/I3 测试数统一 105；G3a ✅ / G3b ⚠️；D7 ⚠️。测试 105 项全绿。
 
+## 30. Round 59（2026-12-28）：D8b 奖池预览列表真实渲染（D8a+D8b 合并 D8 ✅）
+- 根因：`OnClickRewardBtn`→`ShowLotterRewardView(showCfg.id,nil,nil,lv)`→`HeroLotteryMgr:GetAllRewardIdByType`→`RequestGetHeroRecruitPoolPreview`；`allRewardId` 取自 **1337 S2C `package` 的 packageId**。旧 1337 仅回 packageId/sequence 存根（21B/28B；600 为空）→ 列表空。客户端 `GetRewardConfigByID(packageId)→GetItemConfDataById→Pan_HeroLotteryRewardCell`。
+- 映射：`HeroRecruitGeneralPool.f50`=总池 id；`HeroRecruitTotalPool_1_replace`（story-1004）按 f2 分组、f3.field1=奖励 ID（2000003=凯撒等）。改动 `server/hero_recruit.py`：内嵌 7 组奖励 ID 常量、`pool_preview_reward_ids()`、`build_pool_preview_s2c()` 返回真实 `package` 列表（600/201/202/203 回退 group 1001 的 55 个；有配置的池精确）。
+- 实机：1338(600)→1337(461B)→英雄列表图 173 + 技能 tab 图 174；1338(203)→群雄卡包列表图 175；1338(201)→问鼎卡包列表图 176；无 milestoneInfo 报错。D8a+D8b 合并 **D8 ✅**。
+- 如实：无官方 1337 抓包，600/201-203 为回退组、非各池专属；D14 仍 ⚠️（缺背包 UI 截图）；G3a ✅/G3b ⚠️；D7 ⚠️。测试 106 项全绿。

@@ -2,7 +2,7 @@
 
 > 权威验收清单 · 目标 `goal-aebfb24c-a975-4b9d-9d57-ec80bd1955fd`（active，自动续行）
 > 规格来源：官方正版 1.28.0.66 客户端、真实抓包（`analysis/official_*`）、可读官方配置表（`analysis/decrypted_pbin`）、
-> 更新记录与客户端 UI 实测。最后核对：**Round 58（2026-12-28）**：D8 已在 Round 57（`32d3230`）以 **A** 修复（缺 `MilestoneNtf(682)` 导致 `mgr.playerBaseInfo.milestoneInfo` nil；已逐字节复刻官方 556B，登录+开招募页双点下发；实机 10:07:41 `Menu_HeroLotteryReward` 打开、无 milestoneInfo 报错，图 168/169）→ D8 保持 ✅，无需再走第 2/3 步。Round 58 复核并尝试补 D14 背包 UI：已从主城/君主信息/更多玩法/商城入口寻找背包未定位到入口，背包 2020=600/2021=600/7003=15 目前为存档数据（玩家 JSON）+奖励弹窗（图 165）+英雄面板图 170–172 证据 → **D14 仍 ⚠️**。G3a ✅ / G3b ⚠️；D7 ⚠️；105 项测试全绿。
+> 更新记录与客户端 UI 实测。最后核对：**Round 59（2026-12-28）**：**D8a ✅ + D8b ✅ → D8 合并 ✅**。D8a：缺 `MilestoneNtf(682)`→`mgr.playerBaseInfo.milestoneInfo` nil 已修复（Round 57 `32d3230`），弹窗可开无报错。D8b：**预览列表已真实渲染**——根因是 `1337 GetHeroRecruitPoolPreview_S2C` 只回 packageId/sequence 存根、`allRewardId` 为空；已改为返回真实奖励包 ID（`package[].packageId` = RewardConfData 奖励 ID；`HeroRecruitTotalPool_1` 按 f50 分组 f3.field1 生成，如 600/201/202/203 回退 group 1001 的 55 个英雄/技能包），客户端 `GetRewardConfigByID→GetItemConfDataById→Pan_HeroLotteryRewardCell` 渲染。实机 3 池：万里江山(600) 英雄列表（凯撒/项楚/贞德/花木兰… 20级）+ 技能列表（泰山压顶/燎天之火…，图 173/174）；群雄卡包(203) 图 175；问鼎卡包(201) 图 176；logcat 无 milestoneInfo/OnClickRewardBtn 报错。D14 ⚠️（缺背包 UI 截图）；G3a ✅ / G3b ⚠️；D7 ⚠️；**106 项测试全绿**。详见 §AC。
 >
 > 状态图例：✅ 实机验收通过（有截图/日志证据） · 🧪 自动化测试通过/后台已实现但缺实机 · ⚠️ 部分完成/有已知缺口 ·
 > ❌ 未实现或实机不可用 · 🧱 外部硬阻塞。**只有全部 ✅ 才可把目标标记 complete。**
@@ -59,7 +59,7 @@
 | D5 | 技能装配/卸下 1018/1020/1842（第三槽显示未生效） | ⚠️ | 实机 r106_a/r116_b 技能列表/装配；单测 | 第三槽仍显示“+”，需 2000xx 槽位配置 |
 | D6 | 英雄招募（活动/限定池） | ⚠️ | 活动池完成：17 活动池（普通池隐藏，图 136/137）、万里江山实机抽卡扣江山画令/技能点+10（图 138）；单测 24 池 | **与 D7 关系**：D6 仅指 17 个活动/限定池；问鼎/割据/群雄赛季卡包另见 D7（⚠️ 依赖客户端表补丁、选池/高级招募 10 连/条目去重未闭环），故 D6 不能标全绿；D8/D9 未做 |
 | D7 | 问鼎/割据/群雄赛季卡包入口与抽卡 | ⚠️ | **实机已出现并被选中**：去重后新状态左侧 3 条“问鼎卡包/群雄卡包/割据卡包”（活动标签，图 153），点选问鼎/群雄后显示 398 帝国币普通招募、20 技能点/抽；`recruitSeason(31)+1288 field5+2644/2645` 已实现；免费单抽 `492 pool=203` 出兰陵王新 5★（图 144）、398 实扣×2（999999999→999999203，图 145）；**计数字义修正**：`totalCount` 改总上限常量、`freeTimes` 为剩余免费 → 显示“剩余普通招募次数 4 次 / 剩余招募次数 4/10”不再 -1（图 154）；单测 `test_season_card_package_entry_and_selection`（默认关闭 7/8，env 开启选池流程） | **未最终完成（依赖客户端表补丁）**：①本地测试客户端 story-1004 `HeroRecruitGeneralPool_replace.pbin` 被追加 201–203 行才显示入口，**不算纯服务端效果**；需查 CDN/hotfix replace 表或切官方含 201–203 的 story/赛季配置，否则不得标 ✅；②选中态仍出现重复“群雄卡包”（4 条赛季条目）需继续去重（可能选中后不再下发对应 seasonCardInfo）；③高级招募 2000/5 连与 10 连实机入口未通（快速招募点击无反应），10 连 featured 仅单测；④选池弹窗确定 2644/2645 实机未通 |
-| D8 | 奖池预览（奖池预览/奖励按钮） | ✅ | **Round 57 根因修复（A）**：实机反汇编/内存取证证明 `OnClickRewardBtn` 读的是 **`mgr.playerBaseInfo.milestoneInfo.milestoneId`**（由 `PlayerBaseInfoMgr.OnMilestoneNtf` 用 **MilestoneNtf(682)** 初始化：milestoneId=14、16 条 timeLine、state=1、44 条 heroInitLevel），**不是 `userAttr.milestoneInfo`** —— 所以 Round 54 复刻 552 无效。根因：本地从未下发 682 → `mgr.playerBaseInfo.milestoneInfo` 为 nil → 2679 行 `nil (field 'milestoneInfo')`。修复：`player_data.build_milestone_ntf()` 逐字节复刻官方 682 gbody 首条 556B（sha256 `3971ac8c…26d6`，与官方完全一致）；登录 552 后下发 682，打开招募页(1287)先补发 682 再回 1288（实测仅登录下发会被清掉/丢失，10:04 仅登录→10:05:57 仍 nil；10:01/10:07 开页补发后正常）。 | 实机 10:07:32 开招募页→10:07:41 logcat `Open stack UI, UIName: Menu_HeroLotteryReward`，无 milestoneInfo/OnClickRewardBtn 报错（图 168/169，弹窗标题/概率详情/显示已有数量/筛选正常；预览列表条目截图中未显示，列作后续外观项）；单测 `test_milestone_ntf_official_bytes_and_login_push` + e2e 105 项全绿 |
+| D8 | 奖池预览：D8a 弹窗打开+无报错 / D8b 预览内容真实渲染（已合并 ✅） | ✅ | **D8a（Round 57 `32d3230`）**：根因 `mgr.playerBaseInfo.milestoneInfo` 由 `MilestoneNtf(682)` 初始化（非 userAttr）；逐字节复刻官方 682 首条 556B，登录 552 后 + 开招募页(1287)双点下发；实机 `Menu_HeroLotteryReward` 打开、无 `milestoneInfo` 报错（图 168/169）。**D8b（Round 59）**：反汇编 `HeroLotteryUtil.ShowLotterRewardView→HeroLotteryMgr:GetAllRewardIdByType→RequestGetHeroRecruitPoolPreview` 确认真实数据源是 **1337 S2C 的 `package` 列表**（PackageInfo{packageId,sequence}）；客户端用 `GetRewardConfigByID(packageId)` 取奖励包再 `GetItemConfDataById` 渲染。旧 1337 只回 21B 存根 → allRewardId 空 → 空列表。已改为按 `HeroRecruitTotalPool_1`（f50→f2→f3.field1 奖励 ID）返回 55/2/6/4/48/8 个奖励包；600/201/202/203 无 TotalPool 配置行，回退 group 1001（55 个）。 | 实机：万里江山(600) 图 173（凯撒/项楚/贞德/花木兰/康斯坦丁/弗德里希…20级）+ 技能 tab 图 174（泰山压顶/燎天之火/以战养战/百战之体/饥渴之刃/正义裁决…）；群雄卡包(203) 图 175；问鼎卡包(201) 图 176；server.log 10:28:46/10:29:27/10:29:47 1338→1337(461B)；无 Lua 报错。**已知近似**：无官方 1337 抓包/同池预览对照，600/201-203 的奖励包集合为回退 group 1001（非各池专属）；有 TotalPool 配置的池（1/2/3/5/6/7/17/18）为配置精确。单测 `RecruitPreviewTests` + 106 项全绿 |
 | D9 | 招募豪礼 / 英雄图鉴（Menu_HeroCollect） | ❌ | 点“招募豪礼”报 `Menu_HeroCollect.lua:260 nil (local 'netInfo')`，面板未打开（r175_a） | 需定位 HeroCollect 所需 netInfo（可能为图鉴/收藏数据或活动数据） |
 | D10 | 招聘扩展：连续招募滑块/自动分解/心愿/奖池推荐/复刻日历/招募豪礼 | ⚠️ | 复刻日历弹窗可开（r173_a，3 个复刻池+日期+奖池预览/推荐按钮）；自动分解下拉可点 | 连续招募/自动分解/心愿/奖池推荐/招募豪礼未做 |
 | D11 | 英雄升级（经验）/ HeroLevelUp 248、6007、AddHeroExp 2897 | ⚠️ | 后台已实现+单测；打野给经验（D14）；`ItemConfData` 无经验道具 | **实机 UI 无升级按钮/升级流程未实机验证**；需靠打野或战斗经验触发 |
@@ -123,9 +123,9 @@
 
 | # | 项目 | 状态 | 证据 | 缺口/下一步 |
 |---|---|---|---|---|
-| I1 | 自动化回归测试 | ✅ | 停止编辑后 `run-tests.cmd`（干净环境，不设 `CFDG_HUNT_NEAR_CITY`）→ **Ran 105 tests … OK / All tests passed.**；`python -m unittest discover -s server\tests` 同样 **105 项 OK**（Round 57 新增 MilestoneNtf 字节/登录/1287 断言） | 随功能持续补 |
+| I1 | 自动化回归测试 | ✅ | 停止编辑后 `run-tests.cmd`（干净环境，不设 `CFDG_HUNT_NEAR_CITY`）→ **Ran 106 tests … OK / All tests passed.**；`python -m unittest discover -s server\tests` 同样 **106 项 OK**（Round 59 新增 RecruitPreviewTests 1337 奖励包断言） | 随功能持续补 |
 | I2 | 实机可复现证据（截图/日志/抓包） | ✅ | `docs/screenshots/` 1–146；`server/logs/`；官方抓包 `analysis/official_*` | 每轮补；局部缺口见对应行 |
-| I3 | 文档/对照表/缺口报告同步 | ✅ | README §1–§28；update-record-plan §1–§53；blockers-report；本清单 A–AB；页眉/I1/I3/所有当前行测试数统一为 **105 项**（Round 57 核对） | 每轮补；陈旧数字已统一为 105 项 |
+| I3 | 文档/对照表/缺口报告同步 | ✅ | README §1–§30；update-record-plan §1–§55；blockers-report；本清单 A–AC；页眉/I1/I3/当前行测试数统一为 **106 项**（Round 59 核对） | 每轮补；陈旧数字已统一为 106 项 |
 | I4 | 客户端资源完整性（头像/模型/图标/场景） | ⚠️ | 头像/技能/天赋图标+英雄模型+16 场景已补（225 文件/820MB，图 132）；玩家头像恢复 | 招募演出视频 heroCompose_*.mp4、`icon_n_heroskill` bundle 未推 |
 | I5 | 稳定性/长时间运行/内存/存档损坏恢复 | ⚠️ | 单测/多轮重启稳定；player-42 旧档损坏自动备份 | 长稳验收未做 |
 | I6 | 数据驱动/可配置/无硬编码假数据 | ⚠️ | 多数表来自官方 pbin；概率/消耗/奖励/经验为沙盒值并标注 | 逐步替换为官方可读值 |
@@ -363,3 +363,13 @@
 - **D14 证据补齐**：英雄面板实机截图 `170-hero-cao-cao-21.png`（曹操 21 级 0/300）、`171-hero-sun-wu-21.png`（孙武 21 级 0/300）、`172-hero-philip-16.png`（腓力四世 16 级 0/300），与 Round 53 heroResults 一致；背包存档 `player-7116277387.json` 2020=600、2021=600、7003=15（默认无，首胜+普通=600/600/15）。因尚未截客户端背包 UI，D14 保持 ⚠️ 不标 ✅。
 - **G3 拆分**：G3a（近城场景整链）✅；G3b（默认世界搜索/定位/“当前最高可挑战”/重复测试清理）⚠️。D7 保持 ⚠️。
 - **测试**：`run-tests.cmd` 干净环境 **105 项全绿**（新增 `MilestoneNtfTests.test_milestone_ntf_official_bytes_and_login_push`；更新登录/1287 顺序断言与 e2e）。
+
+## AC. Round 59（2026-12-28）D8b：奖池预览列表真实渲染（D8a+D8b 合并为 D8 ✅）
+
+- **根因（D8b）**：`OnClickRewardBtn` → `HeroLotteryUtil.ShowLotterRewardView(showCfg.id, nil, nil, lv)` → `HeroLotteryMgr:GetAllRewardIdByType(poolId)` → `RequestGetHeroRecruitPoolPreview(poolId)`（发 1338 收 1337）。`allRewardId` 来自 **1337 `package` 列表的 packageId**；客户端 `Menu_HeroLotteryReward` 默认视图用 `GetRewardConfigByID(packageId)` 取奖励包 items，再按 `IT_Hero/IT_HeroSkillItem/IT_Common` 分到英雄/技能并 `Pan_HeroLotteryRewardCell:InitData`。旧服务端 1337 只回 packageId/sequence 存根（21B/28B；600 甚至为空）→ `allRewardId` 空 → 空列表。
+- **数据映射**：`HeroRecruitGeneralPool.f50` = 总池 id（pool1→1001、2→1002、3→1003、5→1005、6/18→1006、7/17→1007…）；`HeroRecruitTotalPool_1_replace.pbin` 按 f2 分组、f3.field1 即奖励 ID（如 2000003=凯撒）。story-1004 配置分组 1001:55、1002:2、1003:6、1004:42、1005:4、1006:48、1007:8；600/201/202/203 的 f50(1052/1019/1020/1021) 无对应分组 → 回退 group 1001（55 个）。
+- **改动**：`server/hero_recruit.py` 新增 `RECRUIT_TOTAL_POOL_REWARD_IDS`（内嵌 story-1004 TotalPool_1 的 7 组奖励 ID）、`POOL_TOTAL_POOL_ID`、`pool_preview_reward_ids()`；`build_pool_preview_s2c()` 返回 `repeated PackageInfo{1:rewardId,2:sequence}`（字段 2=`package`）。
+- **实机**：10:28:46 1338(pool 600)→1337(461B) → 10:28:47 `Menu_HeroLotteryReward`；英雄 tab 凯撒/项楚/贞德/花木兰/康斯坦丁/弗德里希…20 级（图 173），技能 tab 泰山压顶/燎天之火/以战养战/百战之体/饥渴之刃/正义裁决…（图 174）；10:29:27 1338(203)→1337(461B) → 群雄卡包列表+赛季标识（图 175）；10:29:47 1338(201)→1337(461B) → 问鼎卡包列表（图 176）；全程无 milestoneInfo/OnClickRewardBtn 报错。
+- **已知近似（如实）**：没有官方 1337 抓包，无法做同池逐项对照；600/201/202/203 当前显示 group 1001 的 55 个奖励包（真实英雄/技能内容但非各池专属），有 TotalPool 配置的奖池（1/2/3/5/6/7/17/18）为配置精确。后续若取得官方 1337 或补到 1052/1019-1021 分组配置，只需替换常量映射。
+- **测试**：`RecruitPreviewTests.test_pool_preview_1337_returns_reward_packages`（600→55 个且首个 2000003；2→[2000006,2000002]；201/202/203→55 个）；`run-tests.cmd` 干净环境 **106 项全绿**。
+- **D14/G3b**：D14 仍 ⚠️（英雄面板图 170–172、存档道具 600/600/15，缺背包 UI 截图）；G3a ✅ / G3b ⚠️；D7 ⚠️。

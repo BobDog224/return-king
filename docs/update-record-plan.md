@@ -1180,3 +1180,9 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 打野证据补齐：英雄面板图 170–172（曹操/孙武 21 级、腓力四世 16 级）；背包数量 2020=600/2021=600/7003=15（玩家存档 + 奖励弹窗图 165）。
 - Round 58 尝试从主城/君主信息/更多玩法/商城入口打开背包 UI，未定位到入口（商城点击实际进入 EventList/新君专属）；背包 UI 截图仍缺，D14 保持 ⚠️；G3a ✅ / G3b ⚠️；D7 ⚠️。测试 105 项全绿。
 
+## 55. Round 59（2026-12-28）：D8b 奖池预览列表真实渲染（D8 ✅）
+
+- 反汇编 mem5：`ShowLotterRewardView`→`GetAllRewardIdByType`→`RequestGetHeroRecruitPoolPreview`（1338/1337）；`Menu_HeroLotteryReward` 默认视图遍历 `allRewardId` 并 `GetRewardConfigByID(id)→item→GetItemConfDataById` 按 Hero/HeroSkillItem/Common 分类渲染 `Pan_HeroLotteryRewardCell`。
+- 旧 1337 存根导致 `allRewardId` 空 → 空列表。修复：`hero_recruit.py` 内嵌 story-1004 `HeroRecruitTotalPool_1_replace` 分组奖励 ID（1001:55,1002:2,1003:6,1004:42,1005:4,1006:48,1007:8），按 `HeroRecruitGeneralPool.f50` 映射；600/201/202/203 回退 1001（55）。1337 返回 repeated PackageInfo{packageId=rewardId,sequence}。
+- 实机：600 万里江山英雄/技能列表（图 173/174）、203 群雄卡包（图 175）、201 问鼎卡包（图 176）；无 Lua 报错。D8b ✅，D8 合并 ✅。
+- 已知近似：无官方 1337 抓包，600/201-203 为回退组非专属；D14 ⚠️（缺背包 UI）、G3b ⚠️、D7 ⚠️；测试 106 项全绿。

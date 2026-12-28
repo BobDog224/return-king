@@ -120,3 +120,28 @@ logcat：
 - 新增 `server/tests/test_protocol.py::MilestoneNtfTests::test_milestone_ntf_official_bytes_and_login_push`：校验 556B/sha256、fields(14/16/1/44)、登录顺序 `[552,682,109,182]`、1287 返回 `[682,1288]`。
 - 更新 `test_login_emits_rootattr_then_login`、`test_mail_system`、`test_all_recruit_pools_and_milestone` 等 1287/登录断言；`test_e2e` 校验 682 帧。
 - `run-tests.cmd` 干净环境 **Ran 105 tests … OK / All tests passed.**
+
+---
+
+# Round 59（2026-12-28）：D8b 奖池预览列表真实渲染（D8a+D8b 合并 D8 ✅）
+
+## 1. 空列表根因（数据流，mem5 反汇编 0x4576ca66700 / 0x4576edfce80 / 0x457783e1f00）
+- `OnClickRewardBtn`（2 行 `2679`）→ `HeroLotteryUtil.ShowLotterRewardView(self.showCfg.id, nil, nil, lv)`。
+- `ShowLotterRewardView`（HeroLotteryUtil 0x4576ca66700）→ `mgr.herolottery:GetAllRewardIdByType(lotteryId)`；返回 `allRewardId` 等并 `ShowStackUI(Menu_HeroLotteryReward, {allRewardId, lotteryId, nowViewType, heroLevel, selfChoosePackage})`。
+- `GetAllRewardIdByType`（HeroLotteryMgr 0x4576edfce80）→ `mgr.herolottery.Net:RequestGetHeroRecruitPoolPreview(lotteryId)`（HeroLotteryNet 0x4576edfee80）：发 **1338**，取 1337 的 `rsp.package`（repeated PackageInfo）与 `rsp.selfChoosePackage`，把每项 `packageId` 收进 `allRewardId`（selfChoose 另表）。
+- `Menu_HeroLotteryReward`（0x457783e1f00，默认视图）：遍历 `allRewardId` → `mgr.item.CfgData:GetRewardConfigByID(rewardId)` → `item` 列表 → `mgr.cfg:GetItemConfDataById(item.id)` → 按 `IT_Hero / IT_HeroSkillItem / IT_Common` 归到 `heroReward / heroSkillReward` → `Pan_HeroLotteryRewardCell:InitData`。
+- 旧服务端 `build_pool_preview_s2c()` 只回 `package={packageId:1020x,sequence:1}`（21–28B；pool 600 甚至空）；`GetRewardConfigByID(1020x)` 无对应奖励包，`allRewardId` 无有效项 → 列表空白。**因此 1337 的 packageId 必须是 RewardConfData 的奖励包 ID（2000xxx/2020xxx），不是 2644 用的卡包选择 ID 1020x。**
+
+## 2. 配置映射（story-1004）
+- `HeroRecruitGeneralPool.f50` = 总池 ID：pool1→1001、2→1002、3→1003、5→1005、6/18→1006、7/17→1007、600→1052、201→1019、202→1020、203→1021…
+- `HeroRecruitTotalPool_1_replace.pbin`（story-1004，165 行）：`f2`=总池 ID，`f3` 子消息 `{1: rewardId, 2: weight?}`；分组 1001:55、1002:2、1003:6、1004:42、1005:4、1006:48、1007:8。例：group1001 首项 2000003=凯撒（HeroRecruitGeneralConfig / RewardConfData.pbin 均有 2000003→item 1001? 实际 2000003→凯撒）；`BaseHeroRecruitPool` 的 68 个 item 即 reward id 2000201..（全部存在于 RewardConfData.pbin）。
+- 600/201/202/203 的 f50（1052/1019/1020/1021）在 TotalPool_1 无分组 → 回退 group 1001（55 个）。
+- 改动 `server/hero_recruit.py`：`RECRUIT_TOTAL_POOL_REWARD_IDS`（7 组常量）、`POOL_TOTAL_POOL_ID`、`pool_preview_reward_ids()`、`build_pool_preview_s2c()` 输出 `repeated PackageInfo{1:rewardId,2:sequence}`（字段 2=package）。
+
+## 3. 实机（server.log + logcat + 截图）
+- 10:28:46 `1338 body=08d804`(pool 600) → `1337 (461 bytes)`；10:28:47 `Open stack UI, UIName: Menu_HeroLotteryReward`；截图 `docs/screenshots/173-d8b-preview-list-wanli-jiangshan.png`：英雄 tab 首屏 凯撒/项楚/贞德/花木兰/康斯坦丁/弗德里希…20 级；`174-d8b-preview-skills-tab.png`：技能 tab 泰山压顶/燎天之火/以战养战/百战之体/饥渴之刃/正义裁决…。
+- 10:29:27 `1338 body=08cb01`(203) → `1337 (461 bytes)`；`175-d8b-preview-list-qunxiong.png`：群雄卡包列表 + 赛季标识。
+- 10:29:47 `1338 body=08c901`(201) → `1337 (461 bytes)`；`176-d8b-preview-list-wending.png`：问鼎卡包列表 + 赛季标识。
+- 全程 logcat 无 `OnClickRewardBtn`/`milestoneInfo` 报错；`Menu_HeroLotteryReward` 正常打开；D8a+D8b 合并 **D8 ✅**。
+- **已知近似（如实）**：无官方 1337 抓包/官方同池预览截图，无法逐项对照；600/201/202/203 当前渲染的是回退 group 1001 的 55 个真实奖励包（英雄/技能内容真实但非各池专属）。有 TotalPool 配置的池（1/2/3/5/6/7/17/18）为配置精确映射。后续若取得官方 1337 或 story 中 1052/1019-1021 分组，仅需替换常量。
+- 测试：`RecruitPreviewTests.test_pool_preview_1337_returns_reward_packages`；干净环境 `run-tests.cmd` **Ran 106 tests … OK / All tests passed.**
