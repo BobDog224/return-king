@@ -96,7 +96,7 @@
 
 ### 8.1 取证
 - 以 `详情对比` 弹窗打开、切到“部队加成”页签时抓 1GB Lua 堆：`analysis/mem10/arena.bin`（base `0x5613e000000`，本地、不提交；`analysis/dump_proto10.py`）。源数 1482（比 mem9 多 16 个）：新增 `UI/Mail/Pan_MailBattleAssemblyDetail_P1/P4.lua.bytes`、`PopupBox_MailBattleAssemblyDetail.lua.bytes`、`Pan_MailBattleResultStatistics`、`Pan_MailBattlePlayerTroopHeroSkillList` 等。
-- 注：抓取前的导航曾因误触任务星标发出 `204 GetTaskReward`（服务端未处理 → generic-empty → 客户端弹窗 `protoId: 204 errorCode: 1`，r930）；关弹窗后重新打开邮件→战争→战报→详情对比→部队加成成功（14:49:01.879 `PopupBox_MailBattleAssemblyDetail`）。→ 新缺口：204/205 任务领奖未实现（客户端会弹错误框）。
+- 注：抓取前的导航曾因误触任务星标发出 `204 GetTaskReward`（服务端未处理 → generic-empty → 客户端弹窗 `protoId: 204 errorCode: 1`，r930）；关弹窗后重新打开邮件→战争→战报→详情对比→部队加成成功（14:49:01.879 `PopupBox_MailBattleAssemblyDetail`）。→ 新缺口：204/205 任务领奖弹窗。（**Round 84 更正**：handler 原本已存在，根因是旧档 `task_status=3, task_reward_status=0` 被误拒 `TASK_NOT_CLAIMABLE`；Round 84 已修并实机通过，见 `analysis/task_reward_evidence.md`。）
 
 ### 8.2 “部队加成”数据源（`Pan_MailBattleAssemblyDetail_P4.lua`）
 - `_ParseBufferData`（0x5614686a280 L173-210）：对左右两侧取 `heroInfo`（mainHero+heros）→ 解析 `property`（hero.property）、`buffInfo`（`_ParseDataTemplate(heroes,'buffInfo',...,true)` 0x56146868900）、`armsBuffInfo`（0x56146868b00）→ 得 `m_BuffTypeLeft/Right`、`m_BuffSourceLeft/Right`、`m_BuffDataLeft/Right`。

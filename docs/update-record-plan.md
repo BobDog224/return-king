@@ -1343,7 +1343,7 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 
 - mem10（base 0x5613e000000，源 1482）：Pan_MailBattleAssemblyDetail_P4 读 HeroForBattleReport.property(4)/buffInfo(5)/armsBuffInfo(6) 与 BattleReportTeamPerformance.buffers(6)；BRBT 枚举 1-5；服务端未下发 → 部队加成空（图 263）。
 - Hud_Common_Army 多选/操控 HUD：m_TogSelect/m_BtnRecall（可见性 0x48868ca2480，Outside 且非奇迹/阵营战）/OnClickBtnRecall 不在 mem8；右侧 HudCommon_RightPanelArmyList；实机入口未定位；撤回/回城仅单测。
-- 新缺口：204 GetTaskReward 未处理 → protoId 204 errorCode 1 弹窗（r930 图 268）。
+- 新缺口：204 GetTaskReward 弹窗 protoId 204 errorCode 1（r930 图 268）。（**Round 84 更正**：handler 原本已存在，根因是旧档 `task_status=3, task_reward_status=0` 被误拒 `TASK_NOT_CLAIMABLE`；Round 84 已修并实机通过，见 §80。）
 - 116 项测试全绿；F3/G4/G5 ⚠️。
 
 ## 79. Round 83（2026-12-28）：F3 部队加成实机（buffers(6)：剑士/枪兵 + 五项 BRBT 百分比）
@@ -1351,3 +1351,11 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - `_battle_side_performance` 新 buffers → BattleReportTeamPerformance.buffers(6)：剑士101 [0.05,0.02,0.03,0.02,0.05]、枪兵102 [0.02,0.01,0.02,0.01,0.03]；BRBT 1 武力攻击/2 谋略攻击/3 武力防御/4 谋略防御/5 生命。
 - 实机 14:55:26 846 → 1471(604B)+847 → 部队加成（图 269/r942）：兵种 剑士 vs 枪兵；武力攻击 +5.0%/+2.0%、谋略攻击 +2.0%/+1.0%、武力防御 +3.0%/+2.0%、谋略防御 +2.0%/+1.0%、生命 +5.0%/+3.0%；无 Lua 报错；数值为自建百分比（逐项标注）；百分比=value×100（r940 图 270 验证）。
 - 单测 116 项全绿；F3/G5 仍 ⚠️；图 269–270、f3_battle_report_evidence §9。
+
+## 80. Round 84（2026-12-28）：204/205 任务领奖修复实机（旧档 rewardStatus=0 误拒 → 可领；205 rewarded + 552；奖励入账/存档/重登/防重复）
+
+- 根因并更正 R82 表述：204/205 handler 原本已存在，条件 `status==3 and reward==1`；旧档 `110010` 为 status=3、reward=0 → 拒 `TASK_NOT_CLAIMABLE` → `protoId: 204 errorCode: 1`（图 268）。
+- 修复：`Player.__post_init__` 旧档迁移（status=3 且 reward∉{1,2} → 1）、`_task_info` 归一；204 受理 status=3/reward∈{0,1}，拒未完成/已领；发奖入账（资源 1..4 封顶、银币15+1000、钻石1+20）；reward=2；主线领奖推进下一章（旧章记录保留合并）；205 = taskId + ItemArray（资源 101..104 ×5000）；回 `[205(rewarded), 552 RootAttrNtf]`；存档。
+- 实机 15:01:28：`204 seq=57` → `GetTaskReward task=110010 granted {...}` → `task chain advanced to chapter 2 (main task 210010)` → `205 (55B) note=rewarded` + `552 (6785B)` → 客户端 `PopupBox_GetItem2`“恭喜获得”4 种资源各 5000（图 272/r952）；无 204 错误弹窗、无 Lua 报错；确认后任务面板推进“第1章 重整旗鼓”（图 273/r953）。
+- 存档：`chapter_id=2, main_task_id=210010, last_complete_main_task_id=110010`；`task_reward_status['110010']=2, ['210010']=1`；资源 1..4 1387006→1392137 等；钻石 +20、银币 +1000。防重复单测；重登保持（图 274/r954）。
+- 新增 `test_get_task_reward_204_claim_duplicate_and_persist` → **117 项测试全绿**；H1 仍 ⚠️；图 271–274、`analysis/task_reward_evidence.md`。

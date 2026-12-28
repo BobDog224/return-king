@@ -1752,6 +1752,82 @@ class EconomyTests(unittest.TestCase):
                 self.assertEqual([r.msg_type for r in rr2], [1183])
                 self.assertEqual(rr2[0].note, "change-entity-action+recall-noop")
 
+    def test_get_task_reward_204_claim_duplicate_and_persist(self):
+        """Round 84：204 GetTaskReward → 205 成功（itemArray 奖励）+ 552；旧档 rewardStatus=0 可领；
+        防重复；资源/银币/钻石入账并重登保持；领奖后主线章节推进。"""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            p = state.player
+            # 模拟问题旧档：主线 110010 已完成(status=3)但 rewardStatus=0
+            p.task_status["110010"] = 3
+            p.task_reward_status["110010"] = 0
+            store.save(p)
+            # 重新载入（新 Store/PeerState 模拟重登）→ 旧档迁移为可领(1)
+            store2 = player_data.PlayerStore(tmp)
+            state2 = game_logic.PeerState(store=store2)
+            game_logic.handle_message(
+                state2, make_frame(108, 2, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            p2 = state2.player
+            self.assertEqual(int(p2.task_reward_status["110010"]), 1)
+            res_before = {k: float(v.get("stock", 0.0)) for k, v in p2.resources.items()}
+            coins_before = {k: int(v) for k, v in p2.coins.items()}
+            cap = float(player_data.resource_cap(p2))
+            replies = game_logic.handle_message(state2, make_frame(204, 3, proto.vint(1, 110010)))
+            self.assertEqual([r.msg_type for r in replies], [205, 552], [r.note for r in replies])
+            self.assertEqual((replies[0].error_code, replies[0].note), (0, "rewarded"))
+            s2c = proto.as_dict(replies[0].body)
+            self.assertEqual(proto.first_varint(s2c, 1), 110010)
+            arr = proto.as_dict(proto.first_bytes(s2c, 2) or b"")
+            items = [proto.as_dict(x) for x in arr.get(1, [])]
+            self.assertEqual(
+                [(proto.first_varint(x, 1), proto.first_varint(x, 2)) for x in items],
+                [(101, 5000), (102, 5000), (103, 5000), (104, 5000)],
+            )
+            # 奖励入账：资源 +5000（受上限约束）；银币(15) +1000、钻石(1) +20
+            for rid in ("1", "2", "3", "4"):
+                expect = min(cap, res_before.get(rid, 0.0) + 5000)
+                self.assertAlmostEqual(float(p2.resources[rid]["stock"]), expect, places=3)
+            self.assertEqual(int(p2.coins["15"]) - coins_before.get("15", 0), 1000)
+            self.assertEqual(int(p2.coins["1"]) - coins_before.get("1", 0), 20)
+            # 已领：rewardStatus=2；主线推进到下一章（第 2 章存在）
+            self.assertEqual(int(p2.task_reward_status["110010"]), 2)
+            self.assertIn(2, player_data.CHAPTER_TASKS)
+            self.assertEqual(int(p2.chapter_id), 2)
+            self.assertEqual(int(p2.main_task_id), int(player_data.CHAPTER_TASKS[2][0]))
+            self.assertEqual(int(p2.task_reward_status[str(p2.main_task_id)]), 1)
+            # 防重复：再次领奖被拒（errorCode=1），资源/货币不变
+            res_mid = {k: float(v.get("stock", 0.0)) for k, v in p2.resources.items()}
+            coins_mid = {k: int(v) for k, v in p2.coins.items()}
+            r2 = game_logic.handle_message(state2, make_frame(204, 4, proto.vint(1, 110010)))
+            self.assertEqual([r.msg_type for r in r2], [205])
+            self.assertEqual((r2[0].error_code, r2[0].note), (1, "TASK_NOT_CLAIMABLE"))
+            self.assertEqual(
+                res_mid, {k: float(v.get("stock", 0.0)) for k, v in p2.resources.items()}
+            )
+            self.assertEqual(coins_mid, {k: int(v) for k, v in p2.coins.items()})
+            # 重登保持：新 Store 再登录，章节/领奖状态/资源/货币一致
+            store3 = player_data.PlayerStore(tmp)
+            state3 = game_logic.PeerState(store=store3)
+            game_logic.handle_message(
+                state3, make_frame(108, 5, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            p3 = state3.player
+            self.assertEqual(int(p3.task_reward_status["110010"]), 2)
+            self.assertEqual(int(p3.chapter_id), int(p2.chapter_id))
+            self.assertEqual(int(p3.main_task_id), int(p2.main_task_id))
+            for rid in ("1", "2", "3", "4"):
+                self.assertAlmostEqual(
+                    float(p3.resources[rid]["stock"]), float(p2.resources[rid]["stock"]), places=3
+                )
+            self.assertEqual(int(p3.coins["15"]), int(p2.coins["15"]))
+
     def test_hero_equip_skill_protocol(self):
         """英雄技能装配/卸下协议：1018/1019、1020/1021、1842/1843（服务器状态+存档）。"""
         import tempfile

@@ -965,7 +965,7 @@ python -m unittest discover -s server\tests -v
 - **mem10**：`详情对比` 弹窗/部队加成页打开时抓 1GB Lua 堆（base `0x5613e000000`，源 1482，新增 `Pan_MailBattleAssemblyDetail_P1/P4`、`PopupBox_MailBattleAssemblyDetail` 等 16 脚本；本地不提交，`analysis/dump_proto10.py`）。
 - **部队加成数据源**：`Pan_MailBattleAssemblyDetail_P4`：`_ParseHeroProperty`(0x56146868800) 读各英雄 `HeroForBattleReport.property(4)`（HeroPropertyForBattle{type(HeroAttrType),value}）；`_ParseDataTemplate` 读 `buffInfo(5)`/`armsBuffInfo(6)`（HeroBufferCollectInfo{type,value,modules}）；`buffers` → `BattleReportTeamPerformance.buffers(6)`（BattleReportSoldierTypeBuffer，疑“兵种”行）；BattleReportBuffType：PhysicalAttack=1/MagicalAttack=2/PhysicalDefend=3/MagicalDefend=4/Hp=5。服务端目前未下发这些字段 → 部队加成仍空（图 263）。
 - **G4**：`Hud_Common_Army` 为多选/操控 HUD（`m_TogSelect`/TogMulSelect、`m_BtnRecall`/OnClickBtnRecall、`m_BtnDeFensive`、`m_TogBlockEnemy`；监听 `ArmyMultiSelect` 快捷键与 EnterControlMode）；`m_BtnRecall` 可见性(0x48868ca2480) 在 Outside 且非奇迹/阵营战时 SetVisible(true)；`OnClickBtnRecall` 不在 mem8/mem10；右侧 `HudCommon_RightPanelArmyList`/`HudCommon_OutsideRightPanel`('armyList') 为部队列表面板；实机选中单队仍无多选/召回 HUD，入口未定位；撤回/回城仍**仅单测**。
-- **新缺口**：误触任务星标 `204 GetTaskReward` → generic-empty → 客户端弹 `protoId: 204 errorCode: 1`（r930 图 268）；204/205 任务领奖未实现。
+- **新缺口**：误触任务星标 `204 GetTaskReward` → 客户端弹 `protoId: 204 errorCode: 1`（r930 图 268）。（**Round 84 更正**：204/205 handler 原本已存在，根因是旧档 `task_status=3` 且 `task_reward_status=0` 被误拒 `TASK_NOT_CLAIMABLE`；Round 84 已修并实机通过，见 §55。）
 - **测试**：116 项全绿；F3/G4/G5 仍 ⚠️；[f3_battle_report_evidence.md](</D:/Codes/重返帝国测试服/analysis/f3_battle_report_evidence.md>) §8、[g4_evidence.md](</D:/Codes/重返帝国测试服/analysis/g4_evidence.md>) §16；图 268。
 
 ## 54. Round 83（2026-12-28）：F3 “部队加成”页签实机显示兵种名 + 五项加成（buffers(6)；自建百分比数值逐项标注）
@@ -975,3 +975,18 @@ python -m unittest discover -s server\tests -v
 - **百分比格式**：客户端显示 `value*100`%（首轮 5.0→+500.0%，r940 图 270；改小数后正确）。
 - **自建标注**：兵种名来自真实 SoldierType（101 剑士/102 枪兵）；五项数值为自建百分比（非官方战斗回放、非英雄真实属性加成），仅“队伍加成”组有数据；英雄/技能/装备加成组（`property/buffInfo/armsBuffInfo`、weapon）未下发；展开箭头未点验。
 - **测试**：116 项全绿（`test_battle_report_detail.py` buffers 断言更新）；F3/G5 仍 ⚠️；`analysis/f3_battle_report_evidence.md` §9；图 269–270。
+
+## 55. Round 84（2026-12-28）：204/205 任务领奖修复实机通过（旧档 rewardStatus=0 误拒 → 可领；205 rewarded + 552；奖励入账/存档/重登/防重复）
+
+- **根因（并更正 Round 82 表述）**：204/205 handler 原本已存在，但要求 `task_status==3 and task_reward_status==1`；实机误触任务星标 `204 body=4 08badb06`（`{1:taskId=110010}`）→ `GetTaskReward rejected task=110010 status=3 reward=0` → 205 `TASK_NOT_CLAIMABLE` errorCode=1 → `protoId: 204 errorCode: 1`（图 268）。旧档 `task_status={'110010':3}` 而 `task_reward_status={'110010':0}` → 客户端显示可领、服务端误拒。
+- **修复**：
+  - `player_data.Player.__post_init__`：章节任务 status=3 且 reward∉{1,2} → 置 1（旧档迁移为可领）；`_task_info` 同样归一 reward_status。
+  - `game_logic` 204：受理 `status==3` 且 `reward∈{0,1}`；未完成/已领（reward=2）拒绝（205 errorCode=1 `TASK_NOT_CLAIMABLE`）→ 防重复。发奖入账：资源 1..4 加至上限、银币（15）+1000、钻石（1）+20；`reward_status[key]=2`；主线领奖推进下一章（`chapter_id+1`、新章 `chapter_tasks`、`main_task_id=tasks[0]`、首任务 status=3/reward=1；**旧章记录保留合并**）。
+  - 205 body：`{1:taskId, 2:ItemArray{1:ItemInfo{1:101..104, 2:5000}×4, 2:time}}`；回复 `[205(rewarded), 552 RootAttrNtf]`；存档保存。
+- **实机 15:01:28**：点序章宝箱 (261,469) → `204 seq=57` → `GetTaskReward task=110010 granted {'resources':{'1':5000,'2':5000,'3':5000,'4':5000},'coins':{'15':1000,'1':20}}` → `task chain advanced to chapter 2 (main task 210010)` → `205 (55B) note=rewarded` + `552 (6785B)`；客户端 `PopupBox_GetItem2`“恭喜获得”木材/肉/石料/金矿各 **5000**（图 272/r952）；**无 `protoId: 204 errorCode: 1`、无 Lua 报错**。
+- **存档**：`chapter_id=2, main_task_id=210010, last_complete_main_task_id=110010`；`task_reward_status={'110010':2,'111000':0,'112000':0,'210010':1,'211000':0,'212000':0,'213000':0}`；资源 1..4 1387006→1392137 等（+5000 领奖 + 产出 131）；钻石 999999999→1000000019（+20）、银币 999999999→1000000999（+1000）。
+- **客户端反馈/推进**：确认后（15:01:37 `Close stack UI`）左侧面板推进为“第1章 重整旗鼓 (1/1)”（图 273/r953），顶栏余额更新。
+- **防重复**：reward['110010']=2、旧章宝箱消失；单测再次 204 → 仅 205 errorCode=1 `TASK_NOT_CLAIMABLE`，资源/货币不变。
+- **重登保持**：15:01:59 force-stop → 15:02:55 r954 登录成功，面板“第1章 重整旗鼓”、余额 1000000019/1000000999、存档一致；15:02 后无 204/205 请求（图 274/r954）。
+- **测试**：新增 `test_get_task_reward_204_claim_duplicate_and_persist` → **117 项全绿**；`analysis/task_reward_evidence.md`；图 271–274。
+- **残留**：H1 仍 ⚠️（真实条件链未做）；第 2 章面板显示章节奖励预览而非“点击领取奖励”宝箱，其领取入口/显示待复核；205 itemArray 只含资源道具 101–104（银币/钻石走 552 余额）；H2/H3 未做。

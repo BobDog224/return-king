@@ -1967,6 +1967,10 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
         key = str(task_id)
         status = int(player.task_status.get(key, 0))
         reward_status = int(player.task_reward_status.get(key, 0))
+        # Round 84：已完成且未领（rewardStatus 0/1）即可领；旧档 rewardStatus=0 的
+        # 已完成任务此前被误拒（TASK_NOT_CLAIMABLE → 客户端 protoId 204 errorCode 1）。
+        if status == 3 and reward_status == 0:
+            reward_status = 1
         if status != 3 or reward_status != 1:
             log.info("GetTaskReward rejected task=%d status=%d reward=%d", task_id, status, reward_status)
             return [
@@ -1980,9 +1984,8 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             ]
         reward = TASK_REWARDS.get(task_id, {"resources": {"1": 3000, "3": 3000, "4": 3000}, "coins": {"15": 500}})
         for rid, amount in reward.get("resources", {}).items():
-            info = player.resources.get(str(rid))
-            if info is not None:
-                info["stock"] = min(float(player_data.resource_cap(player)), float(info.get("stock", 0.0)) + amount)
+            info = player.resources.setdefault(str(rid), {"stock": 0.0, "rate": 0.0})
+            info["stock"] = min(float(player_data.resource_cap(player)), float(info.get("stock", 0.0)) + amount)
         for ctype, amount in reward.get("coins", {}).items():
             player.coins[str(ctype)] = int(player.coins.get(str(ctype), 0)) + amount
         player.task_reward_status[key] = 2  # Rewarded
@@ -1997,16 +2000,21 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
                 player.chapter_id = next_chapter
                 player.chapter_tasks = list(tasks)
                 player.main_task_id = int(tasks[0])
-                player.task_status = {
-                    str(t): (3 if int(t) == int(tasks[0]) else 1) for t in tasks
-                }
-                player.task_reward_status = {
-                    str(t): (1 if int(t) == int(tasks[0]) else 0) for t in tasks
-                }
+                # Round 84：保留旧章节的领奖记录（重登/审计一致），只合并新章节条目
+                for t in tasks:
+                    player.task_status[str(t)] = 3 if int(t) == int(tasks[0]) else 1
+                    player.task_reward_status[str(t)] = 1 if int(t) == int(tasks[0]) else 0
                 log.info("task chain advanced to chapter %d (main task %d)", next_chapter, tasks[0])
         state.store.save(player)
-        # ItemArray in the S2C is optional; empty keeps unknown item IDs from breaking UI.
-        reply_body = proto.vint(1, task_id) + proto.message(2, b"")
+        # Round 84：205.itemArray 回填本次奖励（资源 1..4 → ItemArray 物品 id 101..104，
+        # 与邮件附件/资源道具口径一致；银币/钻石走 552 余额更新），客户端领奖反馈/飘字。
+        reward_items = [
+            {"id": 100 + int(rid), "n": int(amount)}
+            for rid, amount in (reward.get("resources") or {}).items()
+        ]
+        reply_body = proto.vint(1, task_id) + proto.message(
+            2, player_data._mail_reward_info(reward_items)
+        )
         return [
             Reply(GET_TASK_REWARD_S2C, reply_body, note="rewarded"),
             Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),

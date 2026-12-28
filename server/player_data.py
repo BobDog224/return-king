@@ -656,6 +656,15 @@ class Player:
                 status = 1
             self.task_status[key] = status
             self.task_reward_status.setdefault(key, 0)
+        # Round 84：旧档迁移——已完成(status=3)且 rewardStatus 缺失/为 0 的任务
+        # 视为“可领(1)”。此前存档出现 task_status=3、task_reward_status=0，
+        # 客户端显示可领但 204 被服务端拒绝（TASK_NOT_CLAIMABLE → 错误弹窗）。
+        for t in self.chapter_tasks:
+            key = str(t)
+            if int(self.task_status.get(key, 0)) == 3 and int(
+                self.task_reward_status.get(key, 0)
+            ) not in (1, 2):
+                self.task_reward_status[key] = 1
 
 
 class PlayerStore:
@@ -1722,6 +1731,8 @@ def _task_info(p: Player) -> bytes:
         status = p.task_status.get(str(task_id), 0)
         doing = status == 2
         reward_status = int(p.task_reward_status.get(str(task_id), 0))
+        if status == 3 and reward_status not in (1, 2):
+            reward_status = 1  # Round 84：已完成且未领 → 可领（与旧档迁移一致）
         group = cond_group if status == 3 else doing_group
         task = (
             proto.vint(1, task_id)
