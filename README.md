@@ -1159,3 +1159,14 @@ python -m unittest discover -s server\tests -v
 - **实机**：18:04 领取 id=1（`08 01`）→ 弹窗「恭喜获得」帝国金币×1（r1251）；id=13（`08 0d`）→ 霸主金币×2（r1252）；两行绿勾已领取（r1253）；18:06 重登保持（r1254）。进度豪礼 17 行渲染、完成行高亮、页签红点、赛季特权页签打开（r1230/r1211）。截图 336–343。
 - **官方对照 ⚠️**：官方 `AtlasRewardData` 为 AOEPBIN(AES-GCM) 不可读 → 档位阈值（传说 1..10；史诗 1,2,3,5,8,12,19）与奖励（30137×1/30136×2）为自建；客户端列表图标来自官方 rewardId（胡须头像金币），与自建发放道具不一致（40+ 候选探针未匹配）；VIP 招募进度/权益未接。D9 状态：**功能实机 ✅ / 官方对照 ⚠️**。
 - **测试**：新增 `test_hero_atlas_task_1466_grants_reward` → **134 项全绿**；证据 `analysis/d9_herocollect_evidence.md`。
+
+
+## 75. Round 104（2026-12-28）：E4a 信物兑换技能点实机闭环（TransSacredObject2SkillPoint 1211/1212；135 项测试）
+
+- **入口**：英雄页（`Menu_HeroListN`）顶部「获得技能点 +」→ `PopupBox_HeroSkillResolve`（兑换技能点，mem18 base 0x48e9e000000）：信物背包（全部信物筛选）→ 选信物 →「帝国币分解」/「铜币分解」→ 高品确认/货币确认。
+- **协议**：1211 `{1: repeated SacredObject{1:sacredObjectId,2:num}, 2:coinType}` → 1212；铜币分解 coinType=2（body `10 0a0608b1ac0110011002`），帝国币分解 coinType=15（`...100f`）。
+- **表值（实机 UI 读数还原；官方 `SacredObjectTransferSkillPointConfData` AOEPBIN 不可读）**：每枚信物固定消耗 铜币 50 / 帝国币 5；基础技能点 q5=80、q4=40、q3=20、q2=10（5*2^(q-1)，q1 无信物）；帝国币分解 ×2。
+- **服务端**：`hero_collect_data.SACRED_ITEM_QUALITY`（446 条）；`player_data.trans_sacred_to_skill_point`；`game_logic t==1211` → 校验 → 扣信物/货币 → `skill_points += gain` → `[552 RootAttrNtf, 1212]`（失败 `COIN_TYPE_INVALID/NOT_SACRED_OBJECT/ITEM_NOT_ENOUGH/EMPTY/COIN_NOT_ENOUGH` 等不改档）。
+- **实机**：18:18:40 铜币分解 22065×1 → -50 铜币、+80 技能点（310→390，背包 8/800→7/800）；18:18:57 帝国币分解 22054×1 → -5 帝国币、+20 技能点（390→410，背包 7→6，帝国币 1000002094→1000002089）；18:20 重登技能点 410 保持（图 344–351）。
+- **测试**：新增 `test_trans_sacred_to_skill_point_1211` → **135 项全绿**；证据 `analysis/e4_skillpoint_resolve_evidence.md`。
+- **边界**：E4a 实机 ✅；E4b 招募自动分解 1022/1023 未做（「自动分解2星&3星」为客户端本地设置，未抓到 C2S），E4 总状态 ⚠️。

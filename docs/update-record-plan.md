@@ -1498,3 +1498,14 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 服务端：`hero_collect_data.py`（品质映射）、`player_data.py`（atlasTask 下发/自建阈值与奖励/领奖校验）、`game_logic.py` 1466→1467+552；实机 id1（0801）、id13（080d）领奖弹窗、绿勾、重登保持（图 336–343）。
 - 自建边界：官方 AtlasRewardData AOEPBIN 不可读 → 阈值 1..10 / 1,2,3,5,8,12,19、奖励 30137×1 / 30136×2 自建；列表图标与发放道具不一致；VIP 招募权益未接；D9 = 功能实机 ✅ / 官方对照 ⚠️。
 - 测试 134 项全绿（新增 test_hero_atlas_task_1466_grants_reward）；证据 analysis/d9_herocollect_evidence.md；README §74；清单 §BV。
+
+
+## 100. Round 104（2026-12-28）：E4a 信物兑换技能点实机闭环（1211/1212；135 项测试）
+
+- 入口：英雄页顶部技能点「+」→ PopupBox_HeroSkillResolve（mem18 base 0x48e9e000000）；信物背包（全部/品质筛选）→ 选信物 → 帝国币分解/铜币分解（高品确认+货币确认）。
+- 协议：1211 TransSacredObject2SkillPoint_C2S {1: repeated SacredObject{1:sacredObjectId,2:num}, 2:coinType} → 1212 空；抓包 coinType=2 铜币 / 15 帝国币。
+- 表值（UI 读数还原，官方 SacredObjectTransferSkillPointConfData 为 AOEPBIN）：每枚 铜币 50 / 帝国币 5；基础技能点 q5=80、q4=40、q3=20、q2=10；帝国币分解 ×2。
+- 服务端：hero_collect_data.SACRED_ITEM_QUALITY（446 条：q5=375/q4=59/q3=6/q2=6）；player_data.trans_sacred_to_skill_point；game_logic 1211 → [552 RootAttrNtf, 1212]。
+- 实机：18:18 铜币分解 22065×1 → 310→390 技能点、铜币 -50、背包 8→7；帝国币分解 22054×1 → 390→410、帝国币 -5、背包 7→6；18:20 重登 410 保持（图 344–351）。
+- 测试 135 项全绿（新增 test_trans_sacred_to_skill_point_1211）；证据 analysis/e4_skillpoint_resolve_evidence.md；README §75；清单 §BW。
+- 未做：E4b 自动分解 1022/1023（本地设置；未抓到触发 C2S）。

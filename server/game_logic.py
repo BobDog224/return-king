@@ -2575,6 +2575,36 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             Reply(1467, reply_body, note=f"grant-atlas-reward id={task_id}"),
         ]
 
+    if t == 1211:  # TransSacredObject2SkillPoint_C2S -> 1212（空 S2C）
+        # Round 104（E4）：英雄页顶部技能点「+」→ PopupBox_HeroSkillResolve「兑换技能点」：
+        # C2S {1: repeated SacredObject{1:sacredObjectId, 2:num}, 2: coinType}；实机抓包
+        # body=10 0f 0a 06 10 01 08 b1 ac 01（帝国币分解 coinType=15 / 铜币分解 coinType=2）。
+        # 信物按品质折算技能点（q5 80/q4 40/q3 20/q2 10，帝国币分解 ×2），每枚消耗铜币 50
+        # 或帝国币 5；成功后 552 RootAttrNtf 刷新技能点/背包/货币，再回 1212。
+        fields = proto.as_dict(body)
+        coin_type = proto.first_varint(fields, 2, 0)
+        objs: list[tuple[int, int]] = []
+        for raw in fields.get(1, []):
+            m = proto.as_dict(raw)
+            objs.append((proto.first_varint(m, 1, 0), proto.first_varint(m, 2, 0)))
+        player = _ensure_player(state)
+        ok, err, info = player_data.trans_sacred_to_skill_point(player, objs, coin_type)
+        if not ok:
+            log.info(
+                "TransSacredObject2SkillPoint rejected objs=%s coin=%s: %s %s",
+                objs, coin_type, err, info,
+            )
+            return [Reply(1212, b"", note=err, error_code=1, error_msg=err)]
+        state.store.save(player)
+        log.info(
+            "TransSacredObject2SkillPoint coin=%s count=%d cost=%d gain=%d consumed=%s skillPoints=%d",
+            coin_type, info["count"], info["cost"], info["gain"], info["consumed"], info["skillPoints"],
+        )
+        return [
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+            Reply(1212, b"", note=f"trans-sacred-to-skillpoint gain={info['gain']}"),
+        ]
+
     if t == 1445:  # NewBieFlow_C2S_Msg {1:int32 id, 2:int32 state} -> 1446 NewBieFlow_S2C_Msg
         # Round 96：1445/1446 是 NewBieFlow 新手引导流程消息（不是 ShortInfo 订阅）。
         # R94 曾把 1446 当 SubscribeEntity_S2C 回 `{1: bytes}`，客户端按 int32 解码失败，

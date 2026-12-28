@@ -1890,6 +1890,84 @@ def reset_hero_attr(p: Player, hero_id: int) -> tuple[bool, str, int]:
     return True, "", HERO_ATTR_RESET_COIN
 
 
+# Round 104（E4）：信物兑换技能点 TransSacredObject2SkillPoint 1211/1212。
+# 入口（实机）：英雄页顶部「获得技能点 +」→ PopupBox_HeroSkillResolve（兑换技能点）：
+# 信物背包（全部信物）→ 选中信物 →「帝国币分解」/「铜币分解」→ 二次确认。
+# 官方 SacredObjectTransferSkillPointConfData 为 AOEPBIN(AES-GCM) 不可读；以下数值由实机读数还原：
+#   - 每枚信物固定消耗：铜币 50（coinType=2，CT_Copper）/ 帝国币 5（coinType=15，CT_Silver）；
+#   - 基础技能点按信物品质：q5=80、q4=40、q3=20、q2=10（= 5*2^(q-1)，q1 无信物、外推 5）；
+#   - 帝国币分解为双倍（客户端成功提示对 CT_Silver 乘 2，实机显示“双倍获取”）。
+SACRED_RESOLVE_COST_COPPER = 50
+SACRED_RESOLVE_COST_SILVER = 5
+SACRED_RESOLVE_SILVER_MULT = 2
+
+
+def sacred_skill_point_value(quality: int, coin_type: int) -> int:
+    """单枚信物兑换的技能点（基础 5*2^(q-1)；帝国币分解 ×2）。"""
+    base = 5 * (1 << (max(1, int(quality)) - 1))
+    if int(coin_type) == COIN_SILVER:
+        return base * SACRED_RESOLVE_SILVER_MULT
+    return base
+
+
+def trans_sacred_to_skill_point(
+    p: Player, sacred_objects: list[tuple[int, int]], coin_type: int
+) -> tuple[bool, str, dict[str, Any]]:
+    """1211 TransSacredObject2SkillPoint_C2S：信物 → 技能点。
+
+    ``sacred_objects``: [(sacredObjectId=信物道具 id, num)]；``coin_type``: 2 铜币 / 15 帝国币。
+    校验全部通过后才扣信物/货币并发技能点；失败不改档。返回 (ok, err, info)。
+    """
+    import hero_collect_data as _hcd
+
+    coin_type = int(coin_type or 0)
+    if coin_type not in (COIN_COPPER, COIN_SILVER):
+        return False, "COIN_TYPE_INVALID", {"coinType": coin_type}
+    need: dict[int, int] = {}
+    total = 0
+    gain = 0
+    for raw_id, raw_num in sacred_objects:
+        item_id = int(raw_id or 0)
+        num = int(raw_num or 0)
+        if num <= 0:
+            return False, "NUM_INVALID", {"itemId": item_id, "num": num}
+        quality = _hcd.SACRED_ITEM_QUALITY.get(item_id)
+        if quality is None:
+            return False, "NOT_SACRED_OBJECT", {"itemId": item_id}
+        need[item_id] = need.get(item_id, 0) + num
+        total += num
+        gain += sacred_skill_point_value(int(quality), coin_type) * num
+    if total <= 0:
+        return False, "EMPTY", {}
+    for item_id, num in need.items():
+        have = item_count(p, item_id)
+        if have < num:
+            return False, "ITEM_NOT_ENOUGH", {"itemId": item_id, "need": num, "have": have}
+    cost = total * (
+        SACRED_RESOLVE_COST_SILVER if coin_type == COIN_SILVER else SACRED_RESOLVE_COST_COPPER
+    )
+    if coin_type == COIN_COPPER:
+        if not _spend_copper(p, cost):
+            return False, "COIN_NOT_ENOUGH", {"coinType": coin_type, "need": cost}
+    else:
+        silver_key = str(COIN_SILVER)
+        have_silver = int(p.coins.get(silver_key, 0))
+        if have_silver < cost:
+            return False, "COIN_NOT_ENOUGH", {"coinType": coin_type, "need": cost, "have": have_silver}
+        p.coins[silver_key] = have_silver - cost
+    for item_id, num in need.items():
+        add_item(p, item_id, -num)
+    p.skill_points = int(p.skill_points) + int(gain)
+    return True, "", {
+        "coinType": coin_type,
+        "count": total,
+        "cost": cost,
+        "gain": int(gain),
+        "consumed": need,
+        "skillPoints": int(p.skill_points),
+    }
+
+
 def hero_property_map(p: Player, hero_id: int) -> dict[int, float]:
     """GetHeroProperty 1478/1479 propertyMap: attr type -> current value."""
     hero = next((h for h in p.heroes if int(h.get("id", 0)) == int(hero_id)), None)
