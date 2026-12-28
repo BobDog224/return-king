@@ -1411,3 +1411,10 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - D13：曹操面板右上图标 = 兵种专精 tooltip（图 302/r1041）与另一无响应图标；升红/一键升星/合成入口仍未找到，D13 ⚠️。
 - D18：前往招募 → Menu_HeroLotteryMain_UGUI（常规点将台，图 303/r1044），无专属传奇英杰池；英杰激活未做，D18 ⚠️（兑换已实机）。
 - 技能管理界面带英雄上下文正常（图 301/r1040）；121 项测试保持全绿；图 301–303。
+
+## 88. Round 92（2026-12-28）：D12 最后一轮聚焦定位 + 边界结论
+
+- 实验：加 200067（天下归心）到曹操技能/p.skills 重启 → 弹窗仍无升级按钮（图 304/r1050），已回退。
+- 核对 GetHeroSkillSlot/heroSkillSlot(21)/GetSkillNetInfo/equipHero/HeroSkillCategory/GetSkillStatus；仍无法显示 m_BtnR。
+- 边界：服务端 1024/1025 已实现+单测；客户端升级入口脚本存在但条件不满足、根因未明；1024/1025 未实机；D12 ⚠️，后续转 H3/H4。
+- 无代码改动；121 项测试全绿；`analysis/d12_skill_upgrade_evidence.md` §8；图 304。

@@ -1050,3 +1050,10 @@ python -m unittest discover -s server\tests -v
 - **D18（⚠️）**：传奇殿堂「前往招募」→ `Menu_HeroLotteryMain_UGUI` 常规点将台英雄招募（图 303/r1044），无专属“传奇英杰”池；英杰激活仍需 `isCollectorHero=true` 收藏英雄（CollectorHero 配置未解密，未伪造）；招募券(2055) 背包计数 1；`analysis/legend_hall_exchange_evidence.md` §5。
 - **观察**：`Menu_HeroSkillListN` 带英雄上下文（图 301/r1040）：可装配 0/1 / 已装配（避芒击惰·曹操）/推荐阵容/详情，数据正常。
 - 无代码改动；**121 项测试保持全绿**；图 301–303。
+
+## 63. Round 92（2026-12-28）：D12 最后一轮聚焦定位 + 边界结论（无代码改动）
+
+- **实验**：把候选技能 200067（TE_10780067=天下归心）加入 曹操(18) `heroes[].skills` 与 `p.skills` 后重启实机——曹操技能弹窗仍无升级按钮/费用（图 304/r1050），无 Lua 报错；已**回退**（hero18 skills 恢复 [200065, 200008]、p.skills 14 条）。
+- **已核对输入**：`GetHeroSkillSlot` 按配置取主将/固有槽位、其余遍历 `heroData.heroSkillSlot(21)`；`GetSkillNetInfo` 读 `equipHero`（R90 已补发仍不足）；`HeroSkillCategory` 枚举（HSC_InherentSkill=1 固有、HSC_GeneralSkill=2 主将、HSC_EquipSkill=3 装配…）；`GetSkillStatus` 为弹窗自身方法。
+- **边界结论（D12 保持 ⚠️）**：服务端 1024/1025 `HeroLvUpSkill` 与 250/251 `HeroSkillLevelUp` 已实现+单测；客户端脚本存在升级按钮 `m_BtnR`→`OnClickLevelUpBtn`→`CheckStrengThen`→`OnLevelUpClick`→`RequestHeroSkillLevelUp`→`Req_HeroSkillLevelUp_A2S`；当前数据下 `m_BtnR` 始终隐藏（`RefreshUI` 的 `A21:=GetSkillLevelInMax(...)` 或 `R14` 技能网数据条件未满足），**根因未明；1024/1025 未实机；不宣称技能升级完成**。后续转 H3/H4 等可实机功能，取得官方数据/抓包再复核。
+- 无代码改动；**121 项测试保持全绿**；`analysis/d12_skill_upgrade_evidence.md` §8；图 304。

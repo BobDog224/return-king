@@ -46,3 +46,9 @@
 - `HeroDataCtrl.GetHeroSkillSlot(heroId, index)`（0x402b0e4a080 L3166-3191）：先按配置 `GetHeroSKillSlotId(cfg, generaIndex/inherentIndex)` 匹配 主将/固有 槽位；其余槽位遍历 **`heroData.heroSkillSlot(21)`**（repeated int32，槽位 id 列表）匹配返回。服务端未下发 `heroSkillSlot(21)`；已有英雄每名仅 2 个技能（主将+固有），未下发该字段与“仅主将/固有”一致，暂未改动。
 - 结论不变：`equipHero(6)` 已补发（R90）仍不显示升级按钮；`m_BtnR` 隐藏原因仍待定位（`R14 = GetHeroSkillNetDataByTeamType(...)` 是否为 nil、或 `A21:=GetSkillLevelInMax(...)` 返回真）。1024/1025 未实机；D12 ⚠️。
 - `Menu_HeroSkillListN`（技能管理界面，图 301/r1040）：带英雄上下文时显示“可装配 0/1 / 已装配”（避芒击惰已装配·曹操）、查看推荐阵容、详情；数据刷新正常。
+
+## 8. Round 92（2026-12-28）最后一轮聚焦定位 + 边界结论
+
+- 实验：停服后在存档把候选技能 **200067**（TextClient TE_10780067=天下归心）加入 曹操(18) `heroes[].skills` 与 `p.skills`（→[200065,200008,200067]），重启服务端/客户端后打开曹操技能弹窗（图 304/r1050）：**仍无升级按钮/费用**，界面无变化（主将技仍显示 对酒当歌+怒气消耗；无 Lua 报错）。实验后已**回退**存档（hero18 skills 恢复 [200065, 200008]，p.skills 14 条）并重启恢复。
+- 已核对：`HeroDataCtrl.GetHeroSkillSlot`（0x402b0e4a080）按配置取主将/固有槽位、其余遍历 `heroData.heroSkillSlot(21)`；`GetSkillNetInfo`（0x402b0e4b680）读 `skill.equipHero`（已补发，仍不足）；`HeroSkillCategory` 枚举（ResKeywords：HSC_InherentSkill=1 固有、HSC_GeneralSkill=2 主将、HSC_EquipSkill=3 装配…）与 `heroSkillSlot(21)` 非本轮已证实的决定因素；`GetSkillStatus` 为弹窗自身方法（RefreshUI 开头调用）。
+- **边界结论（D12 保持 ⚠️）**：服务端 1024/1025 `HeroLvUpSkill` 已实现并有单测（1→2 级扣 10 技能点+5000 铜钱），250/251 `HeroSkillLevelUp` 同；客户端脚本存在升级按钮 `m_BtnR`→`OnClickLevelUpBtn`→`HeroUtil.CheckStrengThen`→`Pan_HeroSkill:OnLevelUpClick`→`HeroUtil.RequestHeroSkillLevelUp`→`Req_HeroSkillLevelUp_A2S`。**在当前存档数据下 `m_BtnR` 始终隐藏（`RefreshUI` 的 `A21:=GetSkillLevelInMax(...)` 条件未满足或 `R14` 技能网数据为 nil），根因未明；1024/1025 未实机。不宣称技能升级已完成。** 后续不再在本项空转，转 H3/H4 等可实机功能；若以后拿到官方技能数据/抓包可再核。
