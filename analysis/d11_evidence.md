@@ -27,3 +27,16 @@
 ## 4. Round 71：D11a / D11b 拆分口径
 - **D11a（经验自动升级）✅**：证据=§1（图 226/227、日志 `exp=600`、存档 heroes 27/27/22、面板等级/领兵/四维变化）。
 - **D11b（材料/经验道具手动升级：HeroLevelUp 248/6007→249/6008、AddHeroExp 2897→2898）⚠️**：仅后台实现+单测；本地 `ItemConfData` 无经验道具；英雄面板未见手动“升级”按钮/材料升级入口 → 无客户端入口实机证据；需继续定位官方入口/道具来源，或确认此版本仅自动升级。
+
+## Round 85（2026-12-28）：D12 技能管理界面 refreshTime nil 修复（1743→1744）+ 升级弹窗脚本定位（mem11/mem12）
+
+- **技能管理界面报错与修复**：主城底栏“技能”打开 `Menu_HeroSkillListN`（15:09:14）→ logcat `HeroSkillData.lua.bytes:73: attempt to perform arithmetic on a nil value (local 'refreshTime')`（`Menu_HeroSkillListN.lua:196 OnCreate`；图 275/r964）。根因：客户端登录时发 **1743 `SacredExchangeSkillOpenSkillId_C2S`**（15:02:01 seq=5 body=0），服务端 generic-empty 回 1744（21B）→ `heroSkillData.advanceSkillNetInfo` 无 `resetTimestamp`/`skillInfo`，`CheckAdvanceSkillNetInfo` 里 `resetTimestamp - serverUTCTs` 报错。实现 1743→1744（cs_player.pb `SacredExchangeSkillOpenSkillId_S2C_Msg{2: repeated SacredExchangeSkillInfo skillInfo, 3: int64 resetTimestamp}`）：`skillInfo` 空（圣物兑换技能活动未开放，自建边界）、`resetTimestamp = now + 7d`（自建）。
+- **实机验证**：15:12:08 登录 `1743 seq=5` → `SacredExchangeSkillOpenSkillId(1743) -> 1744 resetTimestamp=1799046728 (skillInfo empty)`，S2C 1744 **27 bytes**（此前 21B generic-empty）；15:12:57 `Open stack UI, UIName: Menu_HeroSkillListN`，**无 Lua 报错**（图 276/r965）。
+- **技能管理界面**：已获得 14 技能（避芒击惰/恩泽庇护/毁灭的预示/军神赠礼/炼天之火/灵光乍现…）、类型/概率/可装配/简述列、搜索/筛选、右侧技能卡与描述、“查看”（图 276/r965）。点“查看” → `Menu_HeroSkillDetail`（图 277/r966）；“+” → `Popubox_HeroSkillStage` 升阶弹窗（进阶；D4 已 ✅；图 278/r967）。
+- **升级弹窗脚本（mem11，base 0x30b0c000000；弹窗打开时 dump）**：
+  - `PopupBox_HeroSkillLevelUp.InitTeamplateBox`（0x30b18706500）：`m_BtnR` → `OnClickLevelUpBtn`（0x30b18707780）：`enough==false` → `JumpUtil.JumpHeroSkillResolve`；否则播 `Play_ui_hero_skill_upgrade`、`GetHeroSkillSlot` → `HeroUtil.CheckStrengThen(heroId, cb)` → `allSkillItem[selctIndex]:OnLevelUpClick()`。
+  - `HeroUtil.RequestHeroSkillLevelUp`（0x30b0ca51380 L194-249）：校验 `NewbieBuff NBT_OnekeyLvUpSkill`、`GetSkillNetInfo.level`、`GetHeroPrelvBySkillId`、`skillPoints`；随后 `OpenStrengThen` → `Net.RequestHeroSkillLevelUp`（HeroNet L87-95：`Req_HeroSkillLevelUp_A2S {heroId, skillId, consume}`，消息 250/251）。
+  - `HeroSkillUtil.GetHeroSkillLevelUpCost`（L370-398）：按 `GetHeroSkillQualityCfg(skillQuality).lvNeedSkillPoints` 差值；`HeroNet.Req_HeroLvUpSkill_A2S {heroId, skillId, oneKeyLv}`（1024/1025 `HeroLvUpSkill`，服务端已实现+单测）。
+  - `RefreshUI`（0x30b18706f00）：`m_BtnR:SetVisible(not <GetSkillLevelInMax(...) 返回/默认 true>)`；当前 `PopupBox_HeroSkillLevelUp`（图 228/r636、r962）未见升级按钮/费用文本 → 条件未满足，`GetSkillLevelInMax`/`GetSkillStatus` 所需字段或数据仍待定位。
+- **mem12**（base 0x20f16000000；技能管理/详情/升阶弹窗打开时 dump）：新增 `Menu_HeroSkillListN`（80 protos，按钮 `m_BtnView`/`m_BtnLearning`/`m_BtnReplace`/`m_BtnReset`/`m_BtnRefresh`，无等级升级按钮）、`Popubox_HeroSkillStage`（22 protos）、`Pan_HeroSkillItemL/S` 等；`Menu_HeroSkillDetail`（38 protos，`m_BtnStar2`/`OnClickOnClickStage`/`m_BtnRefresh`）。
+- **结论**：D12 仍 ⚠️——技能管理/详情/升阶界面已通，**技能等级升级按钮仍未显示/未定位**；后台 1024/1025 与单测保留。新增单测 `test_sacred_exchange_skill_open_1743_replies_reset_timestamp`（118 项全绿）。

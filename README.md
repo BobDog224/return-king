@@ -990,3 +990,15 @@ python -m unittest discover -s server\tests -v
 - **重登保持**：15:01:59 force-stop → 15:02:55 r954 登录成功，面板“第1章 重整旗鼓”、余额 1000000019/1000000999、存档一致；15:02 后无 204/205 请求（图 274/r954）。
 - **测试**：新增 `test_get_task_reward_204_claim_duplicate_and_persist` → **117 项全绿**；`analysis/task_reward_evidence.md`；图 271–274。
 - **残留**：H1 仍 ⚠️（真实条件链未做）；第 2 章面板显示章节奖励预览而非“点击领取奖励”宝箱，其领取入口/显示待复核；205 itemArray 只含资源道具 101–104（银币/钻石走 552 余额）；H2/H3 未做。
+
+## 56. Round 85（2026-12-28）：D12 进展——技能管理界面 refreshTime nil 修复（1743→1744）实机打开；升级弹窗反汇编定位；G4 回城/撤回入口边界声明
+
+- **新发现并修复（1743→1744）**：主城底栏“技能”打开 `Menu_HeroSkillListN` 时 logcat 报 `HeroSkillData.lua.bytes:73: attempt to perform arithmetic on a nil value (local 'refreshTime')`（`Menu_HeroSkillListN.lua:196 OnCreate`）。根因：登录时客户端发 **1743 `SacredExchangeSkillOpenSkillId_C2S`**，服务端此前 generic-empty 回 1744 → 客户端 `heroSkillData.advanceSkillNetInfo` 缺 `resetTimestamp`/`skillInfo`，`CheckAdvanceSkillNetInfo` 里 `resetTimestamp - serverUTCTs` 报错。实现 1743→1744：`{2: repeated SacredExchangeSkillInfo skillInfo(空——圣物兑换技能活动未开放，自建边界), 3: int64 resetTimestamp = now+7d(自建)}`。
+- **实机 15:12**：登录 `1743 seq=5` → `1744 (27 bytes) resetTimestamp=1799046728`；15:12:57 `Open stack UI, UIName: Menu_HeroSkillListN`，**无 Lua 报错**（图 276/r965；图 275/r964 为修复前同界面报错时）。
+- **技能管理界面（修复后）**：已获得 14 技能（避芒击惰/恩泽庇护/毁灭的预示/军神赠礼/炼天之火/灵光乍现…）、类型/概率/可装配/简述列、搜索筛选、右侧技能卡与描述、“查看”；点“查看”→ `Menu_HeroSkillDetail`（图 277/r966）；详情“+”→ `Popubox_HeroSkillStage` 升阶弹窗（进阶，D4 已 ✅，图 278/r967）。
+- **D12 等级升级入口（仍 ⚠️）**：在 `PopupBox_HeroSkillLevelUp` 打开时抓 mem11（base 0x30b0c000000）；技能管理/详情/升阶弹窗打开时抓 mem12（base 0x20f16000000，含 `Menu_HeroSkillListN` 80 protos、`Popubox_HeroSkillStage`、`Menu_HeroSkillDetail`、`Pan_HeroSkillItemL/S`）。静态：
+  - `PopupBox_HeroSkillLevelUp`：`m_BtnR` → `OnClickLevelUpBtn`（`enough` 否 → `JumpHeroSkillResolve`；是 → 播 `Play_ui_hero_skill_upgrade` + `GetHeroSkillSlot` → `HeroUtil.CheckStrengThen` → `allSkillItem[selctIndex]:OnLevelUpClick()`）；
+  - `HeroUtil.RequestHeroSkillLevelUp`：校验新手 buff/`GetSkillNetInfo.level`/`GetHeroPrelvBySkillId`/`skillPoints` → `Req_HeroSkillLevelUp_A2S {heroId, skillId, consume}`（250/251）；另有 `Req_HeroLvUpSkill_A2S {heroId, skillId, oneKeyLv}`（1024/1025，服务端已实现+单测）；`HeroSkillUtil.GetHeroSkillLevelUpCost` 用 `skillQuality.lvNeedSkillPoints` 差值；
+  - `RefreshUI` 按 `not GetSkillLevelInMax(...)` 控制 `m_BtnR` 显示，当前隐藏（r962）→ 升级按钮条件/数据仍待定位；技能列表按钮仅 查看/学习/替换/重置/刷新；详情“+”是升阶。
+- **G4 回城/撤回入口边界（不再空转）**：综合 R76–R85——多选/操控 HUD（`Hud_Common_Army` `m_TogSelect`/`m_BtnRecall`；`OnClickBtnRecall` 不在 mem8–mem12 已加载脚本）、右侧部队列表未出现、WorldBtnConfig 16 召回行（id275 全部回城 funType3 / id206 快速召回 funType831）不在自队按钮 funType 集、F/F2 快捷键模拟器未启用（R80/R81）、`NFUE_TroopsRecall=140` 不充分（R78）→ **回城/撤回操作入口在 Android 模拟器/当前官方客户端不可达（外部限制）**；撤回/回城服务端仅单测；G4 仍 ⚠️（回城动画、行军文案、982 其它 action、多路径点未做）。
+- **测试**：新增 `test_sacred_exchange_skill_open_1743_replies_reset_timestamp` → **118 项全绿**；图 275–278；`analysis/d11_evidence.md`（Round 85）、`analysis/g4_evidence.md` §17。

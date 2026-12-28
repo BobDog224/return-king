@@ -263,3 +263,13 @@
 - `OnClickBtnRecall` 函数体**不在 mem8/mem10 已加载脚本**（可能为热更/另一状态脚本）；`Hud_Common_Army` 附近还有 `HudCommon_OutsideRightPanel`（`loadPanel('Outside.UI.March.HudCommon_OutsideRightPanel','armyList')`）与 `HudCommon_RightPanelArmyList`（188 protos，含 `GetAllSelfArmyData` 等），即右侧部队列表面板。
 - 另：`0x48868ca2880`（GetSelectedArmyIds）实为“角色批量技能/指令”逻辑（characterInfo.instructions），与召回无关。
 - 现状：实机选中单队行军中部队未见“多选/召回”HUD（r880/r910 仅 行军规划/i/聊天/头盔）；如何进入多选/操控模式（`TogMulSelect` 的 UI 入口或 `SetHudSelectAll` 的触发）仍未定位；`ArmyMultiSelect` 快捷键（F2）因模拟器快捷键未启用而不可用（R81）。→ G4 回城/撤回实机仍未通，仍仅单测；候选：多选/操控 HUD 的入口按钮（WorldBtnConfig “全部回城” id275 funType3 / “快速召回” id206 icon_recall funType831 可能对应此 HUD 按钮）、右侧部队列表显隐条件。
+
+## 17. Round 85（2026-12-28）：G4 回城/撤回实机入口边界声明（Android 模拟器入口不可达，不再空转）
+
+- 综合 R76–R85 实机与静态核查：
+  1. 多选/操控 HUD：`UI/Hud_Common/Hud_Common_Army.lua` 的 `m_TogSelect`/`TogMulSelect`、`m_BtnRecall`/`OnClickBtnRecall`、`m_BtnDeFensive`、`m_TogBlockEnemy`；`m_BtnRecall` 可见性 0x48868ca2480（Outside 且非奇迹/阵营战）；`OnClickBtnRecall` 不在 mem8–mem12 已加载脚本；监听 `KeyBoardEvt.ArmyMultiSelect`（模拟器快捷键未启用）。
+  2. 右侧部队列表：`HudCommon_RightPanelArmyList`（188 protos，含 `GetAllSelfArmyData`）与 `HudCommon_OutsideRightPanel('armyList')`，实机选中行军中部队时未出现。
+  3. WorldBtnConfig：16 行 `icon_zhaohui`/`icon_recall`（id 8/10/62/82/100/112–115/130/131/206/275/280/300 等），其中 id 275 “全部回城” funType 3、id 206 “快速召回” funType 831；自队 `Float_ArmyOptionBtn` 构建函数（0x48867108680）funType 集不含 `funcTypeWithdrawFloatOption`（仅 relation/敌方分支）；`ArmyReturn` 仅 KeyBoardConfig/快捷键；头盔图标点击无效（R80 r900 图 265）。
+  4. 快捷键：F=选中部队返回主城（KeyBoardConfig 行 19 `KB_SelectArmyGoHome`→`ArmyReturn`）、F2=多选所有部队（行 20 `ArmyMultiSelect`）在 Android 模拟器不生效——`GameKeyBoardMgr.InputKeyboardHanlder`（0x4885dc8ed00）首行 `if not IsOpenKeyBoardInput() then return end`，`GameKeyBoardUtil` 含 `SysUtil.IsEmulatorDevice`/`isCastrateRightArmyFun` 门控；R80 `keyevent 34`(F) 无效（图 266）、R81 `keyevent 41`(M=邮件) 不开邮件（图 267）。
+  5. 解锁：`NFUE_TroopsRecall=140` 加入 `featureUnlock(37)` 后按钮仍未出现（R78）；`NFUE_MarchPathPlanning=800` 未解锁也显示 → `IsUnlock` 疑对缺省 ID 放行。
+- **结论（边界）**：在当前 Android 模拟器 + 官方正版 1.28.0.66 客户端下，选中单队行军中部队只显示“行军规划 / i / 聊天 / 右上头盔”，**未找到可点击的回城/撤回入口**；该条件下实机无法发出 1182 `EA_Return(7)`/`EA_Retreat(5)`。撤回/回城服务端处理（`hero_hunt.cancel_marches` + 1182 → 1183+994 delete+1415+552，不结算/不杀怪）**仅单测**（`test_change_entity_action_1182_recall_cancels_march` 含 EA_Retreat(5)）。G4 仍 ⚠️：回城动画、行军倒计时/“前往…”文案、CreateMarch2 982 其它 action、多路径点未做。后续不再在入口上空转，转其他缺口（D12/D7/D8c/H 系列等）。

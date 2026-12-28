@@ -1359,3 +1359,11 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 实机 15:01:28：`204 seq=57` → `GetTaskReward task=110010 granted {...}` → `task chain advanced to chapter 2 (main task 210010)` → `205 (55B) note=rewarded` + `552 (6785B)` → 客户端 `PopupBox_GetItem2`“恭喜获得”4 种资源各 5000（图 272/r952）；无 204 错误弹窗、无 Lua 报错；确认后任务面板推进“第1章 重整旗鼓”（图 273/r953）。
 - 存档：`chapter_id=2, main_task_id=210010, last_complete_main_task_id=110010`；`task_reward_status['110010']=2, ['210010']=1`；资源 1..4 1387006→1392137 等；钻石 +20、银币 +1000。防重复单测；重登保持（图 274/r954）。
 - 新增 `test_get_task_reward_204_claim_duplicate_and_persist` → **117 项测试全绿**；H1 仍 ⚠️；图 271–274、`analysis/task_reward_evidence.md`。
+
+## 81. Round 85（2026-12-28）：D12 技能管理界面 refreshTime nil 修复（1743→1744）实机；升级弹窗反汇编定位；G4 回城/撤回入口边界
+
+- 修复：1743 `SacredExchangeSkillOpenSkillId` → 1744 `{2: skillInfo(空), 3: resetTimestamp(now+7d，自建)}`；此前 generic-empty 导致技能管理界面 `HeroSkillData.lua:73` refreshTime nil。
+- 实机 15:12:08 1743→1744 (27B) resetTimestamp=1799046728；15:12:57 `Menu_HeroSkillListN` 打开无 Lua 报错（图 276/r965；修复前图 275/r964）。技能管理界面已获得 14 技能/查看 → `Menu_HeroSkillDetail`（图 277/r966）→ “+” `Popubox_HeroSkillStage`（图 278/r967，D4 已 ✅）。
+- mem11/mem12：`PopupBox_HeroSkillLevelUp` 的 `m_BtnR`→`OnClickLevelUpBtn`→`CheckStrengThen`→`OnLevelUpClick`；`HeroUtil.RequestHeroSkillLevelUp` → `Req_HeroSkillLevelUp_A2S`（250/251；1024/1025 HeroLvUpSkill 服务端已实现）；`m_BtnR` 当前隐藏 → D12 仍 ⚠️。
+- G4：R76–R85 实机+静态结论 → 回城/撤回操作入口在 Android 模拟器不可达（边界）；服务端撤回/回城仅单测；G4 仍 ⚠️。
+- 新增 `test_sacred_exchange_skill_open_1743_replies_reset_timestamp` → **118 项测试全绿**；图 275–278。

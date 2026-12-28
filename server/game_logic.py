@@ -2429,6 +2429,24 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
         )
         return [Reply(1057, resp, note="batch-get-grid-point-info")]
 
+    if t == 1743:  # SacredExchangeSkillOpenSkillId_C2S -> 1744
+        # Round 85：主城底栏“技能”打开 Menu_HeroSkillListN 时，客户端
+        # HeroSkillData.CheckAdvanceSkillNetInfo（HeroSkillData.lua:73）会读
+        # heroSkillData.advanceSkillNetInfo.resetTimestamp 做 refreshTime 计算；
+        # 登录时客户端发 1743，此前走 generic-empty → resetTimestamp=nil → 算术 nil
+        # 报错（"attempt to perform arithmetic on a nil value (local 'refreshTime')"，
+        # 技能管理界面 OnCreate 中断）。这里回 1744 {2: repeated skillInfo, 3: resetTimestamp}：
+        # skillInfo 为空（圣物兑换技能活动未开放，自建边界）；resetTimestamp 为自建
+        # 7 天后（保证 refreshTime 为正，客户端不报错）。协议见 cs_player.pb
+        # SacredExchangeSkillOpenSkillId_S2C_Msg {2: skillInfo, 3: resetTimestamp}。
+        reset_ts = int(time.time()) + 7 * 86400
+        out = proto.vint(3, reset_ts)
+        log.info(
+            "SacredExchangeSkillOpenSkillId(1743) -> 1744 resetTimestamp=%d (skillInfo empty)",
+            reset_ts,
+        )
+        return [Reply(1744, out, note="sacred-exchange-skill-open")]
+
     # ---- generic fallback: known request whose response may stay empty ------
     s2c = _PAIRS.get(t)
     if s2c is not None:

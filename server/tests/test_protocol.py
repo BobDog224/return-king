@@ -1752,6 +1752,29 @@ class EconomyTests(unittest.TestCase):
                 self.assertEqual([r.msg_type for r in rr2], [1183])
                 self.assertEqual(rr2[0].note, "change-entity-action+recall-noop")
 
+    def test_sacred_exchange_skill_open_1743_replies_reset_timestamp(self):
+        """Round 85：1743 SacredExchangeSkillOpenSkillId → 1744 带 resetTimestamp，
+        修复主城“技能”界面 HeroSkillData.CheckAdvanceSkillNetInfo refreshTime nil 报错。"""
+        import tempfile
+        import time
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            before = int(time.time())
+            replies = game_logic.handle_message(state, make_frame(1743, 2, b""))
+            self.assertEqual([r.msg_type for r in replies], [1744])
+            self.assertEqual((replies[0].error_code, replies[0].note), (0, "sacred-exchange-skill-open"))
+            body = proto.as_dict(replies[0].body)
+            reset_ts = proto.first_varint(body, 3, 0)
+            self.assertGreaterEqual(reset_ts, before + 7 * 86400 - 5)
+            self.assertLessEqual(reset_ts, before + 7 * 86400 + 5)
+            # skillInfo(2) 为空：活动未开放（自建边界），客户端按空列表处理
+            self.assertEqual(body.get(2, []), [])
+
     def test_get_task_reward_204_claim_duplicate_and_persist(self):
         """Round 84：204 GetTaskReward → 205 成功（itemArray 奖励）+ 552；旧档 rewardStatus=0 可领；
         防重复；资源/银币/钻石入账并重登保持；领奖后主线章节推进。"""
