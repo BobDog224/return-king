@@ -108,3 +108,22 @@
 
 ### 8.3 下一步（Round 83）
 - 为“部队加成”补数据（自建规则须逐项标注）：① 由英雄属性/技能生成 `HeroPropertyForBattle`（type=HeroAttrType、value）或 `HeroBufferCollectInfo`（GameBufferId）填充 `buffInfo/armsBuffInfo`；② 由兵种（剑士 101001003 → SoldierType）填充 `buffers{type, [{type:BRBT_*, value}]}` 让“兵种”行显示兵种名与数值；需先确认 HeroAttrType/GameBufferId/SoldierType 枚举值与文本键（`MailBattleBuff*`）。实机复验至“部队加成”出现名称/数值后再标 F3 该页闭环。
+
+## 9. Round 83（2026-12-28）：“部队加成”页签实机显示兵种名 + 五项加成（buffers(6)；自建百分比数值逐项标注）
+
+### 9.1 实现
+- `player_data._battle_side_performance` 新增可选 `buffers: [(SoldierType, [(BRBT类型, value)])]`，写入 **`BattleReportTeamPerformance.buffers(6)`**：
+  `repeated BattleReportSoldierTypeBuffer{1:SoldierType type, 2:repeated BattleReportBufferInfo{1:BattleReportBuffType type, 2:double value}}`。
+- `build_battle_report_detail`：我方 `left_buffers=[(101, [(1,0.05),(2,0.02),(3,0.03),(4,0.02),(5,0.05)])]`；敌方 `right_buffers=[(102, [(1,0.02),(2,0.01),(3,0.02),(4,0.01),(5,0.03)])]`。
+  - SoldierType：**101=剑士**（与士兵 id 101001003 前缀一致）、**102=枪兵**（资源地守军·一队）；BRBT：1=武力攻击、2=谋略攻击、3=武力防御、4=谋略防御、5=生命（ResKeywords：BRBT_PhysicalAttack=1/MagicalAttack=2/PhysicalDefend=3/MagicalDefend=4/Hp=5）。
+  - **数值为自建规则（非官方战斗回放，逐项标注）**：我方 剑士 武力攻击+5.0%、谋略攻击+2.0%、武力防御+3.0%、谋略防御+2.0%、生命+5.0%；敌方 枪兵 武力攻击+2.0%、谋略攻击+1.0%、武力防御+2.0%、谋略防御+1.0%、生命+3.0%。仅用于渲染“部队加成”页，不代表真实战斗结算加成。
+- **百分比格式实机发现**：客户端显示 `value*100` 为百分比——首轮填 5.0/2.0/3.0/2.0/1500.0 显示 +500.0%/+200.0%/+300.0%/+200.0%/+150000.0%（r940，图 270）；改为小数 0.05/0.02/0.03/0.02/0.05 后显示 +5.0%/+2.0%/+3.0%/+2.0%/+5.0%（r942，图 269）。单测 `test_battle_report_detail.py` 断言 left buffers 类型 [1,2,3,4,5]、值 [0.05,0.02,0.03,0.02,0.05]、SoldierType=101；right SoldierType=102、值 [0.02,0.01,0.02,0.01,0.03]。
+
+### 9.2 实机（14:54/14:55 重启服务端+客户端；默认配置）
+- `14:55:26.919 846` → 先 `1471 (604 bytes)`（R79 465 → 增加 buffers）后 `847` → `PopupBox_MailBattleAssemblyDetail`；无 Lua 报错（仅既有启动期 TowerOfBabel/CityFlag 与 `_OnBattleReportDetailNtf>>>false`）。
+- **图 269/r942「部队加成」**：标题“队伍加成”；**兵种行：剑士（蓝）vs 枪兵（红）**；五行：**武力攻击加成 +5.0% vs +2.0%**、**谋略攻击加成 +2.0% vs +1.0%**、**武力防御加成 +3.0% vs +2.0%**、**谋略防御加成 +2.0% vs +1.0%**、**生命加成 +5.0% vs +3.0%**（每行右侧有展开箭头，未点开）。
+- 数据统计/技能详情未回归（同次 1471；r943/r944 本地留档）。
+- 单测 **116 项全绿**（断言更新，无新增测试方法）。
+
+### 9.3 残留（F3/G5 仍 ⚠️）
+- 部队加成数值为**自建百分比**（非官方战斗回放/非英雄真实属性加成）；仅“队伍加成”组有数据；“英雄加成/技能加成/装备加成”组未下发（`heroInfo` 的 `property/buffInfo/armsBuffInfo`、`weapon` 仍未填）；各行展开箭头未点开验证 buff 来源明细；每技能/英雄伤害与 30000/22000/8000/2000 仍自建；MVP/兵力曲线/多子报告/观战未做。

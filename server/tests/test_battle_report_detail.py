@@ -140,6 +140,24 @@ class BattleReportDetailTests(unittest.TestCase):
         )  # 自建分配
         self.assertEqual(sum(proto.first_varint(x, 4) for x in sk_stats), 30000)
         self.assertEqual([proto.first_varint(x, 2) for x in sk_stats], [2, 1])  # triggerCnt
+        # Round 83：部队加成 buffers(6)（BattleReportSoldierTypeBuffer；自建数值）
+        import struct as _struct
+
+        lbuf = proto.as_dict(proto.first_bytes(lside, 6) or b"")
+        self.assertEqual(proto.first_varint(lbuf, 1), 101)  # 兵种：剑士
+        b_items = [proto.as_dict(x) for x in _as_list(lbuf.get(2))]
+        self.assertEqual([proto.first_varint(x, 1) for x in b_items], [1, 2, 3, 4, 5])
+        self.assertEqual(
+            [_struct.unpack("<d", proto.first_bytes(x, 2))[0] for x in b_items],
+            [0.05, 0.02, 0.03, 0.02, 0.05],
+        )
+        rbuf = proto.as_dict(proto.first_bytes(rside, 6) or b"")
+        self.assertEqual(proto.first_varint(rbuf, 1), 102)  # 兵种：枪兵/守军
+        r_items = [proto.as_dict(x) for x in _as_list(rbuf.get(2))]
+        self.assertEqual(
+            [_struct.unpack("<d", proto.first_bytes(x, 2))[0] for x in r_items],
+            [0.02, 0.01, 0.02, 0.01, 0.03],
+        )
         # 伤害数组仍按 3 名展示英雄给 3 项（沙盒自建分配）
         self.assertEqual(len(_packed_ints(hinfo.get(5))), 3)
         self.assertEqual(len(_packed_ints(hinfo.get(6))), 3)

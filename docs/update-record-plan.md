@@ -1345,3 +1345,9 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - Hud_Common_Army 多选/操控 HUD：m_TogSelect/m_BtnRecall（可见性 0x48868ca2480，Outside 且非奇迹/阵营战）/OnClickBtnRecall 不在 mem8；右侧 HudCommon_RightPanelArmyList；实机入口未定位；撤回/回城仅单测。
 - 新缺口：204 GetTaskReward 未处理 → protoId 204 errorCode 1 弹窗（r930 图 268）。
 - 116 项测试全绿；F3/G4/G5 ⚠️。
+
+## 79. Round 83（2026-12-28）：F3 部队加成实机（buffers(6)：剑士/枪兵 + 五项 BRBT 百分比）
+
+- `_battle_side_performance` 新 buffers → BattleReportTeamPerformance.buffers(6)：剑士101 [0.05,0.02,0.03,0.02,0.05]、枪兵102 [0.02,0.01,0.02,0.01,0.03]；BRBT 1 武力攻击/2 谋略攻击/3 武力防御/4 谋略防御/5 生命。
+- 实机 14:55:26 846 → 1471(604B)+847 → 部队加成（图 269/r942）：兵种 剑士 vs 枪兵；武力攻击 +5.0%/+2.0%、谋略攻击 +2.0%/+1.0%、武力防御 +3.0%/+2.0%、谋略防御 +2.0%/+1.0%、生命 +5.0%/+3.0%；无 Lua 报错；数值为自建百分比（逐项标注）；百分比=value×100（r940 图 270 验证）。
+- 单测 116 项全绿；F3/G5 仍 ⚠️；图 269–270、f3_battle_report_evidence §9。

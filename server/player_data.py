@@ -3223,6 +3223,7 @@ def _battle_side_performance(
     battle_time_ms: int,
     heroes: list[tuple] | None = None,
     skill_meta: dict[int, tuple[int, int]] | None = None,
+    buffers: list[tuple[int, list[tuple[int, float]]]] | None = None,
 ) -> bytes:
     """BattleReportTeamPerformance{1:soldierResults,3:heroInfo,4:profiles,9:uid,11:battleTimeMs}.
 
@@ -3315,6 +3316,19 @@ def _battle_side_performance(
     # 两端都显式带 heroInfo（敌方资源地守军无英雄时为空 message），否则
     # Pan_MailBattleAssemblyDetail_P1.lua:163 读 heroInfo 会 nil 报错、整页停留占位。
     out += proto.message(3, hero_info)
+    # Round 83「部队加成」：BattleReportTeamPerformance.buffers(6) = repeated
+    # BattleReportSoldierTypeBuffer{1:SoldierType type, 2:BattleReportBufferInfo{1:BattleReportBuffType
+    # type, 2:double value}[]}。客户端 Pan_MailBattleAssemblyDetail_P4._ParseBufferData 读
+    # side.buffers 生成“队伍加成”列表（BRBT：物理攻击1/谋略攻击2/物理防御3/谋略防御4/生命5）。
+    # 数值为自建规则（非官方战斗回放），逐项标注；SoldierType 取 101=剑士（与士兵 id
+    # 101001003 前缀一致）/102=枪兵（资源地守军）。
+    for stype, blist in buffers or []:
+        grp = proto.vint(1, int(stype))
+        for btype, bval in blist:
+            grp += proto.message(
+                2, proto.vint(1, int(btype)) + proto.double(2, float(bval))
+            )
+        out += proto.message(6, grp)
     out += proto.message(4, profile) + proto.vint(9, int(uid)) + proto.vint(11, int(battle_time_ms))
     return out
 
@@ -3384,10 +3398,25 @@ def build_battle_report_detail(
             )
         except Exception:
             continue
+    # Round 83：队伍加成（自建规则，逐项标注）——客户端按 value*100 显示百分比（实机 5.0→+500.0%），
+    # 故填小数：我方剑士(101)：武力攻击+5.0%、谋略攻击+2.0%、武力防御+3.0%、谋略防御+2.0%、生命+5.0%；
+    # 敌方枪兵/守军(102)：武力攻击+2.0%、谋略攻击+1.0%、武力防御+2.0%、谋略防御+1.0%、生命+3.0%。
+    # 非官方战斗回放数值（自建），仅用于渲染“部队加成”页。
+    left_buffers = [(101, [(1, 0.05), (2, 0.02), (3, 0.03), (4, 0.02), (5, 0.05)])]
+    right_buffers = [(102, [(1, 0.02), (2, 0.01), (3, 0.02), (4, 0.01), (5, 0.03)])]
     left_perf = _battle_side_performance(
-        uid_self, self_t, kill_self, own, send, heroes=self_heroes, skill_meta=skill_meta
+        uid_self,
+        self_t,
+        kill_self,
+        own,
+        send,
+        heroes=self_heroes,
+        skill_meta=skill_meta,
+        buffers=left_buffers,
     )
-    right_perf = _battle_side_performance(enemy_uid, enemy_t, kill_enemy, enemy, send)
+    right_perf = _battle_side_performance(
+        enemy_uid, enemy_t, kill_enemy, enemy, send, buffers=right_buffers
+    )
     sub = proto.message(1, left_perf) + proto.message(2, right_perf)
     ntf = (
         proto.message(1, key)
