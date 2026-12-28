@@ -160,6 +160,35 @@ class DispatcherTests(unittest.TestCase):
         replies = game_logic.handle_message(self.state, make_frame(183, 4))
         self.assertEqual([(r.msg_type, r.body, r.ntf) for r in replies], [(184, b"", False)])
 
+    def test_heartbeat_resends_marquee_periodically_after_login(self):
+        """Round 96（F5 排查）：登录后心跳每 45 秒追加 MarqueeNtf(551)；未登录/冷却内不追加。"""
+        import tempfile
+        import time as _time
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            # 刚登录：冷却内只回 184
+            replies = game_logic.handle_message(state, make_frame(183, 2))
+            self.assertEqual([r.msg_type for r in replies], [184])
+            # 模拟 46 秒后：追加 551（ntf）
+            state.extras["last_marquee_sec"] = int(_time.time()) - 46
+            replies = game_logic.handle_message(state, make_frame(183, 3))
+            self.assertEqual([r.msg_type for r in replies], [184, 551])
+            self.assertFalse(replies[0].ntf)
+            self.assertTrue(replies[1].ntf)
+            self.assertEqual(replies[1].note, "MarqueeNtf(periodic GM marquee)")
+            msg = proto.as_dict(proto.first_bytes(proto.as_dict(replies[1].body), 1) or b"")
+            self.assertEqual(proto.first_varint(msg, 1), 1)  # MT_GM
+            # 未登录状态的心跳不追加
+            anon = game_logic.PeerState(store=store)
+            anon.extras["last_marquee_sec"] = int(_time.time()) - 999
+            replies = game_logic.handle_message(anon, make_frame(183, 4))
+            self.assertEqual([r.msg_type for r in replies], [184])
+
     def test_login_emits_rootattr_then_login(self):
         body = proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)
         replies = game_logic.handle_message(self.state, make_frame(108, 1, body))
@@ -1838,11 +1867,10 @@ class EconomyTests(unittest.TestCase):
             self.assertIn(197, ids)  # NFUE_NoticeMarquee
             self.assertIn(140, ids)
 
-    def test_short_info_subscribe_1445_stays_generic_empty(self):
-        """Round 95：1445 不走自定义回复——R94 曾回 1446 带 data 子消息（23B），
-        实机导致客户端「斥候发现协议不一致(1446)」弹窗（1446 非客户端注册 S2C），已回退为
-        generic-empty 无 body（1446 empty 21B，与 R93 前一致、不触发该弹窗）；
-        ShortInfo nil 报错保留为未解决（H10）。"""
+    def test_newbie_flow_1445_echoes_id_state_as_newbie_flow_s2c(self):
+        """Round 96：1445/1446 是 NewBieFlow（C2S/S2C {1:int32 id, 2:int32 state}），
+        不是 ShortInfo 订阅；R94 回 `{1: bytes}` 导致客户端按 int32 解码失败 →
+        协议不一致(1446) 弹窗。现按 NewBieFlow_S2C 回显 id/state 作为 ACK。"""
         import tempfile
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -1851,12 +1879,65 @@ class EconomyTests(unittest.TestCase):
             game_logic.handle_message(
                 state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
             )
+            # 实机样本：{1: 212005, 2: 2}（R93/R96 打开 PopupBox_Video 时）
             replies = game_logic.handle_message(
                 state, make_frame(1445, 2, proto.vint(1, 212005) + proto.vint(2, 2))
             )
             self.assertEqual([r.msg_type for r in replies], [1446])
-            self.assertEqual(replies[0].note, "generic-empty")
-            self.assertEqual(replies[0].body, b"")
+            self.assertEqual(replies[0].note, "newbie-flow-ack")
+            body = proto.as_dict(replies[0].body)
+            self.assertEqual(proto.first_varint(body, 1), 212005)
+            self.assertEqual(proto.first_varint(body, 2), 2)
+            # 实机登录样本：{1: 1, 2: 1}
+            replies = game_logic.handle_message(
+                state, make_frame(1445, 3, proto.vint(1, 1) + proto.vint(2, 1))
+            )
+            body = proto.as_dict(replies[0].body)
+            self.assertEqual(
+                (proto.first_varint(body, 1), proto.first_varint(body, 2)), (1, 1)
+            )
+
+    def test_subscribe_entity_936_replies_own_player_brief(self):
+        """Round 96（H10）：936 SubscribeEntity{1: uid, 2: allianceId, 3: notSubscribe}
+        → 937 SubscribeEntity_S2C{1: SubscribeEntityArray{2: players}}；请求本角色 uid 时
+        返回自己的 PlayerBriefData（name/portrait 等），修复空 937 导致
+        PlayerAndAllianceShortInfoMgr.requestNetCallback 读 result.data.players 的 nil 报错。"""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            # 实机样本 180012000a058b8da7c11a：uid=p.uid, no alliance, notSubscribe=0
+            req = (
+                proto.packed_varints(1, [7116277387])
+                + proto.packed_varints(2, [])
+                + proto.vint(3, 0)
+            )
+            replies = game_logic.handle_message(state, make_frame(936, 4, req))
+            self.assertEqual([r.msg_type for r in replies], [937])
+            self.assertEqual(
+                (replies[0].error_code, replies[0].note), (0, "subscribe-entity")
+            )
+            body = proto.as_dict(replies[0].body)
+            self.assertIn(1, body)  # data 子消息必须存在
+            data = proto.as_dict(proto.first_bytes(body, 1) or b"")
+            players = data.get(2, [])
+            self.assertEqual(len(players), 1)
+            brief = proto.as_dict(players[0])
+            self.assertEqual(proto.first_varint(brief, 1), 7116277387)
+            self.assertEqual(
+                (proto.first_bytes(brief, 3) or b"").decode("utf-8"), "本地领主"
+            )
+            self.assertEqual(proto.first_varint(brief, 9), state.player.civil_age)
+            # 请求未知 uid → data 仍存在但 players 为空（不报 nil）
+            replies = game_logic.handle_message(
+                state, make_frame(936, 5, proto.packed_varints(1, [123456]) + proto.vint(3, 0))
+            )
+            data = proto.as_dict(proto.first_bytes(proto.as_dict(replies[0].body), 1) or b"")
+            self.assertEqual(data.get(2, []), [])
 
     def test_sacred_exchange_collector_hero_1804_consumes_legendary_shards(self):
         """Round 89：传奇殿堂「招募券兑换」1804→1805：8 个满阶英雄信物（传说信物）→

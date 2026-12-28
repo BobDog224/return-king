@@ -419,6 +419,7 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             state.store = player_data.PlayerStore(default_dir)
         player = state.store.get_or_create(uid, openid or state.openid)
         state.player = player
+        state.extras["last_marquee_sec"] = int(time.time())
         ntf = player_data.build_root_attr_ntf(player)
         login = game_protocol.build_login_response(uid=uid)
         hotfix = build_recruit_hotfix_ntf()
@@ -466,7 +467,22 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
 
     # ---- post-login session initialisation ---------------------------------
     if t == HEARTBEAT_C2S:
-        return [Reply(HEARTBEAT_S2C, b"")]
+        replies = [Reply(HEARTBEAT_S2C, b"")]
+        now = int(time.time())
+        last = int(state.extras.get("last_marquee_sec", 0) or 0)
+        if state.logged_in and now - last >= player_data.MARQUEE_RESEND_SEC:
+            # Round 96（F5 排查）：每 45s 重发 MarqueeNtf(551)；城市场景无显示，
+            # 在 Outside/世界场景收到新公告时验证是否能展示。
+            state.extras["last_marquee_sec"] = now
+            replies.append(
+                Reply(
+                    player_data.MARQUEE_NTF_ID,
+                    player_data.build_marquee_ntf(now),
+                    ntf=True,
+                    note="MarqueeNtf(periodic GM marquee)",
+                )
+            )
+        return replies
 
     if t == UPDATE_PLAYER_VIEW_C2S:
         # The client sends UpdatePlayerView whenever its world viewport
@@ -2532,6 +2548,32 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
             Reply(1805, reply_body, note="sacred-exchange-collector-hero"),
         ]
+
+    if t == 1445:  # NewBieFlow_C2S_Msg {1:int32 id, 2:int32 state} -> 1446 NewBieFlow_S2C_Msg
+        # Round 96：1445/1446 是 NewBieFlow 新手引导流程消息（不是 ShortInfo 订阅）。
+        # R94 曾把 1446 当 SubscribeEntity_S2C 回 `{1: bytes}`，客户端按 int32 解码失败，
+        # 触发「斥候发现协议不一致(1446)」弹窗。正确回复：回显 id/state 作为引导 ACK。
+        fields = proto.as_dict(body)
+        ack = proto.vint(1, proto.first_varint(fields, 1, 0)) + proto.vint(
+            2, proto.first_varint(fields, 2, 0)
+        )
+        return [Reply(1446, ack, note="newbie-flow-ack")]
+
+    if t == 936:  # SubscribeEntity_C2S_Msg -> 937 SubscribeEntity_S2C_Msg
+        # Round 96（H10）：客户端 ShortInfo 订阅请求（实机样本 uid=7116277387、allianceId=0）。
+        # 此前 generic-empty 937（无 body）→ PlayerAndAllianceShortInfoMgr.requestNetCallback
+        # 读 result.data.players 时 data 为 nil → lua:126 attempt to index a nil value。
+        # 回 `{1: SubscribeEntityArray data}`：请求的是本角色时带自己的 PlayerBriefData。
+        fields = proto.as_dict(body)
+        uids = _packed_ints(fields, 1)
+        p = state.player
+        out = (
+            player_data.build_subscribe_entity_reply(p, uids)
+            if p is not None
+            else proto.message(1, b"")
+        )
+        log.info("SubscribeEntity(936) uids=%s -> 937 briefs (%d bytes)", uids, len(out))
+        return [Reply(937, out, note="subscribe-entity")]
 
     # ---- generic fallback: known request whose response may stay empty ------
     s2c = _PAIRS.get(t)

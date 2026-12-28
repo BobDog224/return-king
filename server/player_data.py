@@ -3737,6 +3737,9 @@ def build_milestone_ntf() -> bytes:
 
 # 跑马灯/系统公告（F5）：MarqueeNtf(551) —— Round 95
 MARQUEE_NTF_ID = 551
+# Round 96：登录后每 45 秒经心跳重发一次跑马灯（自建公告周期）。城市场景实测不显示，
+# 用于验证 Outside/世界场景是否能展示 551（F5 排查）；正式公告节奏可调。
+MARQUEE_RESEND_SEC = 45
 
 
 def build_marquee_ntf(now_sec: int | None = None) -> bytes:
@@ -3760,6 +3763,47 @@ def build_marquee_ntf(now_sec: int | None = None) -> bytes:
         + proto.vint(9, now)  # sendSec
     )
     return proto.message(1, msg)
+
+
+# 实体简报（H10 / ShortInfo）：客户端 936 SubscribeEntity 请求其他玩家/联盟简报，
+# 服务端以 937 SubscribeEntity_S2C {1: SubscribeEntityArray{1: alliances, 2: players}} 回复。
+SUBSCRIBE_ENTITY_S2C_ID = 937
+
+
+def build_player_brief(p: Player) -> bytes:
+    """``PlayerBriefData``：沙盒仅有本地领主，返回自己的公开简报（与 profile 同源）。
+
+    字段：1 uid、3 name、4 portraitType、5 portraitSubType、6 portraitURL、7 vipLevel、
+    8 gender、9 ageLevel、10 civilType、14 province、17 portraitFrame、25 bornProvinceId。
+    """
+    return (
+        proto.vint(1, p.uid)
+        + proto.string(3, p.name)
+        + proto.vint(4, 0)  # portraitType
+        + proto.vint(5, 0)  # portraitSubType
+        + proto.string(6, "")
+        + proto.vint(7, 0)  # vipLevel
+        + proto.vint(8, 1)  # gender
+        + proto.vint(9, p.civil_age)  # ageLevel
+        + proto.vint(10, p.civil_type)  # civilType
+        + proto.vint(14, p.state_id)  # province
+        + proto.vint(17, 0)  # portraitFrame
+        + proto.vint(25, p.state_id)  # bornProvinceId
+    )
+
+
+def build_subscribe_entity_reply(p: Player, uids: list[int]) -> bytes:
+    """``SubscribeEntity_S2C_Msg{1: SubscribeEntityArray data}``。
+
+    请求的 uid 是本角色时带一条 ``PlayerBriefData``；其它 uid 在单机沙盒中无数据，
+    不返回（客户端 ``GetPlayerShortInfo`` 对缺失 uid 返回 nil 由调用方处理）。
+    联盟简报当前无联盟可返回 → alliances 为空。
+    """
+    players = b""
+    for uid in uids:
+        if int(uid) == int(p.uid):
+            players += proto.message(2, build_player_brief(p))
+    return proto.message(1, players)
 
 
 def build_user_attr(p: Player) -> bytes:

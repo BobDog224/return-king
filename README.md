@@ -1082,3 +1082,13 @@ python -m unittest discover -s server\tests -v
 - **F5 跑马灯尝试**：`MarqueeNtf(551)`（`MarqueeMsg{confId, marqueeId, expireMillSec, simpleText, repeatCnt, timeInterval, startMillSec, sendSec}`；`MarqueeType.MT_GM=1`、`NFUE_NoticeMarquee=197`）；服务端 `WORLD_FEATURE_UNLOCK_IDS` 加 197、新增 `build_marquee_ntf()`、登录 682 后发 551（117B）。实机 16:10:30 客户端接受无报错，但 a3(+6s)/a4(+10s)/r1093 城市场景未见跑马灯（图 310/a4）→ F5 仍 ❌（已下发未显示）。
 - 测试：新增 `test_login_includes_marquee_ntf_and_notice_marquee_unlock`；登录顺序断言更新为 `[552,682,551,109,182,1379]`（protocol ×2 + e2e）→ **123 项全绿**。
 - 证据：`analysis/h10_shortinfo_evidence.md` §5、`analysis/f5_marquee_evidence.md`；图 308–310。
+
+## 67. Round 96（2026-12-28）：H10 闭环（NewBieFlow 更正 + ShortInfo 936→937 真修复；PopupBox_Video 片头可播/跳过）；F5 跑马灯 Outside 场景实机显示
+
+- **1445/1446 更正**：实为 `NewBieFlow_C2S_Msg` / `NewBieFlow_S2C_Msg`（`{1:int32 id, 2:int32 state}`），与 ShortInfo 无关。R94 回 `1446`=`0a00`（field1 为 bytes）而客户端 field1 是 int32 → 解码类型不匹配 → 弹「协议不一致(1446)」；并非 1446 未注册。改为回显 id/state（`newbie-flow-ack`）后实机 16:17:39 登录 25B、视频/场景切换 27B 均被接受，无弹窗。
+- **ShortInfo 真正修复（936→937）**：R95 基线 16:15 打开 `PopupBox_Video` 时客户端发 `936`（uid 7116277387、allianceId 空）→ generic-empty `937`（21B）→ `PlayerAndAllianceShortInfoMgr.lua.bytes:126 attempt to index a nil value`（`requestNetCallback` 读 `result.data.players`，data 为 nil）。模拟器时钟比主机慢约 0.48s：logcat 16:15:37.643(emu) ≈ 主机 16:15:38.12，正对应 937 回复 16:15:38.147（不是 1446）。现回 `937` `{1: SubscribeEntityArray{2: PlayerBriefData(本角色)}}`；实机 16:18/16:20 `SubscribeEntity(936) uids=[7116277387] -> 937 briefs (46 bytes)`、`S2C 937 (67 bytes)`，logcat 16:18–16:22 无 ShortInfo/`Network rsp callback` 报错。
+- **`PopupBox_Video` 实机**：点 (84,933) 打开后播放片头动画（“自从皇城易主之后，战火无处不在…”；图 312/r1100），点右上「点击此处跳过」(1740,38) 关闭并进入 Outside/世界地图「我的城堡」（图 313/r1102）；登录后城市正常（图 311/r1104）。短片为资源内置片头 CG（无视频列表/配置型视频）。
+- **F5 跑马灯实机 ✅（仅 Outside/世界场景 HUD）**：登录后每 45s 经心跳重发 `MarqueeNtf(551)`（GM simpleText 欢迎公告，repeatCnt=3/间隔 6s/2 分钟有效；`NFUE_NoticeMarquee=197` 已解锁）。16:20:54 起 Outside 顶部横幅滚动显示「欢迎来到重返帝国测试服！祝各位领主武运昌隆！」（图 314/z1、315/z3），点右侧 X 可关闭（图 316/r1107 → 317/r1108）；城市场景不显示（图 310、r1104）。新增 `test_heartbeat_resends_marquee_periodically_after_login`。
+- **测试**：新增 `test_newbie_flow_1445_echoes_id_state_as_newbie_flow_s2c`、`test_subscribe_entity_936_replies_own_player_brief`、`test_heartbeat_resends_marquee_periodically_after_login`，替换 R95 的 `test_short_info_subscribe_1445_stays_generic_empty` → **125 项全绿**。
+- **残留（如实）**：ShortInfo 仅回本角色简报（沙盒无其它玩家/联盟，alliances 空）；`936 notSubscribe` 未实现取消语义（取消走 938 仍 generic-empty）；跑马灯只显示在 Outside/世界场景；配置型 MarqueeType 未用；其余既有 Lua 报错（TowerOfBabel、CityFlagCtrl）未在本次范围。
+- 证据：`analysis/h10_shortinfo_evidence.md` §6、`analysis/f5_marquee_evidence.md` Round 96；截图 311–317。

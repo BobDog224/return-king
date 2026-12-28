@@ -1437,3 +1437,11 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - R94 的 1446(23B, 含 data) 实机触发「协议不一致(1446)」弹窗（r1080 即该弹窗）；已回退为 generic-empty 1446（21B），16:07:30 重登正常城市（图 309/r1093）；H10 回退为未解决/❌。
 - MarqueeNtf(551)：`MarqueeType.MT_GM=1`、`NFUE_NoticeMarquee=197`；服务端 featureUnlock 加 197、登录 682 后发 551（117B）；16:10:30 实机客户端接受无报错但城市场景未显示跑马灯（图 310/a4）→ F5 ❌（已下发未显示）。
 - 测试：新增 marquee 单测、改 1445 测试与登录顺序断言 → 123 项全绿；证据 `analysis/h10_shortinfo_evidence.md` §5、`analysis/f5_marquee_evidence.md`；图 308–310。
+
+## 92. Round 96（2026-12-28）：H10 闭环 + F5 跑马灯实机
+
+- **1445/1446 = NewBieFlow**（非 ShortInfo）：`NewBieFlow_C2S/S2C{1:int32 id,2:int32 state}`；R94 的 `0a00` 为 field1 wiretype 错配才触发协议不一致(1446)；现回显 id/state（16:17 登录 25B、视频/切换 27B 实机接受、无弹窗）。
+- **ShortInfo 936→937 真修复**：基线 16:15 空 937 触发 `PlayerAndAllianceShortInfoMgr.lua:126` nil（emu 时钟慢 0.48s，报错≈主机 16:15:38.12 对应 937 回复 16:15:38.147）；现回 `{1: SubscribeEntityArray{2: PlayerBriefData(本角色)}}`；实机 16:18/16:20 `SubscribeEntity(936) uids=[7116277387] -> 937 briefs`、937 67B，logcat 无 ShortInfo/Network rsp 报错。
+- **PopupBox_Video**：16:20 打开播放片头动画（图 312/r1100），跳过(1740,38)进入 Outside 世界地图「我的城堡」（图 313/r1102）；城市正常（图 311/r1104）。
+- **F5 跑马灯 ✅（仅 Outside）**：每 45s 心跳重发 `MarqueeNtf(551)`；16:20:54 起 Outside 顶部横幅滚动「欢迎来到重返帝国测试服！祝各位领主武运昌隆！」（图 314/z1、315/z3），点 X 关闭（图 316/r1107→317/r1108）；城市场景不显示。
+- 测试：新增 3 项、替换 1 项 → **125 项全绿**；证据 `analysis/h10_shortinfo_evidence.md` §6、`analysis/f5_marquee_evidence.md` Round 96；截图 311–317。
