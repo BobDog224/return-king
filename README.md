@@ -1293,3 +1293,12 @@ python -m unittest discover -s server\tests -v
 - **未实机**：60101 训练速度（+10%→4545ms）因与 60102 同级互斥且兵力满 6000 无法 A/B（仅单测）；战斗力 +1000 展示位未定位。
 - 存档：`lord_skill_learned={'50101':1,'50201':1,'60102':1}`、`coins['15']=1000001644`、`soldier_train_queue=[{queue_type:5, soldier_id:101001003, soldier_num:1000, single_ms:5000}]`、食物 ≈142.9 万。
 - 证据 [h11_national_strategy_evidence.md](</D:/Codes/重返帝国测试服/analysis/h11_national_strategy_evidence.md>) §9；清单页眉/H11/I1/I3 + §CK；截图 422–427；update-record §114。
+
+## 90. Round 119（2026-12-28）：H11 60301 英雄理财实机（铜币 421/时对账）+ D10 心愿勘查（配置缺失边界）（145 项测试）
+
+- **H11 60301 英雄理财**：`LORD_SKILL_FINANCE_HERO_ATTR=1324`；`lord_skill_copper_hour_bonus(p)` = 30×已招募英雄数；`lord_skill_production_rate_bonus(rid=7)` 并入铜币产量（`settle_resources`/`build_resource_attr` 统一调用）；60302 内政理财（内政官体系未实现）不加成；单测 +1 → **145 项全绿**。
+- **实机（21:16；客户端 pid 64741；服务端 21:15 重启）**：文化发展树学 60201 战时急救（图 428/r1682）→ 260 `08a9d6031000` → learned(total=4)；学 60301 英雄理财（图 429/r1684：每个英雄增加铜币产量 +30、战斗力 +1000）→ 260 `088dd7031000` → learned(total=5)；存档 `{'50101':1,'50201':1,'60102':1,'60201':1,'60301':1}`（图 430/r1685）。
+- **存档 tick 对账（21:17，last_settle 推进 54360ms）**：铜币资源 #7 349515.517→349521.874（+6.357）→ **≈421/小时** = 1 + 30×14 英雄（精确吻合）→ 理财效果真实生效。
+- **D10 心愿勘查（未实现，配置缺失）**：协议 2199 `ChooseRecruitWish_C2S` / 2205 `GetWishRecruitActiveReward_C2S`；`HeroLotteryNet` `Req_ChooseRecruitWish_A2S(poolId,slots)`；`Menu_HeroLotteryMain_UGUI.OnClickWishBtn2`（0x3b51ce7e580）依赖 `showCfg.wishControl` 与 `GetWishCfgByPoolId`（wishCfg nil 即 fail）；全表搜索仅协议 tba 命中、无心愿配置表 → 心愿 UI 不可开，不实现不伪造；D10 心愿仍 ❌，奖池推荐留待后续。
+- 存档：`lord_skill_learned={'50101':1,'50201':1,'60102':1,'60201':1,'60301':1}`、`coins['15']=1000001644`、铜币 ≈349522（421/时增长中）、训练队列 1000 精锐剑士进行中。
+- 证据 [h11_national_strategy_evidence.md](</D:/Codes/重返帝国测试服/analysis/h11_national_strategy_evidence.md>) §10；清单页眉/D10/H11/I1/I3 + §CL；截图 428–430；update-record §115。

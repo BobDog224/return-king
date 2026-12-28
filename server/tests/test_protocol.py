@@ -2477,6 +2477,49 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual(player_data.lord_skill_attr_sum(p, 3000), 0.0)
             self.assertEqual(player_data.lord_skill_power_bonus(p), 0)
 
+    def test_lord_skill_finance_60301_copper_production(self):
+        """Round 119（H11 效果续）：60301 英雄理财（attr 1324，每已招募英雄 +30 铜币/小时）。
+
+        - 无理财时铜币 1/小时（rate 0.05×20）；学 60301 后铜币/小时 = 1 + 30×英雄数；
+        - build_resource_attr 铜币 efficiencyPerSec = 0.05 + 30×英雄数/20；
+        - settle 1 小时铜币库存 +（1 + 30×英雄数）；
+        - 60302 内政理财（attr 1325）不按英雄计（内政官体系未做）→ 无加成。"""
+        import struct
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            p = state.player
+            heroes = len(p.heroes or [])
+            self.assertGreaterEqual(heroes, 1)
+            self.assertAlmostEqual(float(p.resources["7"]["rate"]) * 20.0, 1.0, places=3)
+            self.assertEqual(player_data.lord_skill_copper_hour_bonus(p), 0.0)
+            # 学 60301 → 每英雄 +30/小时
+            p.lord_skill_learned = {"60301": 1}
+            self.assertEqual(player_data.lord_skill_copper_hour_bonus(p), 30.0 * heroes)
+            d = proto.as_dict(player_data.build_resource_attr(p))
+            eff: dict[int, float] = {}
+            for x in d.get(3, []):
+                xd = proto.as_dict(x)
+                eff[int(xd[1][0])] = struct.unpack("<d", xd[3][0])[0]
+            self.assertAlmostEqual(eff.get(7), 0.05 + 30.0 * heroes / 20.0, places=4)
+            # settle 1h → 铜币 +（1 + 30×英雄数）
+            now = p.last_settle_ms + 3_600_000
+            p.daily_reset_date = time.strftime("%Y-%m-%d", time.localtime(now / 1000))
+            before = float(p.resources["7"]["stock"])
+            self.assertTrue(player_data.settle_resources(p, now))
+            self.assertAlmostEqual(
+                float(p.resources["7"]["stock"]) - before, 1.0 + 30.0 * heroes, places=2
+            )
+            # 60302 内政理财不按英雄计 → 无加成
+            p.lord_skill_learned = {"60302": 1}
+            self.assertEqual(player_data.lord_skill_copper_hour_bonus(p), 0.0)
+            self.assertAlmostEqual(player_data.lord_skill_production_rate_bonus(p, 7), 0.0, places=6)
+
     def test_active_collector_hero_1812_sets_flag_attr_and_persists(self):
         """Round 98（D18）：ActiveCollectorHero 1812{1:heroId} → 1813 + 552；
         已拥有英雄 is_collector_hero=True（proto_Hero field 34）、首次激活 attr_point +10；

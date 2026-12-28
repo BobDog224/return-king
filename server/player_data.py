@@ -1939,8 +1939,27 @@ def lord_skill_power_bonus(p: Player) -> int:
     return sum(int(node.get("power") or 0) for node in lord_skill_learned_nodes(p))
 
 
+# Round 119（H11 效果接入·续）：60301 英雄理财（attr 1324）：每个已招募英雄 +N 铜币/小时。
+# 60302 内政理财（attr 1325）按“内政官数量”计，本服未实现内政官体系 → 暂按 0 人（不生效）。
+LORD_SKILL_FINANCE_HERO_ATTR = 1324
+
+
+def lord_skill_copper_hour_bonus(p: Player) -> float:
+    """铜币/小时加成：60301 英雄理财 = 每英雄 +N（N=attr1324 之和）× 已招募英雄数。"""
+    per_hero = lord_skill_attr_sum(p, LORD_SKILL_FINANCE_HERO_ATTR)
+    if per_hero <= 0:
+        return 0.0
+    return per_hero * float(len(p.heroes or []))
+
+
 def lord_skill_production_rate_bonus(p: Player, rid: int) -> float:
-    """城市资源产量加成：每小时 +N → resources.rate 单位（÷20）；仅资源 1..4。"""
+    """资源/铜币产量加成：每小时 +N → resources.rate 单位（÷20）。
+
+    - 资源 1..4：1089/1090/1091/1092（50201/50202/50501/50502 各 +8000/小时）；
+    - 铜币资源 #7：60301 英雄理财（每英雄 +30/小时 × 英雄数）。
+    """
+    if int(rid) == COPPER_RESOURCE_ID:
+        return lord_skill_copper_hour_bonus(p) / 20.0
     if int(rid) not in RESOURCE_IDS:
         return 0.0
     hour = 0.0

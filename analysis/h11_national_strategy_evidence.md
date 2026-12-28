@@ -128,3 +128,21 @@
 
 ### 9.5 存档状态（Round 118 结束）
 - `lord_skill_learned={'50101':1,'50201':1,'60102':1}`；`lord_skill_points={'techSkillPoints':19500,'cultureSkillPoints':19500}`；`coins['15']=1000001644`；`soldier_train_queue=[{queue_type:5, soldier_id:101001003, soldier_num:1000, single_ms:5000, ...}]`（训练中，21:12:23 开始）；食物 ≈142.9 万（-10 万训练消耗），铜币 349513。
+
+## 10. Round 119：60301 英雄理财（每英雄 +30 铜币/时）接入 + 存档 tick 对账 421/时
+
+### 10.1 服务端改动
+- `player_data.py`：新增 `LORD_SKILL_FINANCE_HERO_ATTR = 1324`（60301 英雄理财：每个已招募英雄 +N 铜币/小时，N=attr1324 之和=30）与 `lord_skill_copper_hour_bonus(p)`（= per_hero × len(p.heroes)）；`lord_skill_production_rate_bonus(p, rid)` 扩展到铜币资源 #7（返回 铜币每小时加成/20），`settle_resources` 与 `build_resource_attr` 已统一走该函数（rid=7 也在 ALL_RESOURCE_IDS 循环里）。
+- 60302 内政理财（attr 1325）按“内政官数量”计，服务端未实现内政官体系 → 暂不加成（文档注明）。
+- 单测 +1 → **145 项全绿**：`test_lord_skill_finance_60301_copper_production`（无理财 1/小时；学 60301 → 铜币/小时 = 1+30×英雄数；resourceAttr 铜币 efficiencyPerSec = 0.05+30×英雄数/20；settle 1h 铜币 +（1+30×英雄数）；60302 不加成）。
+
+### 10.2 实机（21:16；客户端 pid 64741；服务端 21:15:5x 重启载入理财效果）
+- 文化发展树：21:16:34 学 **60201 战时急救**（`PopupBox_NationalStgyLearn` 图 428/r1682；层 2 前置需 60102 已学）→ `260 08a9d6031000` → `SetSkillGroup skill=60201 -> learned (total=4)`（治疗速度 +20% 的 attr 3100 因 C5 治疗未实现未接线，仅作前置）。
+- 21:16:52 学 **60301 英雄理财**（图 429/r1684：每个英雄增加铜币产量 +30、战斗力 +1000）→ `260 088dd7031000` → `SetSkillGroup skill=60301 isFull=False -> learned (total=5)`；存档 `lord_skill_learned={'50101':1,'50201':1,'60102':1,'60201':1,'60301':1}`（图 430/r1685）。
+- **存档 tick 对账（21:17，间隔 54.36s，`last_settle_ms` 推进 54360ms）**：铜币资源 #7 stock 349515.517→349521.874，**+6.357 → ≈421/小时**；模型 = 基础 1/小时 + 30×14（存档 `heroes` 共 14 名：ids 14,18,16,4,2,1,3,27,6,7,9,15,52,5）→ 421 ✓（精确吻合）。铜币金币 `coins['2']` 同步 349522。
+- 说明：学习前铜币增速约 1/小时（R117 对账 0.017/60s 量级），学后 421/小时 → 60301 理财效果在真实 tick 结算中生效。
+
+### 10.3 附带：D10 心愿（ChooseRecruitWish）勘查结论（未实现，配置缺失）
+- 协议：`2199 ChooseRecruitWish_C2S` / `2200 S2C`、`2205 GetWishRecruitActiveReward_C2S` / `2206 S2C`（`pc_proto_ids.json`）。
+- 客户端：`HeroLotteryNet.lua` `0x3b51cdff200`（`Req_ChooseRecruitWish_A2S(poolId, slots)`）、`0x3b51cdff280`（`Req_GetWishRecruitActiveReward_A2S(poolId, rewardIndex)`）；`Menu_HeroLotteryMain_UGUI.lua` `0x3b51ce7e580` `OnClickWishBtn2` 依次检查 `showCfg`→`wishControl`/`wishDataMissing`→`HeroLotteryUtil.GetWishCfgByPoolId(poolId)`，缺失时 `LogWarning` 并不跳转（`JumpToChooseWishHero`）；`0x3b51ce7f880` 展示 wishInfo/slots、`0x3b51ceb1480` 心愿奖励领取用 `GetWishRewardState`。
+- 配置：`analysis/decrypted_pbin` 全表 + `analysis/puffer`/`hot_lua`/`dev_cfg`/`device_pbin` 搜索 `wishControl/wishPoolId/WishRecruit/wishCfg` 仅命中的是协议定义 `hot_lua/net__gen__completion.tba`，**无心愿配置表**（`GetWishCfgByPoolId` 数据源缺失，疑在未解密的 AOE 表或服务端下发）→ 心愿 UI 无法打开/不发送 2199，本轮不实现、不伪造；D10 心愿仍 ❌。奖池推荐（PopupBox_RecommendSkill）待后续单独勘查。

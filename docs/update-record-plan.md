@@ -1616,3 +1616,11 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 修复后（21:12 冷启动 pid 64741）：面板解锁 数量 1000/消耗 10万/01:23:20（图 426/r1675）→ 155 10e80718072000280008abce9430 → SoldierTraining queued number=1000 single_ms=5000、食物 1528814→1428814、主城训练中 01:23:02（图 427/r1677）。
 - HUD 产量根因：Pan_TopNCommonL 0x3b5207b5480 汇总 resources[].efficiencyPerSec；PlayerResCtrl 0x3b51cd82780 城内输出=commonEfficiency+efficiencyPerSec×GetPeasantWorkCnt+buildingEfficiency+raidResourceLandEfficiency；仍 +7200 待续。
 - 未实机：60101 训练速度（与 60102 互斥+兵力满 6000，仅单测）；战力 +1000 展示位未定位。存档：learned {'50101':1,'50201':1,'60102':1}、coins['15']=1000001644、soldier_train_queue 1000 精锐剑士 single_ms=5000、食物≈142.9 万；证据 analysis/h11_national_strategy_evidence.md §9；图 422–427；README §89；清单 §CK。
+
+## 115. Round 119（2026-12-28）：H11 60301 英雄理财实机（铜币 421/时对账）+ D10 心愿勘查（配置缺失边界）（145 项测试）
+
+- 服务端：LORD_SKILL_FINANCE_HERO_ATTR=1324；lord_skill_copper_hour_bonus=30×英雄数；lord_skill_production_rate_bonus(rid=7) 并入铜币产量；60302 内政理财不加成；单测+1（145 项全绿）。
+- 实机（21:16；pid 64741；服务端 21:15 重启）：文化发展树 60201 战时急救（图 428/r1682，260 08a9d6031000，learned total=4）→ 60301 英雄理财（图 429/r1684，260 088dd7031000，learned total=5）→ 存档 learned {'50101':1,'50201':1,'60102':1,'60201':1,'60301':1}（图 430/r1685）。
+- 存档 tick 对账（54.36s）：铜币 +6.357 → ≈421/小时 = 1+30×14 英雄，精确吻合。
+- D10 心愿勘查：2199 ChooseRecruitWish / 2205 GetWishRecruitActiveReward；OnClickWishBtn2 需 showCfg.wishControl + GetWishCfgByPoolId；无心愿配置表（仅协议 tba 命中）→ 心愿不可开、不实现不伪造；D10 心愿仍 ❌。
+- 存档：learned 5 节点、coins['15']=1000001644、铜币≈349522（421/时）、训练队列 1000 精锐剑士进行中；证据 analysis/h11_national_strategy_evidence.md §10；图 428–430；README §90；清单 §CL。
