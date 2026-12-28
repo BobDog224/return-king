@@ -2440,6 +2440,17 @@ def _preset_team(p: Player) -> bytes:
     out = bytearray()
     out += proto.vint(1, max(3, len(p.teams)))  # teamCnt
     for t in p.teams:
+        # proto_PresetTeamUnit 字段（registry）：
+        #   1 teamID, 3 name, 5 hero[], 6 soldierId, 7 soldierNum, 8 autoUseHeroSkill,
+        #   9 autoAddSoldierWhenReturn, 10 unAssemble, 16 teamType
+        # 之前把 name 写到 field2、把 owner uid 写到 field6(soldierId)、把 soldierId 写到
+        # field8(bool)，导致客户端把 owner uid 当作兵种配置 id → Menu_MarchFloat/
+        # ListItem_MarchFloatTeam 报 nil 'cfg'/'teamData'，队伍显示“空闲编队/复活中”，
+        # 无法出征（打野 990/1326/982 实机卡点根因）。
+        # 注意（Round 46 实机回退）：按 registry 改成 field3=name / 去掉 field13 后，
+        # 客户端把队伍显示成“空闲编队/复活中”（解析失败）；改回此前可正常显示“1 孙武/
+        # 曹操/腓力四世 + 1,749/24,000”的编码。Menu_MarchFloat 的 cfg/teamData nil
+        # 根因仍未定位（疑似队伍配置字段，待对照官方 sceneUserAttr.presetTeam 原始字节）。
         unit = proto.vint(1, int(t.get("id", 1))) + proto.string(2, str(t.get("name", "")))
         heroes = [int(h) for h in t.get("heroes", []) if int(h) > 0]
         if heroes:
@@ -2523,7 +2534,8 @@ def _world_info(p: Player) -> bytes:
     # province / belongCity / bornProvince.  The client only needs bornProvince
     # to know that the birth-state selection screen can be skipped.
     return (
-        proto.vint(21, p.state_id)  # province
+        proto.vint(2, _monster_max_level(p))  # monsterLevel: 打野面板“当前最高可挑战”
+        + proto.vint(21, p.state_id)  # province
         + proto.vint(22, p.state_id)  # belongCity
         + proto.vint(23, p.state_id)  # bornProvince
         # Big-world position (proto_WorldPosition) from the official capture:
@@ -3429,7 +3441,36 @@ def build_scene_user_attr(p: Player) -> bytes:
     # reads this WorldEntityAttr to draw "my castle" (modbundle_infinitezoom.lua
     # -> sceneUserAttr.castleEntity -> ECT_Self_PlayerCity + ECT_Common_Position).
     out += proto.message(17, world.build_player_city_entity(p))  # castleEntity
+    # sceneUserAttr.monsterInfo(27 proto_PlayerMonsterInfo)：打野搜索面板
+    # “当前最高可挑战:” 读取 commonMonster.curMaxLevel（不是 1043.reqLevel）。
+    # 官方结构：proto_PlayerCommonMonsterInfo{1: dailyLimit[], 2: curMaxLevel, ...}；
+    # 这里按最强预设队伍战力 vs 怪物战力计算可挑战的最高怪物等级（默认世界 15/30）。
+    out += proto.message(27, _scene_monster_attr(p))
     return bytes(out)
+
+
+def _monster_max_level(p: Player) -> int:
+    """当前最高可挑战怪物等级：按最强预设队伍战力 vs 怪物战力计算（无则可挑战=0）。"""
+    try:
+        import hero_hunt
+
+        power = hero_hunt._best_team_power(p)
+        return max(
+            (
+                hero_hunt.monster_def(c).level
+                for _e, c, _x, _y in hero_hunt.monster_spawns()
+                if power >= hero_hunt.monster_def(c).power
+            ),
+            default=0,
+        )
+    except Exception:
+        return 0
+
+
+def _scene_monster_attr(p: Player) -> bytes:
+    """proto_PlayerMonsterInfo for sceneUserAttr field 27 (curMaxLevel for 打野面板)."""
+    common = proto.vint(2, int(_monster_max_level(p)))  # proto_PlayerCommonMonsterInfo.curMaxLevel
+    return proto.message(1, common)  # proto_PlayerMonsterInfo.commonMonster
 
 
 def build_root_attr_ntf(p: Player) -> bytes:

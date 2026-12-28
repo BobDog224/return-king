@@ -1096,3 +1096,13 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - **口径**：D7 改 ⚠️；D6/D7 关系写明；依赖 story-1004 客户端表补丁（追加 201–203）不算纯服务端完成；CDN/hotfix replace 表或切官方 story 方案未验证（story 65535 尝试进修复弹窗已回滚）。
 - **未闭环**：高级招募 2000/5 连与 10 连实机（快速招募点击无反应）、选池确定 2644/2645 实机、选中态重复条目、补丁替代方案。
 - **测试**：103 项全绿。
+
+## 44. Round 46（2026-12-28）：打野截图纠偏 + “当前最高可挑战”候选实测排除 + 打野托管实证
+
+监督验收（4284249）要求：147/148 未见可辨认怪物须改名或补真图；不要再猜 reqLevel，需查 1043 与客户端真实绑定；“打野托管”是否发 2039 需实测；继续 G3/D14 实机闭环。
+
+- **截图改名**：147 → `147-world-map-resource-lands-no-monsters-yet.png`（历史图说明写清）；Round 44 的 150–152 才是真正含怪物与点怪/出征面板的实机截图。
+- **“当前最高可挑战:”实测排除**：①`1043.reqLevel=30` 已发（610B）仍空白；②`sceneUserAttr.monsterInfo(27 proto_PlayerMonsterInfo).commonMonster.curMaxLevel=30` 已发仍空白；③`userAttr.worldInfo(6).monsterLevel=30` 已发仍空白（官方 552 worldInfo 确有该字段）。三者均实测排除，不再盲猜；真正绑定字段待官方只读抓包/静态反查。
+- **打野托管实测**：点“打野托管”→ 打开 `Menu_MarchFloat`（与点怪→攻击同一面板），同样报 `ListItem_MarchFloatTeam.lua:74 cfg nil`/`Menu_MarchFloat.lua:604 cfg nil`/`:950 teamData nil`；**未发 2039**。故 2039/2051 并行链路需先修 `Menu_MarchFloat` 队伍数据。
+- **PresetTeamUnit 编码实验（失败已回退）**：按 registry 重排 `_preset_team`（field3 name、field6 soldierId、field8/9/10 flags、去 field13/加 field16）后，实机队伍栏由“1 孙武/曹操/腓力四世 + 1,749/24,000”变“1 空闲编队/复活中/00:00”→ 判定该 schema 与客户端实际不符，已回退兼容编码（保留新 1423 解析/单测）。`cfg/teamData nil` 根因仍未定位（需对照官方 `sceneUserAttr.presetTeam` 原始字节；官方 552_004 只含 userAttr，无 sceneUserAttr）。
+- 测试：103 项全绿（新增 worldInfo.monsterLevel、sceneUserAttr.monsterInfo 断言）。

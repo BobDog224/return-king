@@ -416,15 +416,14 @@ class EconomyTests(unittest.TestCase):
             login = proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)
             game_logic.handle_message(state, make_frame(108, 1, login))
             player = state.player
-            # Client payload: PresetTeamUnit{id=1, soldiers 1500, soldierId=2,
-            # heroes [14,18] packed, autoUseHeroSkill=true} + teamType=0.
+            # Client payload: PresetTeamUnit{1:id=1, 5:heroes[14,18], 6:soldierId=101001003,
+            # 7:soldierNum=1500, 8:autoUseHeroSkill=true} + teamType=0（官方字段布局）。
             unit = (
                 proto.vint(1, 1)
                 + proto.packed_varints(5, [14, 18])
                 + proto.vint(6, 101001003)
                 + proto.vint(7, 1500)
-                + proto.vint(8, 2)
-                + proto.boolean(9, True)
+                + proto.boolean(8, True)
             )
             body = proto.message(1, unit) + proto.vint(2, 0)
             replies = game_logic.handle_message(state, make_frame(1423, 60, body))
@@ -433,24 +432,25 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual(team["id"], 1)
             self.assertEqual(team["name"], "主力部队")  # preserved when client sends no name
             self.assertEqual(team["heroes"], [14, 18])
-            self.assertEqual(team["soldier_id"], 2)
+            self.assertEqual(team["soldier_id"], 101001003)
             self.assertEqual(team["soldier_num"], 1500)
             self.assertTrue(team["auto_use_hero_skill"])
-            self.assertEqual(team["hero_owner_uids"], [101001003])
+            self.assertEqual(team["hero_owner_uids"], [])  # field6 是 soldierId，不是 owner uid
             # Reloaded from disk and serialized back in sceneUserAttr.presetTeam.
             reloaded = store.get_or_create(7116277387, "cfdg_x")
-            self.assertEqual(reloaded.teams[0]["soldier_id"], 2)
+            self.assertEqual(reloaded.teams[0]["soldier_id"], 101001003)
             sa = proto.as_dict(player_data.build_scene_user_attr(reloaded))
             out_team = proto.as_dict(proto.first_bytes(sa, 15))
             out_unit = proto.as_dict(out_team[2][0])
-            self.assertEqual(proto.first_varint(out_unit, 8), 2)
+            # 回退后的兼容编码：field6=owner uid（本次保存的 hero_owner_uids 为空，故无 6），
+            # field8=soldierId、field9=autoUseHeroSkill、field10=autoAddSoldierWhenReturn。
+            self.assertEqual(proto.first_varint(out_unit, 8), 101001003)  # soldierId
             self.assertEqual(proto.first_varint(out_unit, 7), 1500)
-            # Builder echoes packed heroes, heroOwnerUid and auto flags so the
-            # client's local team matches the saved data (no "unsaved" prompt).
+            self.assertEqual(proto.first_varint(out_unit, 1), 1)
+            self.assertEqual(proto.first_bytes(out_unit, 2), "主力部队".encode("utf-8"))
             self.assertEqual(out_unit.get(5), [b"\x0e\x12"])
-            self.assertEqual(proto.first_varint(out_unit, 6), 101001003)
-            self.assertEqual(proto.first_varint(out_unit, 9), 1)
-            self.assertEqual(proto.first_varint(out_unit, 10), 0)
+            self.assertEqual(proto.first_varint(out_unit, 9), 1)  # autoUseHeroSkill
+            self.assertEqual(proto.first_varint(out_unit, 10), 0)  # autoAddSoldierWhenReturn
 
     def test_build_queue_lifecycle(self):
         p = player_data.Player(uid=1, openid="x")
@@ -1395,6 +1395,28 @@ class EconomyTests(unittest.TestCase):
         # milestoneInfo(62) 仍保留 19 条
         mi = proto.as_dict(proto.first_bytes(ua, 62) or b"")
         self.assertEqual(len(mi.get(6, [])), 19)
+        # sceneUserAttr.monsterInfo(27).commonMonster.curMaxLevel：打野搜索面板
+        # “当前最高可挑战:” 的真实数据源（不是 1043.reqLevel）。按最强队伍战力计算。
+        import hero_hunt
+
+        root_all = proto.as_dict(proto.first_bytes(proto.as_dict(raw), 1) or b"")
+        scene = proto.as_dict(proto.first_bytes(root_all, 9) or b"")
+        mon = proto.as_dict(proto.first_bytes(scene, 27) or b"")
+        common = proto.as_dict(proto.first_bytes(mon, 1) or b"")
+        power = hero_hunt._best_team_power(p)
+        expected = max(
+            (
+                hero_hunt.monster_def(c).level
+                for _e, c, _x, _y in hero_hunt.monster_spawns()
+                if power >= hero_hunt.monster_def(c).power
+            ),
+            default=0,
+        )
+        self.assertEqual(proto.first_varint(common, 2, 0), expected)
+        self.assertIn(expected, (0, 15, 30))
+        # userAttr.worldInfo(6).monsterLevel(2)：同一数值也写入 worldInfo（官方 552 含 worldInfo）
+        winfo = proto.as_dict(proto.first_bytes(ua, 6) or b"")
+        self.assertEqual(proto.first_varint(winfo, 2, 0), expected)
 
     def test_hero_equip_skill_protocol(self):
         """英雄技能装配/卸下协议：1018/1019、1020/1021、1842/1843（服务器状态+存档）。"""

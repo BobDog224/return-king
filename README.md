@@ -733,3 +733,10 @@ python -m unittest discover -s server\tests -v
 - **计数字义修复**：实机反推 `剩余招募次数 a/b`：`b=recruitSeason.totalCount`（**总次数上限常量**：问鼎/割据 20、群雄 10），`a=b-recruitLimit.poolTotal[pool]`；`剩余免费普通招募次数=recruitSeason.freeTimes`（剩余免费次数）。此前把 totalCount 当剩余次数递减 → a 变负（-1/5）。改为常量上限 + freeTimes=上限-已用免费后，实机显示“剩余普通招募次数：4 次 / 剩余招募次数 4/10”（不再 -1；图 154）；单测同步（抽后 totalCount 仍为 20）。
 - **未闭环**：①选中态 4 条赛季条目（重复群雄）；②快速招募点击无反应 → 高级招募 2000/5 连与 10 连实机入口未通；③选池/复刻弹窗确定 2644/2645 实机未通；④入口依赖客户端 story-1004 表补丁，CDN/hotfix/官方 story 方案未验证（D7 保持 ⚠️）。
 - **测试**：`run-tests.cmd` → **103 项全绿**。
+
+## 19. Round 46（2026-12-28）：打野——截图纠偏、“当前最高可挑战”候选排除、打野托管实证
+- **截图纠偏**：`147-world-map-monster-entities.png` 改名 `147-world-map-resource-lands-no-monsters-yet.png`（Round 43 历史图，怪物当时未渲染）；Round 44 起真正含怪物的截图是 150–152。
+- **“当前最高可挑战:”数据源排查（实测排除）**：已逐一发送并验证仍空白：①`1043.reqLevel=30`（610B 回包）；②`sceneUserAttr.monsterInfo(27).commonMonster.curMaxLevel=30`；③`userAttr.worldInfo(6).monsterLevel=30`（官方 552 该字段存在）。真正绑定字段仍未找到，下一步走官方只读抓包/静态反查。
+- **打野托管实测**：点“打野托管”打开的是 `Menu_MarchFloat`（与点怪→攻击同一出征面板），日志同样 `ListItem_MarchFloatTeam:74/Menu_MarchFloat:604 cfg nil`、`:950 teamData nil`；**未发 2039 ForecastAutoFightMonster**。2039/2051 链路需先修队伍面板。
+- **PresetTeamUnit 编码实验（失败已回退）**：按 proto registry 重排 `_preset_team`（name→3、soldierId→6、auto→8/9/10、去 13 加 16）后，实机队伍栏变成“1 空闲编队/复活中”；已回退到 Round 44 可正常显示“1 孙武/曹操/腓力四世 + 1,749/24,000”的兼容编码。`Menu_MarchFloat` cfg/teamData nil 根因仍待对照官方 `sceneUserAttr.presetTeam` 原始字节。
+- **测试**：`run-tests.cmd` → **103 项全绿**（新增 worldInfo.monsterLevel / sceneUserAttr.monsterInfo 断言；PresetTeam 测试适配兼容编码）。D7 保持 ⚠️（依赖客户端表补丁）；D8/D11/D12 未推进。

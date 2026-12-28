@@ -1804,24 +1804,26 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             team_id = proto.first_varint(unit, 1, 0)
             if team_id <= 0:
                 continue
-            name_raw = unit.get(2)
+            # PresetTeamUnit：1 teamID, 3 name, 5 hero[], 6 soldierId, 7 soldierNum,
+            # 8 autoUseHeroSkill, 9 autoAddSoldierWhenReturn, 10 unAssemble, 16 teamType
+            name_raw = unit.get(3) or unit.get(2)  # 3=name（旧错位 2 兼容）
             new_name = ""
             if name_raw and isinstance(name_raw[0], (bytes, bytearray)):
                 new_name = bytes(name_raw[0]).decode("utf-8", "replace")
             heroes = _int_list(unit, 5)
-            owner_uids = _int_list(unit, 6)
             existing = next((x for x in player.teams if int(x.get("id", 0)) == team_id), None)
             team = existing if existing is not None else {"id": team_id}
             if new_name:
                 team["name"] = new_name
             team.setdefault("name", f"部队{team_id}")
             team["heroes"] = heroes
-            team["hero_owner_uids"] = owner_uids
+            team["hero_owner_uids"] = []  # field6 是 soldierId，不是 owner uid
+            team["soldier_id"] = proto.first_varint(unit, 6, 0)
             team["soldier_num"] = proto.first_varint(unit, 7, 0)
-            team["soldier_id"] = proto.first_varint(unit, 8, 0)
-            team["auto_use_hero_skill"] = bool(proto.first_varint(unit, 9, 0))
-            team["auto_add_soldier_when_return"] = bool(proto.first_varint(unit, 10, 0))
-            team["max_soldier_num"] = proto.first_varint(unit, 13, 0)
+            team["auto_use_hero_skill"] = bool(proto.first_varint(unit, 8, 0))
+            team["auto_add_soldier_when_return"] = bool(proto.first_varint(unit, 9, 0))
+            team["un_assemble"] = bool(proto.first_varint(unit, 10, 0))
+            team["team_type"] = proto.first_varint(unit, 16, 0)
             if existing is None:
                 player.teams.append(team)
             updated += 1
