@@ -45,6 +45,10 @@ ROOT_ATTR_NTF = 552
 #: 与 OperateAllianceHonorVideoStatus_C2S(1380) 之间；官方登录抓包也含 1379）。
 HOTFIX_NTF = 1379
 HOTFIX_RECRUIT_POOL_FILE = "HeroRecruitGeneralPool_replace.pbin"
+#: 选池弹窗配置（Round 66）：本地 story-1004 的 10201-10203 行 totalSelectCnt=3 与
+#: 单池 poolInfo 矛盾 → 热更把三行改为 1（自建规则，详见 analysis/d7_evidence.md §8）。
+HOTFIX_RECRUIT_PACKAGE_FILE = "RecruitPoolPackageConfig_replace.pbin"
+HOTFIX_FILES = (HOTFIX_RECRUIT_POOL_FILE, HOTFIX_RECRUIT_PACKAGE_FILE)
 UPDATE_PLAYER_VIEW_C2S = 115
 UPDATE_PLAYER_VIEW_S2C = 116
 
@@ -349,26 +353,36 @@ def build_recruit_hotfix_ntf() -> bytes | None:
       → 写 overlay 文件；下次加载配置（或下次启动）即使用热更后的表。
     实测：filename=`HeroRecruitGeneralPool_replace.pbin`、content=lz4.block
     (store_size=False)、checksum=md5(raw) 可成功（update finish, file length 1）。
-    """
-    hotfix_path = Path(__file__).with_name("hotfix") / HOTFIX_RECRUIT_POOL_FILE
-    if not hotfix_path.is_file():
-        return None
-    raw = hotfix_path.read_bytes()
-    try:
-        import lz4.block  # type: ignore
 
-        content = lz4.block.compress(raw, store_size=False)
-    except Exception:
-        log.exception("recruit hotfix: lz4 compress failed; skip push")
+    Round 66 追加 `RecruitPoolPackageConfig_replace.pbin`（同通道，configures 内多条）：
+    10201/10202/10203 的 totalSelectCnt 3→1，使 `Menu_HeroesRallyRemake` 的
+    `count >= totalSelectCnt` 成立、确定按钮可用（自建规则；本地配置每包仅 1 池）。
+    """
+    files = []
+    for name in HOTFIX_FILES:
+        p = Path(__file__).with_name("hotfix") / name
+        if p.is_file():
+            files.append((name, p.read_bytes()))
+    if not files:
         return None
-    checksum = hashlib.md5(raw).hexdigest()
-    cfg = (
-        proto.string(1, HOTFIX_RECRUIT_POOL_FILE)
-        + proto.string(2, checksum)
-        + proto.message(3, content)
-        + proto.boolean(4, False)
-    )
-    return proto.message(1, cfg)
+    out = bytearray()
+    for name, raw in files:
+        try:
+            import lz4.block  # type: ignore
+
+            content = lz4.block.compress(raw, store_size=False)
+        except Exception:
+            log.exception("recruit hotfix: lz4 compress failed for %s; skip file", name)
+            continue
+        checksum = hashlib.md5(raw).hexdigest()
+        cfg = (
+            proto.string(1, name)
+            + proto.string(2, checksum)
+            + proto.message(3, content)
+            + proto.boolean(4, False)
+        )
+        out += proto.message(1, cfg)
+    return bytes(out) if out else None
 
 
 def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply]:

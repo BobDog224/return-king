@@ -731,9 +731,10 @@ def build_time_limit_pool_s2c(now: int | None = None, player: Any = None) -> byt
         break
     # 注意：field7 packageWaitSelect / field8 packageInfo 属于「自选卡包」选池流程
     # （对应 heroRecruit.recruitSeason 的 packageId/selectPools 待选池包）；赛季卡包页
-    # 只应由 field5 seasonCardInfo（3 条：问鼎/割据/群雄）驱动。之前同时下发 field5+7/8
-    # 导致客户端左侧出现 6 条重复赛季条目（监督验收 8b13f1d 指出）。默认不再下发 7/8；
-    # 仅当显式开启自选卡包流程时（CFDG_SEASON_PACKAGE_SELECT=1）才下发。
+    # 只应由 field5 seasonCardInfo 驱动赛季卡包页。Round 64 曾因 field5+7/8 同时下发导致
+    # 左侧 6 条重复赛季条目而默认关闭 7/8；Round 66 在选中态去重（field5 singular）与选池
+    # 弹窗确定按钮可用的前提下，默认开启选池流程（`_season_package_select_enabled()`，
+    # env CFDG_SEASON_PACKAGE_SELECT=0 可关闭）；选池后 field7/8 自动为空。
     if player is not None and _season_package_select_enabled():
         # field 7: 待选池卡包（packageWaitSelect）
         for entry in build_package_wait_select(player, now):
@@ -745,20 +746,24 @@ def build_time_limit_pool_s2c(now: int | None = None, player: Any = None) -> byt
 
 
 def _season_package_select_enabled() -> bool:
-    """自选卡包选池流程（1288 field7/8）开关：env 或 `server/data/season_package_select.flag`。
+    """自选卡包选池流程（1288 field7/8）开关。
 
-    flag 文件便于实机调试时免重启切换（每次 1287 请求实时读取）。
-    Round 65：开启后 1288 增发 field7/8，客户端列表顶部出现 3 条 SelectPackage 条目，
-    点击打开 `Menu_HeroesRallyRemake` 选池弹窗；默认关闭，保持已验证的 3 条赛季卡包列表。
+    Round 66：默认**开启**——2644→2645 实机打通（`Menu_HeroesRallyRemake` 选池弹窗在
+    `RecruitPoolPackageConfig` 热更 totalSelectCnt=1 后确定按钮可用）。未选池时 1288 增发
+    field7/8，列表出现 3 条 SelectPackage 条目（点击打开选池弹窗）；选池后 field7/8 自动为空，
+    只剩 3 条赛季卡包（r605）。`CFDG_SEASON_PACKAGE_SELECT=0` 可显式关闭；
+    `server/data/season_package_select.flag` 保留用于强制开启/调试（每次 1287 实时读取）。
     """
     import os as _os
 
-    if str(_os.environ.get("CFDG_SEASON_PACKAGE_SELECT", "") or "").strip() not in ("", "0"):
-        return True
+    val = str(_os.environ.get("CFDG_SEASON_PACKAGE_SELECT", "") or "").strip()
+    if val != "":
+        return val not in ("0",)
     try:
-        return (Path(__file__).resolve().with_name("data") / "season_package_select.flag").is_file()
+        (Path(__file__).resolve().with_name("data") / "season_package_select.flag").is_file()
     except Exception:
-        return False
+        pass
+    return True
 
 
 def build_all_pool_info_s2c(now: int | None = None) -> bytes:

@@ -173,6 +173,14 @@ class DispatcherTests(unittest.TestCase):
         self.assertEqual(proto.first_bytes(cfg, 1), b"HeroRecruitGeneralPool_replace.pbin")
         self.assertEqual(len(proto.first_bytes(cfg, 2) or b""), 32)  # md5 hex
         self.assertGreater(len(proto.first_bytes(cfg, 3) or b""), 1000)  # lz4 content
+        # Round 66：同一 1379 内追加 RecruitPoolPackageConfig_replace.pbin
+        # （10201-10203 totalSelectCnt 3→1，使选池弹窗确定按钮可用）。
+        cfgs = hotfix.get(1, [])
+        self.assertEqual(len(cfgs), 2)
+        cfg2 = proto.as_dict(cfgs[1])
+        self.assertEqual(proto.first_bytes(cfg2, 1), b"RecruitPoolPackageConfig_replace.pbin")
+        self.assertEqual(len(proto.first_bytes(cfg2, 2) or b""), 32)
+        self.assertGreater(len(proto.first_bytes(cfg2, 3) or b""), 1000)
         # Round 57（D8 根因）：登录在 552 之后、109 之前下发 MilestoneNtf(682)，
         # 客户端 PlayerBaseInfoMgr 用它初始化 mgr.playerBaseInfo.milestoneInfo。
         self.assertEqual(replies[1].msg_type, 682)

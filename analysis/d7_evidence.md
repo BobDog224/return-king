@@ -1,4 +1,4 @@
-# D7 证据（Round 64–65，2026-12-28）：1379 热更、赛季条目去重、5/10 连确认、高级招募 5 连实机、2644 选池弹窗已开（确定灰显）
+# D7 证据（Round 64–66，2026-12-28）：1379 热更、赛季条目去重、5/10 连确认、高级招募 5 连实机、2644 选池弹窗已开（确定灰显）
 
 ## 1. 客户端热更机制（反汇编 + 官方抓包）
 - `ActivityConfigureUpdateConfData.pbin`（227 行）：可热更配置清单，含 `HeroRecruitGeneralPool.pbin → HeroRecruitGeneralPool_replace.pbin`、`HeroRecruitGeneralConfig.pbin → _replace` 等。
@@ -71,3 +71,37 @@
 - 211 `docs/screenshots/211-d7-activity-pool-198-928-buttons.png`
 - 212 `docs/screenshots/212-d7-senior-928-confirm.png`
 - 213 `docs/screenshots/213-d7-senior-5pull-result.png`
+
+
+## 8. Round 66：2644→2645 选池实机打通（`Menu_HeroesRallyRemake` 反汇编 + `RecruitPoolPackageConfig` 热更）
+
+### 8.1 新材料：弹窗打开时的内存 dump（mem7）
+- 进程 40251、弹窗 `Menu_HeroesRallyRemake` 打开时 `/proc/<pid>/maps` 找到 1GB 匿名 rw-p 区 `0x3836c000000-0x383ac000000`（page=943112192，262144 页）；`dd if=/proc/<pid>/mem bs=4096 skip=943112192 count=262144` → `analysis/mem7/arena.bin`（1GB，不提交）。
+- 新基址 `0x3836c000000` 下 `@./Module/HeroLottery/UI/Menu_HeroesRallyRemake.lua.bytes` 出现（mem6 无该脚本）；`analysis/dump_proto7.py` 为 mem7 反汇编器，并修正：SETFIELD/SETTABUP 操作数（键常量在 B、值在 C）、长字符串（>40 字符，如 `GetRecruitPoolPackageConfigByPoolPackageId`）、JMP sJ 目标、ADDI 立即数。
+
+### 8.2 `Menu_HeroesRallyRemake` 关键逻辑（mem7 地址）
+- `InitUIWithParam` `0x38372953e00` L144-159：`self.data=ctrlData.data`；`self.cfg=mgr.herolottery.cfg:GetRecruitPoolPackageConfigByPoolPackageId(self.data.data)`；`self.isNotShowRecom=self.cfg.isNotShowRecom`；`self.selectIndex={}`；`self.totalSelectCnt, self.defaultSelectPools=self:GetTableInfo()`；`for _,v in pairs(self.defaultSelectPools) do self.selectIndex[v]=true end`；`self:RefreshUI()`。
+- `GetTableInfo` `0x38372953d80` L119-142：查 `mgr.userAttr.seasonData.playerHistoryStoryInfo.joinStorys`，在 `cfg.storyInfo` 中按 storyId + intoCnt 的 beginZone/endZone 区间匹配；命中返回该条目的 `totalSelectCnt, defaultSelectPools`，否则回退 `cfg.totalSelectCnt, cfg.defaultSelectPools`。
+- `RefreshUI` `0x38372953f80` L161-188：`cacheAllPool={}`；`for _,v in ipairs_safe(self.cfg.poolInfo) do if not TblUtil.Contains(self.data.netInfo.forbidPoolId, v.poolId) then table.insert(self.cacheAllPool,v) end end`；`m_ListBox:DelAllItems(); m_ListBox:AddItem(255, self.cacheAllPool)`；`m_LabNowNum:SetTextContent(tostring(TblUtil.GetTableLength(self.selectIndex)))`；`m_LabNextNum:SetTextKey('Lottery_Wish_Num_Limit'); SetDataNumber(self.totalSelectCnt)`；L24 `m_Btn:SetEnable(总选数 <= 已选数)`（`LE A=2 B=1 k=1` → R2=totalSelectCnt, R1=已选数）。
+- 列表项 show `0x38372954300` L252-311：`isDefault`=`defaultSelectPools` 是否含 `item.poolId`；`m_PanBi:SetVisible(isDefault)`（“必选”）、`m_PanTogImg:SetVisible(not isDefault)`；`if isDefault then m_Tog.isOn=(selectIndex[item.poolId]==true)`；`cfg=GetHeroRecruitGeneralPoolById(item.poolId)`；`cfg.param`/`isNotShowRecom` 控制推荐按钮。
+- `OnClickSelect` `0x38372633e00` L36-58：`self.tips` 非空 → 弹 `PopupBox_Hero_Reset`（逐条消费）；为空 → `ReqSelectPool()`。
+- `ReqSelectPool` `0x38372952780` L65-81：`for k,v in pairs(self.selectIndex) do table.insert(list, v) end` → `mgr.herolottery.Net:SelectRecruitPackagePool(self.data.data, list)`，成功后 `RefreshUI` + `GetTimeLimitNetInfo`。
+- `HeroLotteryMgr` `0x3836ededc00` L742-765：`data={data=v.packageId, netInfo=v, listItemType=SelectPackage, sort=cfg.sort}`（`data.data` 即 packageId）。
+
+### 8.3 配置根因（`s1004_RecruitPoolPackageConfig_replace.pbin`，14 行）
+- 设备 `main/.../data_story_1004/RecruitPoolPackageConfig_replace.pbin` 与 `analysis/apk_story/s1004_RecruitPoolPackageConfig_replace.pbin` 相同（md5 `dcd027d6e21541a895657076311e097b`，10722B）。
+- 10201/10202/10203 行：`f1=id(10201/10202/10203)`、`f2 poolInfo=[{1:201/202/203, 5:1, 6:3998}]`（各 1 池）、`f3 totalSelectCnt=3`、`f4 defaultSelectPools=[201/202/203]`（packed varint `c9 01`/`ca 01`/`cb 01`）、`f7=20`、`f8=2`、`f9..=赛季问鼎/割据/群雄、图标、场景`。
+- 由 8.2：已选 1（default） < 3（totalSelectCnt）→ 确定灰显；候选仅 1 池无法增选到 3 → 永远不可用。
+- **自建规则**：把三行 `18 03` → `18 01`（`analysis/build_rppc_hotfix.py`，解密→改 3 字节→重新 XOR encrypt；`pbin_rows` 校验其余 11 行逐字节不变）→ `server/hotfix/RecruitPoolPackageConfig_replace.pbin`（10722B）。`game_logic.build_recruit_hotfix_ntf()` 按 `HOTFIX_FILES` 在 1379 内发两条 configure（`HeroRecruitGeneralPool_replace.pbin` + `RecruitPoolPackageConfig_replace.pbin`）。
+
+### 8.4 实机验证
+- 热更：`12:09:40 S2C 1379 (49715 bytes)`（原 43272B）；客户端 overlay `HeroRecruitGeneralPool_replace.pbin` 55546B + `RecruitPoolPackageConfig_replace.pbin` 10722B；logcat `update finish, file length>>>2`。
+- flag 模式（r604/r605）：弹窗 1/1 确定高亮；点确定 → `12:10:52 CSHeader type=2644 body=7 1202ca0108da4f`（field2 先/field1 后）→ `SelectRecruitPackagePool package=10202 pools=[202] -> chosen=202` → `S2C 2645 (25 bytes)` → 1288 300B → 3 条赛季卡包。
+- 默认模式（删除 flag、恢复默认启动、重置 season 未选池、重启客户端）：`12:13:09 S2C 1288 (390 bytes)` → 图 214 列表 6 条（3 赛季卡 + 3 SelectPackage）→ 点「赛季割据」→ `12:13:27.094 Open stack UI, UIName: Menu_HeroesRallyRemake` → 图 215 “卡池选择 1/1、确定高亮” → `12:13:31.005 CSHeader type=2644 body=7 08da4f1202ca01`（field1=10202 varint `08 da 4f`、field2 packed [202] `12 02 ca 01`）→ `SelectRecruitPackagePool package=10202 pools=[202] -> chosen=202` → `12:13:31.009 S2C 2645 (25 bytes) note=select-package-pool 202` → `12:13:31.117 S2C 1288 (300 bytes)` → `12:13:32.382 Close stack UI, UIName: Menu_HeroesRallyRemake` → 图 216 三张赛季卡（问鼎/割据/群雄卡包）+ 割据页“普通招募 1 / 每 5 次普通招募必赠传奇”；存档 `hero_recruit.season={selected:true,packageId:10202,poolId:202,selectPools:[202],selectedAt:1798431211}`。
+- 默认开启：`_season_package_select_enabled()` 默认 True；env `CFDG_SEASON_PACKAGE_SELECT=0` 关闭；flag 强制开（调试）；`server/data/season_package_select.flag` 已删除。
+
+### 8.5 证据图
+- 214 `docs/screenshots/214-d7-default-on-fresh-6-entries.png`（默认配置未选池：3 赛季卡 + 3 SelectPackage）
+- 215 `docs/screenshots/215-d7-select-popup-1of1-confirm-enabled.png`（定策王姬 1/1、确定高亮）
+- 216 `docs/screenshots/216-d7-after-2644-2645-3-season-cards.png`（2644/2645 后 3 条赛季卡包）
+- 217 `docs/screenshots/217-d7-popup-1of1-after-config-hotfix.png`（配置热更后 1/1 弹窗，flag 模式复现）

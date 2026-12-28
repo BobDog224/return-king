@@ -1228,3 +1228,11 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 2644 选池弹窗：根因为存档 `season.selected=true,poolId=203`（R53 遗留）使 1288 field7/8 为空；重置为未选池后 1288 为 391B（field7=3/field8=3）→ 3 条 SelectPackage 条目（图 207/208）→ 点「赛季问鼎」→ `Menu_HeroesRallyRemake`（图 209）；但“卡池选择 1/3”无选项、确定灰显无响应、无 2644 C2S/2645（图 210）。
 - `_season_package_select_enabled()`：env `CFDG_SEASON_PACKAGE_SELECT=1` 或 `server/data/season_package_select.flag`；默认关；flag 可免重启实时生效。测试 110 项全绿（无新增）。
 - 残留：弹窗数据源/确定启用条件待查（新内存 dump）；高级招募 10 连实机未核对；D7 仍 ⚠️。
+
+## 62. Round 66（2026-12-28）：D7——2644→2645 选池实机打通 + 配置热更 totalSelectCnt=1（自建规则）
+
+- 新内存 dump（弹窗打开时，base 0x3836c000000）反汇编 `Menu_HeroesRallyRemake`：`InitUIWithParam` 取 `cfg=GetRecruitPoolPackageConfigByPoolPackageId(data.data)`、`selectIndex` 由 `cfg.defaultSelectPools` 初始化；`RefreshUI` 用 `cfg.poolInfo` 建列表、`m_LabNowNum=已选数`、`m_LabNextNum=cfg.totalSelectCnt`、`m_Btn:SetEnable(已选数 >= totalSelectCnt)`。本地配置 10201–10203：poolInfo=[201]、default=[201]、totalSelectCnt=3 → 弹窗 1/3、确定灰显。
+- 配置热更：1379 追加 `RecruitPoolPackageConfig_replace.pbin`（仅三行 totalSelectCnt 3→1，其余 11 行不变）；1379 43272→49715B，客户端写 2 个 overlay。热更后弹窗 1/1、确定高亮（图 217）。
+- 实机（默认无 flag）：1288 390B → 6 条列表（图 214）→ 点「赛季割据」→ 弹窗（图 215）→ 确定 → `2644 body=7 08da4f1202ca01` → `SelectRecruitPackagePool package=10202 pools=[202] -> chosen=202` → `2645 (25 bytes)` → 1288 300B → 3 条赛季卡包（图 216）；存档 season 选中 202。
+- 选池流程默认开启（env=0 可关）；`test_protocol.py` 登录 1379 增加第二条 configure 断言；干净测试 110 项全绿。
+- 残留：totalSelectCnt=1（自建规则）、未选池 6 条列表（自建规则）、高级招募 10 连实机、D8c ⚠️。
