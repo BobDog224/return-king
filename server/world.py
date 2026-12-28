@@ -559,8 +559,54 @@ def build_march_world_entity(p: Any, march: dict[str, Any], *, now_ms: int | Non
         + proto.vint(17, team)  # presetTeamId
         + proto.message(27, pos_attr)  # posAttr
     )
+    # Round 71：客户端 OutsideArmyDataBase.RefreshByEntityAttr 以
+    # EntityComponentType 读取组件：combatAttr 来自 ECT_Common_BaseCombat=201
+    # （proto_CombatAttr），move 来自 ECT_Common_Move=207，troop=205（主将/士兵，
+    # 供 BattleHead 头像/名字/兵力），position=206；army(4)=ECT_Self_Army。
+    main_hero = int((march.get("heroIds") or [14])[0]) or 14
+    hero_level = 1
+    for h in getattr(p, "heroes", []) or []:
+        if int(h.get("id", 0) or 0) == main_hero:
+            hero_level = int(h.get("level", 1) or 1)
+            break
+    soldier_id = 101001003
+    soldier_num = 1500
+    try:
+        req = march.get("req") or {}
+        soldier_num = int(team_soldiers(req.get("soldiers") or [])) or 1500
+    except Exception:
+        soldier_num = 1500
+    try:
+        soldier_id = int((getattr(p, "soldier_counts", None) or [{}])[0].get("id", 0) or 0) or 101001003
+    except Exception:
+        soldier_id = 101001003
+    troop = (
+        proto.message(
+            1,
+            proto.vint(1, main_hero)
+            + proto.message(2, proto.vint(1, main_hero) + proto.vint(2, hero_level)),
+        )
+        + proto.vint(2, main_hero)
+        + proto.message(
+            3,
+            proto.vint(1, soldier_id)
+            + proto.message(
+                2,
+                proto.vint(1, soldier_id)
+                + proto.vint(2, soldier_num)
+                + proto.vint(8, soldier_num),
+            ),
+        )
+        + proto.message(19, b"")
+    )
     common = proto.vint(1, start) + proto.vint(2, 0) + proto.vint(3, now_ms)
-    compat = proto.message(4, army) + proto.message(206, pos_attr)
+    compat = (
+        proto.message(4, army)
+        + proto.message(201, proto.vint(6, 0))  # ECT_Common_BaseCombat → proto_CombatAttr{combatState=0}
+        + proto.message(205, troop)  # ECT_Common_Troop → 主将/士兵
+        + proto.message(206, pos_attr)  # ECT_Common_Position
+        + proto.message(207, move)  # ECT_Common_Move
+    )
     out = bytearray()
     out += proto.vint(1, mid)  # entityId = marchId
     out += proto.vint(2, WET_ARMY)  # entityType = WET_Army(4)

@@ -66,3 +66,35 @@
 - 231 `docs/screenshots/231-g4-march-battlehead-combatattr-attempt.png`（r651，补 combatAttr 后仍显示 BattleHead）
 - 232 `docs/screenshots/232-g4-arrival-reward-with-army-entity.png`（r652 到达奖励）
 - 233 `docs/screenshots/233-g4-after-confirm-army-and-monster-gone.png`（r653 确认后部队+怪物消失、铜币 23.1万）
+
+
+## 7. Round 71：mem8 定位 `combatAttr` 来源（ECT_Common_BaseCombat=201）+ 补组件后 Lua 报错消除
+
+### 7.1 新 dump（行军部队实体加载时）
+- 以 `CFDG_HUNT_MARCH_SECONDS=120` 重启服务端（forecast/march 均 120s），客户端 pid 46354；`12:42:38.731 HeroMarch START march=9700773957291 cost=120s`，行军中抓 `/proc/46354/maps` → 1GB 匿名 rw-p 区 `0x4885c000000-0x4889c000000`（page=1216724992）→ `analysis/mem8/arena.bin`（1GB，不提交；`analysis/dump_proto8.py` base=0x4885c000000）。
+- mem8 含 `@./Outside/Army/Entity/OutsideNormalArmyEntity.lua.bytes`（250 protos）。
+
+### 7.2 客户端反汇编结论
+- `OutsideNormalArmyEntity.OnRefresh_combatState`（0x48867dff500 L1410-1499）：`wrap = mgr.outsideArmy.ArmyDataFactory.GetCombatDataWrap(self.mapEntityData)`；为空时 `StaticCombatArmy(wrap)`；随后 `combatAttr = R3.combatAttr; combatState = R3.combatState`（instr 18-19）。→ `combatAttr` 不是 army(4) 组件内字段，而是来自 `mapEntityData` 的作战数据（`ArmyDataFactory` 用组件 `ECT_Common_BaseCombat` 构造）。
+- `Outside/Army/Data/OutsideArmyDataBase.RefreshByEntityAttr`（0x48867a94c80 L67-168）常量：`WorldUtil.GetAttrComponent(attr, CfgNs.EntityComponentType.ECT_Common_Move / ECT_Common_Position / ECT_Common_BaseCombat / ECT_Common_Troop / ECT_Common_Group / ECT_Common_Plunder / ECT_Self_Army ...)` → 组件按 EntityComponentType 枚举取值。
+- `ResKeywords.pb`：`ECT_Common_BaseCombat=201`（proto_EntityComponentUnion.201=`proto_CombatAttr baseCombatComponent`）、`ECT_Common_Troop=205`、`ECT_Common_Position=206`、`ECT_Common_Move=207`、`ECT_Common_Behavior=208`、`ECT_Common_Group=209`、`ECT_Self_Army=4`。
+- 结论：BattleHead/实体报 `attempt to index a nil value (field 'combatAttr')` 的根因=WET_Army 实体缺 `201 baseCombat` 组件（此前仅把 combatAttr 放进 army(4) 内，无效）。
+
+### 7.3 服务端修正（`world.build_march_world_entity`）
+- compatibleComponentMap 增补：
+  - `201` `proto_CombatAttr{6: combatState=0}`（ECT_Common_BaseCombat → combatAttr）；
+  - `205` `proto_TroopAttr{heroes{mainHero: CombatHero{heroId,level}}, mainHeroId, soldiers{id,number,alive}, dressUpAttr={}}`（主将取 march.heroIds[0] 及 player.heroes 等级；士兵取 req soldiers 合计与 player.soldier_counts[0].id；真实数据）；
+  - `207` `proto_MoveAttr`（与 army.moveAttr 同：srcPoint/dstPoint/pathPoint/startTick/endTick/targetInfo）。
+- 保留 `4 army`（armyId/moveAttr/combatAttr/createTime/armyState=MS_Moving/presetTeamId/posAttr）与 `206 position`。
+
+### 7.4 实机复测（默认 12s 行军；清 hunt_state；客户端重启 12:45:2x）
+- `12:45:50.415 1326→1327`、`Menu_MarchFloat`；出征→确定出征（`12:46:04.097 Close PopupBox_MarchConfirm`）→ 强行出征（`12:46:11.119 Open PopupBox_Common2_h`）→ `12:46:16.912 CSHeader 1182` → `12:46:16.914 HeroMarch START march=9700773939121 target=9100000001 conf=211 cost=12s heroes=[14,18,16] power=22819` → `12:46:16.915 HeroMarch ENTITY push march=9700773939121 WET_Army armyState=MS_Moving path=(262100,266500)->(260900,267400)` → `1183/994(full=54+march)/1415(54+march)`。
+- `12:46:18.112 Close PopupBox_Common2_h`、`12:46:18.128 Close Menu_MarchFloat`；**logcat 仅剩 `COCRaidMgr.lua:224 attempt to index a nil value (local 'playerRaidScene')`（与本实体无关的既有报错），`OutsideNormalArmyEntity.lua:1419 combatAttr nil`、`BattleHeadItemNamePreIcon.lua:25`、`BattleHeadItemBase.lua:86` 全部消失**。
+- `12:46:29.027 tick: march 9700773939121 arrived won=True exp=600 items={2020:500,2021:500,7003:30} copper=3000` → `12:46:32.246 Open PopupBox_GetItem2` 奖励弹窗（图 235/r671）。
+- **但**：行军中截图 r670（约 12:46:26，图 234）中世界地图 (1304,1337) **未见部队 BattleHead/部队图标**（R70 未补 201 时同一时刻可见 BattleHead“前往驾乘中”，但伴随 Lua 报错）。
+- 判断：补齐 `ECT_Common_Move(207)`/`baseCombat` 后，客户端 `OnRefresh_combatState`/`OnRefresh_moveComponent` 正常执行；BattleHead 可见性可能受 `combatState=CS_None`、`ButtleHead` 条件（`CanShowBatttleHead`/`ArmyUIState`）或 moveAttr 位置/时间基数（gameTick vs startTick/endTick）影响，需下一轮继续定位（可先只补 201、不补 207 做对照；或设 combatState=CS_Fighting/补 enemyEntityId/display）。
+
+### 7.5 结论
+- **已实机**：`combatAttr` 来源已由 mem8 反汇编确认并修复，`combatAttr nil` 与 BattleHead 相关 Lua 报错消除；军马到达结算/奖励正常（图 235）。
+- **未解决（G4 仍 ⚠️）**：行军中部队可见表现（r670 无头像/路线）、行军路线描边与位置插值、真实铭牌（需 troop/hero 与 name 映射验证）、撤回 533/回城、982 其它 action。
+- 证据图：234 `docs/screenshots/234-g4-r71-mid-march-errors-clean-no-head.png`（r670）、235 `docs/screenshots/235-g4-r71-arrival-reward.png`（r671）；R70 可见 BattleHead 图见 229–233。

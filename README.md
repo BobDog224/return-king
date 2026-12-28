@@ -868,8 +868,8 @@ python -m unittest discover -s server\tests -v
 - **实机**：`12:22:30 1326→1327`（行军时间 00:00:12，图 219）→ 出征/强行出征/舰船提醒（图 220/221）→ `12:23:17.609 1182` → `HeroMarch START march=9700773946101 target=9100000001 conf=211 cost=12s` → `S2C 1183 (35 bytes) march-started(in 12s)` → 行军中 r618/r619 怪物仍在、无可见行军实体/路线（图 222/223）→ `12:23:30.432 tick: march arrived won=True exp=600 items=2020:500/2021:500/7003:30 copper=3000` → `12:23:33 Open PopupBox_GetItem2` 奖励（图 224）→ 确认后怪物消失、铜币 21.9万→22.2万（图 225）；存档 heroes 25/25/20、items 2020=2000/2021=2000/7003=95、hunt_state kills{211:1}/dead/marches[]。
 - **结论**：G4 ❌→⚠️（服务端计时与到达结算已实机；客户端行军实体/路线/动画、撤回 533/回城、982 其它 action 未做）；G3b/G3b-kill 复验 ✅；G5 ⚠️、D7 ⚠️、D8c ⚠️ 未变。证据图 219–225、`analysis/g4_evidence.md`。
 
-## 40. Round 69（2026-12-28）：D11 英雄升级实机闭环（✅）+ D12 技能升级弹窗定位（仍 ⚠️）
-- **D11 实机 before/after**：连续计时打野 +600 exp/次；英雄面板对照：曹操/孙武 **25→27 级**、腓力四世 **20→22 级**；曹操 领兵 10000→**10800**、武力 185→**195**、守备 203.5→**214.5**、谋略 166.5→**175.5**、摧城 92.5→**97.5**（图 226/227）；存档 heroes 14:(27,0)/18:(27,0)/16:(22,0)、items 2020/2021=2700、7003=135、coins['2']=225805。→ D11 ✅（经验满自动升级；面板无手动升级按钮；`248/6007` 材料升级仅单测）。
+## 40. Round 69（2026-12-28）：D11a 英雄经验自动升级实机（✅；D11b 材料升级仅单测 ⚠️，Round 71 拆分纠正）+ D12 技能升级弹窗定位（仍 ⚠️）
+- **D11 实机 before/after**：连续计时打野 +600 exp/次；英雄面板对照：曹操/孙武 **25→27 级**、腓力四世 **20→22 级**；曹操 领兵 10000→**10800**、武力 185→**195**、守备 203.5→**214.5**、谋略 166.5→**175.5**、摧城 92.5→**97.5**（图 226/227）；存档 heroes 14:(27,0)/18:(27,0)/16:(22,0)、items 2020/2021=2700、7003=135、coins['2']=225805。→ D11a ✅（经验满自动升级；面板无手动升级按钮）；D11b ⚠️（`248/6007` 材料升级、`AddHeroExp 2897` 仅单测/无客户端入口实机；Round 71 拆分纠正）。
 - **D12 进展**：英雄面板点技能“对酒当歌”打开 `PopupBox_HeroSkillLevelUp`（图 228：技能详情 怒气消耗 400.0、谋略加成 630.00%，技能位/锁/箭头），页面未见“升级”按钮；滑动/点箭头无 1024/1025 C2S → 升级入口仍待定位（需弹窗打开时新内存 dump）。
 - 运维注：手动清 `hunt_state.json` 后需触发 `UpdatePlayerView`（拖动地图/重进世界）或重启客户端，服务器才会重推 994 full + 1415 让怪物重新渲染（12:26:49 实测）。
 - 测试 112 项保持全绿（本轮无代码改动）；D7 ⚠️、G4 ⚠️、G5 ⚠️、D8c ⚠️ 未变；证据图 226–228、`analysis/d11_evidence.md`。
@@ -879,3 +879,10 @@ python -m unittest discover -s server\tests -v
 - **WET_Army 实体**：`world.build_march_world_entity` 构造 `WET_Army(4)` 部队实体（entityId=marchId、owner、army 组件 4：moveAttr 起止点/路径/startTick/endTick + combatAttr(5){combatState=0} + armyState=MS_Moving(1) + presetTeamId + posAttr；position 206）；1182 后追加 `994 full=54+march`、`1415 54+march`；到达 tick 追加 `994 deleteInfo[marchId]`；`CFDG_MARCH_ENTITY=0` 关闭。单测 112 项全绿（1182 测试更新为 `[1183,994,1415]` + WET_Army 断言）。
 - **实机**：12:35:32 / 12:38:18 两次打野，行军中世界地图出现 **部队 BattleHead**（头像 + “备军” + “前往驾乘中”，图 229–231/r645、r646、r651）；到达 12:38:30 tick 结算 → 12:38:33 奖励弹窗（图 232/r652）→ 确认后部队标记与怪物都消失、铜币 +3000（图 233/r653）。
 - **残留（G4 ⚠️）**：`OutsideNormalArmyEntity.lua:1419 combatAttr nil` Lua 报错（补 army.combatAttr 后仍报，需新 dump 定位）；铭牌占位（简玩家名称七个字/100K/x2）；部队停在目标点无路线/移动插值；撤回 533/回城、982 其它 action 未做。G5/D7/D8c 未变。
+
+## 42. Round 71（2026-12-28）：D11 拆分为 D11a ✅/D11b ⚠️ + G4 mem8 定位 combatAttr 来源（ECT_Common_BaseCombat=201）并修复（Lua 报错消除；可见性待查）
+- **D11 口径纠正**：按监督意见拆分为 **D11a 英雄经验自动升级 ✅**（打野 +600 exp → 曹操/孙武 25→27、腓力四世 20→22，领兵/四维变化，图 226/227）与 **D11b 材料/经验道具手动升级（HeroLevelUp 248/6007→249/6008、AddHeroExp 2897→2898）⚠️**（仅后台+单测；本地无经验道具、面板无手动入口，无实机证据，不以单测冒充实机）；清单/证据/README/更新记录同步。
+- **mem8**：`CFDG_HUNT_MARCH_SECONDS=120` 下 12:42:38 行军（march=9700773957291，cost=120s）期间抓取 1GB 匿名区 `0x4885c000000-0x4889c000000` → `analysis/mem8/arena.bin`（不提交）；`analysis/dump_proto8.py`。
+- **根因**：`OutsideNormalArmyEntity.OnRefresh_combatState`（0x48867dff500）`combatAttr=StaticCombatArmy(GetCombatDataWrap(mapEntityData)).combatAttr`；`OutsideArmyDataBase.RefreshByEntityAttr` 按 `EntityComponentType` 取组件 → `combatAttr` 来自 `ECT_Common_BaseCombat=201`（proto_CombatAttr），并非 army(4) 内字段。
+- **修正**：WET_Army 实体 compat 增 `201 baseCombat{combatState=0}`、`205 troop`（真实主将 14/等级/士兵 101001003×1500）、`207 move`。实机 12:46:16.912 1182 → `HeroMarch START march=9700773939121 cost=12s` → `12:46:29.027 tick arrived won=True exp=600 copper=3000` → `12:46:32.246 PopupBox_GetItem2` 奖励（图 235/r671）；**`combatAttr nil` 与 BattleHead 相关 Lua 报错全部消除**（仅剩无关既有 `COCRaidMgr.lua:224`）。
+- **残留（G4 ⚠️）**：行军中 r670 未见部队头像/路线（R70 可见时有报错；图 234）→ BattleHead 可见性/位置条件待对照定位；铭牌真实数据、路线/移动插值、撤回 533/回城、982 其它 action 未完成。G5/D7/D8c 未变；测试 112 项全绿。
