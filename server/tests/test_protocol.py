@@ -163,12 +163,13 @@ class DispatcherTests(unittest.TestCase):
     def test_login_emits_rootattr_then_login(self):
         body = proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)
         replies = game_logic.handle_message(self.state, make_frame(108, 1, body))
-        self.assertEqual([r.msg_type for r in replies], [552, 682, 109, 182, 1379])
+        # Round 95（F5）：登录在 682 后追加 MarqueeNtf(551，GM 跑马灯 simpleText)
+        self.assertEqual([r.msg_type for r in replies], [552, 682, 551, 109, 182, 1379])
         self.assertTrue(replies[0].ntf)
         # Round 64（D7）：登录附带 ActivityConfigureUpdateNtf(1379) 内联热更
         # story-1004 HeroRecruitGeneralPool_replace.pbin（201/202/203 赛季卡池行）。
-        self.assertTrue(replies[4].ntf)
-        hotfix = proto.as_dict(replies[4].body)
+        self.assertTrue(replies[5].ntf)
+        hotfix = proto.as_dict(replies[5].body)
         cfg = proto.as_dict(proto.first_bytes(hotfix, 1) or b"")
         self.assertEqual(proto.first_bytes(cfg, 1), b"HeroRecruitGeneralPool_replace.pbin")
         self.assertEqual(len(proto.first_bytes(cfg, 2) or b""), 32)  # md5 hex
@@ -185,8 +186,10 @@ class DispatcherTests(unittest.TestCase):
         # 客户端 PlayerBaseInfoMgr 用它初始化 mgr.playerBaseInfo.milestoneInfo。
         self.assertEqual(replies[1].msg_type, 682)
         self.assertTrue(replies[1].ntf)
-        self.assertFalse(replies[2].ntf)
-        self.assertTrue(replies[3].ntf)  # SyncMailListNtf
+        self.assertEqual(replies[2].msg_type, 551)  # Round 95：MarqueeNtf（GM 跑马灯）
+        self.assertTrue(replies[2].ntf)
+        self.assertFalse(replies[3].ntf)  # 109 Login
+        self.assertTrue(replies[4].ntf)  # SyncMailListNtf
         self.assertTrue(self.state.logged_in)
         self.assertEqual(self.state.uid, 7116277387)
 
@@ -786,11 +789,11 @@ class EconomyTests(unittest.TestCase):
             replies = game_logic.handle_message(state, make_frame(108, 1, login))
             p = state.player
             # 登录即推送邮件列表：3 封初始邮件（2 系统 + 1 战报），均未读
-            self.assertEqual([r.msg_type for r in replies], [552, 682, 109, 182, 1379])
-            self.assertTrue(replies[3].ntf)
-            self.assertEqual(mail_ids(replies[3]), [1001, 1002, 1003])
+            self.assertEqual([r.msg_type for r in replies], [552, 682, 551, 109, 182, 1379])
+            self.assertTrue(replies[4].ntf)
+            self.assertEqual(mail_ids(replies[4]), [1001, 1002, 1003])
             self.assertEqual(
-                proto.first_varint(proto.as_dict(replies[3].body), 2), 3
+                proto.first_varint(proto.as_dict(replies[4].body), 2), 3
             )
             self.assertEqual([(m["id"], m["type"]) for m in p.mails], [(1001, 1), (1002, 3), (1003, 1)])
             # 170 列表：opLevel{tab:2 战争} -> 171 应答 + 182（仅战报邮件 1002）
@@ -1805,9 +1808,41 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual(hero_skill_equip.get(200065), [18])
             self.assertEqual(hero_skill_equip.get(200008), [18])
 
-    def test_short_info_subscribe_1445_replies_data_message(self):
-        """Round 94：1445 ShortInfo 订阅 → 1446 带 data 子消息（修复 PlayerAndAllianceShortInfoMgr
-        requestNetCallback 读 result.data 为 nil 的 Lua 报错）。"""
+    def test_login_includes_marquee_ntf_and_notice_marquee_unlock(self):
+        """Round 95（F5）：登录回复含 MarqueeNtf(551，GM 跑马灯 simpleText)；featureUnlock 含
+        NFUE_NoticeMarquee(197)。"""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            replies = game_logic.handle_message(
+                state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            mq = [r for r in replies if r.msg_type == 551]
+            self.assertEqual(len(mq), 1)
+            body = proto.as_dict(mq[0].body)
+            self.assertIn(1, body)
+            msg = proto.as_dict(proto.first_bytes(body, 1) or b"")
+            self.assertEqual(proto.first_varint(msg, 1), 1)  # confId = MarqueeType.MT_GM
+            self.assertIn("重返帝国", (proto.first_bytes(msg, 5) or b"").decode("utf-8"))
+            self.assertEqual(proto.first_varint(msg, 6), 3)  # repeatCnt
+            self.assertEqual(proto.first_varint(msg, 7), 6)  # timeInterval
+            self.assertGreater(proto.first_varint(msg, 3), 0)  # marqueeId
+            self.assertGreater(proto.first_varint(msg, 8), 0)  # startMillSec
+            self.assertGreater(proto.first_varint(msg, 4), proto.first_varint(msg, 8))  # expire
+            # featureUnlock(37): entries {1: featureId, 2: true}
+            ua = proto.as_dict(player_data.build_user_attr(state.player))
+            fu = proto.as_dict(proto.first_bytes(ua, 37) or b"")
+            ids = [proto.first_varint(proto.as_dict(x), 1) for x in fu.get(1, [])]
+            self.assertIn(197, ids)  # NFUE_NoticeMarquee
+            self.assertIn(140, ids)
+
+    def test_short_info_subscribe_1445_stays_generic_empty(self):
+        """Round 95：1445 不走自定义回复——R94 曾回 1446 带 data 子消息（23B），
+        实机导致客户端「斥候发现协议不一致(1446)」弹窗（1446 非客户端注册 S2C），已回退为
+        generic-empty 无 body（1446 empty 21B，与 R93 前一致、不触发该弹窗）；
+        ShortInfo nil 报错保留为未解决（H10）。"""
         import tempfile
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -1816,19 +1851,12 @@ class EconomyTests(unittest.TestCase):
             game_logic.handle_message(
                 state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
             )
-            # 实机请求样本：{1: 212005, 2: 2}
             replies = game_logic.handle_message(
                 state, make_frame(1445, 2, proto.vint(1, 212005) + proto.vint(2, 2))
             )
             self.assertEqual([r.msg_type for r in replies], [1446])
-            self.assertEqual((replies[0].error_code, replies[0].note), (0, "short-info-subscribe"))
-            body = proto.as_dict(replies[0].body)
-            # field 1 (data) 必须存在（空消息即可），否则客户端 result.data == nil
-            self.assertIn(1, body)
-            self.assertEqual(proto.first_bytes(body, 1), b"")
-            data = proto.as_dict(proto.first_bytes(body, 1) or b"")
-            self.assertEqual(data.get(1, []), [])  # alliances 空
-            self.assertEqual(data.get(2, []), [])  # players 空
+            self.assertEqual(replies[0].note, "generic-empty")
+            self.assertEqual(replies[0].body, b"")
 
     def test_sacred_exchange_collector_hero_1804_consumes_legendary_shards(self):
         """Round 89：传奇殿堂「招募券兑换」1804→1805：8 个满阶英雄信物（传说信物）→

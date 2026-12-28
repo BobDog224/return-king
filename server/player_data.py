@@ -2556,7 +2556,10 @@ HERO_FEATURE_UNLOCK_IDS: tuple[int, ...] = (
 # IsUnlock(NFUE_TroopsRecall=140)；此前 37 只解锁英雄/招募/技能相关 → 选中约行军中部队
 # 只显示“行军规划”，没有回城/撤回按钮。补 140 后按钮出现，点击经 1182 actionType=EA_Return(7)
 # 提交，由 game_logic 的撤回分支取消行军并推 994/1415/552。
-WORLD_FEATURE_UNLOCK_IDS: tuple[int, ...] = (140,)  # NFUE_TroopsRecall
+WORLD_FEATURE_UNLOCK_IDS: tuple[int, ...] = (
+    140,  # NFUE_TroopsRecall
+    197,  # NFUE_NoticeMarquee（跑马灯/公告；MarqueeDataCenter 处理公告前检查 IsUnlock）
+)
 
 
 def _feature_unlock() -> bytes:
@@ -3730,6 +3733,33 @@ def build_milestone_ntf() -> bytes:
     for key, value in _MILESTONE_NTF_HERO_LEVELS:
         out += proto.message(4, proto.vint(1, key) + proto.vint(2, value))
     return bytes(out)
+
+
+# 跑马灯/系统公告（F5）：MarqueeNtf(551) —— Round 95
+MARQUEE_NTF_ID = 551
+
+
+def build_marquee_ntf(now_sec: int | None = None) -> bytes:
+    """``MarqueeNtf``(551)：MarqueeMsg{1:confId(MarqueeType), 3:marqueeId, 4:expireMillSec,
+    5:simpleText, 6:repeatCnt, 7:timeInterval, 8:startMillSec, 9:sendSec}。
+
+    客户端 `MarqueeDataCenter` 在登录后注册 MarqueeNtf 处理；`confId == MarqueeType.MT_GM(1)`
+    时直接使用 `simpleText`（GM 跑马灯，不走配置表文本/displayInfo），因此无需 Marquee 配置。
+    自建内容：欢迎公告（GM 跑马灯，3 次、间隔 6 秒、2 分钟内有效）。
+    """
+    now = int(time.time()) if now_sec is None else int(now_sec)
+    now_ms = now * 1000
+    msg = (
+        proto.vint(1, 1)  # confId = MarqueeType.MT_GM
+        + proto.vint(3, 900000000000 + (now % 1000000))  # marqueeId（自建唯一）
+        + proto.vint(4, now_ms + 120000)  # expireMillSec（自建：2 分钟）
+        + proto.string(5, "欢迎来到重返帝国测试服！祝各位领主武运昌隆！")  # simpleText
+        + proto.vint(6, 3)  # repeatCnt
+        + proto.vint(7, 6)  # timeInterval（秒）
+        + proto.vint(8, now_ms)  # startMillSec
+        + proto.vint(9, now)  # sendSec
+    )
+    return proto.message(1, msg)
 
 
 def build_user_attr(p: Player) -> bytes:

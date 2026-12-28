@@ -1067,10 +1067,18 @@ python -m unittest discover -s server\tests -v
 - **H3 里程碑**：主城顶部各入口均未找到里程碑入口，仍待定位。
 - H4/H10 记 ❌（不伪造活动/假按钮）；H3 ⚠️；无代码改动，**121 项测试保持全绿**；证据 `analysis/event_center_recon.md`；图 305–307。
 
-## 65. Round 94（2026-12-28）：H10 ShortInfo 修复——1445→1446 回 data 子消息（客户端 requestNetCallback nil 报错消除）
+## 65. Round 94（2026-12-28）：H10 ShortInfo 修复尝试（**Round 95 更正：该修复导致协议不一致弹窗，已回退，见 §66**）
 
 - **根因（mem15，base 0x56e12000000）**：`PlayerAndAllianceShortInfoMgr.requestNetCallback`（0x56e15abf780）读 `result.data.players/alliances`；此前 1446 为空回复 → `result.data`=nil → `PlayerAndAllianceShortInfoMgr.lua:126 attempt to index a nil value`。协议：`SubscribeEntity_S2C_Msg{1: SubscribeEntityArray data}`、`SubscribeEntityArray{1: alliances, 2: players}`。
 - **修复**：`game_logic` 增 `t == 1445` → `Reply(1446, proto.message(1, b""), note="short-info-subscribe")`（`{1: data}` 空消息；沙盒无订阅对象 → 空列表）；新增单测 `test_short_info_subscribe_1445_replies_data_message` → **122 项测试全绿**。
 - **实机 16:00:39**：登录后 `1445 seq=14 body=4 10010801` → 服务端 `ShortInfo subscribe(1445) -> 1446 empty data message` → `S2C 1446 (23 bytes)`（`...0a00`；此前 21B 无 body）；16:00–16:02 logcat **无** `PlayerAndAllianceShortInfoMgr`/`requestNetCallback` 报错（修复前 15:55:53 同流程报错）；城市场景正常（图 308/r1080）。
 - **残留**：ShortInfo 数据为空（无其它玩家/联盟可订阅），仅消除 nil 报错；936 SubscribeEntity 仍 generic-empty（未报错，未改）；真实简报数据需按 `PlayerBriefData`/`AllianceBriefData` 下发 → H10 记 ⚠️。
 - 证据 `analysis/h10_shortinfo_evidence.md`；图 308。
+
+## 66. Round 95（2026-12-28）：更正 R94——1445→1446 带 body 触发「协议不一致(1446)」已回退；F5 MarqueeNtf(551) 下发但未显示
+
+- **R94 更正（重要）**：R94 对 1445 回 `1446{1: data}`（23B）实机并非"消除报错"——重登弹「尊贵的领主大人：斥候发现协议不一致(1446)，请至应用商店下载安装最新版本。」（r1080 即该弹窗，R94 误标为 post-fix city；R95 复现 r1090）。1446 非客户端注册 S2C，带 body 回复触发弹窗。
+- **已回退**：`game_logic` 移除 1445 自定义处理 → generic-empty 1446（21B 无 body）；16:07:30 重登 `1445 body=4 08011001` → `1446 (21B) generic-empty` → 正常城市（图 309/r1093）。单测 `test_short_info_subscribe_1445_stays_generic_empty`；**H10 回退为未解决/❌**（ShortInfo nil 报错仍在，1445 真实响应类型未明）。
+- **F5 跑马灯尝试**：`MarqueeNtf(551)`（`MarqueeMsg{confId, marqueeId, expireMillSec, simpleText, repeatCnt, timeInterval, startMillSec, sendSec}`；`MarqueeType.MT_GM=1`、`NFUE_NoticeMarquee=197`）；服务端 `WORLD_FEATURE_UNLOCK_IDS` 加 197、新增 `build_marquee_ntf()`、登录 682 后发 551（117B）。实机 16:10:30 客户端接受无报错，但 a3(+6s)/a4(+10s)/r1093 城市场景未见跑马灯（图 310/a4）→ F5 仍 ❌（已下发未显示）。
+- 测试：新增 `test_login_includes_marquee_ntf_and_notice_marquee_unlock`；登录顺序断言更新为 `[552,682,551,109,182,1379]`（protocol ×2 + e2e）→ **123 项全绿**。
+- 证据：`analysis/h10_shortinfo_evidence.md` §5、`analysis/f5_marquee_evidence.md`；图 308–310。

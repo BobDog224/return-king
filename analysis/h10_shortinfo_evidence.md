@@ -20,3 +20,10 @@
 
 ## 4. 残留
 - ShortInfo 数据仍为空（沙盒无其它玩家/联盟 → 订阅对象列表为空），仅消除空回复导致的 nil 报错；如需展示他人/联盟简报，后续需按 `PlayerBriefData`/`AllianceBriefData` 下发真实数据。
+
+## 5. Round 95 重要更正（R94 修复无效并产生新弹窗，已回退）
+
+- R95 复核截图发现：R94 的 1446（23 bytes，含 `data` 子消息）实机并未"消除报错"——重登后客户端弹出 **「尊贵的领主大人：斥候发现协议不一致(1446)，请至应用商店下载安装最新版本。」**（r1080 即该弹窗，R94 误标为"post-fix city"；R95 复现于 r1090）。→ **1446 不是客户端注册的 S2C 类型**（`proto_pairs.json` 的 1445→1446 映射不可靠），对 1445 回带 body 的 1446 会触发协议不一致弹窗。
+- **已回退**：`game_logic` 移除 1445 自定义处理 → 恢复 generic-empty `1446`（21 bytes，无 body）；实机 16:07:30 重登：`1445 seq=14 body=4 08011001` → `1446 (21 bytes) generic-empty` → 客户端正常进入城市场景（图 309/r1093），无协议不一致弹窗、无 ShortInfo 之外的异常。
+- 单测改为 `test_short_info_subscribe_1445_stays_generic_empty`（断言回复 `[1446]`、note=generic-empty、body 为空）；`test_login_includes_marquee_ntf_and_notice_marquee_unlock` 等 → **123 项全绿**。
+- **结论更正**：R94 声称"H10 ShortInfo 修复实机"不成立，**H10 回退为未解决**：1445 的真实响应类型/字段未明（936 SubscribeEntity 与 1445 的关系亦未明；`PlayerAndAllianceShortInfoMgr.requestNetCallback` 期望的 `result.data.players/alliances` 需找到真正的响应消息），ShortInfo nil 报错保留；当前仅保持 generic-empty 不弹协议不一致框。

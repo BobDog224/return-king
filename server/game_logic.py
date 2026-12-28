@@ -435,6 +435,15 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
                 ntf=True,
                 note="MilestoneNtf(id=14, timeline=16, state=1, heroInitLevel=44)",
             ),
+            # Round 95（F5 跑马灯/系统公告）：登录后推 MarqueeNtf(551)，confId=MT_GM(1)+simpleText
+            # → 客户端 MarqueeDataCenter.OnMarqueeNtf 入队并展示跑马灯；前置条件 featureUnlock 已补
+            # NFUE_NoticeMarquee(197)。
+            Reply(
+                player_data.MARQUEE_NTF_ID,
+                player_data.build_marquee_ntf(),
+                ntf=True,
+                note="MarqueeNtf(GM marquee, simpleText welcome, repeat=3, interval=6s)",
+            ),
             Reply(LOGIN_S2C, login),
             Reply(
                 SYNC_MAIL_LIST_NTF,
@@ -2523,18 +2532,6 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
             Reply(1805, reply_body, note="sacred-exchange-collector-hero"),
         ]
-
-    if t == 1445:  # ShortInfo 订阅（SubscribeEntity 系列）-> 1446
-        # Round 94：主城打开 PopupBox_Video / 周期订阅时客户端发 1445（如
-        # 08 a5 f8 0c 10 02），此前走 generic-empty → 1446 无 body；
-        # 客户端 Data/ShortInfo/PlayerAndAllianceShortInfoMgr.requestNetCallback
-        # 读取 result.data.players / result.data.alliances → data nil →
-        # LUA: PlayerAndAllianceShortInfoMgr.lua.bytes:126 attempt to index a nil value。
-        # 回 1446 `{1: SubscribeEntityArray data}`：当前沙盒无其他玩家/联盟订阅对象，
-        # data 为空消息（alliances/players 空列表），客户端按空处理，不再报错。
-        out = proto.message(1, b"")  # SubscribeEntity_S2C{1: data(SubscribeEntityArray)}
-        log.info("ShortInfo subscribe(1445) -> 1446 empty data message")
-        return [Reply(1446, out, note="short-info-subscribe")]
 
     # ---- generic fallback: known request whose response may stay empty ------
     s2c = _PAIRS.get(t)

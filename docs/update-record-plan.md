@@ -1425,9 +1425,15 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 势力 → Menu_PowerValueDetail；左下卷轴 → PopupBox_Video + ShortInfo 回调 nil（1445→1446 generic-empty，图 307/r1063）→ 新增 H10 ❌。
 - H3 里程碑入口未找到；H4 ❌；无代码改动；121 项测试全绿；`analysis/event_center_recon.md`。
 
-## 90. Round 94（2026-12-28）：H10 ShortInfo 修复（1445→1446 回 data 子消息；报错消除）
+## 90. Round 94（2026-12-28）：H10 ShortInfo 修复尝试（**Round 95 更正：导致协议不一致(1446)弹窗，已回退，见 §91**）
 
 - mem15 反汇编 PlayerAndAllianceShortInfoMgr.requestNetCallback 读 result.data.players/alliances；1446 空回复致 data nil 报错。
 - 修复：game_logic 1445 → 1446 `{1: data(SubscribeEntityArray)}` 空消息；新增单测 → 122 项全绿。
 - 实机 16:00:39 1445 body=4 → 1446 (23B, ...0a00)；16:00–16:02 logcat 无 ShortInfo 报错（修复前 15:55:53 有）；图 308/r1080。
 - 残留：ShortInfo 数据为空；936 仍 generic-empty；H10 ⚠️；`analysis/h10_shortinfo_evidence.md`。
+
+## 91. Round 95（2026-12-28）：更正 R94（回退 1445→1446 带 body）；F5 MarqueeNtf(551) 尝试（已发未显示）
+
+- R94 的 1446(23B, 含 data) 实机触发「协议不一致(1446)」弹窗（r1080 即该弹窗）；已回退为 generic-empty 1446（21B），16:07:30 重登正常城市（图 309/r1093）；H10 回退为未解决/❌。
+- MarqueeNtf(551)：`MarqueeType.MT_GM=1`、`NFUE_NoticeMarquee=197`；服务端 featureUnlock 加 197、登录 682 后发 551（117B）；16:10:30 实机客户端接受无报错但城市场景未显示跑马灯（图 310/a4）→ F5 ❌（已下发未显示）。
+- 测试：新增 marquee 单测、改 1445 测试与登录顺序断言 → 123 项全绿；证据 `analysis/h10_shortinfo_evidence.md` §5、`analysis/f5_marquee_evidence.md`；图 308–310。

@@ -287,6 +287,15 @@ class ServerE2ETests(unittest.TestCase):
             self.assertEqual(proto.first_varint(ms, 3), 1)
             self.assertEqual(len(ms.get(4, [])), 44)
 
+            # Round 95（F5）：登录在 682 后追加 MarqueeNtf(551，GM 跑马灯 simpleText)
+            mq_frame = self._recv_frame(sock, buf)
+            mq_msg = game_protocol.decode_game_frame(mq_frame.body)
+            self.assertEqual(mq_msg.header_type, 551)
+            self.assertEqual(mq_msg.seq_id, 0)
+            mq = proto.as_dict(proto.first_bytes(proto.as_dict(mq_msg.body), 1) or b"")
+            self.assertEqual(proto.first_varint(mq, 1), 1)  # MarqueeType.MT_GM
+            self.assertIn("重返帝国", (proto.first_bytes(mq, 5) or b"").decode("utf-8"))
+
             login_rsp_frame = self._recv_frame(sock, buf)
             login_rsp = game_protocol.decode_game_frame(login_rsp_frame.body)
             self.assertEqual(login_rsp.header_type, 109)
