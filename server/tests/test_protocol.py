@@ -2200,7 +2200,7 @@ class EconomyTests(unittest.TestCase):
         """Round 116（H11）：发展方略 260 SetSkillGroup_C2S {1:skillId, 2:isFull} → 261 + 552。
 
         - 实机样本 178 之后：260 body=6 08c5d5031000 = {1:60101 野外集训, 2:0}；
-        - 规则：点数累计不消耗（门槛 field16）、同级互斥、高阶需前置层、已发展拒绝；
+        - 规则：点数累计不消耗（门槛 = story-1004 合并表 unlockPoints；R124 修正）、同级互斥、高阶需前置层、已发展拒绝；
         - 552 lordInfo(18).lordSkillInfo(3)：skillTreeGroup(5) 按树下发已发展节点
           （proto_TechSkill id/level/isEffet），techLevel(9)/cultureLevel(10) 按门槛推导；
         - 存档/重载保持。"""
@@ -2253,7 +2253,8 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual(p.lord_skill_learned, {"60101": 1})
             st = state_of(r[0].body)
             self.assertEqual(st["groups"], {2: [60101]})
-            self.assertEqual((st["cultureLevel"], st["techLevel"]), (5, 0))  # 19500→层5；500→层0
+            # 19500 ≥ 19000（story-1004 合并门槛 tier7，R124 修正）→ 层 7；500 < 1000 → 层 0
+            self.assertEqual((st["cultureLevel"], st["techLevel"]), (7, 0))
             self.assertEqual((st["tech"], st["culture"]), (500, 19500))  # 点数不消耗
             # 拒绝：同级互斥（已发展 60101 → 60102 空间管理）
             r = game_logic.handle_message(state, make_frame(260, 6, proto.vint(1, 60102) + proto.vint(2, 0)))
@@ -2279,6 +2280,124 @@ class EconomyTests(unittest.TestCase):
                 reloaded.lord_skill_learned, {"60101": 1, "60201": 1, "60301": 1}
             )
             self.assertEqual(reloaded.lord_skill_points, {"techSkillPoints": 500, "cultureSkillPoints": 19500})
+
+    def test_lord_skill_thresholds_story_merge_tiers_and_boundaries(self):
+        """Round 124（H11 门槛缺陷收口）：节点门槛取 story-1004 合并表 LordSkillBaseConfigData_merge.pbin
+        （tier5–10 = 13000/16000/19000/22000/25000/28000，与客户端树上标签一致），不再用基础表 field16
+        （15000/20000/25000/30000/40000/50000）。验证：节点表/层表数值；19500 点可学 tier7、tier8 被拒；
+        各级边界与树层等级；260 帧实学 tier6 60601 / tier7 50701（旧门槛 20000/25000 会误拒），tier8 50801 被拒。"""
+        import tempfile
+        import lord_skill_data
+
+        self.assertEqual(
+            lord_skill_data.LORD_SKILL_TIERS,
+            (1000, 3000, 6000, 10000, 13000, 16000, 19000, 22000, 25000, 28000),
+        )
+        merged = {5: 13000, 6: 16000, 7: 19000, 8: 22000, 9: 25000, 10: 28000}
+        base = {1: 1000, 2: 3000, 3: 6000, 4: 10000}
+        for sid, node in lord_skill_data.LORD_SKILL_NODES.items():
+            tier = int(node["tier"])
+            want = merged.get(tier, base.get(tier))
+            self.assertEqual(int(node["threshold"]), want, sid)
+        # 关键节点显式举例（与客户端标签 13000/16000/19000/22000/25000/28000 对齐）
+        for sid, want in (
+            (50501, 13000),
+            (50601, 16000),
+            (50701, 19000),
+            (50801, 22000),
+            (50901, 25000),
+            (51001, 28000),
+            (60501, 13000),
+            (60601, 16000),
+            (60701, 19000),
+            (60801, 22000),
+            (60901, 25000),
+            (61001, 28000),
+        ):
+            self.assertEqual(int(lord_skill_data.LORD_SKILL_NODES[sid]["threshold"]), want, sid)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            p = state.player
+            # 边界：树等级由合并门槛推导
+            for pts, lvl in (
+                (999, 0),
+                (1000, 1),
+                (3000, 2),
+                (6000, 3),
+                (10000, 4),
+                (12999, 4),
+                (13000, 5),
+                (15999, 5),
+                (16000, 6),
+                (18999, 6),
+                (19000, 7),
+                (21999, 7),
+                (22000, 8),
+                (24999, 8),
+                (25000, 9),
+                (27999, 9),
+                (28000, 10),
+            ):
+                p.lord_skill_points = {"techSkillPoints": pts, "cultureSkillPoints": pts}
+                self.assertEqual(
+                    (
+                        player_data._lord_skill_tree_level(p, 1),
+                        player_data._lord_skill_tree_level(p, 2),
+                    ),
+                    (lvl, lvl),
+                    pts,
+                )
+            # 19500 点：两树 tier1–7 全部可学；tier8（22000）被拒 POINTS_NOT_ENOUGH
+            p.lord_skill_learned = {}
+            p.lord_skill_points = {"techSkillPoints": 19500, "cultureSkillPoints": 19500}
+            for sid in (50101, 50201, 50301, 50401, 50501, 50601, 50701):
+                ok, err = player_data.learn_lord_skill(p, sid)
+                self.assertTrue(ok, (sid, err))
+            self.assertEqual(player_data.learn_lord_skill(p, 50801), (False, "POINTS_NOT_ENOUGH"))
+            for sid in (60101, 60201, 60301, 60401, 60501, 60601, 60701):
+                ok, err = player_data.learn_lord_skill(p, sid)
+                self.assertTrue(ok, (sid, err))
+            self.assertEqual(player_data.learn_lord_skill(p, 60801), (False, "POINTS_NOT_ENOUGH"))
+            self.assertEqual(player_data._lord_skill_tree_level(p, 1), 7)
+            self.assertEqual(player_data._lord_skill_tree_level(p, 2), 7)
+
+            # 260 帧实学 tier6/tier7（新号）：60601 与 50701 在 19500 点下成功
+            with tempfile.TemporaryDirectory() as tmp2:
+                store2 = player_data.PlayerStore(tmp2)
+                state2 = game_logic.PeerState(store=store2)
+                game_logic.handle_message(
+                    state2, make_frame(108, 2, proto.string(1, "cfdg_y") + proto.vint(3, 7116277388))
+                )
+                p2 = state2.player
+                p2.lord_skill_points = {"techSkillPoints": 19500, "cultureSkillPoints": 19500}
+                for sid in (50101, 50201, 50301, 50401, 50501, 50601, 60101, 60201, 60301, 60401, 60501):
+                    ok, err = player_data.learn_lord_skill(p2, sid)
+                    self.assertTrue(ok, (sid, err))
+                # 60601 独立作战（culture tier6，门槛 16000）成功
+                r = game_logic.handle_message(
+                    state2, make_frame(260, 2, proto.vint(1, 60601) + proto.vint(2, 0))
+                )
+                self.assertEqual([x.msg_type for x in r], [552, 261])
+                self.assertEqual((r[1].error_code, r[1].note), (0, "set-skill-group:60601"))
+                self.assertEqual(p2.lord_skill_learned.get("60601"), 1)
+                # 50701 灌溉术（tech tier7，门槛 19000）成功（R122 同点数曾被旧门槛 25000 误拒）
+                r = game_logic.handle_message(
+                    state2, make_frame(260, 3, proto.vint(1, 50701) + proto.vint(2, 0))
+                )
+                self.assertEqual([x.msg_type for x in r], [552, 261])
+                self.assertEqual((r[1].error_code, r[1].note), (0, "set-skill-group:50701"))
+                self.assertEqual(p2.lord_skill_learned.get("50701"), 1)
+                # 50801 独行精兵（tech tier8，门槛 22000 > 19500）→ POINTS_NOT_ENOUGH
+                r = game_logic.handle_message(
+                    state2, make_frame(260, 4, proto.vint(1, 50801) + proto.vint(2, 0))
+                )
+                self.assertEqual([x.msg_type for x in r], [261])
+                self.assertEqual((r[0].error_code, r[0].note), (1, "POINTS_NOT_ENOUGH"))
 
     def test_lord_skill_reset_256_clears_tree_and_costs_silver(self):
         """Round 116（H11）：发展方略重置 256 ResetSkillGroup_C2S {1:type} → 257 + 552。

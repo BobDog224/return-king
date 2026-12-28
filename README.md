@@ -1345,3 +1345,15 @@ python -m unittest discover -s server\tests -v
 - **C4 再查（无净变更，仍 ❌）**：`MiscConf` 字段/`tmerge`（仅 patch outsideConf.48=700）/`ShowSpeedUpPopupBox` 守卫/`GetSoldierMaxAllowedSpeedHourPerTime` 兜底 0 均未能解释 `maxHour=0`；发展方略等 Module UI 脚本不在 mem6–mem22，无法继续反汇编；门槛显示差异仍待查。
 - **未完成（如实）**：体力购买（LordEnergyPurConfigData 10/20/30 档、552 buyTimes/action）、打野次数限制、营地/活动野怪/世界 Boss、恢复速率实机长等待。
 - 证据 [g8_stamina_evidence.md](</D:/Codes/重返帝国测试服/analysis/g8_stamina_evidence.md>)、`analysis/r123_stamina_server_log.txt`；清单页眉/G8/I1/I3 + §CP；截图 452–455；update-record §119。
+
+## 95. Round 124（2026-12-28）：H11 门槛缺陷收口（story-1004 合并表）+ 60601 实机战力 32731
+
+- **根因（监督项 ①）**：客户端跑 story 1004，`pbin_story/data_story_1004/LordSkillBaseConfigData_merge.pbin` 覆盖两树 tier5–10 共 24 节点的 `unlockPoints` → **13000/16000/19000/22000/25000/28000**（与树上标签一致）；基础表 field16（15000/20000/25000/30000/40000/50000）为未合并旧值，R116–R123 服务端误用 → 19500 点 tier6/tier7 被误拒。
+- **修正**：`server/lord_skill_data.py` 40 节点 `threshold` 与 `LORD_SKILL_TIERS` 改合并值；校验/`techLevel`/`cultureLevel` 同步；单测 **149**（更新旧断言 level 5→7；新增 `test_lord_skill_thresholds_story_merge_tiers_and_boundaries`）。
+- **19500 点实机（23:19–23:27；冷启动客户端 pid 14009；服务端 23:19 重启）**：UI 标签 6000/10000/13000/16000、19000/22000/25000/28000（图 456–457/r1781、r1778、466/r1771）→ 学 60501 深水捕捞（tier5=13000，260 `08d5d8031000`，total=10，图 458/r1772）→ 60601 独立作战（tier6=16000，260 `08b9d9031000`，total=11，图 459/r1776）→ 50601 采集术（tier6，260 `08a98b031000`，total=12，图 460/r1779）→ **50701 灌溉术（tier7=19000，260 `088d8c031000`，total=13，图 461/r1782；R122 同点数曾被误拒 POINTS_NOT_ENOUGH）**；tier8 50801 弹窗「**还差 2500 点数可以改良该技艺**」+「前往获取」→ ItemGetWay（图 462–463/r1784–1785；22000−19500=2500；客户端拦截未发 260；服务端 50801 POINTS_NOT_ENOUGH 单测覆盖）；存档 learned 13 节点。
+- **60601 实机战力**：50401+60401+60601=×1.4；1327 field2=**32731.0**（图 464/r1788）→ `HeroMarch START(1182) power=32731`（23:26:30）→ 23:26:42 `arrived won=True`（图 465/r1792）；items 2000/2000/120、coins['2']=362425、kills {211:5}、dead ["9100000001"]。
+- **体力恢复实机旁证**：`HeroHunt ENERGY spend=15 left=72` → 85→87（+2/13m50s）→72；锚点 1798471480766。
+- **H11 标注（监督项 ②）**：清单 H11 行新增「**60401/60601/61001 生效规则为自建规则、官方对照 ⚠️**」；60601 已实机，61001 需 28000 点不可学（仅单测）；60101 训练速度仅单测。
+- **未完成（如实）**：防御/组队/资源点/采集/城墙/寻访/领地节点未接（监督项 ③）；「战力 +1000」展示位未定位；其它 `_merge/_replace/_tmerge` 配置未逐一对齐（清单已记录）。
+- **下一批**：D13 490/1031/244、H3 成长里程碑、E3 礼包/自选箱与建造/科技/治疗加速、G5 真实战报/多队、D12 技能升级入口、C4（按监督要求转整服大缺口）。
+- 证据 [r124_lordskill_threshold_evidence.md](</D:/Codes/重返帝国测试服/analysis/r124_lordskill_threshold_evidence.md>)、`analysis/r124_threshold_server_log.txt`；清单页眉/H11/I1/I3 + §CQ；截图 456–466；update-record §120。

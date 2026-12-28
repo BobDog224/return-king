@@ -1,0 +1,16 @@
+2026-12-28 23:21:53,706 INFO cfdg.game: client #3 CSHeader type=260(cmd260) seq=64 err=0 body=6 08d5d8031000
+2026-12-28 23:21:53,708 INFO cfdg.logic: SetSkillGroup skill=60501 isFull=False -> learned (total=10)
+2026-12-28 23:22:49,359 INFO cfdg.game: client #3 CSHeader type=260(cmd260) seq=79 err=0 body=6 08b9d9031000
+2026-12-28 23:22:49,361 INFO cfdg.logic: SetSkillGroup skill=60601 isFull=False -> learned (total=11)
+2026-12-28 23:23:30,213 INFO cfdg.game: client #3 CSHeader type=260(cmd260) seq=89 err=0 body=6 08a98b031000
+2026-12-28 23:23:30,215 INFO cfdg.logic: SetSkillGroup skill=50601 isFull=False -> learned (total=12)
+2026-12-28 23:24:09,523 INFO cfdg.game: client #3 CSHeader type=260(cmd260) seq=101 err=0 body=6 088d8c031000
+2026-12-28 23:24:09,525 INFO cfdg.logic: SetSkillGroup skill=50701 isFull=False -> learned (total=13)
+2026-12-28 23:25:41,399 INFO cfdg.game: client #3 CSHeader type=1042(cmd1042) seq=143 err=0 body=18 1a0a0a081000180020010801080110c5a812
+2026-12-28 23:25:41,400 INFO cfdg.game: client #3 sent ? S2C type=1043 (776 bytes) note=search-map-entity(monster recommend)
+2026-12-28 23:25:47,551 INFO cfdg.game: client #3 CSHeader type=1326(cmd1326) seq=149 err=0 body=20 1a0a12060881f69bf32108020a01013a01001004
+2026-12-28 23:25:47,552 INFO cfdg.game: client #3 sent ? S2C type=1327 (81 bytes) note=forecast-monster hex=001408af0a10950128bef387eaab34309ff587eaab340a1c080c1500b6ff461d336d19462500803b452801400148015000c83e00120a0d00803b46100118dc0b20002a0d08f508100118a4f60f2088a910
+2026-12-28 23:26:30,029 INFO cfdg.game: client #3 CSHeader type=1182(cmd1182) seq=163 err=0 body=32 1a0a12060881f69bf3210802380032021001420c76313a303b303b303b303b30
+2026-12-28 23:26:30,029 INFO cfdg.logic: HeroHunt ENERGY spend=15 left=72 target=9100000001 conf=211
+2026-12-28 23:26:30,032 INFO cfdg.logic: HeroMarch START(1182) march=9700773870309 target=9100000001 conf=211 cost=12s arriveAt=1798471602030 heroes=[14, 18, 16] power=32731
+2026-12-28 23:26:42,437 INFO cfdg.game: tick: march 9700773870309 arrived target=9100000001 won=True heroes=[14, 18, 16] exp=600 items={2020: 500, 2021: 500, 7003: 30} first=False copper=3000

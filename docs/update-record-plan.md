@@ -1660,3 +1660,13 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 收尾：恢复 lord_energy=85/inc 原值并重启；kills {211:4}、dead ["9100000001"]、items 1500/1500/90、coins['2']=359328。
 - C4 再查无净变更（MiscConf 字段/tmerge/守卫/maxHour 兜底 0；UI 脚本不在 mem6–mem22）仍 ❌。
 - 证据 analysis/g8_stamina_evidence.md、analysis/r123_stamina_server_log.txt、图 452–455、README §94、清单 §CP。
+
+## 120. Round 124（2026-12-28）：H11 门槛缺陷收口（story-1004 合并表）+ 60601 实机战力 32731
+
+- 根因：客户端 story-1004 `LordSkillBaseConfigData_merge.pbin` 覆盖两树 tier5–10 共 24 节点 unlockPoints → 13000/16000/19000/22000/25000/28000（=UI 标签）；基础表 field16（15000/20000/25000/30000/40000/50000）为未合并旧值；R116–R123 服务端误用。
+- 修正：lord_skill_data.py 40 节点 threshold + LORD_SKILL_TIERS 改合并值；校验/techLevel/cultureLevel 同步；单测 149（旧断言 5→7；新增合并门槛边界/260 用例）。
+- 实机（23:19–23:27；冷启动 pid 14009）：UI 标签 6000/10000/13000/16000、19000/22000/25000/28000（图 456–457、466）→ 60501 深水捕捞（260 08d5d8031000，total=10，图 458）→ 60601 独立作战（260 08b9d9031000，total=11，图 459）→ 50601 采集术（260 08a98b031000，total=12，图 460）→ 50701 灌溉术（260 088d8c031000，total=13，图 461；R122 同点数被误拒）→ tier8 50801 弹窗「还差 2500 点数」+前往获取→ItemGetWay（图 462–463；未发 260）。
+- 60601 战力：1327 field2=32731.0（图 464/r1788）→ HeroMarch START power=32731（23:26:30）→ 23:26:42 arrived won=True（图 465/r1792）；items 2000/2000/120、coins['2']=362425、kills {211:5}。
+- 体力恢复实机旁证：ENERGY spend=15 left=72（85→87→72，锚点 1798471480766）。
+- H11 行标注自建规则/官方对照⚠️（60401/60601/61001）。
+- 证据 analysis/r124_lordskill_threshold_evidence.md、analysis/r124_threshold_server_log.txt、图 456–466、README §95、清单 §CQ。
