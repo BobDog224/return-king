@@ -2,7 +2,7 @@
 
 > 权威验收清单 · 目标 `goal-aebfb24c-a975-4b9d-9d57-ec80bd1955fd`（active，自动续行）
 > 规格来源：官方正版 1.28.0.66 客户端、真实抓包（`analysis/official_*`）、可读官方配置表（`analysis/decrypted_pbin`）、
-> 更新记录与客户端 UI 实测。最后核对：**Round 62（2026-12-28）**：**D8c 部分达成（自建映射）⚠️**——缺 TotalPool 分组的池（600/201/202/203 等）改用各池专属映射：featured 英雄（600 芈月 / 201 大流士一世 / 202 李舜臣 / 203 亚瑟王）+ `AdvancedHeroRecruitPool.pbin` 10 英雄 + 分档技能（问鼎全档 57 / 割据 5-4-3 计 51 / 群雄 5-4 计 45）；抽取 `_draw_pool_specific` 与预览共用同一列表（110 项单测）；实机图 185–192 显示四池预览内容互不相同（1337 分别 565/565/517/469B）；「显示已有数量」实机生效（图 186：芈月未拥有、贞德/影武者/凯撒/亨利拥有1）。**仍 ⚠️**：官方 1337/池分组不可得，无法逐项对照官方；“概率详情”按钮点击未弹出（handler 读 `cfg.probabilityDesc`，本地配置行无该字段；201-203 无规则文本）。“D8 完整闭环”口径仍未使用。G3b 搜索/定位/等级显示 ✅（Round 61）；G3b-kill ⚠️；D14 ✅；D7 ⚠️；**110 项测试全绿**。
+> 更新记录与客户端 UI 实测。最后核对：**Round 63（2026-12-28）**：**G3b / G3b-kill 闭环 ✅**——默认世界（不设 `CFDG_HUNT_NEAR_CITY`）搜索定位到 Lv30/conf211 怪后，实机走完 攻击 → `1326→1327` 出征面板（图 194）→ 风险提示（图 195）→ 舰船装配提醒（图 196）→ 坚持出征 → **1182**（target=9100000001, teamPower=17919/12000）→ `HeroHunt WIN conf=211 Lv30 exp=600`（英雄 14/18 21→23、16 16→18）→ 1183 / 1028 奖励（2020×500、2021×500、7003×30 + 首胜 200/200/10）/ 994 删除怪物 / 1415(52)/552 → 奖励弹窗（图 197）→ 确认后**怪消失、铜币 21.6万→21.9万（+3000）**（图 198）；存档 2020/2021=1300、7003=55，`hunt_state` kills 211:1，结算日志 11:19:22。**D8c 仍 ⚠️**（自建映射✅、官方对照/概率详情⚠️，Round 62）；D8a/D8b ✅；D14 ✅；D7 ⚠️；真实行军/战报属 G4/G5；**110 项测试全绿**。
 >
 > 状态图例：✅ 实机验收通过（有截图/日志证据） · 🧪 自动化测试通过/后台已实现但缺实机 · ⚠️ 部分完成/有已知缺口 ·
 > ❌ 未实现或实机不可用 · 🧱 外部硬阻塞。**只有全部 ✅ 才可把目标标记 complete。**
@@ -97,8 +97,8 @@
 | G1 | 世界地图场景/相机/实体（1 城+4 怪+48 资源地）、s1004 坐标/格子 | ✅ | 实机截图 123–125；`world.py`；单测 | 资源地等级数字/图标、部分 WET 实体未做 |
 | G2 | 怪物实体（conf 12 Lv15 / 211 Lv30，move/behavior 组件） | ✅ | 实机截图 123–125；单测 | 当前镜头下怪物未明确辨认 |
 | G3a | 近城打野闭环（`CFDG_HUNT_NEAR_CITY=1` 场景）：1342/1042→1043 搜索、点怪面板、出征面板、1326→1327、1182→1183→1028/994/1415/552 | ✅ | 实机 Round 51–53：出征面板正常（图 161）→1326→1327→1182 ChangeEntityAction→1183(march id 9700773874931)→1028 MonsterRewardNtf→994 delete→1415→552→奖励弹窗（图 165）→怪消失/铜币 +1500（图 166），无 Lua 报错；`hero_hunt.py` 31 项单测 + `test_change_entity_action_1182_hunt_settlement` | 仅近城测试场景；默认世界见 G3b；真实行军动画/战报属 G4/G5 |
-| G3b | 默认世界（不设 `CFDG_HUNT_NEAR_CITY`）搜索/定位/找到怪物 + “当前最高可挑战”等级显示 + 重复测试可复现 | ✅ | **Round 61**：根因 1056 `BatchGetGridPointInfo_C2S` 被通用空 1057 应付 → `outsideMap` 无 `gridInfoArray/maxMonsterLevel`，`RefreshMaxSearchLevel` 提前 return。实现 `1057`（回显请求格、belongCityId=200380、belongProvinceConfId=10、maxMonsterLevel=当前最高可挑战、maxResourceLevel=15）后：官方同值 `CFDG_MONSTER_MAX_LEVEL=3`、`hunt_state.json={}` 重启 → 10:54:00 `1056->1057(25B body)`；图 181「当前最高可挑战：**3级**」「搜索等级 **3/3级**」；10:54:16 点搜索 `1042→1043(775B)` → 10:54:17 镜头定位 **(1304,1337)** 弹出怪详情+「攻击 15」+首胜奖励（图 182）。默认 30 级：10:56:13 `1056->1057 maxMonsterLevel=30`；图 183「30级/30/30级」；10:56:30 `1042→1043` 定位同一怪（图 184）。单测 `test_batch_get_grid_point_info_1056_returns_1057`、`test_monster_max_level_env_override_official_value` | 默认世界完整击杀见 G3b-kill；真实行军/战报属 G4/G5 |
-| G3b-kill | 默认世界完整击杀（点怪→攻击→出征→1182→结算/奖励/怪消失，不设 `CFDG_HUNT_NEAR_CITY`） | ⚠️ | Round 53 打野全链路用的是近城场景（`CFDG_HUNT_NEAR_CITY=1`）；Round 61 默认世界已能搜索定位到怪并弹出「攻击」按钮（图 182/184），但尚未在默认世界完成整条击杀结算（本轮两次点击攻击均仅关闭面板，未复跑出征确认链） | 下一轮：搜索定位后点「攻击」→出征确认→1182→1028/994/1415/552 实机复跑（与 G4/G5 一起） |
+| G3b | 默认世界（不设 `CFDG_HUNT_NEAR_CITY`）搜索/定位/找到怪物 + “当前最高可挑战”等级显示 + 完整击杀 + 重复测试可复现 | ✅ | **Round 61**：`1056 BatchGetGridPointInfo → 1057` 修复网格/等级数据，面板「当前最高可挑战：3级/30级」+滑条（图 181/183），`1042→1043(775B)` 定位 (1304,1337) 并弹怪详情/攻击（图 182/184）。**Round 63（完整击杀闭环）**：默认世界搜索后点「攻击」→ `1326→1327(81B forecast-monster)` → `Menu_MarchFloat` 出征面板（图 194：1 孙武队、行军 00:00:12、体力 15、优势明显）→ `PopupBox_MarchConfirm` 风险提示（图 195：我军 1,749 vs 敌军 1,500）→ `PopupBox_Common2_h` 舰船装配提醒（图 196）→「坚持出征」→ **11:19:22.379 1182 ChangeEntityAction**（actionType=2 target=9100000001 presetTeam=1）→ `HeroHunt WIN(1182) entity=9100000001 conf=211 Lv30 teamPower=17919/12000 heroes=[14,18,16] exp=600`（14/18 21→23、16 16→18）→ `1183(36B)` + `1028 MonsterRewardNtf`（2020×500/2021×500/7003×30 + 首胜 200/200/10）+ `994 delete 9100000001` + `1415(52,killed)` + `552` → `PopupBox_GetItem2` 奖励弹窗（图 197：首胜 10/30 帝国币、200/500 技术/文化点）→ 确认后 `PopupBox_GetItem2` 关闭、**怪物消失、铜币 21.6万→21.9万（+3000）**（图 198）。存档核验：2020/2021=1300、7003=55；`hunt_state` kills `{211:1}` / dead `9100000001`。全链路无 Lua 报错 | 真实行军动画/计时/路线/撤回与战报属 G4/G5（本链路为服务端即时结算）；`server/data/hunt_state.json` 清空 `{}` 后可重复首胜/击杀测试 |
+| G3b-kill | 默认世界完整击杀（点怪→攻击→出征→1182→结算/奖励/怪消失，不设 `CFDG_HUNT_NEAR_CITY`） | ✅ | **Round 63**：11:18:27 默认世界搜索定位到 9100000001(Lv30/conf211)；11:18:45 `1326→1327`；11:19:22 `1182` → `HeroHunt WIN conf=211 Lv30 exp=600`；`1183/1028/994(delete)/1415/552` → `PopupBox_GetItem2` 奖励弹窗 → 确认后怪消失、铜币 +3000；存档 2020/2021=1300、7003=55、14/18=23 级、16=18 级（图 194–198，`analysis/g3b_evidence.md` Round 63） | 已闭环；真实行军/战报见 G4/G5 |
 | G4 | 真实行军（行军实体/计时/路线/撤回 533/回城） | ❌ | 打野目前即时结算 | 未实现；`CreateMarch2 982` 其它 action 未做 |
 | G5 | 真实战斗/战报/CSBattleResult/观战/多队 | ⚠️ | `server/battle.py` 沙盒 + 战报概览；打野即时判胜 | 真实战斗协议、战报、动画回放未接 |
 | G6 | 资源地占领/采集/驻扎/放弃/资源点战斗 | ❌ | 48 资源地仅渲染 | 未实现协议 |
@@ -126,7 +126,7 @@
 |---|---|---|---|---|
 | I1 | 自动化回归测试 | ✅ | 停止编辑后 `run-tests.cmd`（干净环境，不设 `CFDG_HUNT_NEAR_CITY`/`CFDG_MONSTER_MAX_LEVEL`）→ **Ran 110 tests … OK / All tests passed.**；`python -m unittest discover -s server\tests` 同样 **110 项 OK**（Round 62 新增 `RecruitPoolPreviewContentTests.test_previews_are_distinct_and_include_featured_hero`、`test_draws_stay_within_preview`；Round 61 两项见 §AE） | 每轮保持全绿 |
 | I2 | 实机可复现证据（截图/日志/抓包） | ✅ | `docs/screenshots/` 1–146；`server/logs/`；官方抓包 `analysis/official_*` | 每轮补；局部缺口见对应行 |
-| I3 | 文档/对照表/缺口报告同步 | ✅ | README §1–§33；update-record-plan §1–§58；blockers-report；本清单 A–AF；页眉/I1/I3/当前行测试数统一为 **110 项**（Round 62 核对） | 每轮补；陈旧数字已统一为 110 项 |
+| I3 | 文档/对照表/缺口报告同步 | ✅ | README §1–§34；update-record-plan §1–§59；blockers-report；本清单 A–AG；页眉/I1/I3/当前行测试数统一为 **110 项**（Round 63 核对） | 每轮补；陈旧数字已统一为 110 项 |
 | I4 | 客户端资源完整性（头像/模型/图标/场景） | ⚠️ | 头像/技能/天赋图标+英雄模型+16 场景已补（225 文件/820MB，图 132）；玩家头像恢复 | 招募演出视频 heroCompose_*.mp4、`icon_n_heroskill` bundle 未推 |
 | I5 | 稳定性/长时间运行/内存/存档损坏恢复 | ⚠️ | 单测/多轮重启稳定；player-42 旧档损坏自动备份 | 长稳验收未做 |
 | I6 | 数据驱动/可配置/无硬编码假数据 | ⚠️ | 多数表来自官方 pbin；概率/消耗/奖励/经验为沙盒值并标注 | 逐步替换为官方可读值 |
@@ -407,3 +407,19 @@
   - 202 割据卡包：11:10:54 `1338 08ca01 → 1337(517B)`；图 190 首位 **李舜臣** + 赛季标识；技能 tab 图 191（首屏与 203 相同，尾部少 6 个三档技能，总数 51 vs 45 由 1337 长度与单测验证）。
   - 全过程无 Lua 报错；四池 1337 长度 565/565/517/469B，不再相同。
 - **未达/如实**：①官方 1337 抓包与 1019-1021/1052 分组不可得，以上为**自建映射**（配置真实存在的高级池奖励包+权重），不能宣称与官方同池逐项一致；②「概率详情」：客户端 `Menu_HeroLotteryReward` 脚本 handler（0x4c9ec231080/0x4c9ec231100）为 `UIUtil.ShowYes(cfg.probabilityDesc, true)`；本地 story-1004/65535 池行只有 600 f39 有规则文本（“1. 每5次招募必得传奇英雄。”），201-203 无规则/概率文本；实机点击 600 的「概率详情」无弹窗、无 C2S、无 Lua 报错 → `probabilityDesc` 字段映射/数据源待确认。③「显示已有数量」已实机生效（图 186/r515）。④D8 仍不得写“完整闭环”；D7 ⚠️；G3b-kill ⚠️。
+
+
+## AG. Round 63（2026-12-28）G3b-kill：默认世界完整击杀实机闭环
+
+- **前置**：Round 61 已修 `1056→1057` 网格信息（“当前最高可挑战”3级/30级、滑条）+ 默认世界 `1042→1043` 搜索镜头定位；Round 62 客户端重启后返回主城 → 世界地图 → 放大镜 → 搜索。
+- **实机时间线（默认配置，未设 `CFDG_HUNT_NEAR_CITY`/`CFDG_MONSTER_MAX_LEVEL`；hunt_state 在 Round 61 已清空 `{}`）**：
+  - 11:18:27 `1042→1043(775B)` 定位到 `(1304,1337)`；`PopupBox_Search` 关闭；镜头聚焦怪并弹出「稀有蛮族 0/5」详情与「攻击 15」按钮（图 193）。
+  - 点击「攻击」→ `11:18:45.055 CSHeader type=1326 body=20` → `11:18:45.056 S2C 1327 (81B) forecast-monster` → `11:18:46.113 Open stack UI Menu_MarchFloat`（图 194：1 孙武队 3 英雄、克制、优势明显，行军时间 00:00:12、消耗体力 15、战斗后自动回城、出征按钮）。
+  - 点击「出征」→ `11:19:01.897 PopupBox_MarchConfirm` 风险提示（图 195：我军总兵力 1,749 / 敌军总兵数 1,500，确定出征/再考虑下）。
+  - 点击「确定出征」→ `11:19:12.879 Close PopupBox_MarchConfirm` → `11:19:12.894 PopupBox_Common2_h` 舰船装配提醒（图 196：孙武队伍未装配舰船…坚持出征/装配舰船）。
+  - 点击「坚持出征」→ **`11:19:22.379 CSHeader type=1182`**（actionType=2, target=9100000001, presetTeam=1）→ `ChangeEntityAction actionType=2 target=9100000001 presetTeam=1` → **`HeroHunt WIN(1182) entity=9100000001 conf=211 Lv30 teamPower=17919/12000 heroes=[14,18,16] exp=600 heroResults=[14:21→23, 18:21→23, 16:16→18] items={2020:500,2021:500,7003:30} firstKill=True copper=3000 march=9700773893801`**。
+  - 服务端推送：`1183 (36B) change-entity-action+resolved`、`1028 (82B) MonsterRewardNtf(conf=211 items={2020:500,2021:500,7003:30} first={2020:200,2021:200,7003:10})`、`994 (24B) delete=[9100000001] reason=MOCR_MonsterKilled`、`1415 (277B) InViewEntityListNtf(52, killed=[9100000001])`、`552 (6375B) RootAttrNtf(hero exp/level, items, copper)`。
+  - 客户端 `11:19:23.577 Close Menu_MarchFloat`；`11:19:25.664 Open PopupBox_GetItem2` 奖励弹窗（图 197：首胜 1帝国币×10、帝国币×30、技术点数×200、文化点数×200、技术点数×500、文化点数×500）；确认后 `11:19:55.096 Close PopupBox_GetItem2`，镜头处怪物消失、铜币 21.6万→21.9万（+3000）（图 198）。
+  - 存档核验：英雄 `(14,23),(18,23),(16,18)`；道具 `2020=1300, 2021=1300, 7003=55`；`server/data/hunt_state.json`：`kills {211:1}`、`dead 9100000001`。
+- **结论**：G3b（默认世界搜索/定位/等级显示/完整击杀/可复现）与 G3b-kill 均 ✅；G4/G5（真实行军动画/路线/撤回、真实战斗回放/战报）仍未做，打野为服务端即时结算（与 Round 53 一致）。
+- **复现**：`Set-Content server\data\hunt_state.json '{}'` → 默认启动服务端 → 重启客户端 → 主城→世界→放大镜→搜索→点「攻击」→出征→确定出征→坚持出征→1182→奖励弹窗→确认。注意「攻击」按钮的实际坐标约 `(1343,284)`（预览图 1708 宽 ×1.124）。

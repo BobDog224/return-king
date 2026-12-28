@@ -64,3 +64,17 @@
 - 默认世界「点攻击→出征确认→1182→结算/奖励/怪消失」完整击杀本轮未复跑（两次点「攻击」仅关闭了怪详情面板，未产生 1326/1182 请求）；记入 G3b-kill，下一轮随 G4/G5 一起做。
 - 进世界地图时客户端仍报一条 `PlayerAndAllianceShortInfoMgr.lua.bytes:126 requestNetCallback: attempt to index a nil value (local 'data')`（ShortInfo 响应字段待补；非本项根因）。
 - D8c ⚠️（600/201/202/203 预览仍回退 group 1001；概率详情/已有数量未验）；D7 ⚠️。
+
+## 7. Round 63（2026-12-28）：默认世界完整击杀实机闭环（G3b-kill ✅）
+
+- 环境：默认配置（未设 `CFDG_HUNT_NEAR_CITY`、`CFDG_MONSTER_MAX_LEVEL`）；`hunt_state.json={}`（Round 61 已清空）；客户端重启后主城→世界→放大镜→搜索。
+- 时间线：
+  - 11:18:27 `1042→1043(775B)` 定位 (1304,1337)；`PopupBox_Search` 关闭；怪详情「稀有蛮族 0/5」+「攻击 15」（图 193）。
+  - 点击「攻击」(实际约 1343,284) → 11:18:45.055 `CSHeader type=1326 body=20` → 11:18:45.056 `S2C 1327 (81B) forecast-monster` → 11:18:46.113 `Open stack UI Menu_MarchFloat`（图 194：1 孙武队、克制、优势明显、行军时间 00:00:12、消耗体力 15、战斗后自动回城）。
+  - 点击「出征」→ 11:19:01.897 `PopupBox_MarchConfirm`（图 195：我军总兵力 1,749 / 敌军总兵数 1,500）。
+  - 点击「确定出征」→ 11:19:12.879 关闭 → 11:19:12.894 `PopupBox_Common2_h` 舰船装配提醒（图 196）。
+  - 点击「坚持出征」→ 11:19:22.379 `CSHeader type=1182 body=32`（actionType=2 target=9100000001 presetTeam=1）→ `HeroHunt WIN(1182) entity=9100000001 conf=211 Lv30 teamPower=17919/12000 heroes=[14,18,16] exp=600 heroResults=[{14:21→23},{18:21→23},{16:16→18}] items={2020:500,2021:500,7003:30} firstKill=True copper=3000 march=9700773893801`。
+  - 推送：`1183 (36B)`、`1028 (82B)`（items 2020×500/2021×500/7003×30 + 首胜 200/200/10）、`994 (24B delete=[9100000001] reason=MOCR_MonsterKilled)`、`1415 (277B, 52, killed=[9100000001])`、`552 (6375B)`。
+  - 客户端：11:19:23.577 关闭 `Menu_MarchFloat`；11:19:25.664 打开 `PopupBox_GetItem2`（图 197 恭喜获得：首胜 1帝国币×10/帝国币×30、技术点数 200/500、文化点数 200/500）；确认（11:19:55 关闭）后镜头处怪物消失、铜币 21.6万→21.9万（+3000）（图 198）。
+- 存档核验：英雄 `(14,23),(18,23),(16,18)`；items `2020=1300, 2021=1300, 7003=55`；`hunt_state.json` kills `{211:1}`、dead `9100000001`。
+- 结论：G3b/G3b-kill ✅；剩余 G4/G5（真实行军动画/路线/撤回、真实战斗回放/战报）仍 ⚠️（当前为服务端即时结算，与 Round 53 一致）。复现前清空 `hunt_state.json`。
