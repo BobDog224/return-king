@@ -62,3 +62,32 @@
 - 已实机：英雄配置/数据统计均为 3 个不同真实英雄（孙武、曹操、腓力四世）；reply error 消失；技能详情/部队加成页签可切换。
 - 残留（F3/G5 仍 ⚠️）：技能详情无技能明细、部队加成无兵种名/数值；每英雄伤害仍为相同自建分配（30000/22000/8000/2000，非真实回合回放）；概览 `BattleReportMvp`/“城池英雄未驻防”仍占位；兵力曲线/多子报告/`GetBattleReportV2(1225)`/观战未做。
 - 证据图：245–248。
+
+## 7. Round 79（2026-12-28）：技能详情真实技能明细（skillInfos + 每技能统计；伤害自建分配）—— 已实机；部队加成仍空
+
+### 7.1 协议结构（apk_net_pb 核对）
+- `HeroForBattleReport{1: HeroForBattle hero, 3: HeroStatistic4Report statistic}`；我们原先的 entry 已按此构造（1=hero、3=stat）。
+- `HeroForBattle.skillInfos(5)` = repeated `proto_HeroSkill{1:id, 2:level, 3:stage, ...}` —— 真实已学技能。
+- `HeroStatistic4Report.skills(1)` = repeated `HeroSkillStatistic4Report{1:skillId, 2:triggerCnt, 3:controlCnt, 4:damage, 5:cureAmount, ...}`。
+- 数据来源：`player.heroes[].skills`（`hero_equipped_skills`，真实：孙武14 [200016,200063]、曹操18 [200065,200008]、腓力四世16 [200064,200060]）；技能等级/阶来自 `player.skills`（proto_HeroSkill 列表，默认 1/1）。
+
+### 7.2 实现（`player_data._battle_side_performance`）
+- `heroes` 元组扩展为 `(heroId, level, star, power, skills)`；`build_battle_report_detail` 逐个 hero 取 `hero_equipped_skills(h)` 并传 `skill_meta`（skillId→(level,stage)）。
+- 每个英雄：`HeroForBattle` 追加 `proto_HeroSkill{1:id, 2:level, 3:stage}` 到 field 5；`HeroStatistic4Report` 追加 `HeroSkillStatistic4Report{1:skillId, 2:triggerCnt(首技能2/其余1), 3:controlCnt=0, 4:damage}` 到 field 1。
+- **自建标注**：技能 ID/等级/发动次数/增益文本来自真实技能与配置；**每技能伤害为自建分配**（总伤 30000：首技能 40%=12000，其余均分 60%=18000；2 技能→12000/18000），非真实回合回放。数据统计页的 30000/22000/8000/2000 仍为沙盒自建分配（与 R73 一致）。
+- 单测 `test_battle_report_detail.py` 追加断言：mainHero(HeroForBattle).skillInfos(5) ids == [200016,200063]、level>=1；statistic.skills(1) ids 同、damage == [12000,18000] 且和 30000、triggerCnt == [2,1]。
+
+### 7.3 实机（14:35 重启服务端+客户端；默认配置）
+- `14:36:08.931 CSHeader type=846 body=8 0a06200008011801` → 1471（**465 bytes**，R75 为 323）→ 847（84 bytes）；客户端 `_OnBattleReportDetailNtf>>>false` → `PopupBox_MailBattleAssemblyDetail`；无 heroInfo/技能相关 Lua 报错。
+- **图 262/r891「技能详情」**：页签列头 孙武/曹操/腓力四世 vs 无英雄×3；**6 个真实技能**：
+  - 孙武：**军神赠礼**（发动次数 2；增益效果 技能概率↑、谋略伤害↑）；**灵光乍现**（发动次数 1；跳过准备）
+  - 曹操：**避芒击惰**（发动次数 2；武力免伤、伤害提升）；**毁灭的预示**（发动次数 1；**伤害数 18000**）
+  - 腓力四世：**胜利的代价**（发动次数 2；主动概率↑）；**炼天之火**（发动次数 1；**伤害数 18000**）
+  - 其余 3 格“未学习”。→ 技能名/发动次数/效果文本来自真实技能配置；显示出的 18000 为自建分配值（已标注）。
+- **数据统计**（r893，未新归档）：仍为 孙武/曹操/腓力四世 各 30000/22000/0/8000/2000 等（与 R75 图 246 一致，无回归）。
+- **部队加成**（图 263/r892）：仍只有“队伍加成 / 兵种”行 + 蓝红条，无兵种名/数值（`buffers`/兵种名未下发）→ 本页仍未闭环。
+
+### 7.4 结论与残留
+- 已实机：技能详情页显示 3 个真实英雄的 6 个真实技能（名称/发动次数/增益效果/伤害数），无 Lua 报错。
+- 仅单测/自建：每技能伤害分配（12000/18000）为自建；数据统计的每英雄 30000/22000/8000/2000 为沙盒自建；技能等级/阶默认 1。
+- 残留（F3/G5 仍 ⚠️）：部队加成数值/兵种名未下发；MVP/兵力曲线/多子报告/`GetBattleReportV2(1225)`/观战未做；伤害非真实回合回放。

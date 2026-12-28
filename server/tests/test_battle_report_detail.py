@@ -126,6 +126,20 @@ class BattleReportDetailTests(unittest.TestCase):
             [proto.first_varint(main_hero, 1)] + [proto.first_varint(h, 1) for h in sub_heros],
             [14, 18, 16],
         )
+        # Round 79：技能明细——mainHero(HeroForBattle).skillInfos(5) 为真实已学技能
+        # （孙武 14：200016/200063）；HeroStatistic4Report.skills(1) 每技能含
+        # skillId/triggerCnt/damage（伤害为自建分配：首技能 40%、其余 60%，和=30000）
+        s_infos = [proto.as_dict(x) for x in _as_list(main_hero.get(5))]
+        self.assertEqual([proto.first_varint(x, 1) for x in s_infos], [200016, 200063])
+        self.assertTrue(all(proto.first_varint(x, 2) >= 1 for x in s_infos))  # level>=1
+        main_stat = proto.as_dict(proto.first_bytes(main_entry, 3) or b"")
+        sk_stats = [proto.as_dict(x) for x in _as_list(main_stat.get(1))]
+        self.assertEqual([proto.first_varint(x, 1) for x in sk_stats], [200016, 200063])
+        self.assertEqual(
+            [proto.first_varint(x, 4) for x in sk_stats], [12000, 18000]
+        )  # 自建分配
+        self.assertEqual(sum(proto.first_varint(x, 4) for x in sk_stats), 30000)
+        self.assertEqual([proto.first_varint(x, 2) for x in sk_stats], [2, 1])  # triggerCnt
         # 伤害数组仍按 3 名展示英雄给 3 项（沙盒自建分配）
         self.assertEqual(len(_packed_ints(hinfo.get(5))), 3)
         self.assertEqual(len(_packed_ints(hinfo.get(6))), 3)

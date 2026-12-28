@@ -3221,13 +3221,19 @@ def _battle_side_performance(
     kill: int,
     profile: bytes,
     battle_time_ms: int,
-    heroes: list[tuple[int, int, int, int]] | None = None,
+    heroes: list[tuple] | None = None,
+    skill_meta: dict[int, tuple[int, int]] | None = None,
 ) -> bytes:
     """BattleReportTeamPerformance{1:soldierResults,3:heroInfo,4:profiles,9:uid,11:battleTimeMs}.
 
     Round 73：详情对比 UI（Pan_MailBattleAssemblyDetail_P1.lua:163）读取 heroInfo；
-    heroes = [(heroId, level, star, power)]，据其构造 BattleReportHeroInfo
+    heroes = [(heroId, level, star, power, skills?)]，据其构造 BattleReportHeroInfo
     {3:mainHero, 4:heros[], 5:normalDamage[], 6:realDamage[]}（伤害为沙盒自建分配）。
+    Round 79：补「技能详情」真实数据——HeroForBattle.skillInfos(5) 写该英雄已学技能
+    （proto_HeroSkill{id,level,stage}，来自 player.heroes[].skills，真实）；同时
+    HeroStatistic4Report.skills(1) 每技能写 HeroSkillStatistic4Report{skillId,
+    triggerCnt, controlCnt, damage}。**每技能伤害仍为自建分配**（总伤 30000：主将技/
+    首技能 40%，其余均分 60%），非真实回合回放，逐项标注。
     """
     s = st or {}
     soldier_id = int(s.get("soldier", 0) or 0)
@@ -3246,15 +3252,48 @@ def _battle_side_performance(
         total_each = 30000
         normal_each = 22000
         entries = []
-        for hid, level, star, power in hs:
+        for item in hs:
+            hid, level, star, power = int(item[0]), int(item[1]), int(item[2]), int(item[3])
+            skill_ids = [int(x) for x in (item[4] if len(item) > 4 and item[4] else [])]
             hfb = (
                 proto.vint(1, int(hid))
                 + proto.vint(2, int(level))
                 + proto.vint(3, int(star))
                 + proto.vint(7, int(power))
             )
+            sm = skill_meta or {}
+            # 真实已学技能（技能详情页签“英雄→技能”列）
+            for sid in skill_ids:
+                lv, stage = sm.get(int(sid), (1, 1))
+                hfb += proto.message(
+                    5,
+                    proto.vint(1, int(sid))
+                    + proto.vint(2, int(lv))
+                    + proto.vint(3, int(stage)),
+                )  # HeroForBattle.skillInfos(5) = proto_HeroSkill
+            # 每技能统计（自建伤害分配；主将技/首技能 40%，其余均分 60%）
+            sk_stats = b""
+            if skill_ids:
+                n = len(skill_ids)
+                main_dmg = int(total_each * 0.4)
+                rest = total_each - main_dmg
+                if n == 1:
+                    alloc = [total_each]
+                else:
+                    each = rest // (n - 1)
+                    alloc = [main_dmg] + [each] * (n - 1)
+                    alloc[1] += rest - each * (n - 1)
+                for idx, sid in enumerate(skill_ids):
+                    sk_stats += proto.message(
+                        1,
+                        proto.vint(1, int(sid))
+                        + proto.vint(2, 2 if idx == 0 else 1)  # triggerCnt
+                        + proto.vint(3, 0)  # controlCnt
+                        + proto.vint(4, int(alloc[idx])),  # damage（自建分配）
+                    )
             stat = (
-                proto.vint(10, total_each)
+                sk_stats
+                + proto.vint(10, total_each)
                 + proto.vint(11, normal_each)
                 + proto.vint(12, 8000)
                 + proto.vint(13, 2000)
@@ -3322,7 +3361,16 @@ def build_battle_report_detail(
         + proto.message(4, left_stat)
         + proto.message(5, right_stat)
     )
-    self_heroes: list[tuple[int, int, int, int]] = []
+    skill_meta: dict[int, tuple[int, int]] = {}
+    for sk in getattr(p, "skills", None) or []:
+        try:
+            skill_meta[int(sk.get("id", 0) or 0)] = (
+                int(sk.get("level", 1) or 1),
+                int(sk.get("stage", 1) or 1),
+            )
+        except Exception:
+            continue
+    self_heroes: list[tuple] = []
     for h in list(getattr(p, "heroes", None) or [])[:3]:
         try:
             self_heroes.append(
@@ -3331,12 +3379,13 @@ def build_battle_report_detail(
                     int(h.get("level", 1) or 1),
                     int(h.get("star", 5) or 5),
                     int(h.get("power", 0) or 0),
+                    [int(s) for s in (hero_equipped_skills(h) or [])],
                 )
             )
         except Exception:
             continue
     left_perf = _battle_side_performance(
-        uid_self, self_t, kill_self, own, send, heroes=self_heroes
+        uid_self, self_t, kill_self, own, send, heroes=self_heroes, skill_meta=skill_meta
     )
     right_perf = _battle_side_performance(enemy_uid, enemy_t, kill_enemy, enemy, send)
     sub = proto.message(1, left_perf) + proto.message(2, right_perf)

@@ -936,3 +936,10 @@ python -m unittest discover -s server\tests -v
 - **`Cant find army` 语义**：14:23:26.628 对已在 14:22:56.988 到达删除的 march 出现 → 点击已删除/位置不符的部队位置时触发；按当前位置点选正常。
 - **NFUE_TroopsRecall(140)**：`Float_ArmyOptionBtn` 的 `ArmyReturn` 入口受 `IsUnlock(NFUE_TroopsRecall)` 门控；已加入 `WORLD_FEATURE_UNLOCK_IDS`（`player_data._feature_unlock`，断言 (140,1)）。但选中态仍只有“行军规划”（`NFUE_MarchPathPlanning=800` 未解锁也显示），回城/撤回按钮未出现；实机未发出 1182 `EA_Return(7)` → 撤回/回城仍**仅单测**；入口候选：多选 HUD `m_BtnRecall`、更多菜单、顶部头盔面板。
 - **测试**：116 项全绿；G4 仍 ⚠️；图 259–261、`analysis/g4_evidence.md` §12。
+
+## 50. Round 79（2026-12-28）：F3 技能详情真实技能明细实机（6 个真实技能，自建伤害逐项标注）；G4 回城/撤回入口探索（“i”=取消选中）
+
+- **F3 技能详情**：`HeroForBattle.skillInfos(5)` 写入真实已学技能（孙武 200016/200063、曹操 200065/200008、腓力四世 200064/200060）；`HeroStatistic4Report.skills(1)` 每技能 `HeroSkillStatistic4Report{skillId,triggerCnt,controlCnt,damage}`。**自建标注**：技能 ID/等级/发动次数/增益文本来自真实技能与配置，**每技能伤害为自建分配**（总伤 30000：首技能 40%=12000、其余 60%=18000），数据统计的 30000/22000/8000/2000 仍为沙盒自建（非真实回合回放）。
+- **实机 14:36:08**：`846` → 先 `1471(465B)` 后 `847(84B)` → 技能详情（图 262/r891）：孙武 军神赠礼（发动2/技能概率↑/谋略伤害↑）、灵光乍现（发动1/跳过准备）；曹操 避芒击惰（发动2/武力免伤/伤害提升）、毁灭的预示（发动1/伤害数 18000）；腓力四世 胜利的代价（发动2/主动概率↑）、炼天之火（发动1/伤害数 18000）；其余“未学习”；无 Lua 报错。**部队加成仍空**（图 263/r892：“队伍加成/兵种”+蓝红条，无兵种名/数值，`buffers` 未下发）。
+- **G4 回城/撤回入口探索**：60s 行军 `march=9700773929161` +35.1s 选中（图 264/r880，倒计时 `00:00:23`）；点顶部“i”(1282,191) → **取消选中**（无面板/无请求）；`NFUE_TroopsRecall=140` 已解锁仍未见回城/撤回按钮（`funcTypeWithdrawFloatOption` 在敌方/relation 分支）；撤回/回城仍**仅单测**。
+- **测试**：116 项全绿；F3/G4/G5 仍 ⚠️；图 262–264；`analysis/f3_battle_report_evidence.md` §7、`analysis/g4_evidence.md` §13。
