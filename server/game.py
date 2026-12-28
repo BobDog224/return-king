@@ -20,6 +20,7 @@ import game_logic
 import game_protocol
 import hero_hunt
 import player_data
+import world
 
 
 log = logging.getLogger("cfdg.game")
@@ -152,6 +153,19 @@ class GameServer:
                         await writer.drain()
                     except Exception:
                         break
+                # Round 70：到达后删除行军的 WET_Army 实体（entityId=marchId）。
+                try:
+                    mframe = game_protocol.encode_game_frame(
+                        world.WORLD_ENTITY_NTF,
+                        0,
+                        hero_hunt.build_world_entity_delete_ntf(
+                            [int(march.get("marchId", 0) or 0)], hero_hunt.MOCR_DEFAULT
+                        ),
+                    )
+                    writer.write(session.data(mframe))
+                    await writer.drain()
+                except Exception:
+                    pass
             frame = game_protocol.encode_game_frame(
                 game_logic.ROOT_ATTR_NTF, 0, player_data.build_root_attr_ntf(player)
             )

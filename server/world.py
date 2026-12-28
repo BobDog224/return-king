@@ -125,7 +125,10 @@ PLAYER_CITY_Y = 266500
 
 WET_PLAYER_CITY = 1
 WET_RESOURCE = 2
+WET_RICH_RESOURCE = 3
+WET_ARMY = 4
 WET_MONSTER = 7
+MS_MOVING = 1  # ArmyState.MS_Moving
 
 ECT_SELF_PLAYER_CITY = 1
 ECT_COMMON_BASECOMBAT = 201
@@ -510,6 +513,59 @@ def build_resource_land_world_entity(
     out += proto.vint(1, int(entity_id))  # entityId
     out += proto.vint(2, WET_RESOURCE)  # entityType = WET_Resource
     out += proto.message(7, b"")  # propertyOwner (neutral)
+    out += proto.message(51, bytes(compat))  # compatibleComponentMap
+    return bytes(out)
+
+
+def build_march_world_entity(p: Any, march: dict[str, Any], *, now_ms: int | None = None) -> bytes:
+    """proto_WorldEntityAttr for a player's WET_Army(4) march (Round 70 G4 客户端可见行军试验)。
+
+    minimal shape: entityId=marchId, entityType=WET_Army(4), propertyOwner=_owner(p),
+    compatibleComponentMap: 4 army{armyId, moveAttr{srcPoint,dstPoint,pathPoint,
+    startTick,endTick,targetInfo}, createTime, armyState=MS_Moving(1), presetTeamId,
+    posAttr{entitySize,position}}, 206 positionComponent。
+    官方 WET_Army 完整样本本地没有（见 analysis/hunt_notes.md），字段按 proto_ArmyAttr /
+    proto_MoveAttr / 现有 monster 组件形状自建，待实机对照。
+    """
+    now_ms = int(now_ms if now_ms is not None else time.time() * 1000)
+    mid = int(march.get("marchId", 0) or 0)
+    sx, sy = int(march.get("srcX", PLAYER_CITY_X)), int(march.get("srcY", PLAYER_CITY_Y))
+    dx, dy = int(march.get("targetX", sx)), int(march.get("targetY", sy))
+    start = int(march.get("startedAt", now_ms) or now_ms)
+    end = int(march.get("arriveAt", start + 1000) or (start + 1000))
+    team = int(march.get("presetTeamId", 1) or 1)
+    path = proto.message(
+        4,
+        proto.packed_varints(3, [sx, dx])
+        + proto.packed_varints(4, [sy, dy]),
+    )
+    move = (
+        proto.message(1, world_position(sx, sy))  # srcPoint
+        + proto.message(2, world_position(dx, dy))  # dstPoint
+        + proto.message(5, path)  # pathPoint -> coordPath
+        + proto.vint(10, start)  # startTick
+        + proto.vint(11, end)  # endTick
+        + proto.message(16, b"")  # targetInfo
+    )
+    pos_attr = proto.vint(1, 3) + proto.message(3, world_position(sx, sy))
+    army = (
+        proto.vint(1, mid)  # armyId
+        + proto.message(4, move)  # moveAttr
+        # combatAttr(5)：客户端 OutsideNormalArmyEntity.lua:1419 / BattleHead 读取；
+        # 缺失会报 "attempt to index a nil value (field 'combatAttr')"。
+        + proto.message(5, proto.vint(6, 0))  # proto_CombatAttr{combatState=0}
+        + proto.vint(6, start)  # createTime
+        + proto.vint(9, MS_MOVING)  # armyState = MS_Moving
+        + proto.vint(17, team)  # presetTeamId
+        + proto.message(27, pos_attr)  # posAttr
+    )
+    common = proto.vint(1, start) + proto.vint(2, 0) + proto.vint(3, now_ms)
+    compat = proto.message(4, army) + proto.message(206, pos_attr)
+    out = bytearray()
+    out += proto.vint(1, mid)  # entityId = marchId
+    out += proto.vint(2, WET_ARMY)  # entityType = WET_Army(4)
+    out += proto.message(4, common)  # entityCommon
+    out += proto.message(7, _owner(p))  # propertyOwner
     out += proto.message(51, bytes(compat))  # compatibleComponentMap
     return bytes(out)
 

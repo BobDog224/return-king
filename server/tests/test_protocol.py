@@ -1536,14 +1536,39 @@ class EconomyTests(unittest.TestCase):
             )
             with mock.patch.object(hero_hunt, "default_store", return_value=hstore):
                 replies = game_logic.handle_message(state, make_frame(1182, 10, body))
-                # 阶段 1：只回 1183（行军被接受），不立即结算/不给奖励、不杀怪
-                self.assertEqual([r.msg_type for r in replies], [1183])
+                # 阶段 1：回 1183（行军被接受）+ 994/1415 推送 WET_Army(4) 行军实体（Round 70）；
+                # 不立即结算/不给奖励、不杀怪
+                self.assertEqual([r.msg_type for r in replies], [1183, 994, 1415])
                 res = proto.as_dict(proto.first_bytes(proto.as_dict(replies[0].body), 4) or b"")
                 march_entity = proto.first_varint(res, 1, 0)
                 self.assertGreater(march_entity, 0)
                 self.assertNotEqual(march_entity, monster_id)
                 self.assertEqual(proto.first_varint(res, 2, 0), 1)  # presetTeamId
                 self.assertEqual(proto.first_varint(res, 3, 0), 0)  # ret=0
+                # 994 full：包含 WET_Army(4) 实体 entityId=marchId、army 组件(4)/position(206)
+                full = proto.as_dict(replies[1].body)
+                ents = [proto.as_dict(e) for e in full.get(3, [])]
+                march_ent = next(
+                    (e for e in ents if proto.first_varint(e, 1, 0) == march_entity), None
+                )
+                self.assertIsNotNone(march_ent, "march WET_Army entity missing in 994 full")
+                self.assertEqual(proto.first_varint(march_ent, 2, 0), 4)  # WET_Army
+                compat = proto.as_dict(proto.first_bytes(march_ent, 51) or b"")
+                self.assertIn(4, compat)  # army component
+                self.assertIn(206, compat)  # position component
+                # 1415 field1 may be packed varints
+                view_d = proto.as_dict(replies[2].body)
+                packed = view_d.get(1)
+                if isinstance(packed, list):
+                    packed = packed[0] if packed else b""
+                ids: list[int] = []
+                if packed:
+                    pos = 0
+                    while pos < len(packed):
+                        v, pos = proto.read_varint(packed, pos)
+                        ids.append(int(v))
+                self.assertIn(march_entity, ids)
+                self.assertIn(monster_id, ids)
                 saved = hstore.get(state.uid)
                 marches = hero_hunt.pending_marches(saved)
                 self.assertEqual(len(marches), 1)

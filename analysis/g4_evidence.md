@@ -32,3 +32,37 @@
 
 ## 5. 复现
 `Set-Content server\data\hunt_state.json '{}'` → 默认启动服务端 → 重启客户端 → 主城→世界→跳过视频→放大镜→搜索→攻击→出征→确定出征→强行出征→坚持出征；观察 `server/logs/server.log` 的 `HeroMarch START(1182)`、`S2C 1183 ... march-started(in 12s)`、`tick: march ... arrived`，及客户端在 ~+16s 后弹出奖励弹窗。
+
+
+## 6. Round 70：客户端可见行军部队实体（WET_Army 实验第一版；G4 仍 ⚠️）
+
+### 6.1 客户端侧依据
+- `Outside/Map/Net/OutsideMapNet.lua`：`WorldEntityNtf` → `OnWorldEntityNtf`（`processFullUpdateEntity`/`processChangeUpdateEntity`/`processDeleteInfo`）与 `InViewEntityListNtf` → `OnInViewEntityListNtf` 驱动世界实体；`MapCoreMgr` 对 `WET_Army` 有专门分支（`IsMapEntityInView`/`MapEntityAdd`/`CreateMapEntityIcon`/`GetMapEntityIconByEntityId`）。
+- `ResKeywords.pb` 枚举：`WET_PlayerCity=1, WET_Resource=2, WET_RichResource=3, WET_Army=4, WET_Monster=7`；ArmyState：`MS_Moving=1, MS_ReturnHome=6`；MarchAction：`MA_FightMonster=22, MA_Return=6`。`ChangeEntityAction_S2C` 只有 `resultList{entityId,presetTeamId,ret}`（无 march 数据），所以行军实体必须走 `WorldEntityNtf` 推送。
+- 官方 `WET_Army` 完整 994 样本本地没有（`analysis/hunt_notes.md`），字段按 `proto_ArmyAttr`/`proto_MoveAttr`/`proto_PositionAttr` 与 monster 组件形状自建近似。
+
+### 6.2 实现
+- `server/world.py`：新增 `WET_ARMY=4`、`MS_MOVING=1`、`build_march_world_entity(p, march)`：
+  - entityId=marchId；entityType=4；entityCommon{create,0,logic}；propertyOwner=_owner(p)；
+  - compatibleComponentMap：`4 army{1:armyId, 4:moveAttr{1:srcPoint,2:dstPoint,5:pathPoint{coordPath{xArray=[sx,dx],yArray=[sy,dy]}},10:startTick,11:endTick,16:targetInfo}, 5:combatAttr{6:combatState=0}, 6:createTime, 9:MS_Moving, 17:presetTeamId, 27:posAttr{1:3,3:position(sx,sy)}}` + `206 positionComponent`。
+- `server/hero_hunt.py`：`start_march` entry 增 `presetTeamId`。
+- `server/game_logic.py`（1182 行军分支）：`1183` 之后追加 `994 WorldEntityNtf(full=54 + march <id>)`（`alive_world_entities` + `(marchId, build_march_world_entity)`）与 `1415 InViewEntityListNtf(54 + march <id>)`；env `CFDG_MARCH_ENTITY=0` 可关闭；日志 `HeroMarch ENTITY push march=... WET_Army armyState=MS_Moving path=(262100,266500)->(260900,267400) team=1`。
+- `server/game.py`（tick 到达）：推 1028/994(删除怪)/1415 后再推 `994 deleteInfo[marchId]`（`build_world_entity_delete_ntf([marchId], MOCR_DEFAULT)`）。
+- 单测：`test_change_entity_action_1182_hunt_settlement` 更新为 `[1183, 994, 1415]`，校验 994 full 含 `WET_Army(4)` 实体（entityId=marchId、compatibleComponentMap 含 4 army 与 206 position）、1415 含 marchId 与 monsterId；其余阶段不变。112 项全绿。
+
+### 6.3 实机（两次，均默认配置 + 清 hunt_state）
+- **第一次（12:35:32）**：`12:35:32.071 1182` → `12:35:32.073 HeroMarch START march=9700773890711 cost=12s` → `12:35:32.075 HeroMarch ENTITY push march=9700773890711 WET_Army armyState=MS_Moving path=(262100,266500)->(260900,267400) team=1` → `1183 (35B)` + `994 (3749B) full=54 + march` + `1415 (289B) 54 + march`；`12:35:44.561 tick: march arrived won=True exp=600 ... copper=3000`。
+  - 行军中截图 r645/r646（图 229/230）：世界地图 (1304,1337) 处出现 **部队 BattleHead**：圆形头像（红环）+ 标签“备军 … [联盟]简玩家名称七个字 … 100K x2”+ 文案 **“前往驾乘中”**；怪物仍在。→ 客户端已把 WET_Army 实体渲染为行军部队。
+- **第二次（12:38:18，已补 army.combatAttr(5)）**：`12:38:18.087 1182` → `12:38:18.090 START march=9700773950881` → `12:38:18.092 ENTITY push` → `994 (3753B) full=54 + march` + `1415 (289B)`；`12:38:30.646 tick arrived won=True exp=600 copper=3000` → `12:38:33.863 Open PopupBox_GetItem2` 奖励弹窗（图 232/r652）→ 确认 → `12:39:02.512 Close`、部队标记与怪物都消失、铜币 22.8万→23.1万（图 233/r653）。
+- **残留问题（实测）**：
+  - Lua 报错：`Outside/Army/Entity/OutsideNormalArmyEntity.lua.bytes:1419: attempt to index a nil value (field 'combatAttr')`；`BattleHeadItemNamePreIcon.lua:25`、`BattleHeadItemBase.lua:86/105` 同类（都指向 `combatAttr` nil）。补 `army.combatAttr(5){combatState=0}` 后仍报 → 客户端读的 `combatAttr` 可能来自其它对象/组件（如 RootAttr 的 self army 数据或 entityData 顶层），需在部队实体加载时新 dump `OutsideNormalArmyEntity.lua` 定位。
+  - 铭牌为占位：“简玩家名称七个字”、战力“100K”、“x2” 非真实数据 → 需补 troop/hero/army 属性组件（proto_TroopAttr/hero 列表/combat 数值）。
+  - 部队图标停在目标点（r645/r646/r651 位置不变），无路径插值移动/路线描边；未使用 MarchInfo/marchPathPoint 等真实行军表现字段。
+  - `撤回 533`/回城行军、`CreateMarch2 982` 其它 action 未做；`_tick_once` 发送删除帧无单测（实机验证）。
+
+### 6.4 证据图
+- 229 `docs/screenshots/229-g4-march-battlehead-visible-run1.png`（r645）
+- 230 `docs/screenshots/230-g4-march-battlehead-visible-run1b.png`（r646）
+- 231 `docs/screenshots/231-g4-march-battlehead-combatattr-attempt.png`（r651，补 combatAttr 后仍显示 BattleHead）
+- 232 `docs/screenshots/232-g4-arrival-reward-with-army-entity.png`（r652 到达奖励）
+- 233 `docs/screenshots/233-g4-after-confirm-army-and-monster-gone.png`（r653 确认后部队+怪物消失、铜币 23.1万）

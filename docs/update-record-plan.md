@@ -1259,3 +1259,10 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - D12：英雄面板技能“对酒当歌” → `PopupBox_HeroSkillLevelUp`（图 228：技能详情，怒气消耗 400.0、谋略加成 630.00%）；未见升级按钮，滑动/箭头点击无 1024/1025 C2S → 仍 ⚠️。
 - 运维注：清 hunt_state 后需触发 UpdatePlayerView（拖地图/重进世界）或重启客户端重推 994 full+1415。
 - 无代码改动；测试 112 项全绿。D7/G4/G5/D8c 未变。
+
+## 66. Round 70（2026-12-28）：G4 客户端可见行军部队实体·第一版（WET_Army）+ G3b-kill 行纠正
+
+- G3b-kill 行：按监督意见补“Round 63 为旧即时结算（划除保留历史）；Round 68 起 1182 先登记 12s 行军、到达后结算，复验图 219–225；Round 69 再次复验图 226/227”，避免旧流程当现行行为。
+- WET_Army 实体：`world.build_march_world_entity`（WET_Army=4/MS_Moving=1；army 组件 4 + position 206；moveAttr/pathPoint/startTick/endTick/combatAttr/presetTeamId/posAttr）；1182 → 1183 + 994(full=54+march) + 1415(54+march)；到达 tick 追加 994 deleteInfo[marchId]；env CFDG_MARCH_ENTITY=0 可关。单测 112 项全绿。
+- 实机：12:35:32、12:38:18 两次打野行军中世界地图出现部队 BattleHead（头像+“备军”+“前往驾乘中”，图 229–231）；到达 12:38:30 tick 结算→12:38:33 奖励弹窗（图 232）→确认后部队与怪物消失、铜币 23.1万（图 233）。
+- 残留：`OutsideNormalArmyEntity.lua:1419 combatAttr nil` Lua 报错（补 army.combatAttr 后仍报）；铭牌占位（简玩家名称七个字/100K/x2）；停在目标点无路线/移动插值；撤回 533/回城、982 其它 action 未做。G4 保持 ⚠️；G5/D7/D8c 未变。

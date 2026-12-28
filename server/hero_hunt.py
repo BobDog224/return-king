@@ -967,6 +967,7 @@ def start_march(
         "confId": int(conf_id),
         "teamPower": int(team_power(player, hero_ids, soldiers)),
         "heroIds": [int(h) for h in hero_ids],
+        "presetTeamId": int(req.get("preset_team_id", 0) or 0) or 1,
         "req": req,
         "costTime": int(cost),
         "startedAt": int(now_ms),

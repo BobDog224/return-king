@@ -595,7 +595,7 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
                 + proto.vint(2, int(team_id))
                 + proto.vint(3, 0)
             )
-            return [
+            replies = [
                 Reply(
                     1183,
                     proto.message(4, action_res),
@@ -603,6 +603,49 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
                     % int(march_entry["costTime"]),
                 )
             ]
+            # Round 70（G4 客户端可见行军试验）：随 1183 推送 WET_Army(4) 部队实体
+            # （entityId=marchId，army 组件含 moveAttr 起止点/路径/startTick/endTick + position），
+            # 并把 marchId 加入 InViewEntityListNtf；到达时由 tick 删除该实体。
+            # 官方 WET_Army 完整样本缺失，字段为自建近似；可用 CFDG_MARCH_ENTITY=0 关闭。
+            import os as _os
+
+            if str(_os.environ.get("CFDG_MARCH_ENTITY", "1") or "1").strip() not in ("0",):
+                try:
+                    hunt_state = hero_hunt.default_store().get(state.uid)
+                    entities = list(hero_hunt.alive_world_entities(player, hunt_state))
+                    army_entity = world.build_march_world_entity(player, march_entry)
+                    entities.append((int(result_entity), army_entity))
+                    replies.append(
+                        Reply(
+                            world.WORLD_ENTITY_NTF,
+                            world.build_world_entity_ntf(player, entities),
+                            ntf=True,
+                            tag=world.WORLD_FULL_ENTITY_TAG,
+                            note="WorldEntityNtf(full=%d + march %d)"
+                            % (len(entities), int(result_entity)),
+                        )
+                    )
+                    replies.append(
+                        Reply(
+                            world.IN_VIEW_ENTITY_LIST_NTF,
+                            world.build_in_view_entity_list_ntf([eid for eid, _e in entities]),
+                            ntf=True,
+                            note="InViewEntityListNtf(%d + march %d)"
+                            % (len(entities), int(result_entity)),
+                        )
+                    )
+                    log.info(
+                        "HeroMarch ENTITY push march=%d WET_Army armyState=MS_Moving path=(%d,%d)->(%d,%d) team=%d",
+                        int(result_entity),
+                        int(march_entry.get("srcX", 0)),
+                        int(march_entry.get("srcY", 0)),
+                        int(march_entry.get("targetX", 0)),
+                        int(march_entry.get("targetY", 0)),
+                        int(march_entry.get("presetTeamId", 1) or 1),
+                    )
+                except Exception:
+                    log.exception("march entity push failed; continue without army entity")
+            return replies
         if outcome is not None:
             state.store.save(player)
             if outcome.ok and outcome.march_id:

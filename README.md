@@ -873,3 +873,9 @@ python -m unittest discover -s server\tests -v
 - **D12 进展**：英雄面板点技能“对酒当歌”打开 `PopupBox_HeroSkillLevelUp`（图 228：技能详情 怒气消耗 400.0、谋略加成 630.00%，技能位/锁/箭头），页面未见“升级”按钮；滑动/点箭头无 1024/1025 C2S → 升级入口仍待定位（需弹窗打开时新内存 dump）。
 - 运维注：手动清 `hunt_state.json` 后需触发 `UpdatePlayerView`（拖动地图/重进世界）或重启客户端，服务器才会重推 994 full + 1415 让怪物重新渲染（12:26:49 实测）。
 - 测试 112 项保持全绿（本轮无代码改动）；D7 ⚠️、G4 ⚠️、G5 ⚠️、D8c ⚠️ 未变；证据图 226–228、`analysis/d11_evidence.md`。
+
+## 41. Round 70（2026-12-28）：G4 客户端可见行军部队实体·第一版（WET_Army；G4 仍 ⚠️）+ G3b-kill 行纠正
+- **G3b-kill 行纠正**：G3b-kill 证据列改为“Round 63 旧即时结算（划除保留历史）+ Round 68 起现行计时行军：1182 仅回 1183，到达 tick 才结算并推 1028/994/1415/552，复验图 219–225；Round 69 再次复验图 226/227”。
+- **WET_Army 实体**：`world.build_march_world_entity` 构造 `WET_Army(4)` 部队实体（entityId=marchId、owner、army 组件 4：moveAttr 起止点/路径/startTick/endTick + combatAttr(5){combatState=0} + armyState=MS_Moving(1) + presetTeamId + posAttr；position 206）；1182 后追加 `994 full=54+march`、`1415 54+march`；到达 tick 追加 `994 deleteInfo[marchId]`；`CFDG_MARCH_ENTITY=0` 关闭。单测 112 项全绿（1182 测试更新为 `[1183,994,1415]` + WET_Army 断言）。
+- **实机**：12:35:32 / 12:38:18 两次打野，行军中世界地图出现 **部队 BattleHead**（头像 + “备军” + “前往驾乘中”，图 229–231/r645、r646、r651）；到达 12:38:30 tick 结算 → 12:38:33 奖励弹窗（图 232/r652）→ 确认后部队标记与怪物都消失、铜币 +3000（图 233/r653）。
+- **残留（G4 ⚠️）**：`OutsideNormalArmyEntity.lua:1419 combatAttr nil` Lua 报错（补 army.combatAttr 后仍报，需新 dump 定位）；铭牌占位（简玩家名称七个字/100K/x2）；部队停在目标点无路线/移动插值；撤回 533/回城、982 其它 action 未做。G5/D7/D8c 未变。
