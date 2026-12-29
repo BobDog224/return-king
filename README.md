@@ -1517,3 +1517,13 @@ python -m unittest discover -s server\tests -v
 - **边界**：第 50 抽触发（“不晚于 50 抽”）；候选/未拥有优先为自建；「每5次招募必得传奇英雄」（600/15/16）与「10次必赠史诗或传奇」未按官方重做（自建 5 抽/10 抽保底）；客户端“剩余次数 50/50”为客户端展示。
 - **证据**：`analysis/r138_pool19_special_evidence.md`、`analysis/r138_pool19_live_log.txt`、图 552–553、清单 §CS Round 138。
 - **下一批**：实现「每5次招募必得传奇英雄」（600/15/16，必得 5★）与「10次必赠史诗或传奇」口径核对 → D9/D18b（AOEPBIN 阻塞复核）→ D13 悬项 → D15/D16。
+
+## 110. Round 139（2026-12-29）：官方 f39「每 5 次招募必得传奇英雄」（池 600/15/16）实现 + 实机
+
+- **规则**：f39 池 600「每5次招募必得传奇英雄」；15/16「开服持续5日；每5次招募必得传奇英雄」；客户端万里江山页「每次普通招募必赠史诗或传奇 / 每5次普通招募必赠传奇」（图 555/r2083）。
+- **实现**：`FIVE_PITY_LEGEND_POOLS=(600,15,16)`；`recruit_hero` 按池 `pityOrange` **逐抽计数**，每满 5 抽强制 `_ensure_card(featured, allowed)`（5★ 英雄卡；未拥有优先；全部已拥有→信物）；不受本批是否已出其它英雄影响；抽到重置；其余池旧规则；10 连 featured 保底保留。
+- **单测（167→168 项 OK）**：`test_five_pity_legend_round139`：5 连第 1 抽已出英雄 1 仍第 5 抽传奇；单抽前 4 无英雄→第 5 抽传奇/pity 0→第 6 抽不强制；10 连第 5/10 抽各传奇。
+- **实机（图 554–555；`analysis/r139_pool600_live_log.txt` 10 行）**：注入池 600 `{totalRecruitCnt4,sinceOrange4,sincePurple4,pityOrange4}` → 11:14:28 重连 → 万里江山页提示 2/22 → 11:16:02 单抽 `492 body=17 38004001100120001804480008d8045000` → 日志 `RecruitHero pool=600 x1 … newHeroes=[8] orange=1 pity=0 skillPoint+10 pulls=[[(1008, 1)]]` → 结果页（图 554/r2085，新英雄 8）；存档 `extroByPool.600={gained1,total5,since0,sincePurple0,pity0}`、英雄 15→16；552 池 600 `gained1/idx5/before0/next25`；11:16:39 重登保持；恢复干净存档 11:17:00 重连。
+- **边界**：池 pity 逐抽近似（抽到任何英雄重置）；10 连另保留自建 featured 保底；池 19 十连仍给 featured 12；「每次/10次必赠史诗或传奇」未逐抽限制。
+- **证据**：`analysis/r139_five_pity_legend_evidence.md`、`analysis/r139_pool600_live_log.txt`、图 554–555、清单 §CS Round 139。
+- **下一批**：按官方「每次必赠史诗或传奇 / 10次必赠史诗或传奇」核对抽卡内容保底 → D9/D18b（AOEPBIN 阻塞复核）→ D13 悬项 → D15/D16。

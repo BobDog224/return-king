@@ -1805,3 +1805,11 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 实机：注入 total=48 → 新人特选「招募5次」→ 金币确认 → 11:10:17 日志 `RecruitHero pool=19 x2 … newHeroes=[40] orange=1 pulls=[[(20057,1)],[(1040,1)]] limitStop=True specialHero=40` → 结果页 2 张含孙尚香（新 5★，图 552/r2078）；存档 extroByPool.19 total50/specialGranted true/gained1；金币 −396；552 池 19 gained1/idx50/before0/next25 → 11:11:11 再抽 RECRUIT_LIMIT（图 553/r2079），存档不变 → 11:11:46 重登保持 → 恢复干净存档 11:11:59。
 - 证据：analysis/r138_pool19_special_evidence.md、r138_pool19_live_log.txt（9 行）、图 552–553、README §109、清单 §CS Round 138。
 - 边界：第 50 抽触发；候选/未拥有优先自建；每5次必得传奇（600/15/16）与 10次必赠史诗或传奇未重做。
+
+## 135. Round 139（2026-12-29）：官方 f39「每5次招募必得传奇英雄」（池 600/15/16）实现 + 实机
+
+- FIVE_PITY_LEGEND_POOLS=(600,15,16)；recruit_hero 按池 pity 逐抽，每满 5 抽强制 _ensure_card(featured, allowed)→5★ 英雄卡（未拥有优先/已有→信物）；不受本批已出英雄影响、抽到重置；其余池旧规则；10 连 featured 保留。
+- 单测 test_five_pity_legend_round139（5 连第1抽已出英雄仍第5抽传奇；单抽 4→第5传奇并重置/第6不强制；10 连第5/10各传奇）；167→168 项 OK。
+- 实机：注入池 600 pityOrange=4 → 万里江山页（r2083 规则文本与 2/22 提示）→ 11:16:02 单抽 → 日志 newHeroes=[8] orange=1 pity=0 pulls=[[(1008,1)]] → 结果页新英雄 8（554/r2085）；存档 extroByPool.600 total5/pity0；552 gained1/idx5/before0/next25；11:16:39 重登保持；恢复干净存档 11:17:00。
+- 边界：池 pity 逐抽近似；10 连额外自建 featured 保底；池19十连 featured 12；每次/10次必赠史诗或传奇未逐抽限制。
+- 证据：analysis/r139_five_pity_legend_evidence.md、r139_pool600_live_log.txt、图 554–555、README §110、清单 §CS Round 139。

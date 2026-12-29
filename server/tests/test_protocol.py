@@ -4978,6 +4978,119 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual(st["totalRecruitCnt"], 50)
             self.assertTrue(st["specialGranted"])
 
+    def test_five_pity_legend_round139(self):
+        """Round 139：官方 f39「每5次招募必得传奇英雄」（池 600/15/16）——按池 pity 逐抽计数，每满 5 抽必得
+        5★ 英雄卡（未拥有优先；已有→信物），不受本批是否已出其它英雄影响；抽到后计数重置；其余池旧规则不变。
+        """
+        import tempfile
+        from unittest import mock
+
+        def body(pool: int, rtype: int = 1) -> bytes:
+            return (
+                proto.vint(1, pool)
+                + proto.vint(2, rtype)
+                + proto.vint(6, 0)
+                + proto.vint(7, 0)
+                + proto.vint(8, 0)
+            )
+
+        def reset(p, pity: int = 0) -> None:
+            p.hero_recruit = dict(p.hero_recruit or {})
+            p.hero_recruit["extroByPool"] = {
+                "600": {
+                    "gainedOrange": 0,
+                    "totalRecruitCnt": 0,
+                    "sinceOrange": 0,
+                    "sincePurple": 0,
+                    "pityOrange": pity,
+                    "specialGranted": False,
+                }
+            }
+
+        def hero_like(iid: int) -> bool:
+            return (1000 <= iid <= 1999) or (19000 <= iid <= 19999) or (80000 <= iid <= 80099)
+
+        def items_of(pull) -> list[int]:
+            return [proto.first_varint(proto.as_dict(x), 1) for x in proto.as_dict(list(pull)).get(1, [])]
+
+        # Case A：5 连批次内第 1 抽已出英雄（英雄1）；第 5 抽仍强制必得传奇（旧规则会因“本批已出英雄”跳过）
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state,
+                make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)),
+            )
+            p = state.player
+            p.items["39002"] = 20
+            reset(p, pity=0)
+            first = [hero_recruit._apply_hero_card(p, 1)]  # 第 1 抽自然出英雄 1（并 ensure_hero）
+            n0 = len(p.heroes)
+            with mock.patch.object(
+                hero_recruit, "_draw_one", side_effect=[first] + [[(20053, 1)]] * 4
+            ):
+                r = game_logic.handle_message(state, make_frame(492, 2, body(600, 2)))
+            s = proto.as_dict(r[0].body)
+            pulls = s.get(1, [])
+            self.assertEqual(len(pulls), 5)
+            self.assertTrue(any(hero_like(i) for i in items_of(pulls[4])))  # 第 5 抽必得传奇
+            self.assertGreaterEqual(len(p.heroes), n0 + 1)  # n0 已含第1抽英雄1；第5抽再 +1 保底 5★ 新英雄
+            st = p.hero_recruit["extroByPool"]["600"]
+            self.assertEqual(st["pityOrange"], 0)
+            self.assertGreaterEqual(st["gainedOrange"], 2)
+
+        # Case B：单抽累计——前 4 抽不出英雄（pity 1..4），第 5 抽必得传奇（pity 重置 0）；第 6 抽不再强制
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state,
+                make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)),
+            )
+            p = state.player
+            p.items["39002"] = 20
+            reset(p, pity=0)
+            n0 = len(p.heroes)
+            with mock.patch.object(hero_recruit, "_draw_one", return_value=[(20053, 1)]):
+                for seq in range(4):
+                    game_logic.handle_message(state, make_frame(492, 10 + seq, body(600, 1)))
+                st = p.hero_recruit["extroByPool"]["600"]
+                self.assertEqual(len(p.heroes), n0)  # 前 4 抽无英雄
+                self.assertEqual(st["pityOrange"], 4)
+                r = game_logic.handle_message(state, make_frame(492, 20, body(600, 1)))
+                s5 = proto.as_dict(r[0].body)
+                self.assertTrue(any(hero_like(i) for i in items_of(s5.get(1, [])[0])))  # 第 5 抽必得传奇
+                self.assertEqual(len(p.heroes), n0 + 1)
+                st = p.hero_recruit["extroByPool"]["600"]
+                self.assertEqual(st["pityOrange"], 0)
+                # 第 6 抽不再强制（pity 0→1），保持技能卡
+                r = game_logic.handle_message(state, make_frame(492, 21, body(600, 1)))
+                s6 = proto.as_dict(r[0].body)
+                self.assertEqual(items_of(s6.get(1, [])[0]), [20053])
+                self.assertEqual(p.hero_recruit["extroByPool"]["600"]["pityOrange"], 1)
+
+        # Case C：10 连（全技能卡）→ 第 5、第 10 抽各必得传奇（2 张），另有 10 连 featured 保底（已拥有→信物）
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state,
+                make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)),
+            )
+            p = state.player
+            p.items["39002"] = 20
+            reset(p, pity=0)
+            n0 = len(p.heroes)
+            with mock.patch.object(hero_recruit, "_draw_one", return_value=[(20053, 1)]):
+                r = game_logic.handle_message(state, make_frame(492, 30, body(600, 3)))
+            s = proto.as_dict(r[0].body)
+            pulls = s.get(1, [])
+            self.assertEqual(len(pulls), 10)
+            self.assertTrue(any(hero_like(i) for i in items_of(pulls[4])))
+            self.assertTrue(any(hero_like(i) for i in items_of(pulls[9])))
+            self.assertGreaterEqual(len(p.heroes), n0 + 2)
+            self.assertEqual(p.hero_recruit["extroByPool"]["600"]["pityOrange"], 0)
+
     def test_lord_setting_502_503_persists_and_user_attr_setting_info(self):
         """Round 107（E4b/D10）：502 LordSettingInfoSet → 503 echo + 552；设置写入
         userAttr.settingInfo(45)，重登/重载保持。

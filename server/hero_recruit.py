@@ -264,6 +264,9 @@ MAX_RECRUIT_COUNT = 30
 NEWBIE_SPECIAL_POOL_ID = 19
 NEWBIE_SPECIAL_MAX_PULLS = 50
 NEWBIE_SPECIAL_HERO_IDS: tuple[int, ...] = (40, 48, 58, 7, 23)  # 孙尚香/李广/廉颇/项楚/汉尼拔
+# Round 139（官方 f39“每5次招募必得传奇英雄”）：池 600 万里江山、15/16 潜龙出渊。服务端按池 pityOrange 逐抽计数，
+# 每满 5 抽必得 5★（传奇）英雄卡（未拥有优先；全部已拥有→信物）；不受本批是否已出其它英雄影响，抽到后计数重置。
+FIVE_PITY_LEGEND_POOLS: tuple[int, ...] = (600, 15, 16)
 
 
 def _featured_hero(pool_id: int) -> int:
@@ -817,9 +820,22 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
         # 已拥有英雄卡会转信物，不算“出英雄”；新英雄会直接加入 p.heroes
         return any(int(h.get("id", 0)) not in before for h in p.heroes)
 
-    # 5 抽保底（单抽累计也生效）：连续 5 抽未出英雄 → 必得未拥有英雄。
-    # 对应 5 连“必得传奇英雄”、万里江山/潜龙出渊“每 5 次必得传奇英雄”。
-    if not has_new_hero() and (pity_before + count) >= 5:
+    # 5 抽保底（单抽累计也生效）：
+    # - 池 600/15/16（官方 f39“每5次招募必得传奇英雄”，Round 139）：按池 pity 逐抽计数，每满 5 抽必得 5★ 英雄卡，
+    #   不受本批是否已出其它英雄影响（抽到后计数重置）；
+    # - 其余池沿用旧规则：整批未出新英雄且累计≥5 → 必得英雄卡。
+    _five_legend: list[int] = []
+    if int(pool_id) in FIVE_PITY_LEGEND_POOLS:
+        _pity_run = int(pity_before)
+        for _gi in range(count):
+            _pity_run += 1
+            if _pity_run >= 5:
+                pulls[_gi] = _ensure_card(
+                    p, _featured_hero(pool_id), allowed=_pool_hero_ids(pool_id)
+                )
+                _five_legend.append(_gi)
+                _pity_run = 0
+    elif not has_new_hero() and (pity_before + count) >= 5:
         pulls[-1] = _ensure_card(
             p, _featured_hero(pool_id), allowed=_pool_hero_ids(pool_id)
         )
@@ -1038,6 +1054,7 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
         "continue_stopped": continue_stopped,
         "special_hero": int(_newbie_special_hero),
         "limit_stopped": bool(_newbie_cap_stopped),
+        "five_legend": _five_legend,
     }
 
 
