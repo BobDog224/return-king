@@ -1,0 +1,12 @@
+2026-12-29 08:57:46,124 INFO cfdg.game: client #3 CSHeader type=4739(cmd4739) seq=261 err=0 body=14 0801120410040810120410020813
+2026-12-29 08:57:46,125 INFO cfdg.game: client #3 sent ? S2C type=4740 (22 bytes) note=generic-empty hex=001408842510850228cdc6b6faab34308dc7b6faab34
+2026-12-29 08:59:46,148 INFO cfdg.game: client #3 sent ? S2C type=552 (8685 bytes) note=RootAttrNtf
+2026-12-29 09:01:32,028 INFO cfdg.game: client #3 CSHeader type=4739(cmd4739) seq=65 err=0 body=14 1204081010041204081310020801
+2026-12-29 09:01:32,030 INFO cfdg.logic: OneClickLevelUp upType=1 heroes=[(16, 4), (19, 2)] skills=[] -> {'heroes': [{'heroId': 16, 'from': 3, 'to': 4, 'steps': [{'from': 3, 'to': 4, 'item': 19016, 'itemSurmount': 0, 'need': 2, 'left': 0, 'leftSurmount': 0, 'used': [(19016, 2)]}]}, {'heroId': 19, 'from': 1, 'to': 2, 'steps': [{'from': 1, 'to': 2, 'item': 19019, 'itemSurmount': 0, 'need': 1, 'left': 0, 'leftSurmount': 0, 'used': [(19019, 1)]}]}], 'skills': []}
+2026-12-29 09:01:32,036 INFO cfdg.game: client #3 sent ? S2C type=552 (8689 bytes) note=RootAttrNtf
+2026-12-29 09:01:32,036 INFO cfdg.game: client #3 sent ? S2C type=4740 (21 bytes) note=one-click-level-up hex=0013088425104128a4abc4faab343084acc4faab34
+2026-12-29 09:03:00,927 INFO cfdg.game: client #1 sent ? S2C type=552 (8697 bytes) note=RootAttrNtf
+2026-12-29 09:03:29,612 INFO cfdg.game: client #1 CSHeader type=4739(cmd4739) seq=25 err=0 body=10 1a0608819b0c10030802
+2026-12-29 09:03:29,614 INFO cfdg.logic: OneClickLevelUp upType=2 heroes=[] skills=[(200065, 3)] -> {'heroes': [], 'skills': [{'skillId': 200065, 'from': 2, 'to': 3, 'steps': [{'from': 2, 'to': 3, 'item': 22065, 'need': 1, 'left': 0}]}]}
+2026-12-29 09:03:29,617 INFO cfdg.game: client #1 sent ? S2C type=552 (8689 bytes) note=RootAttrNtf
+2026-12-29 09:03:29,618 INFO cfdg.game: client #1 sent ? S2C type=4740 (21 bytes) note=one-click-level-up hex=001308842510192887c2cbfaab3430d1c2cbfaab34

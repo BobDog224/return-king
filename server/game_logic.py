@@ -2592,6 +2592,42 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
         ]
 
+    if t == 4739:  # OneClickLevelUp_C2S: {1:upType, 2:repeated HeroLevelUpgrade, 3:repeated SkillLevelUpgrade}
+        # Round 128（D13 实机入口）：背包「信物」页「一键进阶」→ PopupBox_RapidAdvancement →
+        # 「确认进阶」→ 二次确认 → 客户端发 4739（不是旧 490）：
+        #   `0801120410040810120410020813` = upType=1, 英雄 16→4★、19→2★。
+        # 服务端：英雄逐级将印优先/信物补足；技能逐级技能点+铜钱；先整体预校验再扣。
+        fields = proto.as_dict(body)
+        up_type = proto.first_varint(fields, 1, 0)
+        hero_targets: list[tuple[int, int]] = []
+        for raw in fields.get(2, []):
+            if isinstance(raw, (bytes, bytearray)):
+                it = proto.as_dict(bytes(raw))
+                hero_targets.append((proto.first_varint(it, 1, 0), proto.first_varint(it, 2, 0)))
+        skill_targets: list[tuple[int, int]] = []
+        for raw in fields.get(3, []):
+            if isinstance(raw, (bytes, bytearray)):
+                it = proto.as_dict(bytes(raw))
+                skill_targets.append((proto.first_varint(it, 1, 0), proto.first_varint(it, 2, 0)))
+        player = _ensure_player(state)
+        ok, err, info = player_data.one_click_level_up(player, hero_targets, skill_targets)
+        if not ok:
+            log.info(
+                "OneClickLevelUp rejected upType=%d heroes=%s skills=%s: %s %s",
+                up_type, hero_targets, skill_targets, err, info,
+            )
+            return [Reply(4740, b"", note=err, error_code=1, error_msg=err)]
+        state.store.save(player)
+        log.info(
+            "OneClickLevelUp upType=%d heroes=%s skills=%s -> %s",
+            up_type, hero_targets, skill_targets, info,
+        )
+        # 先推 552 让星级/背包/技能点先落地，再回 4740；客户端随后打开 PopupBox_AdvancementSuccess。
+        return [
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+            Reply(4740, b"", note="one-click-level-up"),
+        ]
+
     if t == 244:  # ComposeHero: {1:heroId}
         fields = proto.as_dict(body)
         hero_id = proto.first_varint(fields, 1, 0)

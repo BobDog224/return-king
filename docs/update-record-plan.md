@@ -1702,3 +1702,13 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 入口扫描：`analysis/mem_find_users.py`（numpy）：mem13/mem22 全 Proto 常量引用；`Req_HeroOneKeyStarUp_A2S` 无引用；`RequestHeroSurmount`/`RequestComposeHero` 无引用；`Menu_HeroSurmountSuccess_UGUI` 未加载；`Menu_HeroUpStarN` 仅 RequestHeroUpStar；背包/英雄页/合成后均无 244。
 - 测试：`test_d13_hero_star_up_surmount_compose_combine` → 152 项 OK。
 - 证据：`analysis/r127_d13_evidence.md`、`analysis/r127_d13_server_log.txt`、图 472–481、README §98、清单 §CS。
+
+## 124. Round 128（2026-12-29）：D13 一键进阶 4739 OneClickLevelUp 实机闭环（背包信物页→PopupBox_RapidAdvancement）
+
+- 新发现：背包「信物」页顶部「一键进阶」→ PopupBox_RapidAdvancement（英雄/技能）→ 确认 → 二次确认 → 客户端发 4739 OneClickLevelUp_C2S（{1:upType, 2:heroLevelUp[{1:heroId,2:heroStar}], 3:skillLevelUp[{1:skillId,2:skillLevel}]} → 4740 空），不是旧 490。
+- 实机-英雄：4739 body=14 `1204081010041204081310020801`（16→4★, 19→2★）→ 服务端 OneClickLevelUp upType=1 → 552+4740 → 进阶成功；存档 19016/19019 清空、cost_sacred、base_star 记录（图 482–485）。
+- 实机-技能：4739 body=10 `1a0608819b0c10030802`（200065→3 阶）→ stage 2→3 扣 22065×1 → 进阶成功（图 486–487）；技能等级/技能点不变；skillLevel=目标阶。
+- 改前对照：旧服务端 generic-empty 4740 时客户端也弹成功但存档未变。
+- 服务端：player_data.one_click_level_up（预校验→应用；英雄逐级将印优先/信物补足、技能逐级升阶；错误 SACRED_NOT_ENOUGH/BAD_AIM_STAR/BAD_AIM_LEVEL/HERO_NOT_FOUND/SKILL_NOT_FOUND 不扣）+ game_logic 4739；test_one_click_level_up_4739 → 153 项 OK。
+- 1031/244：继续全 Proto 常量+UI 勘察未定位（背包英雄卡无使用/长按；列表/网格/未拥有+/5★+将印/长按进阶/传奇殿堂/筛选均无）；490 无调用方。
+- 证据：analysis/r128_d13_oneclick_evidence.md、analysis/r128_d13_oneclick_server_log.txt、图 482–487、README §99、清单 §CS。D13 仍 ⚠️。

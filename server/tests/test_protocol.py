@@ -1590,6 +1590,148 @@ class EconomyTests(unittest.TestCase):
         finally:
             tmp.cleanup()
 
+    def test_one_click_level_up_4739(self):
+        """Round 128（D13 实机入口）：4739 OneClickLevelUp（背包「信物」页「一键进阶」）。
+
+        实机：PopupBox_RapidAdvancement 英雄页列出 腓力四世 3★→4★（信物×2）、大流士一世
+        1★→2★（信物×1）；确认进阶→二次确认→客户端发 4739 `0801120410040810120410020813`
+        （upType=1, hero 16→4★, hero 19→2★）→ 我们回 4740 空 + 552。
+        规则：英雄逐级（将印优先/信物补足）、技能逐级（技能点+铜钱）；先整体预校验再扣。
+        """
+        import tempfile
+        import hero_recruit
+
+        def new_state():
+            tmp = tempfile.TemporaryDirectory()
+            store = player_data.PlayerStore(tmp.name)
+            state = game_logic.PeerState(store=store)
+            login = proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)
+            game_logic.handle_message(state, make_frame(108, 1, login))
+            return tmp, state, state.player
+
+        def body(heroes=(), skills=()):
+            out = proto.vint(1, 1)
+            for hid, star in heroes:
+                out += proto.message(2, proto.vint(1, hid) + proto.vint(2, star))
+            for sid, lvl in skills:
+                out += proto.message(3, proto.vint(1, sid) + proto.vint(2, lvl))
+            return out
+
+        # ---- 实机同款：腓力四世 3★→4★ + 大流士一世 1★→2★（信物 19016×2 / 19019×1）
+        tmp, state, p = new_state()
+        try:
+            hero_recruit.ensure_hero(p, 19)
+            p.items["19019"] = 1
+            self.assertEqual(player_data.item_count(p, 19016), 2)
+            r = game_logic.handle_message(state, make_frame(4739, 2, body(heroes=[(16, 4), (19, 2)])))
+            self.assertEqual([x.msg_type for x in r], [552, 4740], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[1].note), (0, "one-click-level-up"))
+            h16 = next(h for h in p.heroes if h["id"] == 16)
+            h19 = next(h for h in p.heroes if h["id"] == 19)
+            self.assertEqual(int(h16["star_level"]), 4)
+            self.assertEqual(int(h19["star_level"]), 2)
+            self.assertEqual(player_data.item_count(p, 19016), 0)
+            self.assertEqual(player_data.item_count(p, 19019), 0)
+            reloaded = player_data.PlayerStore(tmp.name).get_or_create(7116277387, "x")
+            self.assertEqual(int(next(h for h in reloaded.heroes if h["id"] == 16)["star_level"]), 4)
+            self.assertEqual(int(next(h for h in reloaded.heroes if h["id"] == 19)["star_level"]), 2)
+            self.assertEqual(player_data.item_count(reloaded, 19016), 0)
+        finally:
+            tmp.cleanup()
+
+        # ---- 多星（2★→5★ 逐级 1+2+2）+ 将印优先 + 预校验失败不扣
+        tmp, state, p = new_state()
+        try:
+            hero_recruit.ensure_hero(p, 52)  # 芈月 1★
+            p.items["27052"] = 3
+            p.items["19052"] = 1
+            # 1★→3★ 需 1+1=2：先扣将印 2，信物 19052 保持 1
+            r = game_logic.handle_message(state, make_frame(4739, 2, body(heroes=[(52, 3)])))
+            self.assertEqual(r[1].note, "one-click-level-up")
+            h52 = next(h for h in p.heroes if h["id"] == 52)
+            self.assertEqual(int(h52["star_level"]), 3)
+            self.assertEqual(player_data.item_count(p, 27052), 1)
+            self.assertEqual(player_data.item_count(p, 19052), 1)
+            # 3★→5★ 需 2+2=4：先用将印 1 + 信物 1（3→4★），再需信物 2 只剩 0 → 预校验失败不扣
+            r = game_logic.handle_message(state, make_frame(4739, 3, body(heroes=[(52, 5)])))
+            self.assertEqual([x.msg_type for x in r], [4740])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "SACRED_NOT_ENOUGH"))
+            self.assertEqual(int(h52["star_level"]), 3)
+            self.assertEqual(player_data.item_count(p, 27052), 1)
+            self.assertEqual(player_data.item_count(p, 19052), 1)
+            # 多目标：一个可（16→4★）一个不可（52→5★）→ 整体失败、16 仍 3★ 不扣
+            r = game_logic.handle_message(
+                state, make_frame(4739, 4, body(heroes=[(16, 4), (52, 5)]))
+            )
+            self.assertEqual((r[0].error_code, r[0].note), (1, "SACRED_NOT_ENOUGH"))
+            self.assertEqual(int(next(h for h in p.heroes if h["id"] == 16)["star_level"]), 3)
+            self.assertEqual(player_data.item_count(p, 19016), 2)
+            # 补足：将印 1 + 信物 4 → 3★→5★（将印 1 + 信物 1）+ 信物 2 = 将印 0/信物 1，星 5
+            p.items["19052"] = 4
+            r = game_logic.handle_message(state, make_frame(4739, 5, body(heroes=[(52, 5)])))
+            self.assertEqual(r[1].note, "one-click-level-up")
+            self.assertEqual(int(h52["star_level"]), 5)
+            self.assertEqual(player_data.item_count(p, 27052), 0)
+            self.assertEqual(player_data.item_count(p, 19052), 1)
+            self.assertEqual(h52["cost_sacred"], {"27052": 3, "19052": 3})
+        finally:
+            tmp.cleanup()
+
+        # ---- 技能一键升阶（信物，PopupBox_RapidAdvancement 技能页）+ 非法/不足 + 英雄+技能混合
+        tmp, state, p = new_state()
+        try:
+            sk = next(s for s in p.skills if int(s["id"]) == 200065)
+            self.assertEqual(int(sk["stage"]), 1)
+            # 1阶→3阶：需 1+1=2 个 22065（避芒击惰信物）
+            p.items["22065"] = 2
+            sp_before, cu_before = int(p.skill_points), float(p.resources["7"]["stock"])
+            r = game_logic.handle_message(state, make_frame(4739, 2, body(skills=[(200065, 3)])))
+            self.assertEqual([x.msg_type for x in r], [552, 4740], [x.note for x in r])
+            self.assertEqual(r[1].note, "one-click-level-up")
+            self.assertEqual(int(sk["stage"]), 3)
+            self.assertEqual(int(sk["level"]), 1)  # 技能等级不变（1024 才是等级）
+            self.assertEqual(player_data.item_count(p, 22065), 0)
+            self.assertEqual(int(p.skill_points), sp_before)
+            self.assertEqual(float(p.resources["7"]["stock"]), cu_before)
+            self.assertEqual(p.skill_cost_sacred["200065"], {"22065": 2})
+            # 越界/未找到/回退
+            r = game_logic.handle_message(state, make_frame(4739, 3, body(skills=[(200065, 6)])))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "BAD_AIM_LEVEL"))
+            r = game_logic.handle_message(state, make_frame(4739, 4, body(skills=[(999999, 2)])))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "SKILL_NOT_FOUND"))
+            r = game_logic.handle_message(state, make_frame(4739, 5, body(skills=[(200065, 3)])))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "BAD_AIM_LEVEL"))  # 已 3 阶
+            # 3阶→4阶需 2 个信物，只给 1 → 预校验失败不扣
+            p.items["22065"] = 1
+            r = game_logic.handle_message(state, make_frame(4739, 6, body(skills=[(200065, 4)])))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "SACRED_NOT_ENOUGH"))
+            self.assertEqual(int(sk["stage"]), 3)
+            self.assertEqual(player_data.item_count(p, 22065), 1)
+            # 英雄 + 技能混合请求：16→4★（19016×2）+ 200065 3阶→4阶（22065×2）
+            p.items["19016"] = 2
+            p.items["22065"] = 2
+            r = game_logic.handle_message(
+                state,
+                make_frame(4739, 7, body(heroes=[(16, 4)], skills=[(200065, 4)])),
+            )
+            self.assertEqual(r[1].note, "one-click-level-up")
+            self.assertEqual(int(next(h for h in p.heroes if h["id"] == 16)["star_level"]), 4)
+            self.assertEqual(int(sk["stage"]), 4)
+            self.assertEqual(player_data.item_count(p, 19016), 0)
+            self.assertEqual(player_data.item_count(p, 22065), 0)
+            self.assertEqual(p.skill_cost_sacred["200065"], {"22065": 4})
+            # 目标不存在/回退
+            r = game_logic.handle_message(state, make_frame(4739, 8, body(heroes=[(100, 2)])))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "HERO_NOT_FOUND"))
+            r = game_logic.handle_message(state, make_frame(4739, 9, body(heroes=[(16, 4)])))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "BAD_AIM_STAR"))
+            r = game_logic.handle_message(state, make_frame(4739, 10, body(heroes=[(16, 6)])))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "BAD_AIM_STAR"))
+            r = game_logic.handle_message(state, make_frame(4739, 11, body(skills=[(200065, 4)])))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "BAD_AIM_LEVEL"))
+        finally:
+            tmp.cleanup()
+
     def test_all_recruit_pools_and_milestone(self):
         """24 个卡池逐一验证（币种/道具扣费、5 抽保底新英雄、10 抽保底 featured）
         + 帝国币/金币接近无限 + 各池招募券 + userAttr.milestoneInfo(62)（奖池预览）。

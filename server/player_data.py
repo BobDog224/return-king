@@ -2839,6 +2839,112 @@ def combine_item(
     }
 
 
+def one_click_level_up(
+    p: Player,
+    hero_targets: list[tuple[int, int]],
+    skill_targets: list[tuple[int, int]],
+) -> tuple[bool, str, dict[str, Any]]:
+    """OneClickLevelUp 4739/4740: 背包「信物」页「一键进阶」→ PopupBox_RapidAdvancement。
+
+    Round 128（D13 实机入口）：客户端「一键进阶」发送 **4739 OneClickLevelUp_C2S**
+    {1: upType, 2: repeated HeroLevelUpgrade{1: heroId, 2: heroStar},
+     3: repeated SkillLevelUpgrade{1: skillId, 2: skillLevel}}（不是旧 490）。
+    实机 body 例：`0801120410040810120410020813` = upType=1, 英雄 16→4★、19→2★。
+
+    规则（自建，依据面板预览与 246/1026 同一消耗表）：
+    - 英雄：从当前星级逐级升到 heroStar（1..HERO_STAR_MAX），每级复用
+      ``star_up_hero``（将印优先、信物补足）→ 先整体预校验所有目标材料足够才扣，
+      任一不足返回 SACRED_NOT_ENOUGH 且不产生任何变更；
+    - 技能：PopupBox_RapidAdvancement 技能页列「进阶预览 / 消耗信物/将印」= **技能升阶**
+      （不是技能等级 1024）：从当前阶逐级升到 skillLevel（1..SKILL_STAGE_MAX=5），
+      复用 ``stage_up_skill``（技能信物 22000+skillId%100000）→ 预校验信物；
+      不足返回 SACRED_NOT_ENOUGH 不扣；
+    - 越界/非法目标：BAD_AIM_STAR / BAD_AIM_LEVEL / HERO_NOT_FOUND / SKILL_NOT_FOUND。
+    """
+    # ---- pre-validate heroes (simulate consumption; no mutation yet)
+    sim_s: dict[int, int] = {}
+    sim_v: dict[int, int] = {}
+    hero_plan: list[tuple[int, int]] = []
+    for raw_hid, raw_target in hero_targets:
+        hid = int(raw_hid or 0)
+        target = int(raw_target or 0)
+        hero = _hero_by_id(p, hid)
+        if hero is None:
+            return False, "HERO_NOT_FOUND", {"heroId": hid}
+        cur = int(hero.get("star_level", hero.get("star", 1)) or 1)
+        if target <= cur or target > HERO_STAR_MAX:
+            return False, "BAD_AIM_STAR", {"heroId": hid, "star": cur, "target": target}
+        sur = HERO_SURMOUNT_ITEM.get(hid)
+        sac = HERO_SACRED_ITEM.get(hid)
+        s = sim_s.get(hid, item_count(p, sur) if sur is not None else 0)
+        v = sim_v.get(hid, item_count(p, sac) if sac is not None else 0)
+        for aim in range(cur + 1, target + 1):
+            need = HERO_STAR_SACRED_COST.get(aim, 2)
+            take_s = min(s, need)
+            take_v = need - take_s
+            if take_v > v:
+                return False, "SACRED_NOT_ENOUGH", {"heroId": hid, "star": aim}
+            s -= take_s
+            v -= take_v
+        sim_s[hid] = s
+        sim_v[hid] = v
+        hero_plan.append((hid, target))
+    # ---- pre-validate skills (stage-up via skill sacred items)
+    sim_skill_items: dict[int, int] = {}
+    skill_plan: list[tuple[int, int]] = []
+    for raw_sid, raw_target in skill_targets:
+        sid = int(raw_sid or 0)
+        target = int(raw_target or 0)
+        sk = next((s for s in p.skills if int(s.get("id", 0)) == sid), None)
+        if sk is None:
+            return False, "SKILL_NOT_FOUND", {"skillId": sid}
+        cur = int(sk.get("stage", 1) or 1)
+        if target <= cur or target > SKILL_STAGE_MAX:
+            return False, "BAD_AIM_LEVEL", {"skillId": sid, "stage": cur, "target": target}
+        item_id = skill_sacred_item(sid)
+        have = sim_skill_items.get(item_id, item_count(p, item_id))
+        for aim in range(cur + 1, target + 1):
+            need = SKILL_STAGE_SACRED_COST.get(aim, 1)
+            if have < need:
+                return False, "SACRED_NOT_ENOUGH", {"skillId": sid, "stage": aim, "item": item_id}
+            have -= need
+        sim_skill_items[item_id] = have
+        skill_plan.append((sid, target))
+    # ---- apply heroes
+    hero_done: list[dict[str, Any]] = []
+    for hid, target in hero_plan:
+        steps: list[dict[str, Any]] = []
+        while int(_hero_by_id(p, hid).get("star_level", 1) or 1) < target:
+            cur = int(_hero_by_id(p, hid).get("star_level", 1) or 1)
+            ok, err, info = star_up_hero(p, hid, cur + 1)
+            if not ok:
+                return False, err, {"heroId": hid, "done": hero_done}
+            steps.append(info)
+        hero_done.append(
+            {"heroId": int(hid), "from": int(steps[0]["from"]), "to": target, "steps": steps}
+        )
+    # ---- apply skills (stage-up)
+    skill_done: list[dict[str, Any]] = []
+    for sid, target in skill_plan:
+        sk = next((s for s in p.skills if int(s.get("id", 0)) == sid), None)
+        cur = int((sk or {}).get("stage", 1) or 1)
+        steps: list[dict[str, Any]] = []
+        while int((sk or {}).get("stage", 1) or 1) < target:
+            ok, err, info = stage_up_skill(p, sid)
+            if not ok:
+                return False, err, {"skillId": sid, "done": skill_done}
+            steps.append(info)
+        skill_done.append(
+            {
+                "skillId": int(sid),
+                "from": cur,
+                "to": int((sk or {}).get("stage", 1) or 1),
+                "steps": steps,
+            }
+        )
+    return True, "", {"heroes": hero_done, "skills": skill_done}
+
+
 def reset_cd_time(p: Player, reset_type: int, reset_cnt: int = 0, now_ms: int | None = None) -> int:
     """1563 GetResetCdTime_C2S {1:type, 3:resetCnt} → 1564 {1:cdTime}（剩余冷却秒数）。
 
