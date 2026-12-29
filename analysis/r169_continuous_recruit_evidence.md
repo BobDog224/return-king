@@ -1,9 +1,9 @@
-# Round 169（2026-12-29）：D10 连续招募实机闭环——入口=精锐招募（pool 1, HRPT_Base）、492 连续请求→493（补 field6）→PopupBox_HeroLotteryNew 汇总（207 测试）
+# Round 169（2026-12-29）：D10 连续招募——诊断展示精锐池下实机 ✅ / 默认展示入口不可达、自动停止实机与官方预扣规则 ⚠️（入口=精锐招募 pool 1, HRPT_Base；492→493（field6）→PopupBox_HeroLotteryNew 汇总；207 测试；不称闭环）
 
-## 0. 结论（实机 ✅；边界 ⚠️ 见 §6）
+## 0. 结论（口径：诊断展示精锐池下连续招募实机 ✅ / 默认展示入口不可达、自动停止实机与官方预扣规则 ⚠️；**不称闭环**；边界见 §6）
 
 - **入口定位（修正 R134 结论）**：连续招募按钮只在 **精锐招募（pool 1，HRPT_Base）** 看板出现——底栏三按钮：普通招募 500 铜币 / 高级招募 2500 铜币 / **连续招募**（r2618）。复刻/限时池（type=4）与传奇现世（pool 2）看板均无该按钮（r2574/r2604）。R134 曾记为“仅 HRPT_Advanced 显示、可见池无入口”；实机反证：入口是 HRPT_Base 精锐招募，该池按 R32 用户要求默认隐藏。
-- **实机闭环**：诊断模式临时展示 pool 1/2（env `CFDG_RECRUIT_SHOW_BASE_POOLS=1`，默认展示不变）→ 精锐招募 → 连续招募弹窗（滑块默认拉满，次数=铜币÷500）→ 确定 → 实抓 492 连续请求 → 服务端按 `pool_cost` 扣铜币并发奖 → 493（field6 `realRecruitNumInContinue`）→ `PopupBox_HeroLotteryNew` 汇总页正确显示“完成招募 N 次 / 招募消耗 / 分解消耗 / 奖励总览”。
+- **诊断展示下实机**（非默认入口；不称闭环）：诊断模式临时展示 pool 1/2（env `CFDG_RECRUIT_SHOW_BASE_POOLS=1`，默认展示不变）→ 精锐招募 → 连续招募弹窗（滑块默认拉满，次数=铜币÷500）→ 确定 → 实抓 492 连续请求 → 服务端按 `pool_cost` 扣铜币并发奖 → 493（field6 `realRecruitNumInContinue`）→ `PopupBox_HeroLotteryNew` 汇总页正确显示“完成招募 N 次 / 招募消耗 / 分解消耗 / 奖励总览”。
 - **实测三档**：10 次（滑块拖动）、51 次（滑块拖动，>旧上限 30）、687 次（重连后默认拉满 = 343,919 铜币 ÷ 500）；687 抽后铜币 343,919→~453、`poolTotal['1']`→748、total→790、英雄 21→34（+13 新英雄）、items 48→70；汇总页显示 **完成招募 687 次 / 招募消耗 343500 / 分解消耗 0·0 / 获得4星结果：李道玄 x1**（r2636）。
 - **修复**：① 493 增加 field6 `realRecruitNumInContinue`（缺省导致 `PopupBox_HeroLotteryNew.RefreshUI` 在 `HeroLotteryUtil.lua:758 GetCostCoinByType` 对 nil 做算术报错，汇总页停在预制默认 完成0次/360,000,000；补后 r2628/r2636 正常）；② `MAX_RECRUIT_COUNT` 30→**9999**（官方滑块可到 748/687，旧上限会截断）；③ 展示列表加环境变量诊断开关（默认与 R168 完全一致）。
 - 单测：**203→207 OK**（新增 `Round169ContinuousRecruitTests` 4 项）。
