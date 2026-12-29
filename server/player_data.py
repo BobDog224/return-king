@@ -577,6 +577,12 @@ class Player:
     hero_arms: list[dict[str, Any]] = field(default_factory=list)
     # 装备实例自增 uniqueId 游标（写入时同步 max(已有 uniqueId) 防冲突）
     arms_next_uid: int = 0
+    # Round 179（D16 符文石/Cameo）：userAttr.stoneInfo(191) 的符文石实例列表（proto_Stone）
+    # 每条 {id, armsId, tid, showId, rank, properties[{propId,propVal}], locked, weared, productScore, ...}；
+    # 由 server/equip_stone.py 管理（镶嵌写 armsId/weared，卸下清 0）。测试/获取途径未做 → 注入。
+    stones: list[dict[str, Any]] = field(default_factory=list)
+    stones_next_uid: int = 0
+    stone_auto_decompose: bool = False
     # Round 154（D15 后续）：天赋核心背包（userAttr.heroInfo(25).talentCoreItem(4) 的
     # proto_HeroTalentCoreItem 列表）：{id, confId, level, exp, subAttrId, bindHeroId, talentId}。
     # 由 841 镶嵌/843 吞噬写入，552 下发（见 server/hero_talent_core.py）。
@@ -5544,6 +5550,11 @@ def build_user_attr(p: Player) -> bytes:
     # 190：装备背包（arms_is_cleared + 实际装备实例，见 _hero_arms_info）；152：神兵空列表。
     out += proto.message(190, _hero_arms_info(p))  # heroArmsInfo
     out += proto.message(152, proto.boolean(4001, True))  # heroWeaponInfo: weapons=[]
+    # Round 179（D16 符文石/Cameo）：userAttr.stoneInfo(191 proto_StoneInfo)
+    # {1: stones[proto_Stone], 2: autoDecompose, 4001: stones_is_cleared}。
+    # 客户端 CameoUtil.GetUserAllStoneData 读 userAttr.stoneInfo.stones；Cameo 界面按 ArmsStoneConf.type
+    # 过滤显示；装备详情/符文石界面读 arm.stoneInfo(8).mountStones 显示已镶嵌。
+    out += proto.message(191, _stone_info(p))  # stoneInfo
     return bytes(out)
 
 
@@ -5690,7 +5701,72 @@ def _hero_arms_info(p: Player) -> bytes:
                         )
                 _m += proto.message(3, _um)
             entry += proto.message(7, _m)
+        # Round 179（D16 符文石/Cameo）：proto_HeroArms.stoneInfo(8) = proto_MountStoneInfo
+        # {1: mountStones[{1:slotIdx, 2:stoneId}], 4001: mountStones_is_cleared}。仅当 arm 带 stoneInfo
+        # （已镶嵌/曾卸载）时下发；先 cleared=true 再列挂载，卸载后空列表可清客户端旧值。
+        if isinstance(a.get("stoneInfo"), dict):
+            _ms = proto.boolean(4001, True)
+            for _mt in a["stoneInfo"].get("mountStones") or []:
+                if not isinstance(_mt, dict):
+                    continue
+                _si = int(_mt.get("slotIdx", 0) or 0)
+                _stid = int(_mt.get("stoneId", 0) or 0)
+                if _si > 0 and _stid > 0:
+                    _ms += proto.message(1, proto.vint(1, _si) + proto.vint(2, _stid))
+            entry += proto.message(8, _ms)
         out += proto.message(1, entry)
+    return bytes(out)
+
+
+def _stone_info(p: Player) -> bytes:
+    """Round 179（D16 符文石/Cameo）：proto_StoneInfo（userAttr field 191）。
+
+    {1: stones repeated proto_Stone{1:id, 2:armsId, 3:tid, 4:properties[{1:propId, 2:propVal double}],
+     5:coolDownExpireSec, 6:rank, 7:locked, 8:productGrade, 9:showId, 11:weared, 12:productScore,
+     13:coolDown}, 2: autoDecompose, 2001: stones_deleted, 4001: stones_is_cleared}。
+    客户端 `CameoUtil.GetUserAllStoneData` 读 `userAttr.stoneInfo.stones`；`Menu_EquipageCameoMess` /
+    `PopupBox_EqiupageCameoChange` 按 `ArmsStoneConf.type` 过滤到槽位（方/六角/圆），用
+    `ArmsStoneShowConf`（showId）显示名称/图标；arm.stoneInfo(8).mountStones 标记已镶嵌槽。
+    先 stones_is_cleared(4001)=true 清旧缓存再列全部实例（与 heroArmsInfo 同法）。
+    """
+    out = bytearray()
+    out += proto.boolean(4001, True)
+    for st in getattr(p, "stones", None) or []:
+        if not isinstance(st, dict):
+            continue
+        sid = int(st.get("id", 0) or 0)
+        tid = int(st.get("tid", 0) or 0)
+        if sid <= 0 or tid <= 0:
+            continue
+        m = proto.vint(1, sid)
+        aid = int(st.get("armsId", 0) or 0)
+        if aid > 0:
+            m += proto.vint(2, aid)
+        m += proto.vint(3, tid)
+        for pr in st.get("properties") or []:
+            if not isinstance(pr, dict):
+                continue
+            pid = int(pr.get("propId", 0) or 0)
+            if pid <= 0:
+                continue
+            m += proto.message(
+                4, proto.vint(1, pid) + proto.double(2, float(pr.get("propVal", 0.0) or 0.0))
+            )
+        cde = int(st.get("coolDownExpireSec", 0) or 0)
+        if cde:
+            m += proto.vint(5, cde)
+        m += proto.vint(6, int(st.get("rank", 0) or 0))
+        if st.get("locked"):
+            m += proto.boolean(7, True)
+        m += proto.vint(9, int(st.get("showId", 0) or 0))
+        if st.get("weared"):
+            m += proto.boolean(11, True)
+        ps = int(st.get("productScore", 0) or 0)
+        if ps:
+            m += proto.vint(12, ps)
+        out += proto.message(1, m)
+    if bool(getattr(p, "stone_auto_decompose", False)):
+        out += proto.boolean(2, True)
     return bytes(out)
 
 

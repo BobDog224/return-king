@@ -1,0 +1,20 @@
+2026-12-29 23:21:38,517 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 23:30:22,177 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 23:32:16,116 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 23:33:08,928 INFO cfdg.game: client #1 CSHeader type=3678(cmd3678) seq=29 err=0 body=8 1803100108012000
+2026-12-29 23:33:08,931 INFO cfdg.logic: MountStone ok armsId=1 slot=1 stoneId=3 opType=0 replaced=[] removed=None mounts=[{'slotIdx': 1, 'stoneId': 3}]
+2026-12-29 23:33:08,937 INFO cfdg.game: client #1 sent ? S2C type=3679 (21 bytes) note=mount-stone u1 slot1 stone3 op0 hex=001308df1c101d28f5a4bc93ac3430c9a5bc93ac34
+2026-12-29 23:34:10,895 INFO cfdg.game: client #1 CSHeader type=3678(cmd3678) seq=44 err=0 body=8 1803100108012001
+2026-12-29 23:34:10,897 INFO cfdg.logic: MountStone ok armsId=1 slot=1 stoneId=3 opType=1 replaced=None removed=[3] mounts=[]
+2026-12-29 23:34:10,904 INFO cfdg.game: client #1 sent ? S2C type=3679 (21 bytes) note=mount-stone u1 slot1 stone3 op1 hex=001308df1c102c288589c093ac3430d889c093ac34
+2026-12-29 23:35:11,809 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 23:35:44,695 INFO cfdg.game: client #1 CSHeader type=3678(cmd3678) seq=26 err=0 body=8 1803100108012000
+2026-12-29 23:35:44,699 INFO cfdg.logic: MountStone ok armsId=1 slot=1 stoneId=3 opType=0 replaced=[] removed=None mounts=[{'slotIdx': 1, 'stoneId': 3}]
+2026-12-29 23:35:44,707 INFO cfdg.game: client #1 sent ? S2C type=3679 (21 bytes) note=mount-stone u1 slot1 stone3 op0 hex=001308df1c101a28dee5c593ac3430c2e6c593ac34
+2026-12-29 23:36:09,294 INFO cfdg.game: client #1 CSHeader type=3678(cmd3678) seq=35 err=0 body=8 1803100108012001
+2026-12-29 23:36:09,296 INFO cfdg.logic: MountStone ok armsId=1 slot=1 stoneId=3 opType=1 replaced=None removed=[3] mounts=[]
+2026-12-29 23:36:09,303 INFO cfdg.game: client #1 sent ? S2C type=3679 (21 bytes) note=mount-stone u1 slot1 stone3 op1 hex=001308df1c10232884a6c793ac3430d6a6c793ac34
+2026-12-29 23:36:49,283 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 23:40:49,475 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 23:46:28,090 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 23:49:17,929 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387

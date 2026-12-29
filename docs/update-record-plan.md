@@ -2199,3 +2199,14 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 干净存档 `_save_before_r173.json` 恢复，默认重启（23:16:55 重连）主城 r2880；证据 `analysis/r178_curve_evidence.md`、`r178_curve_live_log.txt`（45 行）、图 875–886；文档 清单 D16/§CS Round 178、README §149、本 §174。
 - 下一批：D16 收尾（3651/3652、属性上限/满值、英雄属性联动）→ 符文石 3678–3687 → D15 判定源 → H7 其余榜 → D10 剩余。
 
+## 175. Round 179（2026-12-29）：D16 符文石/Cameo 起步【镶嵌/替换/卸下/12h 冷却实机 ✅；其余协议 ⚠️】——3 槽/选择弹窗 + 3678 MountStone（231 项测试）
+
+- 配置：APK 提取解密 ArmsStone*/Stone* pbin（`analysis/r179_build_stone_config.py` → `server/arms_stone.json`：conf 10/show 40/slots 3/compose 7/entries 9/props 284/decompose/misc 43200…）；实机证实 ArmsStoneConf f2=type、f3=rank；slot typeList 方[0,3]/六角[1,3]/圆[2,3]。
+- 协议：MountStone 3678 {1:armsId,2:slotIdx,3:stoneId,4:opType}→3679 空（实抓 `1803100108012000`/`1803100108012001`）；3680–3687 字段确认未实现；userAttr.stoneInfo(191) 与 arm.stoneInfo(8) 结构见清单。
+- 服务端：`server/equip_stone.py`（mount_stone：镶嵌/替换/卸下/冷却/错误码）；`player_data.py` +stones 字段 +`_stone_info` 发 191 + arm field8；`game_logic.py` +3678 分支；`analysis/r179_dump_mem.py` 转储 r179mem 取 Cameo 脚本（1GB 本地）。
+- 单测：`Round179StoneTests` +3（配置/stoneInfo 下发/3678 全流程与错误）→ **228→231 OK**。
+- 实机（23:22–23:37，图 887–897，测试档 `_save_r179_stone_test.json` 注入 4 石）：详情的符文石槽 → r2882 `Menu_EquipageCameoMess` 3 槽；左槽 → r2883 空弹窗；注入+下发后 r2884 列出 3 方石（辉石·旭 英雄谋略 0.25）；镶嵌→r2885 绑定确认→r2886 12h 提示→23:33:08 `3678 seq=29 1803100108012000` → `MountStone ok slot=1 stoneId=3 opType=0` → r2887 左槽显示/基础属性/替换；替换 r2889→卸下 r2890→23:34:10 `3678 seq=44 1803100108012001` → `removed=[3] mounts=[]` → r2891 清空；冷却→23:36:09 卸下 `3678 seq=35 …2001` → stone3 coolDownExpireSec=1798601769 → r2894「镶嵌冷却」。
+- 未闭环 ⚠️：3680–3687 合成/分解/自动分解/锁定未实现；获取途径未做（注入）；词条→属性/战力/评分/拍卖未验证；3678 服务端规则自建（opType/替换/冷却/错误码）；槽位里程碑未验证；收尾干净档文件核对通过但客户端自动重启进入引导巡游未截到主城终图。
+- 干净存档 `_save_before_r173.json` 恢复，默认重启；证据 `analysis/r179_stone_evidence.md`、`r179_stone_live_log.txt`、图 887–897；文档 清单 D16/§CS Round 179、README §150、本 §175。
+- 下一批：D16 符文石收尾（3680–3687 + 获取 + 词条联动）→ 雕纹 3651/3652 → D15 判定源 → H7 其余榜 → D10 剩余。
+

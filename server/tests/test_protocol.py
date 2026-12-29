@@ -23,6 +23,7 @@ import game_protocol  # noqa: E402
 import equip_arms  # noqa: E402
 import equip_curve  # noqa: E402
 import equip_forge  # noqa: E402
+import equip_stone  # noqa: E402
 import gcloud  # noqa: E402
 import hero_recruit  # noqa: E402
 import hero_talent  # noqa: E402
@@ -11345,6 +11346,193 @@ class Round153HeroResetExtTests(unittest.TestCase):
                 make_frame(1905, 8, proto.vint(1, 200016) + proto.vint(2, 18) + proto.vint(3, 2)),
             )
             self.assertEqual(r7[0].note, "SKILL_NOT_EQUIPPED")
+
+
+class Round179StoneTests(unittest.TestCase):
+    """Round 179（D16 符文石/Cameo）：3678 MountStone（镶嵌/卸下）→ 3679（空）+ 552。
+
+    proto：MountStone_C2S{1:armsId,2:slotIdx,3:stoneId,4:opType} → MountStone_S2C{}；552
+    userAttr.stoneInfo(191)=proto_StoneInfo{1:stones[proto_Stone{id,armsId,tid,properties,rank,showId,
+    locked,weared,...}],2:autoDecompose,4001:cleared}；arm.stoneInfo(8)=proto_MountStoneInfo
+    {1:mountStones[{slotIdx,stoneId}],4001:cleared}。配置 server/arms_stone.json（APK 解密）：
+    slot1 方[0,3]/slot2 六角[1,3]/slot3 圆[2,3]；ArmsStoneConf{tid,rank,type}；showId→名称/图标。
+    自建 ⚠️：opType 0=镶嵌 / 1=卸下（卸载见 r179mem 反汇编 opType=1）；同槽旧石自动卸下后替换。
+    """
+
+    @staticmethod
+    def _login(tmp):
+        store = player_data.PlayerStore(tmp)
+        state = game_logic.PeerState(store=store)
+        game_logic.handle_message(
+            state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+        )
+        return store, state, state.player
+
+    @staticmethod
+    def _arm_map(p):
+        ua = proto.as_dict(player_data.build_user_attr(p))
+        arms = proto.as_dict(proto.first_bytes(ua, 190))
+        out = {}
+        for raw in arms.get(1, []):
+            m = proto.as_dict(bytes(raw))
+            out[int(proto.first_varint(m, 1))] = m
+        return out
+
+    @staticmethod
+    def _stone_info_map(p):
+        ua = proto.as_dict(player_data.build_user_attr(p))
+        si = proto.as_dict(proto.first_bytes(ua, 191))
+        out = {}
+        for raw in si.get(1, []):
+            m = proto.as_dict(bytes(raw))
+            out[int(proto.first_varint(m, 1))] = m
+        return si, out
+
+    def _prep(self, p):
+        p.hero_arms = [
+            {"uniqueId": 1, "confId": 200050, "equippedHeroId": 0},
+            {"uniqueId": 2, "confId": 200051, "equippedHeroId": 0},
+        ]
+        p.arms_next_uid = 3
+        a = equip_stone.add_stone(
+            p, 112001, show_id=1, properties=[{"propId": 1, "propVal": 0.25}, {"propId": 4, "propVal": 0.0025}]
+        )
+        b = equip_stone.add_stone(p, 112011, show_id=5)  # 方 rank1（紫）
+        c = equip_stone.add_stone(p, 112002, show_id=6)  # 六角 rank0
+        d = equip_stone.add_stone(p, 112001, show_id=3, locked=True)
+        return a, b, c, d
+
+    def test_stone_config_round179(self):
+        cfg = equip_stone.load_stone_config()
+        self.assertEqual(equip_stone.slot_types(cfg, 1), [0, 3])
+        self.assertEqual(equip_stone.slot_types(cfg, 2), [1, 3])
+        self.assertEqual(equip_stone.slot_types(cfg, 3), [2, 3])
+        self.assertEqual(equip_stone.stone_conf(cfg, 112001), {"tid": 112001, "rank": 0, "type": 0})
+        # 实机 r2884：方形槽列表出现 112001/112011/112001（f2=type=0）；辉石·旭=112011（f3=rank=1 紫）
+        self.assertEqual(equip_stone.stone_conf(cfg, 112011), {"tid": 112011, "rank": 1, "type": 0})
+        self.assertEqual(equip_stone.stone_conf(cfg, 112002), {"tid": 112002, "rank": 0, "type": 1})
+        self.assertEqual(equip_stone.stone_conf(cfg, 112031), {"tid": 112031, "rank": 3, "type": 3})
+        self.assertEqual(cfg["show"]["1"]["name"], "砂金石·星")
+        self.assertEqual(len(cfg["show"]), 40)
+        self.assertEqual(len(cfg["props"]), 284)
+        self.assertEqual(cfg["decompose"], {"0": 1000, "1": 2000, "2": 5000, "3": 10000})
+
+    def test_stone_info_emitted_round179(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            a, b, c, d = self._prep(p)
+            self.assertEqual([a["id"], b["id"], c["id"], d["id"]], [1, 2, 3, 4])
+            self.assertEqual((a["tid"], a["rank"], a["showId"]), (112001, 0, 1))
+            si, sm = self._stone_info_map(p)
+            self.assertEqual(len(sm), 4)
+            self.assertNotIn(2, si)  # autoDecompose 默认 false 不发
+            a_d = sm[1]
+            self.assertEqual(int(proto.first_varint(a_d, 3)), 112001)  # tid
+            self.assertEqual(int(proto.first_varint(a_d, 6)), 0)  # rank
+            self.assertEqual(int(proto.first_varint(a_d, 9)), 1)  # showId
+            self.assertNotIn(2, a_d)  # 未镶嵌 armsId=0 不发
+            self.assertNotIn(11, a_d)  # weared=false 不发
+            props = [proto.as_dict(bytes(x)) for x in a_d.get(4, [])]
+            self.assertEqual([(int(proto.first_varint(x, 1)), struct.unpack("<d", bytes(x[2][0]))[0]) for x in props], [(1, 0.25), (4, 0.0025)])
+            self.assertIn(7, sm[4])  # locked=true
+            am = self._arm_map(p)
+            self.assertNotIn(8, am[1])  # 未镶嵌 → 无 arm.stoneInfo(8)
+            # 未注入时（干净档）stoneInfo 只有 cleared
+            with tempfile.TemporaryDirectory() as tmp2:
+                _, _, p2 = self._login(tmp2)
+                si2, sm2 = self._stone_info_map(p2)
+                self.assertEqual(len(sm2), 0)
+                self.assertIn(4001, si2)
+
+    def test_mount_stone_and_unmount_round179(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            a, b, c, d = self._prep(p)
+
+            def send(arms, slot, stone, op, seq=50):
+                body = (
+                    proto.vint(1, arms) + proto.vint(2, slot) + proto.vint(3, stone) + proto.vint(4, op)
+                )
+                return game_logic.handle_message(state, make_frame(3678, seq, body))
+
+            # 镶嵌：arm1 slot1（方）← 石1（112001 方 rank0）
+            r = send(1, 1, 1, 0)
+            self.assertEqual([x.msg_type for x in r], [3679, 552], [x.note for x in r])
+            self.assertEqual(r[0].error_code, 0)
+            self.assertEqual(r[0].body, b"")
+            self.assertEqual(p.hero_arms[0]["stoneInfo"], {"mountStones": [{"slotIdx": 1, "stoneId": 1}]})
+            self.assertEqual((a["armsId"], a["weared"]), (1, True))
+            # 552：arm1 field8 mountStones=[(1,1)]；userAttr stones[1] armsId=1/weared=true
+            am = self._arm_map(p)
+            ms = am[1].get(8, [])
+            self.assertEqual(len(ms), 1)
+            mi = proto.as_dict(bytes(ms[0]))
+            msd = proto.as_dict(proto.first_bytes(mi, 1))
+            self.assertEqual((int(proto.first_varint(msd, 1)), int(proto.first_varint(msd, 2))), (1, 1))
+            _, sm = self._stone_info_map(p)
+            self.assertEqual(int(proto.first_varint(sm[1], 2)), 1)  # armsId
+            self.assertIn(11, sm[1])  # weared
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            self.assertEqual(saved["hero_arms"][0]["stoneInfo"]["mountStones"], [{"slotIdx": 1, "stoneId": 1}])
+            self.assertEqual(saved["stones"][0]["armsId"], 1)
+
+            # 类型不符：六角石(3) → slot1(方)
+            r = send(1, 1, 3, 0)
+            self.assertEqual([x.msg_type for x in r], [3679])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "STONE_TYPE_MISMATCH"))
+            self.assertEqual(p.hero_arms[0]["stoneInfo"]["mountStones"], [{"slotIdx": 1, "stoneId": 1}])
+            # 已镶在 arm1 的石再镶 arm2 → STONE_MOUNTED
+            r = send(2, 1, 1, 0)
+            self.assertEqual((r[0].error_code, r[0].note), (1, "STONE_MOUNTED"))
+            # 锁定石 → STONE_LOCKED
+            r = send(1, 2, 4, 0)
+            self.assertEqual((r[0].error_code, r[0].note), (1, "STONE_LOCKED"))
+            # 同槽替换：石2（方 rank1）→ slot1；旧石1 自动卸下
+            r = send(1, 1, 2, 0)
+            self.assertEqual([x.msg_type for x in r], [3679, 552])
+            self.assertEqual(r[0].error_code, 0)
+            self.assertEqual(p.hero_arms[0]["stoneInfo"]["mountStones"], [{"slotIdx": 1, "stoneId": 2}])
+            self.assertEqual((a["armsId"], a["weared"], b["armsId"], b["weared"]), (0, False, 1, True))
+            am = self._arm_map(p)
+            mi = proto.as_dict(bytes(am[1].get(8, [])[0]))
+            msd = proto.as_dict(proto.first_bytes(mi, 1))
+            self.assertEqual((int(proto.first_varint(msd, 1)), int(proto.first_varint(msd, 2))), (1, 2))
+            # 石3（六角）→ arm2 slot2
+            r = send(2, 2, 3, 0)
+            self.assertEqual([x.msg_type for x in r], [3679, 552])
+            self.assertEqual(p.hero_arms[1]["stoneInfo"]["mountStones"], [{"slotIdx": 2, "stoneId": 3}])
+            # 卸下 arm1 slot1（opType=1）→ arm2 的挂载不受影响
+            r = send(1, 1, 0, 1)
+            self.assertEqual([x.msg_type for x in r], [3679, 552])
+            self.assertEqual(r[0].error_code, 0)
+            self.assertEqual(p.hero_arms[0]["stoneInfo"]["mountStones"], [])
+            self.assertEqual((b["armsId"], b["weared"]), (0, False))
+            self.assertEqual(p.hero_arms[1]["stoneInfo"]["mountStones"], [{"slotIdx": 2, "stoneId": 3}])
+            # 卸下后 12h 冷却：coolDownExpireSec=now+43200；冷却中再镶嵌 → STONE_COOLDOWN
+            cfg = equip_stone.load_stone_config()
+            self.assertEqual(equip_stone.cooldown_seconds(cfg), 43200)
+            self.assertGreater(b["coolDownExpireSec"], 0)
+            r = send(2, 1, 2, 0)
+            self.assertEqual([x.msg_type for x in r], [3679])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "STONE_COOLDOWN"))
+            self.assertEqual(p.hero_arms[1]["stoneInfo"]["mountStones"], [{"slotIdx": 2, "stoneId": 3}])
+            am = self._arm_map(p)
+            self.assertEqual(len(am[1].get(8, [])), 1)  # 仅 cleared=true 无挂载
+            self.assertIn(4001, proto.as_dict(bytes(am[1][8][0])))
+            # 重复卸载 → NO_MOUNT；各类错误
+            for arms, slot, stone, op, code in (
+                (1, 1, 0, 1, "NO_MOUNT"),
+                (9, 1, 2, 0, "ARM_NOT_FOUND"),
+                (1, 9, 2, 0, "SLOT_INVALID"),
+                (1, 1, 999, 0, "STONE_NOT_FOUND"),
+                (1, 1, 0, 0, "BAD_STONE"),
+            ):
+                r = send(arms, slot, stone, op)
+                self.assertEqual([x.msg_type for x in r], [3679], (arms, slot, stone, op, [x.note for x in r]))
+                self.assertEqual((r[0].error_code, r[0].note), (1, code), (arms, slot, stone, op))
+            # 未带 stoneInfo 的存档/其它 arm 不因 552 报错
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            self.assertEqual(saved["hero_arms"][1]["stoneInfo"]["mountStones"], [{"slotIdx": 2, "stoneId": 3}])
 
 
 if __name__ == "__main__":

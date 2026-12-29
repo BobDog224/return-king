@@ -20,6 +20,7 @@ import game_protocol
 import equip_arms
 import equip_curve
 import equip_forge
+import equip_stone
 import hero_hunt
 import hero_recruit
 import hero_reset_ext
@@ -3442,6 +3443,30 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
         return [
             Reply(3654, out, note=f"curve-point u{info.get('arms_id')} p{info.get('point_id')} end={bool(info.get('curve_end'))}"),
             Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf(curve point)"),
+        ]
+
+    if t == 3678:  # MountStone_C2S {1:armsId, 2:slotIdx, 3:stoneId, 4:opType} → 3679（空）+ 552（符文石镶嵌/卸下）
+        # Round 179（D16 符文石/Cameo）：装备详情「符文石」3 槽 → PopupBox_EqiupageCameoChange 选石 →
+        # ReqMountStoneA2S{armsId, slotIdx, stoneId, opType}（卸下 opType=1；r179mem 反汇编）。
+        # 规则见 equip_stone.mount_stone（自建 ⚠️：官方服务端处理未抓到）；失败 3679 errorCode=1 不改档。
+        player = _ensure_player(state)
+        info = equip_stone.mount_stone(player, proto.as_dict(body))
+        if not info.get("ok"):
+            log.info(
+                "MountStone rejected armsId=%s slot=%s stoneId=%s opType=%s: %s",
+                info.get("arms_id"), info.get("slotIdx"), info.get("stoneId"), info.get("op_type"),
+                info.get("error"),
+            )
+            return [Reply(3679, b"", note=str(info.get("error") or "mount-rejected"), error_code=1, error_msg=str(info.get("error") or ""))]
+        state.store.save(player)
+        log.info(
+            "MountStone ok armsId=%s slot=%s stoneId=%s opType=%s replaced=%s removed=%s mounts=%s",
+            info.get("arms_id"), info.get("slot_idx"), info.get("stone_id"), info.get("op_type"),
+            info.get("replaced"), info.get("removed"), info.get("mounts"),
+        )
+        return [
+            Reply(3679, b"", note=f"mount-stone u{info.get('arms_id')} slot{info.get('slot_idx')} stone{info.get('stone_id')} op{info.get('op_type')}"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf(mount stone)"),
         ]
 
     if t == 3698:  # UnlockMilestoneCurveTimes_C2S {1: armsId} → 3699（空）+ 552（免费继承 unlockedTimes+1）
