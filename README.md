@@ -1869,3 +1869,14 @@ python -m unittest discover -s server\tests -v
 - **下一批**：D16 续（ResetSucc 合成 attrGroup 字段/真实雕纹、符文石返还/冷却、3655 拓印、3618 分解、3607 ForgeArms、精炼/雕纹）→ D15 第二装配槽判定源/839/觉醒 → D13 入口 → D17 实机入口 → D10 复刻选池线索。
 
 - **监督口径（R163 修正）**：R161/R162 应表述为“**重置主流程实机 ✅ / 成功弹窗返还明细 ⚠️**”（`ResetSucc` 返还明细仍未对齐：R162 已定位 `config nil` 根因为合成雕纹 `attId` 非法，但合成数据下仍报 `line 160` 局部错误）；成功弹窗**无报错**实机验证前不称“重置闭环”。
+
+## 134. Round 163（2026-12-29）：监督口径修正（D16 重置主流程实机 ✅ / 成功弹窗返还明细 ⚠️）+ D15 第二装配槽判定源定位进展（199 项测试保持）
+
+- **监督口径修正（立即执行，提交 `1bc128e`）**：按监督意见，D16 该条改为“**重置主流程实机 ✅ / 成功弹窗返还明细 ⚠️**”——R161 的 3659→3660 主流程、重置成功界面、熔火石返还、重开精炼归零已实机；但 `PopupBox_EquipageResetSucc` 返还明细仍未对齐（R162 仅证明 `config nil` 根因=合成雕纹 `attId` 非法；合成数据下 `ResetSucc.lua:160` 仍报错）→ **成功弹窗无报错实机验证前不称“重置闭环”**。已同步改清单 D16 行、CS Round 161/162 标题、HEADER、README §132/§133、update-record §157/§158，并加注记；脚本 `analysis/r163_wording_fix.py`。
+- **D15 第二装配槽判定源（本轮定位进展；仅勘查，无代码改动）**：
+  - 条件文案 key：`Text_Hero_Skill_GetPath_Title1` `{0}达到{1}级` / `Title2` `{0}技能达到{1}级` / `Title3` `激活天赋{0}阶`。
+  - 构建者：`HeroMgr.lua` proto **line 590–820**（`CheckUnlockAndShowTips`/`finish`/`jumpCall`）：英雄等级 = `GetHeroSkillSlotUnlockLv`；**技能等级 = `mgr.hero.Data:GetSkillLevelInMax(slotId, heroId)`**（disasm 224–236，`slotId=Data:GetHeroSKillSlotId(heroId, Data.inherentIndex)`）；天赋 = `GetHeroTalentFirstOnType(...HTET_SkillUnlock)` + `GetTalantActive`。
+  - `GetSkillLevelInMax` 引用（指针分析，1GB 堆 `r162mem`）仅 6 处：`HeroMgr:590`、`HeroDataCtrl:3534`（`<table>.GetSkillLevelInMax(a,b,c,d)` 转发）、`HeroDataCtrl:3535`（`...NewData` 转发）、`HeroDataCtrl:3061`、`HeroSkillData:1187`、`Menu_HeroSkillDetail:241` → 非全局函数、实现体为 table 字段/注册表（内存登记区见 `GetSkillLevelInMax`、`GetSkillLevelInMaxNewData`、`GetHeroSKillStageBySacredNum`…）。**数据源待续定位**（下一步：解析转发 upvalue/注册表或运行时打点，对照 552 `heroInfo.skill(13)`/`hero.skill(7)` 等，解释 R156 注入 Lv10/阶10 仍“前往”）。
+- **测试**：无代码改动，保持 **199 OK**（工作区与镜像）。
+- **下一批（按监督优先级）**：**D15 第二装配槽判定源**（GetSkillLevelInMax 实现→552 字段→实机“兵者诡道技能达到10级 已达成”+1018 slot=1 装配）→ 觉醒 5294+（schema 可补时）→ D10 复刻/抽卡剩余项；D16 仅在入口明确且一轮可闭环时做 3618 分解/3655 拓印，成功弹窗返还明细留待结构对齐后再称闭环。
+

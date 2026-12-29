@@ -2044,3 +2044,11 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 下一批：D16 续（ResetSucc 合成字段/真实雕纹、符文石返还/冷却、3655 拓印、3618 分解、3607 ForgeArms）→ D15 第二装配槽判定源/839/觉醒 → D13 入口 → D17 实机入口 → D10 复刻选池线索。
 
 - 监督口径（R163 修正）：R161/R162 为“重置主流程实机 ✅ / 成功弹窗返还明细 ⚠️”，不称“重置闭环”（成功弹窗返还明细未对齐）。
+
+## 159. Round 163（2026-12-29）：监督口径修正（D16 重置主流程实机 ✅ / 成功弹窗返还明细 ⚠️）+ D15 第二装配槽定位进展（199 项测试保持）
+
+- 口径修正（提交 `1bc128e`）：D16 行/README §132–133/update-record §157–158/CS Round 161–162 → “重置主流程实机 ✅ / 成功弹窗返还明细 ⚠️”，不称“重置闭环”；R162 仅证明 config nil 根因=合成雕纹 attId 非法，合成数据下 ResetSucc.lua:160 仍报错。
+- D15：定位 `HeroMgr.lua:590–820` get-path 条件构建（Title1/2/3）；技能等级条件 = `mgr.hero.Data:GetSkillLevelInMax(slotId, heroId)`；指针分析仅 6 个引用 proto（HeroMgr:590、HeroDataCtrl:3534/3535/3061、HeroSkillData:1187、Menu_HeroSkillDetail:241）；实现体为 table 字段（登记区见 GetSkillLevelInMax/GetSkillLevelInMaxNewData），数据源待续。
+- 无代码/单测改动（199 OK）；证据 `analysis/r163_supervision_and_slot2_probe_evidence.md`、`r163_wording_fix.py`；文档 清单 D16/D15/§CS Round 163、README §134、本 §159。
+- 下一批：D15 判定源继续（GetSkillLevelInMax 实现→552→实机）→ 觉醒 5294+（schema 可补时）→ D10 复刻/抽卡；D16 仅入口明确一轮闭环时做 3618/3655。
+
