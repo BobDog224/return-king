@@ -1345,16 +1345,250 @@ class EconomyTests(unittest.TestCase):
             r = game_logic.handle_message(state, make_frame(2897, 13, body))
             self.assertEqual((r[0].error_code, r[0].note), (1, "MATERIAL_NOT_ENOUGH"))
 
-            # ---- 244 ComposeHero：合成未拥有的英雄(100，不在招募随机池) -> 加入英雄列表并学技能 ----
+            # ---- 244 ComposeHero：消耗英雄卡道具(1100 = hero 100 基础卡) -> 加入英雄列表并学技能 ----
+            # Round 127（D13）：244 不再免费加英雄；必须持有对应英雄卡(ItemConf type 72)。
+            p.items["1100"] = 1
             owned_before = len(p.heroes)
             r = game_logic.handle_message(state, make_frame(244, 14, proto.vint(1, 100)))
             self.assertEqual([x.msg_type for x in r], [245, 552], [x.note for x in r])
             self.assertEqual((r[0].error_code, r[0].note), (0, "hero-compose"))
             self.assertEqual(len(p.heroes), owned_before + 1)
+            self.assertEqual(player_data.item_count(p, 1100), 0)
             new_h = next(h for h in p.heroes if int(h["id"]) == 100)
             self.assertGreaterEqual(len(new_h["skills"]), 2)
             for sid in new_h["skills"]:
                 self.assertTrue(any(int(sk["id"]) == int(sid) for sk in p.skills))
+
+    def test_d13_hero_star_up_surmount_compose_combine(self):
+        """Round 127（D13）：246 将印优先、490 一键升星、1031 指定道具进阶、244 英雄卡合成、1004 碎片合成。
+
+        实机读数：芈月(52) 1★ 进阶面板「当前拥有 将印 3 / 信物 0」「进阶需求 芈月信物或将印 3/1」，
+        点「进阶」客户端发 246 {heroId:52, aimStar:2}（不是 1031）；面板说明文本
+        Menu_HeroUpStarN_Detail=「有将印时，将优先使用将印完成英雄进阶。」→ 服务端在 246 内
+        先扣 27000+heroId 将印再扣 19000+heroId 信物。1031 仅接受本英雄将印/信物且合计=需求。
+        244 ComposeHero 必须持有英雄卡(type 72)，已拥有英雄则转信物；1004 用 CombineItemConf。
+        """
+        import tempfile
+        import hero_recruit
+
+        def new_state():
+            tmp = tempfile.TemporaryDirectory()
+            store = player_data.PlayerStore(tmp.name)
+            state = game_logic.PeerState(store=store)
+            login = proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)
+            game_logic.handle_message(state, make_frame(108, 1, login))
+            return tmp, state, state.player
+
+        # ---------- 246 HeroStarUp：将印优先、信物补足（芈月 hero 52：27052 将印 / 19052 信物）
+        tmp, state, p = new_state()
+        try:
+            hero_recruit.ensure_hero(p, 52)
+            h52 = next(h for h in p.heroes if int(h["id"]) == 52)
+            self.assertEqual(int(h52["star_level"]), 1)
+            p.items["27052"] = 3
+            r = game_logic.handle_message(state, make_frame(246, 2, proto.vint(1, 52) + proto.vint(2, 2)))
+            self.assertEqual([x.msg_type for x in r], [552, 247], [x.note for x in r])
+            self.assertEqual((r[1].error_code, r[1].note), (0, "hero-star-up"))
+            self.assertEqual(int(h52["star_level"]), 2)
+            self.assertEqual(player_data.item_count(p, 27052), 2)
+            self.assertEqual(h52["cost_sacred"], {"27052": 1})
+            r = game_logic.handle_message(state, make_frame(246, 3, proto.vint(1, 52) + proto.vint(2, 3)))
+            self.assertEqual(r[1].note, "hero-star-up")
+            self.assertEqual(int(h52["star_level"]), 3)
+            self.assertEqual(player_data.item_count(p, 27052), 1)
+            # 3★→4★ need 2：将印 1 + 信物 1（将印优先，信物补足）
+            p.items["19052"] = 2
+            r = game_logic.handle_message(state, make_frame(246, 4, proto.vint(1, 52) + proto.vint(2, 4)))
+            self.assertEqual(r[1].note, "hero-star-up")
+            self.assertEqual(int(h52["star_level"]), 4)
+            self.assertEqual(player_data.item_count(p, 27052), 0)
+            self.assertEqual(player_data.item_count(p, 19052), 1)
+            self.assertEqual(h52["cost_sacred"], {"27052": 3, "19052": 1})
+            r = game_logic.handle_message(state, make_frame(246, 5, proto.vint(1, 52) + proto.vint(2, 5)))
+            self.assertEqual([x.msg_type for x in r], [247])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "SACRED_NOT_ENOUGH"))
+            self.assertEqual(int(h52["star_level"]), 4)
+            self.assertEqual(player_data.item_count(p, 19052), 1)
+            p.items["19052"] = 2
+            r = game_logic.handle_message(state, make_frame(246, 6, proto.vint(1, 52) + proto.vint(2, 5)))
+            self.assertEqual(r[1].note, "hero-star-up")
+            self.assertEqual(int(h52["star_level"]), 5)
+            self.assertEqual(player_data.item_count(p, 19052), 0)
+            r = game_logic.handle_message(state, make_frame(246, 7, proto.vint(1, 52) + proto.vint(2, 6)))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "HERO_MAX_STAR"))
+            # 跳级 aimStar 拒绝：腓力四世 3★ aim 5 → BAD_AIM_STAR
+            h16 = next(h for h in p.heroes if int(h["id"]) == 16)
+            r = game_logic.handle_message(state, make_frame(246, 8, proto.vint(1, 16) + proto.vint(2, 5)))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "BAD_AIM_STAR"))
+            self.assertEqual(int(h16["star_level"]), 3)
+            reloaded = player_data.PlayerStore(tmp.name).get_or_create(7116277387, "x")
+            rh = next(h for h in reloaded.heroes if int(h["id"]) == 52)
+            self.assertEqual(int(rh["star_level"]), 5)
+            self.assertEqual(player_data.item_count(reloaded, 27052), 0)
+            self.assertEqual(player_data.item_count(reloaded, 19052), 0)
+        finally:
+            tmp.cleanup()
+
+        # ---------- 490 HeroOneKeyStarUp：连续进阶（将印优先）+ 信物不足/满阶即停
+        tmp, state, p = new_state()
+        try:
+            hero_recruit.ensure_hero(p, 52)
+            h52 = next(h for h in p.heroes if int(h["id"]) == 52)
+            p.items["27052"] = 2
+            p.items["19052"] = 3
+            r = game_logic.handle_message(state, make_frame(490, 2, proto.vint(1, 52)))
+            self.assertEqual([x.msg_type for x in r], [491, 552], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (0, "hero-one-key-star-up"))
+            # 1→2(将印1), 2→3(将印1), 3→4(信物2)；4→5 需信物2 只剩1 → 停在 4★
+            self.assertEqual(int(h52["star_level"]), 4)
+            self.assertEqual(player_data.item_count(p, 27052), 0)
+            self.assertEqual(player_data.item_count(p, 19052), 1)
+            p.items["19052"] = 2
+            r = game_logic.handle_message(state, make_frame(490, 3, proto.vint(1, 52)))
+            self.assertEqual(r[0].note, "hero-one-key-star-up")
+            self.assertEqual(int(h52["star_level"]), 5)
+            self.assertEqual(player_data.item_count(p, 19052), 0)
+            r = game_logic.handle_message(state, make_frame(490, 4, proto.vint(1, 52)))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "HERO_MAX_STAR"))
+            hero_recruit.ensure_hero(p, 9)
+            r = game_logic.handle_message(state, make_frame(490, 5, proto.vint(1, 9)))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "SACRED_NOT_ENOUGH"))
+            h9 = next(h for h in p.heroes if int(h["id"]) == 9)
+            self.assertEqual(int(h9["star_level"]), 1)
+        finally:
+            tmp.cleanup()
+
+        # ---------- 1031 HeroSurmount：指定道具（将印/信物）进阶，仅限本英雄道具且数量=需求
+        tmp, state, p = new_state()
+        try:
+            hero_recruit.ensure_hero(p, 52)
+            h52 = next(h for h in p.heroes if int(h["id"]) == 52)
+            p.items["27052"] = 1
+            body = proto.vint(1, 52) + proto.message(2, proto.vint(1, 27052) + proto.vint(2, 1))
+            r = game_logic.handle_message(state, make_frame(1031, 2, body))
+            self.assertEqual([x.msg_type for x in r], [1032, 552], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (0, "hero-surmount"))
+            self.assertEqual(int(h52["star_level"]), 2)
+            self.assertEqual(player_data.item_count(p, 27052), 0)
+            # 非法道具（腓力四世信物 19016 用于芈月）→ INVALID_ITEM，不扣不加星
+            p.items["27052"] = 1
+            p.items["19016"] = 1
+            body = proto.vint(1, 52) + proto.message(2, proto.vint(1, 19016) + proto.vint(2, 1))
+            r = game_logic.handle_message(state, make_frame(1031, 3, body))
+            self.assertEqual([x.msg_type for x in r], [1032])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "INVALID_ITEM"))
+            self.assertEqual(int(h52["star_level"]), 2)
+            self.assertEqual(player_data.item_count(p, 19016), 1)
+            # 数量不匹配（2★→3★ need 1，却给 2 个将印）→ ITEM_COUNT_MISMATCH
+            p.items["27052"] = 2
+            body = proto.vint(1, 52) + proto.message(2, proto.vint(1, 27052) + proto.vint(2, 2))
+            r = game_logic.handle_message(state, make_frame(1031, 4, body))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "ITEM_COUNT_MISMATCH"))
+            self.assertEqual(int(h52["star_level"]), 2)
+            self.assertEqual(player_data.item_count(p, 27052), 2)
+            # 2★→3★：1 个将印
+            body = proto.vint(1, 52) + proto.message(2, proto.vint(1, 27052) + proto.vint(2, 1))
+            r = game_logic.handle_message(state, make_frame(1031, 5, body))
+            self.assertEqual(r[0].note, "hero-surmount")
+            self.assertEqual(int(h52["star_level"]), 3)
+            self.assertEqual(player_data.item_count(p, 27052), 1)
+            # 3★→4★ need 2：将印 1 + 信物 1 混合 → 成功（自建规则：合计=需求）
+            p.items["19052"] = 1
+            body = (
+                proto.vint(1, 52)
+                + proto.message(2, proto.vint(1, 27052) + proto.vint(2, 1))
+                + proto.message(2, proto.vint(1, 19052) + proto.vint(2, 1))
+            )
+            r = game_logic.handle_message(state, make_frame(1031, 6, body))
+            self.assertEqual(r[0].note, "hero-surmount")
+            self.assertEqual(int(h52["star_level"]), 4)
+            self.assertEqual(player_data.item_count(p, 27052), 0)
+            self.assertEqual(player_data.item_count(p, 19052), 0)
+            # 道具不足 → ITEM_NOT_ENOUGH
+            p.items["19052"] = 1
+            body = proto.vint(1, 52) + proto.message(2, proto.vint(1, 19052) + proto.vint(2, 2))
+            r = game_logic.handle_message(state, make_frame(1031, 7, body))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "ITEM_NOT_ENOUGH"))
+            self.assertEqual(int(h52["star_level"]), 4)
+            # 4★→5★ need 2 → 成功；满阶后再请求 → HERO_MAX_STAR
+            p.items["19052"] = 4
+            body = proto.vint(1, 52) + proto.message(2, proto.vint(1, 19052) + proto.vint(2, 2))
+            r = game_logic.handle_message(state, make_frame(1031, 8, body))
+            self.assertEqual(r[0].note, "hero-surmount")
+            self.assertEqual(int(h52["star_level"]), 5)
+            body = proto.vint(1, 52) + proto.message(2, proto.vint(1, 19052) + proto.vint(2, 2))
+            r = game_logic.handle_message(state, make_frame(1031, 9, body))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "HERO_MAX_STAR"))
+        finally:
+            tmp.cleanup()
+
+        # ---------- 244 ComposeHero：消耗英雄卡；无卡拒绝；已拥有→转信物
+        tmp, state, p = new_state()
+        try:
+            r = game_logic.handle_message(state, make_frame(244, 2, proto.vint(1, 41)))
+            self.assertEqual([x.msg_type for x in r], [245])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "HERO_CARD_NOT_ENOUGH"))
+            self.assertFalse(any(int(h["id"]) == 41 for h in p.heroes))
+            p.items["1041"] = 1
+            r = game_logic.handle_message(state, make_frame(244, 3, proto.vint(1, 41)))
+            self.assertEqual([x.msg_type for x in r], [245, 552], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (0, "hero-compose"))
+            self.assertTrue(any(int(h["id"]) == 41 for h in p.heroes))
+            self.assertEqual(player_data.item_count(p, 1041), 0)
+            # 已拥有英雄的卡（曹操 hero 18 基础卡 1018）→ 转为曹操信物 19018×1
+            before = player_data.item_count(p, 19018)
+            p.items["1018"] = 1
+            r = game_logic.handle_message(state, make_frame(244, 4, proto.vint(1, 18)))
+            self.assertEqual(r[0].note, "hero-compose")
+            self.assertEqual(player_data.item_count(p, 1018), 0)
+            self.assertEqual(player_data.item_count(p, 19018), before + 1)
+            # 传奇英杰卡 80041（hero 41 已拥有）→ 转信物 19041
+            p.items["80041"] = 1
+            r = game_logic.handle_message(state, make_frame(244, 5, proto.vint(1, 41)))
+            self.assertEqual(r[0].note, "hero-compose")
+            self.assertEqual(player_data.item_count(p, 19041), 1)
+            self.assertEqual(player_data.item_count(p, 80041), 0)
+        finally:
+            tmp.cleanup()
+
+        # ---------- 1004 CombineItem：碎片→英雄卡（CombineItemConf），再 244 链式解锁
+        tmp, state, p = new_state()
+        try:
+            r = game_logic.handle_message(state, make_frame(1004, 2, proto.vint(1, 32006) + proto.vint(2, 1)))
+            self.assertEqual([x.msg_type for x in r], [1005])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "ITEM_NOT_ENOUGH"))
+            p.items["32006"] = 40
+            r = game_logic.handle_message(state, make_frame(1004, 3, proto.vint(1, 32006) + proto.vint(2, 1)))
+            self.assertEqual([x.msg_type for x in r], [1005, 552], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (0, "combine-item"))
+            self.assertEqual(player_data.item_count(p, 32006), 0)
+            self.assertEqual(player_data.item_count(p, 1001), 1)
+            d = proto.as_dict(r[0].body)
+            self.assertEqual(proto.first_varint(d, 1, 0), 32006)
+            self.assertEqual(proto.first_varint(d, 2, 0), 1)
+            tgt = proto.as_dict(d[3][0])
+            self.assertEqual((proto.first_varint(tgt, 1, 0), proto.first_varint(tgt, 2, 0)), (1001, 1))
+            # 贞德 hero 1 未拥有 → 244 用 1001 卡解锁并学技能
+            r = game_logic.handle_message(state, make_frame(244, 4, proto.vint(1, 1)))
+            self.assertEqual(r[0].note, "hero-compose")
+            self.assertTrue(any(int(h["id"]) == 1 for h in p.heroes))
+            self.assertEqual(player_data.item_count(p, 1001), 0)
+            # 多次合成：花木兰碎片 32000 ×80 → combineNum=2 → 花木兰卡 1009×2
+            p.items["32000"] = 80
+            r = game_logic.handle_message(state, make_frame(1004, 5, proto.vint(1, 32000) + proto.vint(2, 2)))
+            self.assertEqual(r[0].note, "combine-item")
+            self.assertEqual(player_data.item_count(p, 32000), 0)
+            self.assertEqual(player_data.item_count(p, 1009), 2)
+            r = game_logic.handle_message(state, make_frame(1004, 6, proto.vint(1, 999999) + proto.vint(2, 1)))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "COMBINE_NOT_FOUND"))
+            # combineNum 缺省(0)按 1 次
+            p.items["32000"] = 80
+            r = game_logic.handle_message(state, make_frame(1004, 7, proto.vint(1, 32000)))
+            self.assertEqual(r[0].note, "combine-item")
+            self.assertEqual(player_data.item_count(p, 32000), 40)
+            self.assertEqual(player_data.item_count(p, 1009), 3)
+        finally:
+            tmp.cleanup()
 
     def test_all_recruit_pools_and_milestone(self):
         """24 个卡池逐一验证（币种/道具扣费、5 抽保底新英雄、10 抽保底 featured）

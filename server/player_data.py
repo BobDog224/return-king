@@ -279,11 +279,42 @@ TRAIN_SPEEDUP_ITEMS: dict[int, int] = {
 # 腓力四世 3★→4★ 需 2 个、曹操 4★→5★ 需 2 个；五阶为满阶（孙武面板“满阶”）。
 HERO_STAR_MAX = 5
 HERO_STAR_SACRED_COST: dict[int, int] = {2: 1, 3: 1, 4: 2, 5: 2}
-HERO_SACRED_ITEM: dict[int, int] = {
-    14: 19014,  # 孙武信物
-    18: 19018,  # 曹操信物
-    16: 19016,  # 腓力四世信物
-    4: 19004,  # 艳后信物
+
+
+def _load_data_json(name: str) -> dict[str, Any]:
+    """Read a tiny data table committed next to the server code."""
+    try:
+        with open(Path(__file__).with_name(name), encoding="utf-8") as fh:
+            data = json.load(fh)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+# Round 127（D13）：英雄道具表来自 ItemConfData.pbin（analysis/extract_hero_items.py 生成）：
+#   信物 type=77  -> itemId 19000+heroId（158 名英雄）
+#   将印 type=206 -> itemId 27000+heroId（46 名英雄；仅可用于该英雄进阶，可 1:1 替代信物）
+#   英雄卡 type=72 -> 基础 1000+heroId / 传奇英杰 80000+heroId / 活动 9xxxx（每英雄可能有多个）
+_HERO_ITEMS = _load_data_json("hero_items.json")
+HERO_SACRED_ITEM: dict[int, int] = (
+    {int(k): int(v) for k, v in (_HERO_ITEMS.get("sacred") or {}).items()}
+    or {14: 19014, 18: 19018, 16: 19016, 4: 19004}
+)
+HERO_SURMOUNT_ITEM: dict[int, int] = {
+    int(k): int(v) for k, v in (_HERO_ITEMS.get("surmount") or {}).items()
+}
+HERO_CARD_ITEMS: dict[int, list[int]] = {
+    int(k): [int(x) for x in v] for k, v in (_HERO_ITEMS.get("card") or {}).items()
+}
+
+# Round 127（D13）：道具合成（CombineItem 1004/1005）规则来自 CombineItemConf.pbin：
+#   srcItemId -> (need count, targetItemId, target count)；1008 行，其中 35 行产英雄卡
+#   （如 32000 花木兰碎片×40 -> 1009 花木兰、32006 贞德碎片×40 -> 1001 贞德）。
+_COMBINE_JSON = _load_data_json("combine_items.json")
+COMBINE_ITEMS: dict[int, tuple[int, int, int]] = {
+    int(k): (int(v.get("need", 1)), int(v.get("target", 0)), int(v.get("targetNum", 1)))
+    for k, v in (_COMBINE_JSON.get("rows") or {}).items()
+    if isinstance(v, dict)
 }
 
 # 英雄技能升阶（HeroSkillStageUp 1026）：实机读数 —— 避芒击惰 1 阶→2 阶 需 1 个信物（面板 2/1）、
@@ -2487,12 +2518,15 @@ def _mark_base_star(hero: dict[str, Any]) -> None:
 def star_up_hero(
     p: Player, hero_id: int, aim_star: int = 0
 ) -> tuple[bool, str, dict[str, int]]:
-    """HeroStarUp 246: 英雄进阶（升星）— consume hero 信物, star_level +1.
+    """HeroStarUp 246: 英雄进阶（升星）— consume hero 将印/信物, star_level +1.
 
-    Panel readings (before our itemInfo existed): 艳后 2★→3★ 需 艳后信物 ×1,
-    腓力四世 3★→4★ 需 腓力四世信物 ×2, 曹操 4★→5★ 需 曹操信物 ×2; 5★ = 满阶.
-    The client's 进阶 screen shows the required count from HeroStarConfig and the
-    owned count from the bag; the same cost table is mirrored here.
+    Panel readings: 艳后 2★→3★ 需 1、腓力四世 3★→4★ 需 2、曹操 4★→5★ 需 2；
+    5★ = 满阶。Round 127（D13）实机：芈月 1★ 的进阶面板显示「当前拥有 将印 3 /
+    信物 0」「进阶需求 芈月信物或将印 3/1」，点「进阶」客户端发 246
+    {heroId:52, aimStar:2}（不是 1031）→ 服务端必须自行按「将印优先」扣道具：
+    先扣 27000+heroId 将印（1:1 替代），不足部分再扣 19000+heroId 信物；
+    面板说明文本 `Menu_HeroUpStarN_Detail`=「有将印时，将优先使用将印完成英雄进阶。」
+    消耗记录进 hero["cost_sacred"]（实际扣的道具 id），英雄重置时返还。
     """
     hero = next((h for h in p.heroes if int(h.get("id", 0)) == int(hero_id)), None)
     if hero is None:
@@ -2504,18 +2538,38 @@ def star_up_hero(
     if aim != cur + 1 or aim > HERO_STAR_MAX:
         return False, "BAD_AIM_STAR", {}
     item_id = HERO_SACRED_ITEM.get(int(hero_id))
-    if item_id is None:
+    surmount_id = HERO_SURMOUNT_ITEM.get(int(hero_id))
+    if item_id is None and surmount_id is None:
         return False, "SACRED_ITEM_NOT_FOUND", {}
     need = HERO_STAR_SACRED_COST.get(aim, 2)
-    have = item_count(p, item_id)
-    if have < need:
+    have_specific = item_count(p, item_id) if item_id is not None else 0
+    have_surmount = item_count(p, surmount_id) if surmount_id is not None else 0
+    if have_specific + have_surmount < need:
         return False, "SACRED_NOT_ENOUGH", {}
     _mark_base_star(hero)
-    _record_hero_cost(hero, "cost_sacred", item_id, need)
-    add_item(p, item_id, -need)
+    used: list[tuple[int, int]] = []
+    take_surmount = min(have_surmount, need)
+    take_specific = need - take_surmount
+    if take_surmount and surmount_id is not None:
+        _record_hero_cost(hero, "cost_sacred", surmount_id, take_surmount)
+        add_item(p, surmount_id, -take_surmount)
+        used.append((surmount_id, take_surmount))
+    if take_specific and item_id is not None:
+        _record_hero_cost(hero, "cost_sacred", item_id, take_specific)
+        add_item(p, item_id, -take_specific)
+        used.append((item_id, take_specific))
     hero["star_level"] = aim
     hero.pop("star", None)
-    info = {"from": cur, "to": aim, "item": item_id, "need": need, "left": item_count(p, item_id)}
+    info = {
+        "from": cur,
+        "to": aim,
+        "item": int(item_id or 0),
+        "itemSurmount": int(surmount_id or 0),
+        "need": need,
+        "left": item_count(p, item_id) if item_id is not None else 0,
+        "leftSurmount": item_count(p, surmount_id) if surmount_id is not None else 0,
+        "used": used,
+    }
     return True, "", info
 
 
@@ -2688,15 +2742,19 @@ def level_up_hero_skill(
 
 
 def one_key_star_up(p: Player, hero_id: int) -> tuple[bool, str, dict[str, Any]]:
-    """HeroOneKeyStarUp 490: 连续进阶直到信物不足或满阶。"""
-    steps: list[dict[str, int]] = []
+    """HeroOneKeyStarUp 490: 连续进阶直到将印/信物不足或满阶。
+
+    Round 127（D13）：每步复用 ``star_up_hero``（将印优先、信物补足），
+    steps 记录每步 from/to/need/used/left/leftSurmount。入口未实机定位（见 D13 残留）。
+    """
+    steps: list[dict[str, Any]] = []
     while True:
         ok, err, info = star_up_hero(p, hero_id)
         if not ok:
             if steps:
                 break
             return False, err, {}
-        steps.append({k: int(v) for k, v in info.items()})
+        steps.append(info)
         hero = _hero_by_id(p, hero_id)
         if hero is None or int(hero.get("star_level", 1) or 1) >= HERO_STAR_MAX:
             break
@@ -2706,13 +2764,24 @@ def one_key_star_up(p: Player, hero_id: int) -> tuple[bool, str, dict[str, Any]]
 def surmount_hero(
     p: Player, hero_id: int, items: list[tuple[int, int]]
 ) -> tuple[bool, str, dict[str, Any]]:
-    """HeroSurmount 1031: 使用指定道具（将印/信物）完成一次英雄进阶（星级+1）。"""
+    """HeroSurmount 1031: 使用指定道具（将印/信物）完成一次英雄进阶（星级+1）。
+
+    Round 127（D13）：官方将印说明「XX的将印，仅能用于英雄进阶」；将印可按 1:1
+    替代信物。1031 的 item 列表只允许该英雄的将印(27000+heroId) 或信物
+    (19000+heroId)，数量合计必须等于下一星级所需数量（HERO_STAR_SACRED_COST），
+    否则拒绝且不扣道具。客户端 246 才是当前实机出发的进阶协议（将印优先由服务端
+    扣）；1031 入口尚未在实机定位，规则为自建（依据道具说明/面板文本）。
+    """
     hero = _hero_by_id(p, hero_id)
     if hero is None:
         return False, "HERO_NOT_FOUND", {}
     cur = int(hero.get("star_level", hero.get("star", 1)) or 1)
     if cur >= HERO_STAR_MAX:
         return False, "HERO_MAX_STAR", {}
+    need = HERO_STAR_SACRED_COST.get(cur + 1, 2)
+    sacred_id = HERO_SACRED_ITEM.get(int(hero_id))
+    surmount_id = HERO_SURMOUNT_ITEM.get(int(hero_id))
+    valid_items = {int(x) for x in (sacred_id, surmount_id) if x is not None}
     need_map: dict[int, int] = {}
     for item_id, num in items:
         item_id, num = int(item_id), int(num)
@@ -2720,6 +2789,12 @@ def surmount_hero(
             need_map[item_id] = need_map.get(item_id, 0) + num
     if not need_map:
         return False, "NO_ITEM", {}
+    for item_id in need_map:
+        if item_id not in valid_items:
+            return False, "INVALID_ITEM", {"itemId": item_id, "heroId": int(hero_id)}
+    total = sum(need_map.values())
+    if total != need:
+        return False, "ITEM_COUNT_MISMATCH", {"need": need, "total": total}
     for item_id, num in need_map.items():
         if item_count(p, item_id) < num:
             return False, "ITEM_NOT_ENOUGH", {}
@@ -2729,7 +2804,39 @@ def surmount_hero(
         add_item(p, item_id, -num)
     hero["star_level"] = cur + 1
     hero.pop("star", None)
-    return True, "", {"from": cur, "to": cur + 1, "consumed": need_map}
+    return True, "", {"from": cur, "to": cur + 1, "need": need, "consumed": need_map}
+
+
+def combine_item(
+    p: Player, src_item_id: int, combine_num: int = 1
+) -> tuple[bool, str, dict[str, Any]]:
+    """CombineItem 1004/1005: 按 CombineItemConf 把碎片合成目标道具。
+
+    Round 127（D13）：规则表 1008 行来自 CombineItemConf.pbin（``server/combine_items.json``）：
+    srcItemId -> (need, targetItemId, targetNum)。每合成 1 次消耗 need 个源道具、
+    产出 targetNum 个目标道具；``combineNum`` 为合成次数（默认 1，客户端可一次多项）。
+    英雄碎片→英雄卡示例：32006 贞德碎片×40 -> 1001 贞德；随后 ComposeHero(244) 用卡解锁英雄。
+    """
+    src = int(src_item_id or 0)
+    times = int(combine_num or 1)
+    rule = COMBINE_ITEMS.get(src)
+    if rule is None:
+        return False, "COMBINE_NOT_FOUND", {}
+    if times <= 0:
+        return False, "COMBINE_NUM_INVALID", {}
+    need, target, target_num = rule
+    need_total = need * times
+    if item_count(p, src) < need_total:
+        return False, "ITEM_NOT_ENOUGH", {}
+    add_item(p, src, -need_total)
+    add_item(p, target, target_num * times)
+    return True, "", {
+        "src": src,
+        "combineNum": times,
+        "consumed": need_total,
+        "target": target,
+        "targetNum": target_num * times,
+    }
 
 
 def reset_cd_time(p: Player, reset_type: int, reset_cnt: int = 0, now_ms: int | None = None) -> int:

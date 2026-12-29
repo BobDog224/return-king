@@ -1691,3 +1691,14 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 新增：analysis/audit_story1004.py、server/hero_lv.json、server/milestone_item.json、test_story1004_override_alignment（150→151 全绿）；存档未变（build_queue 空；energy 61、items 2500/2500/150、coins['2']=365585、kills {211:6}）。
 - 遗留：CombatHeroSkillConf_replace/_1_merge 未拆解；HeroRecruitGeneralConfig 177 新组未逐一验证；MonsterUnit f6 语义未定；其余 200+ 表后续逐项审计。
 - 证据 analysis/r126_story1004_audit.md、analysis/audit_story1004.py、图 470–471、README §97、清单 §CS。
+
+## 123. Round 127（2026-12-29）：D13 将印优先 246 实机 1★→5★、1004 碎片合成实机、490/1031/244 规则修正与入口扫描
+
+- 协议：cs_hero.pb 244/245 ComposeHero、246/247 HeroStarUp、490/491 HeroOneKeyStarUp、1031/1032 HeroSurmount、1004/1005 CombineItem。
+- 配置/文本：ItemConfData 信物 type77（19000+heroId，158）、将印 type206（27000+heroId，46；27052 芈月将印「仅能用于英雄进阶」）、英雄卡 type72（1009/1011/1041/800xx/9xxxx，159 人）；Text `Menu_HeroUpStarN_Detail`=「有将印时，将优先使用将印完成英雄进阶」；CombineItemConf 1008 行（35 行英雄卡：32000×40→1009、32001×40→1011、32006×40→1001…）。
+- 新增数据：`analysis/extract_hero_items.py` → `server/hero_items.json`（sacred 158/surmount 46/card 159）、`server/combine_items.json`（1008 行）。
+- 服务端：HERO_SACRED_ITEM 4→158；HERO_SURMOUNT_ITEM/HERO_CARD_ITEMS/COMBINE_ITEMS；star_up_hero 将印优先+信物补足+实际消耗记账；one_key_star_up 复用；surmount_hero 严格校验（INVALID_ITEM/ITEM_COUNT_MISMATCH/ITEM_NOT_ENOUGH）；combine_item；hero_recruit.compose_hero（消耗英雄卡/已拥有转信物）；game_logic 244/1004（→1005+552）。
+- 实机：08:37 服务端重启（staged 27052=8/19052=2/32000=40/32001=40/32003=40/32006=40/1041=1）；08:37:49 冷启动 pid 21128；08:39:21 芈月 246 `10020834`→1→2（used 27052×1，leftSurmount 7）；08:40:19 花木兰碎片 1004→1009；08:43:50 布狄卡碎片 1004→1011；08:48:37 长按进阶→仍 246→2→3；08:48:49→3→4（27052×2）；08:48:55→4→5（27052×2）；5★ 面板「已进阶」+将印 2/信物 2 无升红/突破/一键升星。存档 star=5、cost_sacred={"27052":6}、27052=2、19052=2、1009=1、1011=1。
+- 入口扫描：`analysis/mem_find_users.py`（numpy）：mem13/mem22 全 Proto 常量引用；`Req_HeroOneKeyStarUp_A2S` 无引用；`RequestHeroSurmount`/`RequestComposeHero` 无引用；`Menu_HeroSurmountSuccess_UGUI` 未加载；`Menu_HeroUpStarN` 仅 RequestHeroUpStar；背包/英雄页/合成后均无 244。
+- 测试：`test_d13_hero_star_up_surmount_compose_combine` → 152 项 OK。
+- 证据：`analysis/r127_d13_evidence.md`、`analysis/r127_d13_server_log.txt`、图 472–481、README §98、清单 §CS。

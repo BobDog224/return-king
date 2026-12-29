@@ -231,6 +231,42 @@ def _apply_hero_card(p: Any, hero_id: int) -> tuple[int, int]:
     return (1000 + hero_id, 1)
 
 
+def compose_hero(p: Any, hero_id: int) -> tuple[bool, str, dict[str, Any]]:
+    """ComposeHero 244: 使用英雄卡道具解锁英雄（或已拥有时转信物）。
+
+    Round 127（D13）：英雄卡 type=72（基础 1000+heroId / 传奇英杰 80000+heroId /
+    活动 9xxxx，见 ``server/hero_items.json``）。道具说明（ItemConfData）：
+    「获得后，将解锁英雄X。如果已经解锁，将获得X信物。」
+    服务端按实际持有的卡道具扣 1 张：未拥有 → ensure_hero 加英雄；
+    已拥有 → 加对应信物(19000+heroId)×1。无卡道具 → HERO_CARD_NOT_ENOUGH。
+    """
+    hero_id = int(hero_id)
+    cards = list(player_data.HERO_CARD_ITEMS.get(hero_id) or [])
+    owned = [
+        (player_data.item_count(p, cid), cid)
+        for cid in cards
+        if player_data.item_count(p, cid) > 0
+    ]
+    if not owned:
+        return False, "HERO_CARD_NOT_ENOUGH", {"heroId": hero_id}
+    owned.sort(key=lambda x: (-x[0], x[1]))
+    card_id = owned[0][1]
+    player_data.add_item(p, card_id, -1)
+    if any(int(h.get("id", 0)) == hero_id for h in p.heroes):
+        sacred_id = player_data.HERO_SACRED_ITEM.get(hero_id)
+        if sacred_id is not None:
+            player_data.add_item(p, sacred_id, 1)
+            return True, "", {
+                "heroId": hero_id,
+                "card": card_id,
+                "result": "sacred",
+                "item": int(sacred_id),
+            }
+        return True, "", {"heroId": hero_id, "card": card_id, "result": "duplicate"}
+    ensure_hero(p, hero_id)
+    return True, "", {"heroId": hero_id, "card": card_id, "result": "hero"}
+
+
 def _owned_hero_ids(p: Any) -> list[int]:
     ids = [int(h.get("id", 0)) for h in p.heroes if int(h.get("id", 0)) > 0]
     return ids or [14]

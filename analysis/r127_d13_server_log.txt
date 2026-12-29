@@ -1,0 +1,29 @@
+2026-12-29 08:37:43,532 INFO cfdg.game: client #3 sent ? S2C type=552 (8661 bytes) note=RootAttrNtf
+2026-12-29 08:38:34,129 INFO cfdg.game: client #3 CSHeader type=1478(cmd1478) seq=49 err=0 body=4 30000812
+2026-12-29 08:38:54,851 INFO cfdg.game: client #3 CSHeader type=1478(cmd1478) seq=54 err=0 body=4 30000834
+2026-12-29 08:38:59,547 INFO cfdg.game: client #3 CSHeader type=1478(cmd1478) seq=56 err=0 body=4 30000834
+2026-12-29 08:38:59,550 INFO cfdg.game: client #3 CSHeader type=1478(cmd1478) seq=58 err=0 body=4 30000834
+2026-12-29 08:39:21,096 INFO cfdg.game: client #3 CSHeader type=246(cmd246) seq=64 err=0 body=4 10020834
+2026-12-29 08:39:21,098 INFO cfdg.logic: HeroStarUp hero=52 star=1->2 item=19052 surmount=27052 cost=1 used=[(27052, 1)] left=2 leftSurmount=7
+2026-12-29 08:39:21,102 INFO cfdg.game: client #3 sent ? S2C type=552 (8671 bytes) note=RootAttrNtf
+2026-12-29 08:39:55,908 INFO cfdg.game: client #3 CSHeader type=1478(cmd1478) seq=75 err=0 body=4 30000834
+2026-12-29 08:40:19,938 INFO cfdg.game: client #3 CSHeader type=1004(cmd1004) seq=83 err=0 body=6 0880fa011001
+2026-12-29 08:40:19,941 INFO cfdg.logic: CombineItem src=32000 x1 -> target=1009 x1 (consumed 40)
+2026-12-29 08:40:19,944 INFO cfdg.game: client #3 sent ? S2C type=552 (8670 bytes) note=RootAttrNtf
+2026-12-29 08:42:19,456 INFO cfdg.game: client #3 sent ? S2C type=552 (8686 bytes) note=RootAttrNtf
+2026-12-29 08:43:50,712 INFO cfdg.game: client #3 CSHeader type=1004(cmd1004) seq=56 err=0 body=6 0881fa011001
+2026-12-29 08:43:50,714 INFO cfdg.logic: CombineItem src=32001 x1 -> target=1011 x1 (consumed 40)
+2026-12-29 08:43:50,718 INFO cfdg.game: client #3 sent ? S2C type=552 (8685 bytes) note=RootAttrNtf
+2026-12-29 08:44:37,474 INFO cfdg.game: client #3 CSHeader type=1478(cmd1478) seq=80 err=0 body=4 30000812
+2026-12-29 08:44:52,035 INFO cfdg.game: client #3 CSHeader type=1478(cmd1478) seq=82 err=0 body=4 30000812
+2026-12-29 08:44:52,039 INFO cfdg.game: client #3 CSHeader type=1478(cmd1478) seq=84 err=0 body=4 30000812
+2026-12-29 08:48:15,065 INFO cfdg.game: client #3 CSHeader type=1478(cmd1478) seq=129 err=0 body=4 30000834
+2026-12-29 08:48:37,439 INFO cfdg.game: client #3 CSHeader type=246(cmd246) seq=136 err=0 body=4 10030834
+2026-12-29 08:48:37,442 INFO cfdg.logic: HeroStarUp hero=52 star=2->3 item=19052 surmount=27052 cost=1 used=[(27052, 1)] left=2 leftSurmount=6
+2026-12-29 08:48:37,445 INFO cfdg.game: client #3 sent ? S2C type=552 (8685 bytes) note=RootAttrNtf
+2026-12-29 08:48:49,224 INFO cfdg.game: client #3 CSHeader type=246(cmd246) seq=140 err=0 body=4 10040834
+2026-12-29 08:48:49,226 INFO cfdg.logic: HeroStarUp hero=52 star=3->4 item=19052 surmount=27052 cost=2 used=[(27052, 2)] left=2 leftSurmount=4
+2026-12-29 08:48:49,230 INFO cfdg.game: client #3 sent ? S2C type=552 (8685 bytes) note=RootAttrNtf
+2026-12-29 08:48:55,507 INFO cfdg.game: client #3 CSHeader type=246(cmd246) seq=149 err=0 body=4 10050834
+2026-12-29 08:48:55,509 INFO cfdg.logic: HeroStarUp hero=52 star=4->5 item=19052 surmount=27052 cost=2 used=[(27052, 2)] left=2 leftSurmount=2
+2026-12-29 08:48:55,513 INFO cfdg.game: client #3 sent ? S2C type=552 (8685 bytes) note=RootAttrNtf

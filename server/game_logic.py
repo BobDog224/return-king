@@ -1653,9 +1653,10 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             return [Reply(247, b"", note=err, error_code=1, error_msg=err)]
         state.store.save(player)
         log.info(
-            "HeroStarUp hero=%d star=%d->%d item=%d cost=%d left=%d",
+            "HeroStarUp hero=%d star=%d->%d item=%d surmount=%d cost=%d used=%s left=%d leftSurmount=%d",
             hero_id, info.get("from", 0), info.get("to", 0), info.get("item", 0),
-            info.get("need", 0), info.get("left", 0),
+            info.get("itemSurmount", 0), info.get("need", 0), info.get("used", []),
+            info.get("left", 0), info.get("leftSurmount", 0),
         )
         # Round 88：先推 RootAttrNtf(552) 再回 247。客户端 246 成功回调里会立刻
         # OnClickSelect→RefreshUI 重算当前星级/下一阶/需求数量；若 552 排在 247 之后，
@@ -2595,11 +2596,43 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
         fields = proto.as_dict(body)
         hero_id = proto.first_varint(fields, 1, 0)
         player = _ensure_player(state)
-        added = hero_recruit.ensure_hero(player, hero_id)
+        ok, err, info = hero_recruit.compose_hero(player, hero_id)
+        if not ok:
+            log.info("ComposeHero rejected hero=%d: %s", hero_id, err)
+            return [Reply(245, b"", note=err, error_code=1, error_msg=err)]
         state.store.save(player)
-        log.info("ComposeHero hero=%d added=%s", hero_id, added)
+        log.info("ComposeHero hero=%d -> %s", hero_id, info)
         return [
             Reply(245, b"", note="hero-compose"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
+    if t == 1004:  # CombineItem_C2S {1:srcItemId, 2:combineNum} -> 1005
+        # Round 127（D13）：CombineItemConf 碎片合成（英雄碎片→英雄卡、信物碎片→通用信物等 1008 行）。
+        # 1005 CombineItem_S2C {1:srcItemId, 2:combineNum, 3:targetItem{1:id, 2:num}} + 552。
+        fields = proto.as_dict(body)
+        src_item_id = proto.first_varint(fields, 1, 0)
+        combine_num = proto.first_varint(fields, 2, 0) or 1
+        player = _ensure_player(state)
+        ok, err, info = player_data.combine_item(player, src_item_id, combine_num)
+        if not ok:
+            log.info("CombineItem rejected src=%d num=%d: %s", src_item_id, combine_num, err)
+            return [Reply(1005, b"", note=err, error_code=1, error_msg=err)]
+        state.store.save(player)
+        log.info(
+            "CombineItem src=%d x%d -> target=%d x%d (consumed %d)",
+            info["src"], info["combineNum"], info["target"], info["targetNum"], info["consumed"],
+        )
+        payload = (
+            proto.vint(1, info["src"])
+            + proto.vint(2, info["combineNum"])
+            + proto.message(
+                3,
+                proto.vint(1, info["target"]) + proto.vint(2, info["targetNum"]),
+            )
+        )
+        return [
+            Reply(1005, payload, note="combine-item"),
             Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
         ]
 

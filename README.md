@@ -1381,3 +1381,17 @@ python -m unittest discover -s server\tests -v
 - **遗留（如实）**：CombatHeroSkillConf_replace/_1_merge 未拆解；HeroRecruitGeneralConfig 177 新组未逐一验证；MonsterUnit f6 语义未定；其余 200+ story-1004 表后续逐项审计。
 - **下一批**：D13 490/1031/244、H3 成长里程碑、E3 礼包/自选箱与建造/科技/治疗加速、G5 真实战报/多队、D12 技能升级入口、C4。
 - 证据：`analysis/r126_story1004_audit.md`、`analysis/audit_story1004.py`、图 470–471；清单页眉/I1/I3/I6/H3/D11b + §CS；update-record §122。
+
+## 98. Round 127（2026-12-29）：D13 英雄进阶将印优先（实机 芈月 1★→5★）+ 碎片合成 1004 实机 + 490/1031/244 规则修正与入口扫描（仍仅单测）
+
+- **D13 主线（监督顺序第一项）**：把「一键升星 490 / 升红 1031 / 合成 244」查清并修正服务端规则：
+  - 协议（cs_hero.pb）：`244 ComposeHero{heroId}`、`246 HeroStarUp{heroId,aimStar}`、`490 HeroOneKeyStarUp{heroId}`、`1031 HeroSurmount{heroId, item:[ItemInfo]}`、`1004 CombineItem{srcItemId,combineNum}`（→1005{...,targetItem}）。
+  - 官方道具/文本：ItemConfData 信物 type=77（`19000+heroId`，158 人）、将印 type=206（`27000+heroId`，46 人，27052 芈月将印「仅能用于英雄进阶」）、英雄卡 type=72（基础 1000+/传奇英杰 80000+/活动 9xxxx，159 人）；`Menu_HeroUpStarN_Detail`=「有将印时，将优先使用将印完成英雄进阶」；`TE_11191663`=「收集碎片，可合成对应英雄」；CombineItemConf 1008 行（35 行产英雄卡：32000 花木兰碎片×40→1009、32001 布狄卡碎片×40→1011、32006 贞德碎片×40→1001 等）。
+  - **实机 246 将印优先**：芈月(52) 1★ 面板「将印 8/信物 2」「进阶需求 芈月信物或将印 10/1」（图 472/r1828）；点「进阶」客户端发 **246 `10020834`** → `HeroStarUp hero=52 star=1->2 item=19052 surmount=27052 cost=1 used=[(27052,1)] left=2 leftSurmount=7` → 552+247 → 进阶成功（属性点 +15、战力 1855；图 473/r1830）；续 3 次 246 到 5★（cost 1/2/2，used 全为 27052；图 477–478/r1852/r1857）；存档 `star=5`、`cost_sacred={"27052":6}`、`27052=2`、`19052=2` 未动。修复前首测 246 报 `SACRED_ITEM_NOT_FOUND`（HERO_SACRED_ITEM 仅 4 人）→ 改为 ItemConf 158 人全量。
+  - **实机 1004 碎片合成**：背包花木兰碎片 32000×40 详情 40/40 →「合成」（图 474/r1832）→ 1004 `0880fa011001` → `CombineItem src=32000 x1 -> target=1009 x1 (consumed 40)` → 1005+552 → 「恭喜获得 花木兰」（图 475/r1833）；布狄卡碎片 32001×40 → 1011（图 476/r1838）；存档 32000/32001 清空、1009=1/1011=1；`server/combine_items.json`（1008 行）。
+  - **规则修正（仅单测）**：490 连续将印优先/信物补足直到不足/满阶；1031 仅允许本英雄将印/信物且合计=下一星级需求（`INVALID_ITEM`/`ITEM_COUNT_MISMATCH`/`ITEM_NOT_ENOUGH` 均不扣）；244 消耗英雄卡（无卡 `HERO_CARD_NOT_ENOUGH`；已拥有→对应信物×1）；新增 `combine_item` + `game_logic` 1004→1005 处理；`test_d13_hero_star_up_surmount_compose_combine`。
+  - **入口扫描（490/1031/244 未实机）**：新增 `analysis/mem_find_users.py`（numpy 一次扫描 1GB、枚举全部 Lua Proto K 常量；mem13 37952/1387 脚本、mem22 38596/1365 脚本）：`Req_HeroSurmount_A2S`/`Req_ComposeHero_A2S` 仅 `HeroNet.lua` L221/L6 定义；`Req_HeroOneKeyStarUp_A2S` **无已加载脚本引用**；`RequestHeroUpStar` 仅 `Menu_HeroUpStarN` L635；`RequestHeroSurmount`/`RequestComposeHero` 无引用；`Menu_HeroSurmountSuccess_UGUI` 未加载。实机：长按「进阶」1.5s 仍 246；5★ 满阶+持有将印 2 面板只有「已进阶」无升红/突破/一键升星（图 478/r1857）；背包英雄卡详情无「使用」（图 479/480）、未拥有英雄布狄卡合成卡后客户端未自动发 244；未拥有英雄（杜加瓦蒂）详情仅星级「+」无合成（图 481/r1846）。
+  - **证据**：`analysis/r127_d13_evidence.md`、`analysis/r127_d13_server_log.txt`（29 行）、`analysis/mem_find_users.py`、`analysis/extract_hero_items.py`、图 472–481（r1828/r1830/r1832/r1833/r1838/r1852/r1857/r1840/r1841/r1846）。
+  - **测试**：152 项全绿（+1）。
+- **遗留（如实）**：490/1031/244 实机入口未定位；1031 客户端真实 item 组合与 490 期望未经实机；`combineNum>1` 仅单测；HeroStarConfigData(AOEPBIN) 未解密；D13 仍 ⚠️。
+- **下一批**：H3 成长里程碑（用 R126 基线 66 行 + Challenge/OpenTime/Alliance/Zone replace 表）→ E3 礼包/自选箱与建造/科技/治疗加速 → G5 真实战报/多队 → D12 技能升级入口 → C4。
