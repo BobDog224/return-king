@@ -1440,7 +1440,7 @@ python -m unittest discover -s server\tests -v
 - **服务端**：`apply_auto_stage_up`（在自动分解前）：Q3/Q4 已学习技能、`need=SKILL_STAGE_SACRED_COST`，抽到卡/信物等价 1 信物、不足（仅 need=2）扣背包信物 1 个；成功 stage+1、`skill_cost_sacred` 记账（同 1026）、卡/信物不分解不入包；`recruitType 4/6 或 continueRecruitNum>1` 跳过；写 493 field12；日志 `autoStageUp`。
 - **实机（pool 600 单抽；测试种子验证后恢复干净存档）**：10:06:06 抽 20053 锐锋 → `from:1,to:2,need:1,usedFromPull:1,usedFromBag:0`，「已进阶 1阶▶2阶」；10:07:36 预置 stage3+背包 22053×1 → `from:3,to:4,need:2,usedFromPull:1,usedFromBag:1`，「已进阶 3阶▶4阶」，存档 stage4、背包 22053 0、cost_sacred {'22053':3}；10:08:43 同开自动分解3星抽 20049 → 进阶优先（decomposeNum=0）；10:08:48 再抽 20049（4 阶、背包信物耗尽）→ 转自动分解（-50 铜币、+20 技能点、`autoDecompose=[20049]`）。
 - **测试（154→155 项 OK）**：新增 `test_recruit_auto_stage_up_492_493`（四星 1→2/2→3/3→4/4→5 边界、仅三星不进阶、连续招募跳过、自动进阶优先于自动分解、field12、记账、存档）。
-- **边界（如实）**：抽到 200xx 卡按 1 信物等价进阶为自建还原（官方卡→信物/未学习解锁未抓包）；`rewardId` 官方语义未知（本服 0）；`heroId` 取首位装配英雄；连续招募 UI 未定位（仅单测）；连续招募滑块/自动停止、心愿、奖池推荐仍未做。
+- **边界（如实）**：抽到 200xx 卡按 1 信物等价进阶为自建还原（官方卡→信物/未学习解锁未抓包）；`rewardId` 官方语义未知（本服 0）；`heroId` 取首位装配英雄；连续招募 UI 在 R131 时点未定位（R134 已定位 `PopupBox_HeroLotteryContinuous`/`HRT_Continue`，但可见池 600/700 无入口，仍为协议+单测）；连续招募滑块/自动停止、心愿、奖池推荐仍未做。
 - **证据**：`analysis/r131_d10_auto_stage_up_evidence.md`、`analysis/r131_auto_stage_up_server_log.txt`（42 行）、图 505–510、清单 §CS。
 - **下一批**：技能效果按 `CombatHeroSkillConf_24_merge` 接入（12 技能/7 级效果）→ 抽卡 D6/D7/D8/D9/D18b 收尾 → D13 悬项（1031/244 入口、属性点差异）→ D15/D16（AOEPBIN）→ D17 剩余（1346、1948/2936/1219/1905、5999）→ D10 连续招募/心愿/奖池推荐。
 
@@ -1467,3 +1467,13 @@ python -m unittest discover -s server\tests -v
 - **边界（如实）**：抽卡保底/概率规则仍自建（5 抽必得英雄 / 10 抽 featured / 池 600 可出技能卡/信物），与官方“每5次必得传奇英雄”“每次必赠史诗或传奇”“池 19 50 抽特选”不一致（官方对照 ⚠️）；`rareGroup`/`newOrangeIdSet`/`wishControl` 未下发；D8c 概率详情仍外链环境边界；D6/D8 仍 ⚠️。
 - **发布/证据**：`analysis/r133_pity_official_evidence.md`、`analysis/r133_official_extroinfo.json`、`analysis/r133_official_pool_rules.txt`、`analysis/r133_pity_live_log.txt`、图 545、清单 §CS Round 133。
 - **下一批**：连续招募（`CheckLotteryCnt(HRT_Continue)` → `PopupBox_HeroLotteryContinuous`；可见池仅普通招募+快速招募 → 推测仅 HRPT_Advanced 池显示）→ D6/D7 限定/赛季池官方内容核对 → D9/D18b（AOEPBIN 阻塞复核）→ D13 悬项 → D15/D16。
+
+## 105. Round 134（2026-12-29）：D10 连续招募协议——`continueRecruitNum` 货币/道具不足自动停止（协议+单测；未实机）
+
+- **入口线索（mem16）**：`Menu_HeroLotteryMain_UGUI` L2646 `CheckLotteryCnt(HRT_Continue)` → `ShowStackUI('PopupBox_HeroLotteryContinuous', lotteryId)`；`HeroLotteryUtil` L825 用 `HRT_Continue/HRPT_Advanced/coinCost3/HeroLotteryPayMode.Three` 计费 → 连续招募属高级招募（HRPT_Advanced）池；可见池 600 万里江山（图 546/r2059）与 700 英杰招募（r2058）只有「普通招募+快速招募」，无连续招募按钮；`PopupBox_HeroLotteryContinuous` 脚本未在内存 dump 加载 → **未实机触发**（如实标注）。
+- **服务端**：`hero_recruit._affordable_count(p, pool_id, want)` 按 `pool_cost(pool_id,n)`（5 连价 `five*(n//5)` + 单抽价 `single*(n%5)`）从请求次数递减找可全额支付的最大 n；`count = min(30, continueNum)`（`recruit_type in (4,6) or continueNum>1`）；余额不足时 `continue_stopped=True` 只抽可支付次数；一次都抽不起回 493 error（`ITEM_NOT_ENOUGH`/`RESOURCE_NOT_ENOUGH`/`COIN_NOT_ENOUGH`）不抽不扣；返回 info 增 `continue_requested/continue_stopped`；`game_logic` 492 日志增 `continueReq/continueAct/continueStop`。连续招募仍跳过自动进阶（R131 规则 3）。
+- **单测（163→164 项 OK）**：新增 `test_continue_recruit_auto_stop_round134`：池 1 铜币 1200 请求 10 → 2 抽（扣 1000→200，技能点 0/抽）；铜币 300 → RESOURCE_NOT_ENOUGH；池 2 帝国币 1000、type 6、请求 6 → 5 抽（扣 928→72，技能点 +50）；帝国币 0 → COIN_NOT_ENOUGH；池 600 券 2 → 2 抽；券 0 → ITEM_NOT_ENOUGH；存档保持。
+- **实机范围**：仅重启+重连（10:55:39 `Login_C2S`；干净存档 14 技能/sp 1350/39002=9999/15 英雄）；连续招募未实机触发。
+- **边界（如实）**：弹窗字段（recruitType/continueNum 档位/上限）、停止提示与剩余次数、493 是否需专门停止字段均未抓包；本服以 `493.pulls` 条数=实际次数、无专门停止字段（自建）；`MAX_RECRUIT_COUNT=30` 沿用；官方 `coinCost3`/三档价（`HeroLotteryPayMode.Three`）未对照（仍 5 连+单抽价）；普通单抽/五连余额不足仍为 `min(cost,bal)` 少扣（历史宽松行为，未改）。
+- **证据**：`analysis/r134_continue_recruit_evidence.md`、图 546/r2059、清单 §CS Round 134。
+- **下一批**：D6/D7 限定/赛季池官方内容与价格核对 → 连续招募入口可见条件（热更/隐藏池）→ D9/D18b（AOEPBIN 阻塞复核）→ D13 悬项 → D15/D16。

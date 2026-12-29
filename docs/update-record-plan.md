@@ -1761,3 +1761,12 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 测试：162→163 项 OK（+test_recruit_pity_counters_official_alignment_round133；显式 default (600,10,10)→(600,25,5)）。
 - 边界：抽卡保底/概率规则仍自建（5 抽/10 抽/池 600 可出技能卡），与官方每5次必得传奇/每次必赠史诗或传奇/池 19 特选不一致；rareGroup 未下发；D8c 外链边界。
 - 证据：analysis/r133_pity_official_evidence.md、r133_official_extroinfo.json、r133_official_pool_rules.txt、r133_pity_live_log.txt、图 545/r2061、README §104、清单 §CS Round 133。
+
+## 130. Round 134（2026-12-29）：D10 连续招募协议——`continueRecruitNum` 货币/道具不足自动停止（协议+单测；未实机）
+
+- 入口线索：Menu_HeroLotteryMain L2646 CheckLotteryCnt(HRT_Continue)→PopupBox_HeroLotteryContinuous；HeroLotteryUtil L825 HRT_Continue/HRPT_Advanced/coinCost3/Three；可见池 600/700 仅普通招募+快速招募（图 546/r2059）→ 未实机。
+- 服务端：_affordable_count 按 pool_cost（5连+单抽价）算可支付次数；recruit_type 4/6 或 continueNum>1 → min(30,continueNum)；不足只抽可支付次数并置 continue_stopped；0 次回 493 error（ITEM/RESOURCE/COIN_NOT_ENOUGH）不抽不扣；日志 continueReq/continueAct/continueStop。
+- 单测：test_continue_recruit_auto_stop_round134（池1 1200→2抽/1000；300→RESOURCE_NOT_ENOUGH；池2 1000/6→5抽/928→72；0→COIN_NOT_ENOUGH；池600 券2→2抽；券0→ITEM_NOT_ENOUGH；存档保持）；163→164 项 OK。
+- 实机：仅重启重连（10:55:39 Login_C2S，干净存档）；连续招募未实机（入口不可见、弹窗脚本未加载）。
+- 边界：弹窗字段/停止提示/剩余次数未抓包；493 无专门停止字段（以 pulls 条数=实际次数）；MAX_RECRUIT_COUNT=30、5连+单抽价自建；普通单抽/五连余额不足仍 min(cost,bal) 未改。
+- 证据：analysis/r134_continue_recruit_evidence.md、图 546/r2059、README §105、清单 §CS Round 134。

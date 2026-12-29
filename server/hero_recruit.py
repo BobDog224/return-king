@@ -173,6 +173,31 @@ def pool_cost(pool_id: int, count: int) -> int:
     single, five = int(rule.get("single", 198)), int(rule.get("five", 928))
     return five * (count // 5) + single * (count % 5)
 
+
+def _affordable_count(p: Any, pool_id: int, want: int) -> int:
+    """Round 134（D10 连续招募）：按当前余额计算最多可抽次数（0..want）。
+
+    官方招募页「连续招募」说明：“铜币不足自动停止招募”（D10 行）；客户端
+    `Menu_HeroLotteryMain_UGUI` L2646 `CheckLotteryCnt(HRT_Continue)` →
+    `PopupBox_HeroLotteryContinuous`。服务端按同一计费 `pool_cost(pool_id, n)`
+    （5 连价 + 单抽价）从 want 递减找到可全额支付的次数。
+    """
+    want = max(0, min(MAX_RECRUIT_COUNT, int(want)))
+    rule = pool_cost_rule(pool_id)
+    if "coin" in rule:
+        bal = int((getattr(p, "coins", None) or {}).get(str(int(rule["coin"])), 0) or 0)
+    elif "resource" in rule:
+        res = (getattr(p, "resources", None) or {}).get(str(int(rule["resource"]))) or {}
+        bal = int(float(res.get("stock", 0.0) or 0.0))
+    elif "item" in rule:
+        bal = int(player_data.item_count(p, int(rule["item"])))
+    else:
+        return want
+    n = want
+    while n > 0 and pool_cost(pool_id, n) > bal:
+        n -= 1
+    return n
+
 #: base skills for heroes that can be recruited (HeroStrategyDetail.pbin; the
 #: four starter heroes use player_data.HERO_SKILLS).  Value = [主将技, 固有技能].
 RECRUIT_HERO_SKILLS: dict[int, tuple[int, int]] = {
@@ -633,10 +658,46 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
         count = 5
     elif recruit_type == 3:
         count = 10
-    elif recruit_type in (4, 6):
+    elif recruit_type in (4, 6) or int(continue_num or 0) > 1:
         count = max(1, min(MAX_RECRUIT_COUNT, int(continue_num or 1)))
     else:
         count = 1
+    # Round 134（D10 连续招募）：货币/道具不足时自动停止（按可全额支付的最大次数执行）；
+    # 一次都抽不起时回 493 error（ITEM_NOT_ENOUGH / RESOURCE_NOT_ENOUGH / COIN_NOT_ENOUGH），不抽不扣。
+    continue_requested = int(continue_num or 0) if is_continue_recruit else 0
+    continue_stopped = False
+    if is_continue_recruit and not is_free:
+        _afford = _affordable_count(p, pool_id, count)
+        if _afford < count:
+            continue_stopped = True
+            if _afford <= 0:
+                _rule = pool_cost_rule(pool_id)
+                _err = (
+                    "ITEM_NOT_ENOUGH"
+                    if "item" in _rule
+                    else ("RESOURCE_NOT_ENOUGH" if "resource" in _rule else "COIN_NOT_ENOUGH")
+                )
+                return {
+                    "error": _err,
+                    "pool_id": int(pool_id),
+                    "count": 0,
+                    "body": b"",
+                    "pulls": [],
+                    "new_heroes": [],
+                    "gained_skill_point": 0,
+                    "pay_mode": int(pay_mode or 0),
+                    "is_free": is_free,
+                    "spent_coin": {"coin_id": 0, "amount": 0},
+                    "spent_resource": {"resource_id": 0, "amount": 0},
+                    "spent_item": {"item_id": 0, "amount": 0},
+                    "spent_silver": 0,
+                    "spent_gold": 0,
+                    "gain_orange": 0,
+                    "pity": 0,
+                    "continue_requested": continue_requested,
+                    "continue_stopped": True,
+                }
+            count = _afford
     if int(pool_id) == YINGJIE_POOL_ID:
         # 英杰招募：必须先有足够传奇英杰招募券（2055），不足则拒绝且不抽卡/不扣券。
         need = pool_cost(pool_id, count)
@@ -861,6 +922,8 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
         "decomposed": rewards["decomposed"],
         "auto_stage_up": stage_res["stage_up"],
         "auto_stage_info": stage_res["info"],
+        "continue_requested": continue_requested,
+        "continue_stopped": continue_stopped,
     }
 
 

@@ -4477,6 +4477,100 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual(proto.first_varint(e600, 7, 0), 25)
             self.assertEqual(proto.first_varint(e600, 8, 0), 5)
 
+    def test_continue_recruit_auto_stop_round134(self):
+        """Round 134（D10 连续招募）：`continueRecruitNum` / recruitType 4/6 连续招募按余额自动停止。
+
+        - 官方说明“铜币不足自动停止招募”；服务端 `_affordable_count` 按 `pool_cost(pool_id,n)`
+          （5 连价+单抽价）找可全额支付的最大 n：0<n<请求 → 只抽 n 次并正常回 493+552；
+          n=0 → 493 error（RESOURCE_NOT_ENOUGH / COIN_NOT_ENOUGH / ITEM_NOT_ENOUGH），不抽不扣。
+        - 实际可抽次数以 493 field1 pulls 条数为准（连续招募弹窗脚本未取到，停止提示/剩余次数未实机）。
+        """
+        import json
+        import tempfile
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state,
+                make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)),
+            )
+            p = state.player
+
+            def body(pool: int, rtype: int, cont: int) -> bytes:
+                return (
+                    proto.vint(1, pool)
+                    + proto.vint(2, rtype)
+                    + proto.vint(6, cont)
+                    + proto.vint(7, 0)
+                    + proto.vint(8, 0)
+                )
+
+            def run(pool: int, rtype: int, cont: int, seq: int):
+                if isinstance(p.hero_recruit, dict):
+                    p.hero_recruit["pityOrange"] = 0  # 防止自建 5 抽保底替换抽卡结果影响计数
+                with mock.patch.object(hero_recruit, "_draw_one", return_value=[(20053, 1)]):
+                    return game_logic.handle_message(state, make_frame(492, seq, body(pool, rtype, cont)))
+
+            # --- 池 1（铜币 500/单抽，2500/5连）：铜币 1200，请求连续 10 抽 → 自动停止在 2 抽（1000）---
+            p.resources["7"]["stock"] = 1200.0
+            p.coins[str(player_data.COIN_COPPER)] = 1200
+            sp0 = int(p.skill_points)
+            r = run(1, 4, 10, 2)
+            self.assertEqual([x.msg_type for x in r], [493, 552], [x.note for x in r])
+            self.assertEqual(r[0].error_code, 0)
+            s = proto.as_dict(r[0].body)
+            self.assertEqual(len(s.get(1, [])), 2)  # 实际只抽 2 次
+            self.assertEqual(float(p.resources["7"]["stock"]), 200.0)  # 扣 2×500=1000
+            self.assertEqual(int(p.skill_points), sp0)  # 池 1 每抽 0 技能点（POOL_SKILL_POINTS[1]=0）
+            self.assertEqual(int(p.hero_recruit.get("totalRecruitCnt", 0)), 2)
+            self.assertEqual(int(p.hero_recruit["extro"]["recruitIndex"]), 2)
+            # --- 铜币 300：一次都抽不起 → 493 error RESOURCE_NOT_ENOUGH，不抽不扣 ---
+            p.resources["7"]["stock"] = 300.0
+            p.coins[str(player_data.COIN_COPPER)] = 300
+            sp1 = int(p.skill_points)
+            r = run(1, 4, 10, 3)
+            self.assertEqual([x.msg_type for x in r], [493], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "RESOURCE_NOT_ENOUGH"))
+            self.assertEqual(float(p.resources["7"]["stock"]), 300.0)
+            self.assertEqual(int(p.skill_points), sp1)
+            self.assertEqual(int(p.hero_recruit.get("totalRecruitCnt", 0)), 2)
+            # --- 池 2（帝国币 198/单抽，928/5连）：余额 1000，recruitType=6 连续 6 抽 → 5 抽（928）---
+            p.coins["15"] = 1000
+            sp2 = int(p.skill_points)
+            r = run(2, 6, 6, 4)
+            self.assertEqual([x.msg_type for x in r], [493, 552], [x.note for x in r])
+            self.assertEqual(r[0].error_code, 0)
+            s = proto.as_dict(r[0].body)
+            self.assertEqual(len(s.get(1, [])), 5)
+            self.assertEqual(int(p.coins.get("15", 0)), 72)  # 1000 - 928
+            self.assertEqual(int(p.skill_points), sp2 + 10 * 5)
+            self.assertEqual(int(p.hero_recruit.get("totalRecruitCnt", 0)), 7)
+            # --- 帝国币 0：拒抽 COIN_NOT_ENOUGH ---
+            p.coins["15"] = 0
+            r = run(2, 6, 6, 5)
+            self.assertEqual([x.msg_type for x in r], [493])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "COIN_NOT_ENOUGH"))
+            self.assertEqual(int(p.hero_recruit.get("totalRecruitCnt", 0)), 7)
+            # --- 池 600（江山画令 1/张）：2 张券请求连续 10 抽 → 2 抽；0 张 → ITEM_NOT_ENOUGH ---
+            p.items["39002"] = 2
+            sp3 = int(p.skill_points)
+            r = run(600, 4, 10, 6)
+            self.assertEqual([x.msg_type for x in r], [493, 552], [x.note for x in r])
+            s = proto.as_dict(r[0].body)
+            self.assertEqual(len(s.get(1, [])), 2)
+            self.assertEqual(player_data.item_count(p, 39002), 0)
+            self.assertEqual(int(p.hero_recruit.get("totalRecruitCnt", 0)), 9)
+            r = run(600, 4, 5, 7)
+            self.assertEqual([x.msg_type for x in r], [493])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "ITEM_NOT_ENOUGH"))
+            self.assertEqual(int(p.hero_recruit.get("totalRecruitCnt", 0)), 9)
+            self.assertGreaterEqual(int(p.skill_points), sp3)
+            # --- 存档保持 ---
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            self.assertEqual(int(saved.get("hero_recruit", {}).get("totalRecruitCnt", 0)), 9)
+
     def test_lord_setting_502_503_persists_and_user_attr_setting_info(self):
         """Round 107（E4b/D10）：502 LordSettingInfoSet → 503 echo + 552；设置写入
         userAttr.settingInfo(45)，重登/重载保持。

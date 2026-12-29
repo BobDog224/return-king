@@ -2483,6 +2483,7 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
         log.info(
             "RecruitHero pool=%d x%d free=%s spentSilver=%d spentGold=%d spentItem=%s spentRes=%s "
             "newHeroes=%s orange=%d pity=%d skillPoint+%d pulls=%s "
+            "continueReq=%d continueAct=%d continueStop=%s "
             "autoStageUp=%s autoDecompose=%s autoCost=%s decomposeNum=%d autoSkillPoint+%d",
             info["pool_id"],
             info["count"],
@@ -2496,6 +2497,9 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             info.get("pity", 0),
             info["gained_skill_point"],
             info["pulls"],
+            info.get("continue_requested", 0),
+            info.get("count", 0),
+            info.get("continue_stopped", False),
             info.get("auto_stage_up", []),
             info.get("decomposed", []),
             info.get("auto_cost", {}),
