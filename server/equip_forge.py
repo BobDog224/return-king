@@ -23,6 +23,12 @@
   3) 打铁学徒进度/礼盒（WeaponRecruitRewardData/WeaponRecruitGiftData）：记录每池锻造次数
      → 552 field44.recruitCnt、45 totalWeaponRecruitCnt、48 weaponRecruitGiftCount（0..19，每 20
      次循环；礼盒奖励 3000116 不在 ItemConfData，暂不发奖 ⚠️）。
+  4) Round 150 锻造工艺（r2359 弹窗三项，实抓 492 编码）：
+     - 锻造五次：`field2 recruitType=2` → 一次 492 连续锻造 5 件；`weaponCostInfo` 总材料 = 5×10 = 50
+       （快速填充自动 25+25）；材料校验/扣除/装备数/进度均按 5 倍；`field2=3` 时按 10 次（预留）！
+     - 快速锻造：`field13 isFastWeaponRecruit=1`（客户端跳过/缩短打铁动画；服务端即时返回）。
+     - 自动分解稀有碎片：`field11 ifAutomaticDecompositionByWeaponPoolBlueCard=1`。当前常驻池
+       f78 六件全为 q4（非稀有蓝），不触发分解；若后续池含蓝色装备再实现碎片返还 ⚠️。
 """
 from __future__ import annotations
 
@@ -99,6 +105,16 @@ def forge(p: Any, fields: dict[int, list[Any]], rng: random.Random | None = None
     pool_id = int(proto.first_varint(fields, 1, 0) or 0)
     pay_mode = int(proto.first_varint(fields, 8, 0) or 0)
     is_free = bool(proto.first_varint(fields, 7, 0))
+    # Round 150 锻造工艺：recruitType 2=锻造五次（正如同抽卡 x5），13=快速锻造，11=自动分解稀有碎片
+    recruit_type = int(proto.first_varint(fields, 2, 0) or 0)
+    is_fast = bool(proto.first_varint(fields, 13, 0))
+    auto_decompose = bool(proto.first_varint(fields, 11, 0))
+    if recruit_type == 2:
+        count = 5
+    elif recruit_type == 3:
+        count = 10
+    else:
+        count = 1
     cost = _parse_cost(fields)
     pools = load_pools()["pools"]
     pool = pools.get(str(pool_id))
@@ -109,8 +125,9 @@ def forge(p: Any, fields: dict[int, list[Any]], rng: random.Random | None = None
         return _err("LIMITED_POOL_NOT_RESTORED", pool_id, cost)
 
     allowed = set(int(x) for x in pool.get("mats") or []) | set(int(x) for x in pool.get("extraMats") or [])
-    total_req = int(pool.get("total") or 10)
-    max_per = int(pool.get("maxPerMat") or 50)
+    # 官方 f76：每次（单件）总材料 10、单种上限 50；锻造五次时总材料/上限按 5 倍
+    total_req = int(pool.get("total") or 10) * count
+    max_per = int(pool.get("maxPerMat") or 50) * count
     if not cost:
         return _err("NO_MATERIAL", pool_id, cost)
     if any(iid not in allowed for iid in cost):
@@ -128,9 +145,10 @@ def forge(p: Any, fields: dict[int, list[Any]], rng: random.Random | None = None
     for iid, num in cost.items():
         player_data.add_item(p, iid, -num)
 
-    # 随机装备（官方 f78 装备集；逐件等概率，自建 ⚠️）
+    # 随机装备（官方 f78 装备集；逐件等概率，自建 ⚠️）；连续锻造逐件独立随机
     rng = rng or random
-    conf_id = int(rng.choice([int(x) for x in pool["equips"]]))
+    equips = [int(x) for x in pool["equips"]]
+    conf_ids = [int(rng.choice(equips)) for _ in range(count)]
     arms: list[dict[str, Any]] = p.hero_arms if isinstance(getattr(p, "hero_arms", None), list) else []
     max_uid = 0
     for a in arms:
@@ -138,14 +156,19 @@ def forge(p: Any, fields: dict[int, list[Any]], rng: random.Random | None = None
             max_uid = max(max_uid, int(a.get("uniqueId", 0) or 0))
         except Exception:
             pass
-    uid = max(max_uid, int(getattr(p, "arms_next_uid", 0) or 0)) + 1
-    arm = {
-        "uniqueId": int(uid),
-        "confId": int(conf_id),
-        "equippedHeroId": 0,
-        "createdAt": int(time.time()),
-    }
-    arms.append(arm)
+    uid = max(max_uid, int(getattr(p, "arms_next_uid", 0) or 0))
+    new_arms: list[dict[str, Any]] = []
+    now_sec = int(time.time())
+    for cid in conf_ids:
+        uid += 1
+        arm = {
+            "uniqueId": int(uid),
+            "confId": int(cid),
+            "equippedHeroId": 0,
+            "createdAt": now_sec,
+        }
+        arms.append(arm)
+        new_arms.append(arm)
     p.hero_arms = arms
     p.arms_next_uid = int(uid)
 
@@ -154,30 +177,40 @@ def forge(p: Any, fields: dict[int, list[Any]], rng: random.Random | None = None
     p.hero_recruit = rec
     wr = rec.get("weaponRecruit") if isinstance(rec.get("weaponRecruit"), dict) else {}
     ps = wr.get(str(pool_id)) if isinstance(wr.get(str(pool_id)), dict) else {}
-    ps["recruitCnt"] = int(ps.get("recruitCnt", 0) or 0) + 1
+    ps["recruitCnt"] = int(ps.get("recruitCnt", 0) or 0) + count
     ps.setdefault("rewardIdSet", [])
     wr[str(pool_id)] = ps
     rec["weaponRecruit"] = wr
-    total_w = int(rec.get("totalWeaponRecruitCnt", 0) or 0) + 1
+    total_w = int(rec.get("totalWeaponRecruitCnt", 0) or 0) + count
     rec["totalWeaponRecruitCnt"] = total_w
     rec["weaponRecruitGiftCount"] = int(total_w % GIFT_CYCLE)
 
-    # 493 RecruitHero_S2C：R149 最小形状（field10 payMode；装备本体走 552 heroArmsInfo(190)）
+    # 493 RecruitHero_S2C：最小形状（field10 payMode；装备本体走 552 userAttr.heroArmsInfo(190)）。
+    # R150 实验记录：曾把装备 confId 放进 493 field1 items 试图驱动「锻造结果」卡片
+    # （Menu_EquipageMakeResult），客户端报 `WeaponSceneCtrl.lua:663 PlayWeaponBuildDoneAnimation
+    # itemConf nil`（200050+ 不在 ItemConfData）→ 已回退；结果卡片载荷口径仍待还原 ⚠️。
+    # 自动分解稀有碎片：常驻池 f78 全为 q4，无稀有蓝装可分解 → 不产生分解返还（见模块说明 ⚠️）。
     out = bytearray()
     out += proto.vint(10, pay_mode)
+    arms_meta = load_pools().get("arms", {})
+    arm_names = [str((arms_meta.get(str(cid)) or {}).get("name", "")) for cid in conf_ids]
     return {
         "error": None,
         "pool_id": pool_id,
         "cost": cost,
         "spent": {int(k): int(v) for k, v in cost.items()},
         "body": bytes(out),
-        "arms": [arm],
-        "new_arm": arm,
-        "count": 1,
+        "arms": new_arms,
+        "new_arm": new_arms[0],
+        "count": count,
+        "recruit_type": recruit_type,
+        "is_fast": is_fast,
+        "auto_decompose": auto_decompose,
         "pay_mode": pay_mode,
         "is_free": is_free,
         "pool_name": pool.get("name", ""),
-        "conf_name": (load_pools().get("arms", {}).get(str(conf_id)) or {}).get("name", ""),
+        "conf_name": arm_names[0] if arm_names else "",
+        "arm_names": arm_names,
         "total_weapon_cnt": total_w,
         "gift_count": int(total_w % GIFT_CYCLE),
     }

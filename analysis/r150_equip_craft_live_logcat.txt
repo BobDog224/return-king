@@ -1,0 +1,7 @@
+12-29 15:02:17.283 W/Unity   (62450): [T:131.8][f:3279]LUA: Open stack UI, UIName: Menu_EquipageIronShop 
+12-29 15:02:29.998 W/Unity   (62450): [CFDG_HOME] ROOT_ATTR_552 
+12-29 15:02:31.464 W/Unity   (62450): [T:146.0][f:3695]LUA: Open stack UI, UIName: Menu_Equipage 
+12-29 15:02:32.518 E/Unity   (62450): 	./Module/Weapon/WeaponSceneCtrl.lua.bytes:1508: in function 'Module.Weapon.WeaponSceneCtrl.GetWeaponModel'
+12-29 15:02:32.518 E/Unity   (62450): 	./Module/Weapon/UI/Menu_Equipage.lua.bytes:1008: in local 'callback'
+12-29 15:02:32.518 E/Unity   (62450): 	./Module/Weapon/WeaponSceneCtrl.lua.bytes:817: in function 'Module.Weapon.WeaponSceneCtrl.InsterSceneLoadCallback'
+12-29 15:02:32.518 E/Unity   (62450): 	./Module/Weapon/UI/Menu_Equipage.lua.bytes:1006: in field 'func'

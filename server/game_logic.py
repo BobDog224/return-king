@@ -2490,15 +2490,23 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
                 return [Reply(493, b"", note=_info["error"], error_code=1, error_msg=_info["error"])]
             state.store.save(player)
             _arm = _info["new_arm"]
+            _arms_txt = ",".join(
+                f"{a['uniqueId']}:{a['confId']}" for a in (_info.get("arms") or [_arm])
+            )
             log.info(
-                "EquipForge pool=%d(%s) spent=%s -> arm uniqueId=%d confId=%d(%s) "
+                "EquipForge pool=%d(%s) x%d fast=%s autoDecomp=%s spent=%s -> arms=[%s] names=%s "
                 "totalWeaponRecruitCnt=%d giftCount=%d",
-                _info["pool_id"], _info.get("pool_name", ""), _info.get("spent"),
-                _arm["uniqueId"], _arm["confId"], _info.get("conf_name", ""),
+                _info["pool_id"], _info.get("pool_name", ""), _info.get("count", 1),
+                bool(_info.get("is_fast")), bool(_info.get("auto_decompose")), _info.get("spent"),
+                _arms_txt, _info.get("arm_names"),
                 _info.get("total_weapon_cnt", 0), _info.get("gift_count", 0),
             )
             return [
-                Reply(493, _info["body"], note=f"equip-forge pool={_info['pool_id']} conf={_arm['confId']}"),
+                Reply(
+                    493,
+                    _info["body"],
+                    note=f"equip-forge pool={_info['pool_id']} x{_info.get('count', 1)} confs={[a['confId'] for a in (_info.get('arms') or [_arm])]}",
+                ),
                 Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
             ]
         info = hero_recruit.recruit_hero(player, fields)

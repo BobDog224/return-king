@@ -1,0 +1,23 @@
+2026-12-29 14:45:09,695 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 14:45:09,710 INFO cfdg.game: client #1 sent ? S2C type=552 (10862 bytes) note=RootAttrNtf
+2026-12-29 14:52:58,794 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 14:52:58,808 INFO cfdg.game: client #1 sent ? S2C type=552 (10878 bytes) note=RootAttrNtf
+2026-12-29 14:53:33,047 INFO cfdg.game: client #1 CSHeader type=492(cmd492) seq=27 err=0 body=33 08914e18144004680158013800100262100a06101908c8c3010a06101908c7c301
+2026-12-29 14:53:33,048 INFO cfdg.logic: EquipForge rejected pool=10001 cost={25032: 25, 25031: 25}: MATERIAL_TOTAL_MISMATCH
+2026-12-29 14:53:33,048 INFO cfdg.game: client #1 sent ? S2C type=493 (48 bytes) note=MATERIAL_TOTAL_MISMATCH hex=002e08ed03101b180122174d4154455249414c5f544f54414c5f4d49534d41544348288dbbcd84ac3430f8bbcd84ac34
+2026-12-29 14:55:00,114 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 14:55:00,131 INFO cfdg.game: client #1 sent ? S2C type=552 (10878 bytes) note=RootAttrNtf
+2026-12-29 14:56:01,995 INFO cfdg.game: client #1 CSHeader type=492(cmd492) seq=32 err=0 body=33 08914e18144004680158013800100262100a06101908c8c3010a06101908c7c301
+2026-12-29 14:56:01,998 INFO cfdg.logic: EquipForge pool=10001(善工利器) x5 fast=True autoDecomp=True spent={25032: 25, 25031: 25} -> arms=[4:200055,5:200055,6:200052,7:200051,8:200051] names=['徐氏残虹', '徐氏残虹', '凌天凤冠', '太阿剑', '太阿剑'] totalWeaponRecruitCnt=5 giftCount=5
+2026-12-29 14:56:02,005 INFO cfdg.game: client #1 sent ? S2C type=493 (23 bytes) note=equip-forge pool=10001 x5 confs=[200055, 200055, 200052, 200051, 200051] hex=001308ed031020289ac7d684ac3430d5c7d684ac345004
+2026-12-29 14:56:02,006 INFO cfdg.game: client #1 sent ? S2C type=552 (10918 bytes) note=RootAttrNtf
+2026-12-29 14:57:32,459 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 14:57:32,473 INFO cfdg.game: client #1 sent ? S2C type=552 (10918 bytes) note=RootAttrNtf
+2026-12-29 14:58:09,533 INFO cfdg.game: client #1 CSHeader type=492(cmd492) seq=27 err=0 body=33 08914e18144004680158013800100262100a06101908c8c3010a06101908c7c301
+2026-12-29 14:58:09,535 INFO cfdg.logic: EquipForge pool=10001(善工利器) x5 fast=True autoDecomp=True spent={25032: 25, 25031: 25} -> arms=[9:200050,10:200050,11:200056,12:200052,13:200051] names=['百里剑', '百里剑', '丈八蛇矛辟岳', '凌天凤冠', '太阿剑'] totalWeaponRecruitCnt=10 giftCount=10
+2026-12-29 14:58:09,541 INFO cfdg.game: client #1 sent ? S2C type=493 (135 bytes) note=equip-forge pool=10001 x5 confs=[200050, 200050, 200056, 200052, 200051] hex=001308ed03101b28afabde84ac343085acde84ac340a0f0a0608f29a0c100110fdabde84ac340a0f0a0608f29a0c100110fdabde84ac340a0f0a0608f89a0c100110fdabde84ac340a0f0a0608f49a0c100110fdabde84ac
+2026-12-29 14:58:09,542 INFO cfdg.game: client #1 sent ? S2C type=552 (10958 bytes) note=RootAttrNtf
+2026-12-29 14:59:07,762 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 14:59:07,776 INFO cfdg.game: client #1 sent ? S2C type=552 (10958 bytes) note=RootAttrNtf
+2026-12-29 15:00:11,001 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 15:00:11,009 INFO cfdg.game: client #4 sent ? S2C type=552 (10958 bytes) note=RootAttrNtf

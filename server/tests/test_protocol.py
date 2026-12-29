@@ -8976,5 +8976,125 @@ class Round149EquipForgeTests(unittest.TestCase):
                     self.assertEqual(p.arms_next_uid, 0)
 
 
+class Round150EquipForgeCraftTests(unittest.TestCase):
+    """Round 150（D16 锻造工艺）：锻造五次（492 recruitType=2）+ 快速锻造（field13）+ 自动分解稀有碎片（field11）。
+
+    实抓 492（r2388/r2389，三项工艺全开 + 快速填充 25+25）：
+    `08914e18144004680158013800100262100a06101908c8c3010a06101908c7c301`
+    = {1:10001, 3:20, 8:4, 13:1(快速锻造), 11:1(自动分解稀有碎片), 7:0, 2:2(锻造五次),
+       12:[{25032:25},{25031:25}]}。勾选锻造五次后 UI 材料需求 0/10→0/50，快速填充 25+25=50/50，
+    按钮变「锻造五次」。服务端：x5 时总材料/上限/扣除/装备数/进度均按 5 倍；快速锻造即时返回；
+    常驻池 f78 六件全 q4（无稀有蓝装）→ 自动分解不触发。
+    """
+
+    POOL_EQUIPS = (200050, 200051, 200052, 200053, 200055, 200056)
+
+    @staticmethod
+    def _login(tmp):
+        store = player_data.PlayerStore(tmp)
+        state = game_logic.PeerState(store=store)
+        game_logic.handle_message(
+            state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+        )
+        return store, state, state.player
+
+    @staticmethod
+    def _cost(pairs):
+        body = b""
+        for iid, num in pairs:
+            body += proto.message(1, proto.vint(1, int(iid)) + proto.vint(2, int(num)))
+        return body
+
+    def _forge(self, state, pool_id, pairs, *, recruit_type=1, fast=False, auto_decomp=False):
+        body = (
+            proto.vint(1, int(pool_id))
+            + proto.vint(2, int(recruit_type))
+            + proto.vint(3, 20)
+            + proto.vint(7, 0)
+            + proto.vint(8, 4)
+            + proto.vint(11, 1 if auto_decomp else 0)
+            + proto.vint(13, 1 if fast else 0)
+            + proto.message(12, self._cost(pairs))
+        )
+        return game_logic.handle_message(state, make_frame(492, 2, body))
+
+    @staticmethod
+    def _user_attr(reply):
+        root = proto.as_dict(reply.body)
+        ra = proto.as_dict(proto.first_bytes(root, 1))
+        return proto.as_dict(proto.first_bytes(ra, 1))
+
+    def test_forge_five_times_with_craft_flags_round150(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            p.items = {"25031": 60, "25032": 60}
+            r = self._forge(
+                state, 10001, [(25032, 25), (25031, 25)], recruit_type=2, fast=True, auto_decomp=True
+            )
+            self.assertEqual([x.msg_type for x in r], [493, 552], [x.note for x in r])
+            self.assertEqual(r[0].error_code, 0)
+            # 一次扣 50 材料（25+25），剩 35+35
+            self.assertEqual((p.items.get("25031"), p.items.get("25032")), (35, 35))
+            # 5 件装备：uniqueId 1..5，confId 均 ∈ 官方六件
+            self.assertEqual(len(p.hero_arms), 5)
+            self.assertEqual([a["uniqueId"] for a in p.hero_arms], [1, 2, 3, 4, 5])
+            self.assertTrue(all(a["confId"] in self.POOL_EQUIPS for a in p.hero_arms))
+            self.assertEqual(p.arms_next_uid, 5)
+            # 552：190 五条；44 recruitCnt=5；45=5；48=5
+            ua = self._user_attr(r[1])
+            arms = proto.as_dict(proto.first_bytes(ua, 190))
+            entries = [proto.as_dict(bytes(x)) for x in arms.get(1, [])]
+            self.assertEqual(len(entries), 5)
+            self.assertEqual(
+                [(int(proto.first_varint(e, 1)), int(proto.first_varint(e, 2))) for e in entries],
+                [(a["uniqueId"], a["confId"]) for a in p.hero_arms],
+            )
+            hr = proto.as_dict(proto.first_bytes(proto.as_dict(proto.first_bytes(ua, 25)), 2))
+            f44 = [proto.as_dict(bytes(x)) for x in hr.get(44, [])]
+            self.assertEqual(int(proto.first_varint(f44[0], 3)), 5)
+            self.assertEqual(int(proto.first_varint(hr, 45, -1)), 5)
+            self.assertEqual(int(proto.first_varint(hr, 48, -1)), 5)
+            # 存档持久化（5 件）
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            self.assertEqual(len(saved["hero_arms"]), 5)
+            self.assertEqual(saved["hero_arms"][-1]["uniqueId"], 5)
+
+    def test_forge_five_times_rejects_and_single_still_works_round150(self):
+        # x5：材料总数须 50；不足不扣
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            p.items = {"25031": 30, "25032": 30}
+            r = self._forge(state, 10001, [(25031, 15), (25032, 15)], recruit_type=2)
+            self.assertEqual((r[0].msg_type, r[0].error_code, r[0].note), (493, 1, "MATERIAL_TOTAL_MISMATCH"))
+            self.assertEqual(p.items, {"25031": 30, "25032": 30})
+            self.assertEqual(p.hero_arms, [])
+        # x5 材料总数 50 但库存不足（25032 只有 20）
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            p.items = {"25031": 40, "25032": 20}
+            r = self._forge(state, 10001, [(25031, 25), (25032, 25)], recruit_type=2)
+            self.assertEqual((r[0].msg_type, r[0].error_code, r[0].note), (493, 1, "ITEM_NOT_ENOUGH"))
+            self.assertEqual(p.items, {"25031": 40, "25032": 20})
+        # 单次（recruitType=1）仍走 10 材料：不受 x5 改动影响
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            p.items = {"25031": 10, "25032": 10}
+            r = self._forge(state, 10002, [(25031, 5), (25032, 5)], recruit_type=1, fast=True)
+            self.assertEqual([x.msg_type for x in r], [493, 552], [x.note for x in r])
+            self.assertEqual((p.items.get("25031"), p.items.get("25032")), (5, 5))
+            self.assertEqual(len(p.hero_arms), 1)
+            ua = self._user_attr(r[1])
+            hr = proto.as_dict(proto.first_bytes(proto.as_dict(proto.first_bytes(ua, 25)), 2))
+            self.assertEqual(int(proto.first_varint(hr, 45, -1)), 1)
+        # 预留：recruitType=3 → 10 次（总材料 100）
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            p.items = {"25031": 100, "25032": 100}
+            r = self._forge(state, 10001, [(25031, 50), (25032, 50)], recruit_type=3)
+            self.assertEqual([x.msg_type for x in r], [493, 552], [x.note for x in r])
+            self.assertEqual(len(p.hero_arms), 10)
+            self.assertEqual((p.items.get("25031"), p.items.get("25032")), (50, 50))
+
+
 if __name__ == "__main__":
     unittest.main()

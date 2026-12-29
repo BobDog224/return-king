@@ -651,7 +651,7 @@ python -m unittest discover -s server\tests -v
 4. **士兵治疗/治疗房舍**：治疗房舍=建筑 222（配置有 Lv1 成本/伤兵上限 30000），但客户端建造菜单无该卡片，且无真实战斗伤亡来源。
 5. **训练加速按钮**：背包已有 6003 与 6040–6045 仍无弹窗/454 请求；训练取消后同一会话面板残留旧“训练中”（重登恢复）。
 6. **战报详情**：“详情对比”按钮无响应；`BattleReportMvp`/`BattleReportHeroInfo`（城池英雄未驻防）、兵力曲线、多子报告与 `BattleReportDetailNtf(1471)` 未做。
-7. **其它系统**：联盟、商城/支付、副本/军演、世界聊天内容、邮件侦察/联盟/政令页签、邮件过期/重要分组/复杂附件；招募扩展（连续招募滑块/自动分解/心愿/奖池预览 1337/1480/1802 等）未做；AOEPBIN 表（`HeroConfigData`/`HeroTalentConfData` 等）未解密 → 英雄成长/天赋/技能数值、抽卡概率与技能升级消耗仍为沙盒。（历史记录；R147：D15 天赋激活已实机、D16 仍待做，见 §118）
+7. **其它系统**：联盟、商城/支付、副本/军演、世界聊天内容、邮件侦察/联盟/政令页签、邮件过期/重要分组/复杂附件；招募扩展（连续招募滑块/自动分解/心愿/奖池预览 1337/1480/1802 等）未做；AOEPBIN 表（`HeroConfigData`/`HeroTalentConfData` 等）未解密 → 英雄成长/天赋/技能数值、抽卡概率与技能升级消耗仍为沙盒。（历史记录；R147：D15 天赋激活已实机、D16 仍待做，见 §118）（历史记录；R150：锻造工艺 x5/快速/自动分解已实机+服务端，见 §121）
 8. **沙盒说明**：英雄四维公式（`40+5×等级+4×星级`）、属性点规则、信物消耗表、训练速度/消耗、城堡设施效果映射、邮件与战报内容等为自建沙盒值，非官方配置还原。
 
 ### 9.5 结论
@@ -1169,7 +1169,7 @@ python -m unittest discover -s server\tests -v
 - **服务端**：`hero_collect_data.SACRED_ITEM_QUALITY`（446 条）；`player_data.trans_sacred_to_skill_point`；`game_logic t==1211` → 校验 → 扣信物/货币 → `skill_points += gain` → `[552 RootAttrNtf, 1212]`（失败 `COIN_TYPE_INVALID/NOT_SACRED_OBJECT/ITEM_NOT_ENOUGH/EMPTY/COIN_NOT_ENOUGH` 等不改档）。
 - **实机**：18:18:40 铜币分解 22065×1 → -50 铜币、+80 技能点（310→390，背包 8/800→7/800）；18:18:57 帝国币分解 22054×1 → -5 帝国币、+20 技能点（390→410，背包 7→6，帝国币 1000002094→1000002089）；18:20 重登技能点 410 保持（图 344–351）。
 - **测试**：新增 `test_trans_sacred_to_skill_point_1211` → **135 项全绿**；证据 `analysis/e4_skillpoint_resolve_evidence.md`。
-- **边界**：E4a 实机 ✅；E4b 招募自动分解 1022/1023 未做（「自动分解2星&3星」为客户端本地设置，未抓到 C2S），E4 总状态 ⚠️。
+- **边界**：E4a 实机 ✅；E4b 招募自动分解 1022/1023 未做（「自动分解2星&3星」为客户端本地设置，未抓到 C2S），E4 总状态 ⚠️。（历史记录；R150：锻造工艺 x5/快速/自动分解已实机+服务端，见 §121）
 
 
 ## 76. Round 105（2026-12-28）：D8c「概率详情」根因定位 + 热更补 probabilityDesc(field 21)（未闭环；135 项测试保持）
@@ -1649,8 +1649,26 @@ python -m unittest discover -s server\tests -v
 - **服务端实现**：`server/equip_forge.py`（新增，`forge(p, fields)`：解析 weaponCostInfo → 校验池/材料/库存 → 扣材料 → 官方 6 件等概率随机（自建 ⚠️，官方逐件概率 AOEPBIN）→ 写入 `p.hero_arms`（uniqueId/confId/equippedHeroId=0）→ 更新 `hero_recruit.weaponRecruit/totalWeaponRecruitCnt/weaponRecruitGiftCount` → 493(payMode=4)+新装备信息；错误 7 种均不扣材料）；`server/player_data.py` 新增 Player 字段 `hero_arms`/`arms_next_uid` 与 `_hero_arms_info(190)`（`arms_is_cleared` + 装备实例）；`server/game_logic.py` 492 先路由武器池（`10001–10019` 或 `field12`）到 `equip_forge.forge`，成功存盘回 `493+552`、失败回 493 error 不存；`server/hero_recruit.py` 修正 field9/10 秒/小时、field1 保持 46。
 - **实机证据（图 668–680）**：r2334 装备锻造 UI 打开；r2337 材料 500/500；r2339 快速填充 10/10；r2340 打铁过场；r2341 锻造台 MakeSucc；r2346 锻造后 495/495；r2360 锤击帧 490/490；r2357 装备列表「凌天凤冠」已拥有；r2362 装备列表「百里剑+凌天凤冠」已拥有；r2365 招募页恢复；r2368 field1=46 装备锻造仍可开；r2369/r2370 干净态。服务端日志：`EquipForge pool=10001(善工利器) spent={25032:5,25031:5} -> arm uniqueId=1 confId=200052(凌天凤冠) totalWeaponRecruitCnt=1`（14:30:07）、第二次 `uniqueId=2 confId=200050(百里剑)`（14:35:52）；冷启动重登后装备保留（r2357）。
 - **单测（180→184 OK）**：更新 `Round148WeaponEquipPoolTests`（field9/10 秒/小时断言 + field1=46 教训）；新增 `Round149EquipForgeTests` 4 项（池配置；锻造成功扣材料+装备+552 190/152/44/45/48+存盘重登；第二件+配比 10+0/10002；7 种拒绝不扣材料）。`run-tests.cmd` All tests passed。
-- **未完成（如实）**：逐件概率/保底/命定/幸运值（AOEPBIN 自建等概率 ⚠️）；限时池 10003–10019 装备集未还原→`LIMITED_POOL_NOT_RESTORED` 不扣材料；打铁学徒进度/礼盒 0/20 界面变化未验证到（552 44/45/48 已发并持久化；`giftCount=total%20` 自建）；锻造工艺（快速锻造/自动分解稀有碎片/锻造五次，r2359 弹窗）未实现；装备穿戴/精炼/符文石/重置/分解/拓印/雕纹/装备碎片/神兵（`heroWeaponInfo`）/坐骑/皮肤/觉醒/将印未实现；`Menu_EquipageMakeSucc` 仅打铁动画+再次锻造，未观察到独立“获得装备”卡片（结果以 552 190 + 装备列表体现）。D16 仍 ⚠️（部分闭环）。
+- **未完成（如实）**：逐件概率/保底/命定/幸运值（AOEPBIN 自建等概率 ⚠️）；限时池 10003–10019 装备集未还原→`LIMITED_POOL_NOT_RESTORED` 不扣材料；打铁学徒进度/礼盒 0/20 界面变化未验证到（552 44/45/48 已发并持久化；`giftCount=total%20` 自建）；锻造工艺（快速锻造/自动分解稀有碎片/锻造五次，r2359 弹窗）未实现；装备穿戴/精炼/符文石/重置/分解/拓印/雕纹/装备碎片/神兵（`heroWeaponInfo`）/坐骑/皮肤/觉醒/将印未实现；`Menu_EquipageMakeSucc` 仅打铁动画+再次锻造，未观察到独立“获得装备”卡片（结果以 552 190 + 装备列表体现）。D16 仍 ⚠️（部分闭环）。（历史记录；R150：锻造工艺 x5/快速/自动分解已实机+服务端，见 §121）
 - **边界**：测试期注入 `25031/25032=500`（及 R148 遗留 25012/25015/25034–25037=100、coins 35/36=1000 等），测试后恢复 `analysis/_save_before_r149_equip.json` 并核对干净：15 英雄/22 道具/7003=150/coins15=1000013746/无 talents/无 weaponRecruit/无 hero_arms/无 coins 35/36、`wish_season.json=10087`（r2369/r2370）。桌面全部后台 adb，未触碰官方包 `com.tencent.tmaoe`；Puffer 资源变更仅模拟器 IFS。logcat 缓冲被 1879/性能日志冲刷，14:12–14:38 关键客户端行未全量落盘（以截图+服务端日志+当时观察为准）。
 - **证据/文档**：`analysis/r149_equip_forge_evidence.md`、`r149_equip_forge_live_log.txt`（174 行）、`r149_equip_forge_live_logcat.txt`（6 行）、`r149_build_equip_pools.py`、`r149_update_docs.py`、图 668–680；清单 D16/§CS Round 149、README §120、update-record §145。
 - **下一批**：D16 续（装备穿戴/卸下 2966/2968、精炼、符文石合成、重置/分解、锻造工艺、打铁学徒礼盒；限时池装备集若能还原）→ 奖池推荐/复刻日历 → D17 剩余（1948/2936/1219/1905/1346/5999）→ D13 1031/244/490 入口 → D15 后续。
+
+## 121. Round 150（2026-12-29）：D16 锻造工艺实机——锻造五次（x5）/快速锻造/自动分解稀有碎片（492 recruitType=2、field13、field11；材料 50；5 件装备入包，186 项测试）
+
+- **目标**：续 R149 装备锻造闭环，落地「锻造工艺」弹窗三项（r2359/r2383 已见：快速锻造 / 自动分解稀有碎片 / 锻造五次）；并尝试推进装备穿戴入口。
+- **工艺实机与 492 抓包**：
+  - 勾选「锻造五次」→ 材料需求 **0/10 → 0/50**（r2386）；「快速填充」→ 25+25=**50/50**（r2388）；按钮变「锻造五次」；顶部材料 60/60→35/35→10/10。
+  - 实抓 492（14:53:33、14:56:01、14:58:09，33 字节）`08914e18144004680158013800100262100a06101908c8c3010a06101908c7c301` = `{1:10001, 3:20, 8:4, 13:1(快速锻造), 11:1(自动分解稀有碎片), 7:0, 2:2(recruitType=锻造五次), 12:[{25032:25},{25031:25}]}`；单次锻造为 `{2:1,13:0,11:0,12:[25x? 5+5]}`。→ 三项工艺编码：`field2=2`（五次）/`field13=1`（快速）/`field11=1`（自动分解）。
+- **服务端（`server/equip_forge.py`）**：`recruitType` 2→count 5（3→10 预留，其余 1）；总材料 = 池 f76.total(10)×count、单种上限 ×count；一次扣 `weaponCostInfo` 总和，逐件独立从官方 f78 六件等概率随机生成 count 个 `{uniqueId,confId,equippedHeroId:0}`；进度 `recruitCnt/totalWeaponRecruitCnt/giftCount` 按 count 累加；解析并记录 `isFastWeaponRecruit`/`ifAutomaticDecompositionByWeaponPoolBlueCard`；错误不扣不存（修复前 x5→`MATERIAL_TOTAL_MISMATCH`，客户端弹 `protoId: 492 errorCode: 1`，r2389）。
+- **实机验证**：
+  - 14:56:01 x5：`arms=[4:200055,5:200055,6:200052,7:200051,8:200051]` 徐氏残虹×2/凌天凤冠/太阿剑×2，材料 60→35，total=5；14:58:09 x5：`arms=[9:200050,10:200050,11:200056,12:200052,13:200051]` 百里剑×2/丈八蛇矛辟岳/凌天凤冠/太阿剑，材料 35→10，total=10；存档 13 件（1–3 测试注入）、`weaponRecruit={'10001':{'recruitCnt':10}}`、gift=10。
+  - 15:00:11 冷启动重登 → 铁匠铺「装备列表」**六件全部已拥有**（r2405），x5 装备入包并持久化。
+- **新界面与遗留 ⚠️**：x5+快速锻造时客户端打开 **`Menu_EquipageMakeResult`（锻造结果）**（14:56:07），但卡片区**模糊空白**（r2394/r2395/r2396）；尝试 493 `field1 items` 放装备 confId 触发 `WeaponSceneCtrl.lua:663 PlayWeaponBuildDoneAnimation: attempt to index a nil value (local 'itemConf')`（200050+ 非 ItemConf 道具）→ 回退 493 为最小形状（field10 payMode）；结果卡片载荷口径未还原（装备本体仍走 552 `heroArmsInfo(190)`，装备列表可验证）。自动分解稀有碎片/蓝色精粹：常驻池 f78 全 q4（无稀有蓝装）→ 无分解返还。
+- **装备穿戴入口勘查（未打通）**：装备详情 `Menu_EquipageDetails`（精炼/符文石/雕纹/属性总览/专属效果，无穿戴按钮，r2373）；英雄页（兵种专精+技能槽，无装备槽，r2375）；部队编辑 `Menu_ArmyMarch`（无装备槽，r2378）；APK 有 `menu_selectheroequip_ugui.prefab.k`（`m_Equip`/`m_PicHeroHead`/`ListBox`）但触发入口未定位 → **2966 HeroEquipEquipmemt / 2968 HeroUnloadEquipmemt 未实机、未实现**（schema 已记：2966/2968 `{1:heroId,2:equipmemtId}`、`proto_HeroEquipment{1:uniqueId,2:confId,3:level,4:lvUpfailTimes,5:equipHero,6:property}`、`proto_Hero` 55/57）。
+- **单测（184→186 OK）**：`Round150EquipForgeCraftTests` 2 项（①x5+fast+autoDecomp 全开：扣 25+25、5 件 uniqueId 1..5、552 190 五条/44=5/45=5/48=5、存盘重读；②x5 总数不足/库存不足拒绝不扣、单次 10002 仍正常、rt=3→10 件预留）。`run-tests.cmd` All tests passed。
+- **边界/诚实**：锻造工艺解锁等级（打铁学徒 II=5 次五次锻造、III=10 次快速锻造）未校验（客户端进度 0 可勾、服务端不拒 ⚠️）；礼盒 0/20 界面未变化（552 44/45/48 已发并持久化）；限时池 10003–10019 仍拒绝；精炼/符文石/重置/分解/拓印/雕纹/装备碎片/神兵/坐骑/皮肤/觉醒/将印未实现；客户端在 493 itemConf nil 报错后卡打铁场景，冷启动恢复，回退后不再触发。
+- **存档**：测试注入 `hero_arms` 1–3 + 25031/25032=60；收尾恢复 `analysis/_save_before_r150_equip.json` 并核对干净：15 英雄/22 道具/7003=150/coins15=1000013746/无 talents/无 weaponRecruit/无 hero_arms/无 coins35/36，wish_season=10087；r2408 干净主城（r2406 为恢复后重连时已打开装备列表旧缓存）。后台 adb，未触碰官方包；资源仅模拟器 IFS。
+- **证据/文档**：`analysis/r150_equip_craft_evidence.md`、`r150_equip_craft_live_log.txt`（23 行）、`r150_equip_craft_live_logcat.txt`（7 行）、图 681–693；清单 D16/§CS Round 150、README §121、update-record §146。
+- **下一批**：D16 续（结果卡片载荷、穿戴入口 Menu_SelectHeroEquip→2966/2968、精炼/符文石/重置/分解、礼盒/等级、限时池）→ 奖池推荐/复刻日历 → D17 剩余（1948/2936/1219/1905/1346/5999）→ D13 1031/244/490 入口 → D15 后续。
 
