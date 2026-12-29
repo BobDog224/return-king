@@ -1,0 +1,4 @@
+12-29 15:13:19.872 E/Unity   (62450): [T:794.4][f:19442]LUA: ./Module/Weapon/UI/Menu_EquipageMakeLottery.lua.bytes:619: attempt to get length of a nil value (field 'allReward')
+12-29 15:13:19.872 E/Unity   (62450): 	./Module/Weapon/UI/Menu_EquipageMakeLottery.lua.bytes:619: in function 'Module.Weapon.UI.Menu_EquipageMakeLottery.OnClickBtnCollect'
+12-29 15:13:22.897 W/Unity   (62450): [T:797.4][f:19533]LUA: Open stack UI, UIName: Menu_EquipageMakeTactics 
+12-29 15:13:29.148 W/Unity   (62450): [CFDG_HOME] ROOT_ATTR_552 

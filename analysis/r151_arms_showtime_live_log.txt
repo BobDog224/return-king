@@ -1,0 +1,6 @@
+2026-12-29 15:09:52,446 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 15:11:10,716 INFO cfdg.game: client #1 CSHeader type=3989(cmd3989) seq=34 err=0 body=0 
+2026-12-29 15:11:10,716 INFO cfdg.logic: GetShowTimeArms -> 3990 armsId=[200052, 200050, 200051] (owned arms=3)
+2026-12-29 15:12:37,262 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 15:12:57,190 INFO cfdg.game: client #1 CSHeader type=3901(cmd3901) seq=23 err=0 body=3 08914e
+2026-12-29 15:12:57,191 INFO cfdg.logic: generic empty reply for cmd3901 (3901) -> 3902

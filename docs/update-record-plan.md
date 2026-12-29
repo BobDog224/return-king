@@ -1917,7 +1917,7 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 官方奖池：10001 善工利器/10002 大匠用材 f78 六件 q4（200050 百里剑/200051 太阿剑/200052 凌天凤冠/200053 六韬讲义/200055 徐氏残虹/200056 丈八蛇矛辟岳）；限时 10003–10019 f78 空（AOEPBIN）。
 - 服务端：新增 `server/equip_forge.py` + `server/equip_forge_pools.json`（`analysis/r149_build_equip_pools.py` 生成）；`player_data` Player 新字段 hero_arms/arms_next_uid + `_hero_arms_info(190)`；`game_logic` 492 武器池路由（成功 493+552/失败 493 error 不扣）；`hero_recruit` field9/10 秒/小时、field1=46。
 - 实机：r2334 UI 打开、r2337 材料 500/500、r2339 快速填充 10/10、r2341 锻造台、r2346 495/495、r2360 490/490、r2357/r2362 装备列表已拥有（凌天凤冠、百里剑）、冷启动保留、r2365 招募页恢复、r2368 field1=46 仍可开、r2369/r2370 干净态。日志 EquipForge arm uid=1 conf=200052(凌天凤冠)、uid=2 conf=200050(百里剑)。
-- 规则缺口 ⚠️：逐件概率/保底/命定/幸运值 AOEPBIN → 自建等概率；限时池拒绝不扣；打铁学徒礼盒界面变化未验证；锻造工艺/装备穿戴/精炼/符文石/重置/分解/神兵未实现（D16 ⚠️ 部分闭环）。（历史记录；R150：锻造工艺 x5/快速/自动分解已实机+服务端，见 §146）
+- 规则缺口 ⚠️：逐件概率/保底/命定/幸运值 AOEPBIN → 自建等概率；限时池拒绝不扣；打铁学徒礼盒界面变化未验证；锻造工艺/装备穿戴/精炼/符文石/重置/分解/神兵未实现（D16 ⚠️ 部分闭环）。（历史记录；R150：锻造工艺 x5/快速/自动分解已实机+服务端，见 §146）（历史记录；R151：真正穿戴/分解/重置协议为 Arms 族 3620/3618/3659/3655，穿戴入口仍未定位，见 §147）
 - 单测 180→184 OK（Round149EquipForgeTests 4 项 + Round148 断言更新）；证据 `analysis/r149_equip_forge_evidence.md`、`r149_equip_forge_live_log.txt`、`r149_equip_forge_live_logcat.txt`、图 668–680；文档 清单 D16/§CS Round 149、README §120、本 §145。
 - 下一批：D16 续（装备穿戴/精炼/符文石/重置/分解/锻造工艺/礼盒）→ 奖池推荐/复刻日历 → D17 剩余 → D13 入口 → D15 后续。
 
@@ -1926,8 +1926,17 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 实机：装备锻造「锻造工艺」三项可勾选；勾选锻造五次→材料需求 0/10→0/50、快速填充 25+25=50/50、按钮「锻造五次」；顶部材料 60→35→10。
 - 492 抓包：`08914e18144004680158013800100262100a06101908c8c3010a06101908c7c301` = {1:10001,2:2(五次),3:20,8:4,13:1(快速),11:1(自动分解稀有碎片),12:[{25032:25},{25031:25}]}。
 - 服务端：`equip_forge` 支持 recruitType 2→5/3→10（预留），总材料/上限 ×count，逐件随机生成 count 个 hero_arms，进度按 count 累加；x5 修复前 MATERIAL_TOTAL_MISMATCH→客户端 `protoId: 492 errorCode: 1` 弹窗（r2389）；修复后两次 x5：14:56:01 arms 4..8（徐氏残虹×2/凌天凤冠/太阿剑×2）、14:58:09 arms 9..13（百里剑×2/丈八蛇矛辟岳/凌天凤冠/太阿剑）；材料 60→35→10；total=10；冷启动后装备列表六件全已拥有（r2405）。
-- 遗留 ⚠️：`Menu_EquipageMakeResult` 锻造结果卡片空白；493 items=confId 触发 `WeaponSceneCtrl.lua:663 PlayWeaponBuildDoneAnimation itemConf nil` → 回退 493 最小形状；自动分解无蓝装可分解；锻造工艺等级校验未做；礼盒 0/20 未变化；限时池拒绝；穿戴 2966/2968 入口未定位（装备详情/英雄页/部队编辑均无装备槽；APK `menu_selectheroequip_ugui` 触发未知）；精炼/符文石/重置/分解/神兵等未实现。
+- 遗留 ⚠️：`Menu_EquipageMakeResult` 锻造结果卡片空白；493 items=confId 触发 `WeaponSceneCtrl.lua:663 PlayWeaponBuildDoneAnimation itemConf nil` → 回退 493 最小形状；自动分解无蓝装可分解；锻造工艺等级校验未做；礼盒 0/20 未变化；限时池拒绝；穿戴 2966/2968 入口未定位（装备详情/英雄页/部队编辑均无装备槽；APK `menu_selectheroequip_ugui` 触发未知）；精炼/符文石/重置/分解/神兵等未实现。（历史记录；R151：真正穿戴/分解/重置协议为 Arms 族 3620/3618/3659/3655，穿戴入口仍未定位，见 §147）
 - 单测 184→186 OK（Round150EquipForgeCraftTests 2 项）；证据 `analysis/r150_equip_craft_evidence.md`、`r150_equip_craft_live_log.txt`（23 行）、`r150_equip_craft_live_logcat.txt`（7 行）、图 681–693；文档 清单 D16/§CS Round 150、README §121、本 §146。
 - 干净态：恢复 `_save_before_r150_equip.json`（15 英雄/22 道具/7003=150/coins15=1000013746/无 hero_arms/无 weaponRecruit），r2408 主城干净。
 - 下一批：D16 续（结果卡片/穿戴入口+2966/2968/精炼/符文石/重置/分解/礼盒）→ 奖池推荐/复刻日历 → D17 剩余 → D13 入口 → D15 后续。
+
+## 147. Round 151（2026-12-29）：D16 装备协议族（Arms 3620/3659/3618/3655/3607/3989 等）+ 3989→3990 + 锻造等级/礼盒探测（187 项测试）
+
+- 协议族更正：真正装备协议为 Arms 族：3620 EquipArms{heroId,uniqueId,teamType,heroIndex}、3618 DecomposeArms、3659 ResetArms、3655 InheritArm、3607 ForgeArms{poolId,cnt}、3649–3654 Curve（精炼曲线）、3989/3990 GetShowTimeArms；武器招募 3663/3669/3671/3695/3700/3901/4017；2966/2968/2964/2970 属 Equipmemt 旧套。
+- 服务端：`game_logic` `3989` → `3990`（`p.hero_arms` confId 去重；`_SHOWTIME_LAST` 去重日志；无装备空）。实机 15:11:10 `armsId=[200052,200050,200051]`。
+- 实机发现：装备列表 3D 按 200050 加载 `p_ao_nc_weapon_bllxj.prefab.k` → 资源不存在（APK/puffer/设备仅 13 把其他武器模型）→ 占位铁砧（外部资源缺口）；点礼盒 → `Menu_EquipageMakeLottery.lua:619 allReward nil` 无 C2S；点打铁学徒进度条 → `Menu_EquipageMakeTactics` 锻造等级 UI（5 档/晋升奖励/当前，r2413）；注入 552 weaponRecruit 20/20 后礼盒仍 0/20、等级仍 I → 552 44/45/48 界面消费口径未还原；3901→3902 仍空（PackageInfo/AOEPBIN）。
+- 单测 186→187 OK（Round151ShowTimeArmsTests）；证据 `analysis/r151_arms_protocol_evidence.md`、`r151_arms_showtime_live_log.txt`（6 行）、`r151_arms_showtime_live_logcat.txt`（4 行）、图 694–697；文档 清单 D16/§CS Round 151、README §122、本 §147。
+- 干净态：恢复 `_save_before_r151_showtime.json`（15 英雄/22 道具/7003=150/coins15=1000013746/无 hero_arms/无 weaponRecruit），r2414 主城。
+- 下一批：D16 续（3620 入口/穿戴/分解/重置/拓印/Curve、礼盒字段、模型资源、结果卡片）→ 奖池推荐/复刻日历 → D17 剩余 → D13 入口 → D15 后续。
 

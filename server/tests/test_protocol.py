@@ -9096,5 +9096,58 @@ class Round150EquipForgeCraftTests(unittest.TestCase):
             self.assertEqual((p.items.get("25031"), p.items.get("25032")), (50, 50))
 
 
+class Round151ShowTimeArmsTests(unittest.TestCase):
+    """Round 151（D16）：装备 3D 展示轮询 3989 GetShowTimeArms → 3990 {1: repeated int32 armsId}。
+
+    实机：R150 窗口客户端在装备列表/详情/锻造场景轮询 3989 共 180 次，服务端原回 generic-empty
+    （无 armsId）→ 客户端 `WeaponSceneCtrl.GetWeaponModel` 报错、3D 展示为占位铁砧。
+    本轮按已拥有装备回 confId（去重、获得顺序）；无装备时回空列表。
+    """
+
+    @staticmethod
+    def _login(tmp):
+        store = player_data.PlayerStore(tmp)
+        state = game_logic.PeerState(store=store)
+        game_logic.handle_message(
+            state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+        )
+        return store, state, state.player
+
+    @staticmethod
+    def _ids(reply):
+        raw = proto.first_bytes(proto.as_dict(reply.body), 1)
+        if not raw:
+            return []
+        out = []
+        i = 0
+        while i < len(raw):
+            val, i = proto.read_varint(raw, i)
+            out.append(val)
+        return out
+
+    def test_show_time_arms_empty_and_owned_round151(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            # 无装备 → 3990 空
+            r = game_logic.handle_message(state, make_frame(3989, 2, b""))
+            self.assertEqual([x.msg_type for x in r], [3990])
+            self.assertEqual(self._ids(r[0]), [])
+            # 注入 3 件（含重复 confId）→ 去重保持获得顺序
+            p.hero_arms = [
+                {"uniqueId": 1, "confId": 200052, "equippedHeroId": 0},
+                {"uniqueId": 2, "confId": 200050, "equippedHeroId": 0},
+                {"uniqueId": 3, "confId": 200052, "equippedHeroId": 0},
+                {"uniqueId": 4, "confId": 200055, "equippedHeroId": 0},
+            ]
+            r = game_logic.handle_message(state, make_frame(3989, 3, b""))
+            self.assertEqual([x.msg_type for x in r], [3990])
+            self.assertEqual(self._ids(r[0]), [200052, 200050, 200055])
+            self.assertEqual(r[0].error_code, 0)
+            # 与 552 heroArmsInfo(190) 数据一致（同源 p.hero_arms）
+            ua = proto.as_dict(player_data.build_user_attr(p))
+            arms = proto.as_dict(proto.first_bytes(ua, 190))
+            self.assertEqual(len(arms.get(1, [])), 4)
+
+
 if __name__ == "__main__":
     unittest.main()

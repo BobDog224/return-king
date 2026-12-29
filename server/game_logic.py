@@ -29,6 +29,10 @@ import world
 
 log = logging.getLogger("cfdg.logic")
 
+#: Round 151：GetShowTimeArms(3989) 回包去重日志缓存（uid -> 上次下发的 armsId 元组），
+#: 防止场景轮询（实机一次开页可发数十次）刷屏日志。
+_SHOWTIME_LAST: dict[int, tuple[int, ...]] = {}
+
 # ---------------------------------------------------------------------------
 # Message ids (1.28.0.66 network descriptors in analysis/apk_net_pb).
 # IDs that also exist in the PC 1.26 ProtoId table were cross-checked there.
@@ -3171,6 +3175,29 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
             Reply(1214, b"", note=f"talent-activate:{info['talentId']}"),
         ]
+
+    if t == 3989:  # GetShowTimeArms_C2S (空) -> 3990 {1: repeated int32 armsId}
+        # Round 151（D16）：装备列表/详情/锻造场景的 3D 展示轮询 GetShowTimeArms。
+        # 实机：R150 窗口客户端发 3989 共 180 次（每次开装备列表/详情/锻造台时轮询），服务端原回
+        # generic-empty 3990（无 armsId）→ 客户端 `WeaponSceneCtrl.GetWeaponModel` 报错、列表里 3D
+        # 展示为占位铁砧。这里按已拥有装备回 confId（去重、保持获得顺序），供 3D 展示取模型/配置。
+        player = _ensure_player(state)
+        arms = player.hero_arms if isinstance(getattr(player, "hero_arms", None), list) else []
+        ids: list[int] = []
+        for a in arms:
+            if not isinstance(a, dict):
+                continue
+            try:
+                cid = int(a.get("confId", 0) or 0)
+            except Exception:
+                continue
+            if cid > 0 and cid not in ids:
+                ids.append(cid)
+        _last = _SHOWTIME_LAST.get(int(getattr(player, "uid", 0) or 0))
+        if _last != tuple(ids):
+            _SHOWTIME_LAST[int(getattr(player, "uid", 0) or 0)] = tuple(ids)
+            log.info("GetShowTimeArms -> 3990 armsId=%s (owned arms=%d)", ids, len(arms))
+        return [Reply(3990, proto.packed_varints(1, ids), note=f"show-time-arms n={len(ids)}")]
 
     # ---- generic fallback: known request whose response may stay empty ------
     s2c = _PAIRS.get(t)
