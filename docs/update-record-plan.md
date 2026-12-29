@@ -1779,3 +1779,12 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 验收式实机：注入 poolId=600,since=2,sinceP=2,pityOrange=2（保留旧 9/8）→ 10:57:59 登录 552 池 600 2/23、2/3（原始 hex analysis/r135_552_login_pre_hex.txt）→ 10:58:15 单抽 20052（orange=0,pity=3）→ 抽后 552 3/22、3/2，存档 since=3/pityOrange=3（r135_552_after_pull_hex.txt）→ 恢复干净存档 10:58:44 重连。
 - 文档更正：r133 证据 §5、清单 §CS Round 133/D8/§CS Round 135、README §104/§106、update-record §129/§131；图 547–548；日志 analysis/r135_extro_live_log.txt。
 - 边界：共享单条 extro（非每池独立）、旧档反推以旧 10 进制公式为前提、抽卡保底/概率仍自建。
+
+## 132. Round 136（2026-12-29）：D6/D7 限定/赛季池官方配置审计——池 19「新人特选」时长修正为 30 天（实机）
+
+- 审计：HeroRecruitGeneralPool_replace(115)+base(24) 逐池对照：26 池名称/价格（f8 1=coin/2=resource/5=item + single/five）/featured（f16+1000==POOL_GROUP）全部一致；700 自建；原始输出 analysis/r136_pool_config_audit.txt。
+- 修正：f39 池 19“服务器开启后30天内”→ POOL_DURATION_HOURS[19] 168→720h；15/16=120h 已一致；600=168h 自建、201–203=720h 自建（⚠️）。
+- 实机：11:01:24 重启重连，退出旧缓存招募页重进（11:02:00 1287→1288 315B，19 durationTime=720）→ 新人特选页显示「29天22小时 后结束」（前 r2059 为 6天22小时）+ 官方规则文案（50次内必得/剩余 50/50/招募5次 800 -20%/10次必赠史诗或传奇/50次必赠特选传奇英雄）；图 549/r2069；未抽卡未改档。
+- 测试：1288 用例增 pools[19].durationTime==720 断言；165 项 OK。
+- 边界：抽卡保底/概率仍自建（每5次必得传奇/池19 50抽特选/每次必赠史诗或传奇未重做）；600/201–203 时长自建；官方开放/结束时间字段未定位；D6/D7 仍 ⚠️。
+- 证据：analysis/r136_d6d7_pool_audit_evidence.md、analysis/r136_pool_config_audit.txt、图 549/r2069、README §107、清单 §CS Round 136。

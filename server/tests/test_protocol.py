@@ -1930,6 +1930,9 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual(proto.first_varint(pools[5], 4), 720)  # 30 天
             self.assertEqual(proto.first_varint(pools[15], 4), 120)  # 潜龙出渊 5 天
             self.assertEqual(proto.first_varint(pools[600], 4), 168)  # 万里江山 7 天
+            # Round 136：池 19 新人特选官方 f39“奖池持续时间为服务器开启后30天内”→ 720h（旧 168h 不符）
+            self.assertEqual(proto.first_varint(pools[19], 4), 720)
+            self.assertEqual(hero_recruit.POOL_DURATION_HOURS[19], 720)
             # 问鼎卡包(201) 由 field5 单条 SeasonCardInfo 承载（packageId=10201）
             self.assertEqual(
                 (
