@@ -1,0 +1,110 @@
+{
+  "_meta": {
+    "round": "Round 147",
+    "source": "HeroTalentConfData.pbin 为 AOEPBIN（98KB，未解密）；本表由实机 UI Menu_HeroTalentMain 逐节点读取：8 个节点的名称/描述/激活需求（英雄等级、前置天赋、消耗任意紫色/橙色信物数量），并由 1213 抓包确认 talentId：曹操(18) 节点 I → talentId=1，腓力四世(16) 节点 I → talentId=1（同一 talentId，树为全局共享）；II–VIII 的 talentId 由 R147 实机逐个激活抓包确认。",
+    "official": "⚠️ 官方配置表不可读；节点名/描述/等级/前置/颜色/数量为实机 UI 原文；效果数值（如谋略+20、全属性加成等）由客户端按本地配置计算（本服不改属性公式，除客户端未计算时另行标注）。",
+    "token": "消耗『任意紫色/橙色信物』：候选=talent_tokens.json（官方 ItemConfData type 77 英雄信物 / 78 通用信物；品质 field17：4=紫、5=橙）；实际消耗客户端 1213 传来的 items。"
+  },
+  "treeName": "统兵之才",
+  "colors": {
+    "purple": 4,
+    "orange": 5
+  },
+  "overrides": {
+    "16": {
+      "5": {
+        "description": "英雄自身的固有主动技能发动概率提升2.5%。"
+      }
+    }
+  },
+  "talents": [
+    {
+      "talentId": 1,
+      "index": 1,
+      "roman": "I",
+      "name": "统兵之才",
+      "description": "兵种专精激活后，自身全属性加成从5%提升至10%。我军每存在一个拥有该士兵专精的其他英雄，自身额外全属性加成从5%提升至10%。",
+      "reqLevel": 15,
+      "prereq": 0,
+      "costColor": "purple",
+      "costCount": 2
+    },
+    {
+      "talentId": 2,
+      "index": 2,
+      "roman": "II",
+      "name": "技能修行",
+      "description": "激活天赋后，英雄解锁第二个技能槽位，英雄可以同时装配两个装配技能。",
+      "reqLevel": 20,
+      "prereq": 1,
+      "costColor": "orange",
+      "costCount": 2
+    },
+    {
+      "talentId": 3,
+      "index": 3,
+      "roman": "III",
+      "name": "谋略专精",
+      "description": "英雄谋略属性提升20点（不享受阵容加成）。",
+      "reqLevel": 25,
+      "prereq": 2,
+      "costColor": "purple",
+      "costCount": 5
+    },
+    {
+      "talentId": 4,
+      "index": 4,
+      "roman": "IV",
+      "name": "合众之力",
+      "description": "我军存在一个相同风格其他英雄，自身全属性加成从10%提升到20%；存在两个相同风格其他英雄，自身全属性加成从20%提升到30%。",
+      "reqLevel": 30,
+      "prereq": 3,
+      "costColor": "purple",
+      "costCount": 10
+    },
+    {
+      "talentId": 5,
+      "index": 5,
+      "roman": "V",
+      "name": "统军战策",
+      "description": "每隔9秒，随机获得以下效果之一：1. 我军受到武力伤害降低8%，持续3秒 2. 我军受到谋略伤害降低8%，持续3秒。",
+      "reqLevel": 35,
+      "prereq": 4,
+      "costColor": "purple",
+      "costCount": 10
+    },
+    {
+      "talentId": 6,
+      "index": 6,
+      "roman": "VI",
+      "name": "兵法秘要",
+      "description": "我军主将获得4%全伤害提升（自身为主将时也生效）。",
+      "reqLevel": 40,
+      "prereq": 5,
+      "costColor": "purple",
+      "costCount": 10
+    },
+    {
+      "talentId": 7,
+      "index": 7,
+      "roman": "VII",
+      "name": "谋守双绝",
+      "description": "英雄的谋略属性和守备属性提升13点（不享受阵容加成）。",
+      "reqLevel": 43,
+      "prereq": 6,
+      "costColor": "purple",
+      "costCount": 10
+    },
+    {
+      "talentId": 8,
+      "index": 8,
+      "roman": "VIII",
+      "name": "铁壁防线",
+      "description": "我军受到的所有伤害降低1.8%。",
+      "reqLevel": 45,
+      "prereq": 7,
+      "costColor": "orange",
+      "costCount": 4
+    }
+  ]
+}

@@ -21,6 +21,7 @@ import game_logic  # noqa: E402
 import game_protocol  # noqa: E402
 import gcloud  # noqa: E402
 import hero_recruit  # noqa: E402
+import hero_talent  # noqa: E402
 import player_data  # noqa: E402
 import proto  # noqa: E402
 import wish_recruit  # noqa: E402
@@ -8411,6 +8412,306 @@ class Round146WishSeasonTests(unittest.TestCase):
                 player_data.build_user_attr(p)
                 self.assertEqual(p.hero_recruit["wishState"]["376"]["slots"]["1"]["beforeGua"], 5)
                 self.assertEqual(p.hero_recruit["wishState"]["376"]["slots"]["1"]["rewardId"], 2000088)
+
+
+class Round147HeroTalentTests(unittest.TestCase):
+    """Round 147（D15）：英雄天赋（统兵之才 8 节点）激活 1213 + 552 proto_Hero.talent(18)。
+
+    官方 HeroTalentConfData 为 AOEPBIN 不可读；节点名/描述/需求等级/前置/信物颜色与数量由实机 UI
+    逐节点读取（server/hero_talent.json），talentId=1 由 1213 抓包确认（曹操 18 / 腓力四世 16 相同）。
+    本类覆盖：配置完整性、8 节点链式激活、跨色/数量/等级/前置/非信物拒绝且不部分写入、552 字段与重登。
+    """
+
+    @staticmethod
+    def _login(tmp):
+        store = player_data.PlayerStore(tmp)
+        state = game_logic.PeerState(store=store)
+        game_logic.handle_message(
+            state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+        )
+        return store, state, state.player
+
+    @staticmethod
+    def _body(hero, talent, items, trait=0):
+        body = proto.vint(1, hero) + proto.vint(2, talent)
+        for iid, n in items:
+            body += proto.message(3, proto.vint(1, iid) + proto.vint(2, n))
+        if trait:
+            body += proto.vint(4, trait)
+        return body
+
+    @staticmethod
+    def _hero_msg(p, hero_id):
+        """解析 552 heroInfo(25).heroData(1) 中指定英雄的 proto_Hero 字段。"""
+        ua = proto.as_dict(player_data.build_user_attr(p))
+        hinfo = proto.as_dict(proto.first_bytes(ua, 25))
+        for raw in hinfo.get(1, []):
+            hd = proto.as_dict(bytes(raw))
+            if int(proto.first_varint(hd, 1, 0) or 0) == int(hero_id):
+                return hd
+        return {}
+
+    @staticmethod
+    def _hero_talents(p, hero_id):
+        """解析 552 heroInfo(25).heroData(1) 中指定英雄的 talent(18) 与 4018 清除标志。"""
+        hd = Round147HeroTalentTests._hero_msg(p, hero_id)
+        entries = None
+        cleared = None
+        if hd:
+            entries = []
+            for rawt in hd.get(18, []):
+                td = proto.as_dict(bytes(rawt))
+                entries.append(
+                    (
+                        int(proto.first_varint(td, 1, 0) or 0),
+                        int(proto.first_varint(td, 2, 0) or 0),
+                        int(proto.first_varint(td, 3, 0) or 0),
+                        int(proto.first_varint(td, 4, 0) or 0),
+                    )
+                )
+            cleared = bool(proto.first_varint(hd, 4018, 0) or 0) if 4018 in hd else False
+        return entries, cleared
+
+    def test_talent_tree_config_and_1213_chain_round147(self):
+        # ---- 配置：8 节点链 + 官方信物表（ItemConfData type 77/78） ----
+        self.assertEqual(hero_talent.TREE_NAME, "统兵之才")
+        self.assertEqual(len(hero_talent.TALENTS), 8)
+        expect = [
+            (1, 15, 0, "purple", 2),
+            (2, 20, 1, "orange", 2),
+            (3, 25, 2, "purple", 5),
+            (4, 30, 3, "purple", 10),
+            (5, 35, 4, "purple", 10),
+            (6, 40, 5, "purple", 10),
+            (7, 43, 6, "purple", 10),
+            (8, 45, 7, "orange", 4),
+        ]
+        for tid, lv, pre, color, cnt in expect:
+            cfg = hero_talent.TALENTS[tid]
+            self.assertEqual(
+                (cfg["reqLevel"], cfg["prereq"], cfg["costColor"], cfg["costCount"]),
+                (lv, pre, color, cnt),
+                f"talent {tid}",
+            )
+        self.assertEqual(
+            [hero_talent.TALENTS[i]["name"] for i in range(1, 9)],
+            ["统兵之才", "技能修行", "谋略专精", "合众之力", "统军战策", "兵法秘要", "谋守双绝", "铁壁防线"],
+        )
+        self.assertEqual(hero_talent.token_quality(23001), 4)   # 通用史诗信物（紫）
+        self.assertEqual(hero_talent.token_quality(23002), 5)   # 通用传说信物（橙）
+        self.assertEqual(hero_talent.token_quality(19201), 4)   # 史诗英雄信物（紫）
+        self.assertEqual(hero_talent.token_quality(19014), 5)   # 传说英雄信物（橙）
+        self.assertEqual(hero_talent.token_quality(27052), 0)   # 将印(206) 不是信物
+        self.assertEqual(hero_talent.token_quality(20012), 0)   # 技能卡(70) 不是信物
+        self.assertTrue(all(hero_talent.TALENTS[i]["description"] for i in range(1, 9)))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            hero = next(h for h in p.heroes if int(h.get("id", 0)) == 18)
+            hero["level"] = 45
+            p.items["23001"] = 40
+            p.items["19201"] = 30
+            p.items["23002"] = 10
+            p.items["27052"] = 2
+            p.items["7003"] = 150
+            # 未激活：552 空 talent + 4018 清除标志
+            self.assertEqual(self._hero_talents(p, 18), ([], True))
+            self.assertEqual(self._hero_talents(p, 14), ([], True))
+            props0 = player_data.hero_property_values(hero, p)
+            power0 = int(proto.first_varint(self._hero_msg(p, 18), 9, 0) or 0)
+            self.assertEqual(power0, int(round(sum(props0.values()) * 10)))
+            self.assertEqual(player_data.equip_skill_slots(hero, p), 1)
+            h_lv1 = min(p.heroes, key=lambda h: int(h.get("level", 1) or 1))
+            if int(h_lv1.get("level", 1) or 1) < 5:
+                self.assertEqual(player_data.equip_skill_slots(h_lv1, p), 0)  # 等级<5：槽位1 未解锁
+
+            seq = 1
+
+            def send(talent, items, trait=0):
+                nonlocal seq
+                seq += 1
+                return game_logic.handle_message(
+                    state, make_frame(1213, seq, self._body(18, talent, items, trait))
+                )
+
+            # 未激活前置：直接选 II 被拒（等级 45 足够，仍缺 I）
+            r = send(2, [(23002, 2)])
+            self.assertEqual([x.msg_type for x in r], [1214], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "TALENT_PREREQ_NOT_MET"))
+            self.assertEqual(hero.get("talents"), None)
+            self.assertEqual(p.items.get("23002"), 10)
+
+            # I：任意紫色信物×2（23001×2）
+            r = send(1, [(23001, 2)])
+            self.assertEqual([x.msg_type for x in r], [552, 1214], [x.note for x in r])
+            self.assertEqual(r[1].error_code, 0)
+            self.assertEqual(p.items.get("23001"), 38)
+            self.assertEqual(self._hero_talents(p, 18), ([(1, 1, 0, 1)], False))
+            self.assertEqual(hero["talents"][0], {"id": 1, "activate": True, "specialTalentTrait": 0, "level": 1})
+            # 同一节点重复激活 → 拒绝
+            r = send(1, [(23001, 2)])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "TALENT_ALREADY_ACTIVE"))
+            self.assertEqual(p.items.get("23001"), 38)
+
+            # II：任意橙色信物×2（23002×2）
+            r = send(2, [(23002, 2)])
+            self.assertEqual([x.msg_type for x in r], [552, 1214], [x.note for x in r])
+            self.assertEqual(p.items.get("23002"), 8)
+            # 天赋 II 技能修行：解锁第二个装配技能槽（1 → 2）；1018 slot=1 从 SKILL_SLOT_LOCKED 变为可装配
+            # 实机解锁条件（r2271）：等级≥20 + 天赋 II 激活 + 固有技能等级≥10（三项全满足才 +1）
+            self.assertEqual(player_data.equip_skill_slots(hero, p), 1)  # 固有技能 Lv1 < 10
+            sid2 = next(
+                s for s in sorted(player_data.learned_skill_ids(p))
+                if s not in player_data.hero_equipped_skills(hero)
+            )
+            self.assertEqual(player_data.equip_hero_skill(p, 18, 1, sid2), (False, "SKILL_SLOT_LOCKED"))
+            inh = player_data._inherent_skill_id(18)
+            next(sk for sk in p.skills if int(sk.get("id", 0)) == inh)["level"] = 10
+            self.assertEqual(player_data.equip_skill_slots(hero, p), 2)
+            ok, err = player_data.equip_hero_skill(p, 18, 1, sid2)
+            self.assertEqual((ok, err), (True, ""))
+            self.assertIn(sid2, player_data.hero_equipped_skills(hero))
+            self.assertIn(
+                sid2,
+                list(self._hero_msg(p, 18).get(21, [])),
+            )
+            # III：任意紫色信物×5（19201×5）
+            props_before3 = player_data.hero_property_values(hero, p)
+            r = send(3, [(19201, 5)], trait=304002)  # 实机：谋略专精 1213 field4 traitId=304002
+            self.assertEqual([x.msg_type for x in r], [552, 1214], [x.note for x in r])
+            self.assertEqual(p.items.get("19201"), 25)
+            self.assertEqual(self._hero_talents(p, 18)[0][2], (3, 1, 304002, 1))
+            props_after3 = player_data.hero_property_values(hero, p)
+            self.assertEqual(round(props_after3[3] - props_before3[3], 2), 20.0)  # 谋略 +20
+            self.assertEqual(round(props_after3[2] - props_before3[2], 2), 0.0)
+            power3 = int(proto.first_varint(self._hero_msg(p, 18), 9, 0) or 0)
+            self.assertEqual(power3, int(round(sum(props_after3.values()) * 10)))
+            self.assertEqual(power3, power0 + 200)
+            # IV：任意紫色信物×10，两种紫色信物混合（19201×4 + 23001×6）
+            r = send(4, [(19201, 4), (23001, 6)])
+            self.assertEqual([x.msg_type for x in r], [552, 1214], [x.note for x in r])
+            self.assertEqual((p.items.get("19201"), p.items.get("23001")), (21, 32))
+            # V：23001×10
+            r = send(5, [(23001, 10)])
+            self.assertEqual([x.msg_type for x in r], [552, 1214], [x.note for x in r])
+            self.assertEqual(p.items.get("23001"), 22)
+            # VI：19201×10
+            r = send(6, [(19201, 10)])
+            self.assertEqual([x.msg_type for x in r], [552, 1214], [x.note for x in r])
+            self.assertEqual(p.items.get("19201"), 11)
+            # VII：19201×10
+            props_before7 = player_data.hero_property_values(hero, p)
+            r = send(7, [(19201, 10)])
+            self.assertEqual([x.msg_type for x in r], [552, 1214], [x.note for x in r])
+            self.assertEqual(p.items.get("19201"), 1)
+            props_after7 = player_data.hero_property_values(hero, p)
+            self.assertEqual(round(props_after7[3] - props_before7[3], 2), 13.0)  # 谋略 +13
+            self.assertEqual(round(props_after7[2] - props_before7[2], 2), 13.0)  # 守备 +13
+            # VIII：任意橙色信物×4（23002×3 + 19014? 无 19014 → 用 23002×4）
+            r = send(8, [(23002, 4)])
+            self.assertEqual([x.msg_type for x in r], [552, 1214], [x.note for x in r])
+            self.assertEqual(p.items.get("23002"), 4)
+
+            # 8 节点全部生效 + 552 字段顺序/值
+            want = [(i, 1, 304002 if i == 3 else 0, 1) for i in range(1, 9)]
+            self.assertEqual(self._hero_talents(p, 18), (want, False))
+            # 消耗记录：紫 2+5+10+10+10+10=47、橙 2+4=6（合计 53；23001 40→22 计 18，19201 30→1 计 29，23002 10→4 计 6）
+            cost = hero.get("talent_cost") or {}
+            self.assertEqual(sorted(int(k) for k in cost), list(range(1, 9)))
+            self.assertEqual(cost["1"], [[23001, 2]])
+            self.assertEqual(cost["4"], [[19201, 4], [23001, 6]])
+            self.assertEqual(cost["8"], [[23002, 4]])
+            self.assertEqual((p.items.get("23001"), p.items.get("19201"), p.items.get("23002")), (22, 1, 4))
+            self.assertEqual(p.items.get("27052"), 2)  # 将印未动
+            self.assertEqual(p.items.get("7003"), 150)
+
+            # 他英雄独立：14 级 30 无天赋；其 II 因缺 I 被拒、I 用 19014×2（橙？I 需紫）→ 拒绝
+            self.assertEqual(self._hero_talents(p, 14), ([], True))
+            r = game_logic.handle_message(state, make_frame(1213, 91, self._body(14, 1, [(19014, 2)])))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "TALENT_ITEM_COLOR_MISMATCH"))
+            r = game_logic.handle_message(state, make_frame(1213, 92, self._body(14, 1, [(23001, 2)])))
+            self.assertEqual([x.msg_type for x in r], [552, 1214], [x.note for x in r])
+            self.assertEqual(self._hero_talents(p, 14), ([(1, 1, 0, 1)], False))
+            self.assertEqual(p.items.get("23001"), 20)
+            # 837 HeroTalentUp：当前树无等级，显式拒绝（不假成功）
+            r = game_logic.handle_message(state, make_frame(837, 93, proto.vint(1, 18) + proto.vint(2, 1) + proto.vint(3, 1)))
+            self.assertEqual([x.msg_type for x in r], [838], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "TALENT_UP_NOT_SUPPORTED"))
+
+            # 重登/读档保持
+            reloaded = player_data.PlayerStore(tmp).get_or_create(7116277387, "cfdg_x")
+            hero2 = next(h for h in reloaded.heroes if int(h.get("id", 0)) == 18)
+            self.assertEqual([int(t["id"]) for t in hero2["talents"]], list(range(1, 9)))
+            self.assertEqual(
+                rel := self._hero_talents(reloaded, 18), (want, False)
+            )
+            self.assertEqual(reloaded.items.get("19201"), 1)
+
+    def test_talent_rejections_no_partial_write_round147(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            hero = next(h for h in p.heroes if int(h.get("id", 0)) == 18)
+            hero["level"] = 45
+            p.items["23001"] = 1
+            p.items["19201"] = 20
+            p.items["23002"] = 10
+            p.items["27052"] = 2
+            p.items["7003"] = 150
+            base_items = dict(p.items)
+
+            def send(hero_id, talent, items, seq=200, trait=0):
+                return game_logic.handle_message(
+                    state, make_frame(1213, seq, self._body(hero_id, talent, items, trait))
+                )
+
+            cases = [
+                ("TALENT_INVALID", 18, 9, [(23001, 2)]),
+                ("TALENT_INVALID", 18, 0, [(23001, 2)]),
+                ("TALENT_ITEM_EMPTY", 18, 1, []),
+                ("TALENT_ITEM_INVALID", 18, 1, [(7003, 2)]),      # 帝国币道具不是信物
+                ("TALENT_ITEM_INVALID", 18, 1, [(27052, 2)]),     # 将印(206) 不是信物
+                ("TALENT_ITEM_COLOR_MISMATCH", 18, 1, [(23002, 2)]),  # 紫需求给橙
+                ("TALENT_PREREQ_NOT_MET", 18, 2, [(23001, 2)]),  # 等级够但前置未满足（前置先于信物校验）
+                ("TALENT_ITEM_COUNT_MISMATCH", 18, 1, [(19201, 1)]),
+                ("TALENT_ITEM_COUNT_MISMATCH", 18, 1, [(19201, 1), (23001, 2)]),
+                ("TALENT_ITEM_COUNT_MISMATCH", 18, 1, [(13001, 2)]),  # 非信物 id 先报 invalid → 见下
+                ("ITEM_NOT_ENOUGH", 18, 1, [(23001, 2)]),         # 拥有 1 < 2
+                ("TALENT_PREREQ_NOT_MET", 18, 2, [(23002, 2)]),
+            ]
+            # 13001 不存在：token_quality=0 → TALENT_ITEM_INVALID；修正期望
+            cases[9] = ("TALENT_ITEM_INVALID", 18, 1, [(13001, 2)])
+            for i, (want, hid, tid, items) in enumerate(cases):
+                with self.subTest(i=i, want=want):
+                    r = send(hid, tid, items, seq=300 + i)
+                    self.assertEqual([x.msg_type for x in r], [1214], [x.note for x in r])
+                    self.assertEqual((r[0].error_code, r[0].note), (1, want), [x.note for x in r])
+                    self.assertEqual(p.items, base_items)
+                    self.assertIsNone(hero.get("talents"))
+
+            # 等级不足：艳后(4) 10 级 < I 的 15 级（即使给正确紫色信物）
+            r = send(4, 1, [(19201, 2)], seq=350)
+            self.assertEqual((r[0].error_code, r[0].note), (1, "TALENT_LEVEL_NOT_ENOUGH"))
+            # 英雄不存在
+            r = send(999, 1, [(19201, 2)], seq=351)
+            self.assertEqual((r[0].error_code, r[0].note), (1, "HERO_NOT_FOUND"))
+            # 非法 traitId（不在官方 HeroTalentTraitConfData 25 个特质内）→ 拒绝
+            r = send(18, 1, [(23001, 2)], seq=353, trait=999)
+            self.assertEqual((r[0].error_code, r[0].note), (1, "TALENT_TRAIT_INVALID"))
+            self.assertEqual(p.items, base_items)
+            # 0 数量 → ITEM_INVALID；负数（int32 按 64 位补码解码为大正数）→ 数量不符，均拒绝且不写入
+            for bad, want in (([(23001, 0)], "ITEM_INVALID"), ([(23001, -1)], "TALENT_ITEM_COUNT_MISMATCH")):
+                r = send(18, 1, bad, seq=352)
+                self.assertEqual((r[0].error_code, r[0].note), (1, want))
+            self.assertEqual(p.items, base_items)
+            self.assertIsNone(hero.get("talents"))
+
+            # 失败后仍可正常激活 I（证明拒绝未破坏状态）：19201×2
+            r = send(18, 1, [(19201, 2)], seq=360)
+            self.assertEqual([x.msg_type for x in r], [552, 1214], [x.note for x in r])
+            self.assertEqual(self._hero_talents(p, 18), ([(1, 1, 0, 1)], False))
+            # 已激活后，V（前置 IV 缺）仍 PREREQ（等级 45 足够）
+            r = send(18, 5, [(19201, 10)], seq=361)
+            self.assertEqual((r[0].error_code, r[0].note), (1, "TALENT_PREREQ_NOT_MET"))
 
 
 if __name__ == "__main__":

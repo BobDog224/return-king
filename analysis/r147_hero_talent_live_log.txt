@@ -1,0 +1,315 @@
+2026-12-29 13:17:19,031 INFO cfdg.game: client #1 sent ? S2C type=552 (11078 bytes) note=RootAttrNtf
+2026-12-29 13:17:19,174 INFO cfdg.game: client #1 sent ? S2C type=552 (11078 bytes) note=RootAttrNtf
+2026-12-29 13:17:19,294 INFO cfdg.game: client #1 sent ? S2C type=552 (11078 bytes) note=RootAttrNtf
+2026-12-29 13:17:19,435 INFO cfdg.game: client #1 sent ? S2C type=552 (11078 bytes) note=RootAttrNtf
+2026-12-29 13:17:23,188 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=93 err=0 body=8 08d50810001a0112
+2026-12-29 13:17:23,190 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=94 err=0 body=4 08123000
+2026-12-29 13:17:32,633 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=96 err=0 body=8 08d50810001a0112
+2026-12-29 13:17:32,635 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=97 err=0 body=4 08123000
+2026-12-29 13:17:32,637 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=98 err=0 body=8 08d50810001a0112
+2026-12-29 13:17:32,639 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=99 err=0 body=4 08123000
+2026-12-29 13:17:36,949 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=103 err=0 body=8 08d30810121a0101
+2026-12-29 13:18:02,692 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=106 err=0 body=8 08d30810121a0101
+2026-12-29 13:18:02,694 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=107 err=0 body=8 08d30810121a0101
+2026-12-29 13:18:43,317 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 13:18:43,330 INFO cfdg.game: client #1 sent ? S2C type=552 (11094 bytes) note=RootAttrNtf
+2026-12-29 13:19:04,931 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=22 err=0 body=8 08d30810121a0101
+2026-12-29 13:19:04,934 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=23 err=0 body=8 08d30810121a0101
+2026-12-29 13:19:23,372 INFO cfdg.game: client #1 CSHeader type=1213(cmd1213) seq=27 err=0 body=12 100108121a0608d9b3011002
+2026-12-29 13:19:23,373 INFO cfdg.logic: generic empty reply for cmd1213 (1213) -> 1214
+2026-12-29 13:19:23,373 INFO cfdg.game: client #1 sent ? S2C type=1214 (21 bytes) note=generic-empty hex=001308be09101b28b8d1f481ac3430edd1f481ac34
+2026-12-29 13:19:34,991 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=31 err=0 body=8 08d30810121a0101
+2026-12-29 13:19:34,993 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=32 err=0 body=8 08d30810121a0101
+2026-12-29 13:19:38,600 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=36 err=0 body=8 08d30810121a0102
+2026-12-29 13:19:41,615 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=37 err=0 body=8 08d30810121a0102
+2026-12-29 13:20:05,029 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=40 err=0 body=8 08d30810121a0102
+2026-12-29 13:20:05,031 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=41 err=0 body=8 08d30810121a0102
+2026-12-29 13:20:22,671 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=45 err=0 body=8 08d30810121a0101
+2026-12-29 13:20:24,902 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=48 err=0 body=8 08d30810121a0102
+2026-12-29 13:20:27,101 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=49 err=0 body=8 08d30810121a0103
+2026-12-29 13:20:29,339 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=50 err=0 body=8 08d30810121a0104
+2026-12-29 13:20:31,548 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=51 err=0 body=8 08d30810121a0105
+2026-12-29 13:20:33,738 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=52 err=0 body=8 08d30810121a0106
+2026-12-29 13:20:35,039 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=53 err=0 body=8 08d30810121a0106
+2026-12-29 13:20:35,041 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=54 err=0 body=8 08d30810121a0106
+2026-12-29 13:20:35,936 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=58 err=0 body=8 08d30810121a0107
+2026-12-29 13:20:38,198 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=59 err=0 body=8 08d30810121a0108
+2026-12-29 13:21:01,332 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=62 err=0 body=8 08d50810001a0112
+2026-12-29 13:21:01,334 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=63 err=0 body=4 08123000
+2026-12-29 13:21:05,058 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=64 err=0 body=8 08d50810001a0110
+2026-12-29 13:21:05,060 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=65 err=0 body=4 08103000
+2026-12-29 13:21:05,215 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=66 err=0 body=8 08d50810001a0110
+2026-12-29 13:21:05,218 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=67 err=0 body=4 08103000
+2026-12-29 13:21:05,220 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=68 err=0 body=8 08d50810001a0110
+2026-12-29 13:21:05,222 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=69 err=0 body=4 08103000
+2026-12-29 13:21:09,740 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=73 err=0 body=8 08d30810101a0101
+2026-12-29 13:21:13,470 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=74 err=0 body=8 08d30810101a0101
+2026-12-29 13:21:21,514 INFO cfdg.game: client #1 CSHeader type=1213(cmd1213) seq=75 err=0 body=12 100108101a0608d9b3011002
+2026-12-29 13:21:21,514 INFO cfdg.logic: generic empty reply for cmd1213 (1213) -> 1214
+2026-12-29 13:21:21,515 INFO cfdg.game: client #1 sent ? S2C type=1214 (21 bytes) note=generic-empty hex=001308be09104b28adecfb81ac3430eaecfb81ac34
+2026-12-29 13:21:35,188 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=79 err=0 body=8 08d30810101a0101
+2026-12-29 13:21:35,190 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=80 err=0 body=8 08d30810101a0101
+2026-12-29 13:22:05,257 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=86 err=0 body=8 08d30810101a0101
+2026-12-29 13:22:05,260 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=87 err=0 body=8 08d30810101a0101
+2026-12-29 13:22:35,289 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=93 err=0 body=8 08d30810101a0101
+2026-12-29 13:22:35,291 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=94 err=0 body=8 08d30810101a0101
+2026-12-29 13:23:05,337 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=100 err=0 body=8 08d30810101a0101
+2026-12-29 13:23:05,339 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=101 err=0 body=8 08d30810101a0101
+2026-12-29 13:23:35,394 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=107 err=0 body=8 08d30810101a0101
+2026-12-29 13:23:35,397 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=108 err=0 body=8 08d30810101a0101
+2026-12-29 13:24:05,463 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=114 err=0 body=8 08d30810101a0101
+2026-12-29 13:24:05,466 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=115 err=0 body=8 08d30810101a0101
+2026-12-29 13:24:31,704 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 13:24:31,717 INFO cfdg.game: client #1 sent ? S2C type=552 (11222 bytes) note=RootAttrNtf
+2026-12-29 13:24:46,998 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=23 err=0 body=8 08d30810101a0102
+2026-12-29 13:24:53,199 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=24 err=0 body=8 08d30810101a0102
+2026-12-29 13:24:53,202 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=25 err=0 body=8 08d30810101a0102
+2026-12-29 13:25:03,076 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=29 err=0 body=8 08d30810101a0101
+2026-12-29 13:25:12,260 INFO cfdg.game: client #1 CSHeader type=1213(cmd1213) seq=32 err=0 body=12 100108101a0608d9b3011002
+2026-12-29 13:25:12,263 INFO cfdg.logic: ActivateHeroTalent hero=16 talent=1(统兵之才) items=[[23001, 2]] trait=0 -> active=[1] count=1 quality=4
+2026-12-29 13:25:12,270 INFO cfdg.game: client #1 sent ? S2C type=552 (11238 bytes) note=RootAttrNtf
+2026-12-29 13:25:12,271 INFO cfdg.game: client #1 sent ? S2C type=1214 (21 bytes) note=talent-activate:1 hex=001308be0910202888f78982ac3430cef78982ac34
+2026-12-29 13:25:12,411 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=33 err=0 body=8 08d30810101a0101
+2026-12-29 13:25:12,413 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=34 err=0 body=8 08d30810101a0101
+2026-12-29 13:25:23,238 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=38 err=0 body=8 08d30810101a0101
+2026-12-29 13:25:23,240 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=39 err=0 body=8 08d30810101a0101
+2026-12-29 13:25:28,598 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=43 err=0 body=8 08d30810101a0102
+2026-12-29 13:25:32,008 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=44 err=0 body=8 08d50810001a0110
+2026-12-29 13:25:32,010 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=45 err=0 body=4 08103000
+2026-12-29 13:25:47,861 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=49 err=0 body=8 08d30810101a0102
+2026-12-29 13:25:52,612 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=50 err=0 body=8 08d30810101a0102
+2026-12-29 13:25:53,237 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=51 err=0 body=8 08d30810101a0102
+2026-12-29 13:25:53,239 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=52 err=0 body=8 08d30810101a0102
+2026-12-29 13:26:01,778 INFO cfdg.game: client #1 CSHeader type=1213(cmd1213) seq=56 err=0 body=12 100208101a0608dab3011002
+2026-12-29 13:26:01,781 INFO cfdg.logic: ActivateHeroTalent hero=16 talent=2(技能修行) items=[[23002, 2]] trait=0 -> active=[1, 2] count=2 quality=5
+2026-12-29 13:26:01,788 INFO cfdg.game: client #1 sent ? S2C type=552 (11260 bytes) note=RootAttrNtf
+2026-12-29 13:26:01,789 INFO cfdg.game: client #1 sent ? S2C type=1214 (21 bytes) note=talent-activate:2 hex=001308be09103828def98c82ac3430bdfa8c82ac34
+2026-12-29 13:26:01,929 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=57 err=0 body=8 08d30810101a0102
+2026-12-29 13:26:01,932 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=58 err=0 body=8 08d30810101a0102
+2026-12-29 13:26:07,014 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=62 err=0 body=8 08d30810101a0103
+2026-12-29 13:26:19,886 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=65 err=0 body=8 08d30810101a0103
+2026-12-29 13:26:23,348 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=66 err=0 body=8 08d30810101a0103
+2026-12-29 13:26:23,350 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=67 err=0 body=8 08d30810101a0103
+2026-12-29 13:26:29,861 INFO cfdg.game: client #1 CSHeader type=1213(cmd1213) seq=71 err=0 body=16 2082c712100308101a0608d9b3011005
+2026-12-29 13:26:29,864 INFO cfdg.logic: ActivateHeroTalent hero=16 talent=3(谋略专精) items=[[23001, 5]] trait=304002 -> active=[1, 2, 3] count=3 quality=4
+2026-12-29 13:26:29,870 INFO cfdg.game: client #1 sent ? S2C type=552 (11282 bytes) note=RootAttrNtf
+2026-12-29 13:26:29,871 INFO cfdg.game: client #1 sent ? S2C type=1214 (21 bytes) note=talent-activate:3 hex=001308be09104728add58e82ac3430efd58e82ac34
+2026-12-29 13:26:30,001 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=72 err=0 body=8 08d30810101a0103
+2026-12-29 13:26:30,003 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=73 err=0 body=8 08d30810101a0103
+2026-12-29 13:26:34,883 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=78 err=0 body=8 08d30810101a0104
+2026-12-29 13:26:37,899 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=79 err=0 body=8 08d30810101a0104
+2026-12-29 13:26:47,308 INFO cfdg.game: client #1 CSHeader type=1213(cmd1213) seq=82 err=0 body=12 100408101a0608d9b301100a
+2026-12-29 13:26:47,311 INFO cfdg.logic: ActivateHeroTalent hero=16 talent=4(合众之力) items=[[23001, 10]] trait=0 -> active=[1, 2, 3, 4] count=4 quality=4
+2026-12-29 13:26:47,318 INFO cfdg.game: client #1 sent ? S2C type=552 (11304 bytes) note=RootAttrNtf
+2026-12-29 13:26:47,319 INFO cfdg.game: client #1 sent ? S2C type=1214 (21 bytes) note=talent-activate:4 hex=001308be09105228cadd8f82ac343096de8f82ac34
+2026-12-29 13:26:47,502 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=83 err=0 body=8 08d30810101a0104
+2026-12-29 13:26:47,504 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=84 err=0 body=8 08d30810101a0104
+2026-12-29 13:26:52,542 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=88 err=0 body=8 08d30810101a0105
+2026-12-29 13:26:53,339 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=89 err=0 body=8 08d30810101a0105
+2026-12-29 13:26:53,342 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=90 err=0 body=8 08d30810101a0105
+2026-12-29 13:27:18,127 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=96 err=0 body=8 08d50810001a0110
+2026-12-29 13:27:18,130 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=97 err=0 body=4 08103000
+2026-12-29 13:27:23,439 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=98 err=0 body=8 08d50810001a0110
+2026-12-29 13:27:23,441 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=99 err=0 body=4 08103000
+2026-12-29 13:27:23,443 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=100 err=0 body=8 08d50810001a0110
+2026-12-29 13:27:23,445 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=101 err=0 body=4 08103000
+2026-12-29 13:27:53,531 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=108 err=0 body=8 08d50810001a0110
+2026-12-29 13:27:53,533 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=109 err=0 body=4 08103000
+2026-12-29 13:27:53,535 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=110 err=0 body=8 08d50810001a0110
+2026-12-29 13:27:53,536 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=111 err=0 body=4 08103000
+2026-12-29 13:28:23,627 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=117 err=0 body=8 08d50810001a0110
+2026-12-29 13:28:23,629 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=118 err=0 body=4 08103000
+2026-12-29 13:28:23,630 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=119 err=0 body=8 08d50810001a0110
+2026-12-29 13:28:23,632 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=120 err=0 body=4 08103000
+2026-12-29 13:29:03,218 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 13:29:03,232 INFO cfdg.game: client #1 sent ? S2C type=552 (11198 bytes) note=RootAttrNtf
+2026-12-29 13:29:03,527 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=7 err=0 body=8 08d50810001a0110
+2026-12-29 13:29:03,529 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=8 err=0 body=4 08103000
+2026-12-29 13:29:24,701 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=24 err=0 body=8 08d50810001a0110
+2026-12-29 13:29:24,703 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=25 err=0 body=4 08103000
+2026-12-29 13:29:24,705 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=26 err=0 body=8 08d50810001a0110
+2026-12-29 13:29:24,707 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=27 err=0 body=4 08103000
+2026-12-29 13:29:38,602 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 13:29:38,615 INFO cfdg.game: client #1 sent ? S2C type=552 (11222 bytes) note=RootAttrNtf
+2026-12-29 13:29:38,894 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=7 err=0 body=8 08d50810001a0110
+2026-12-29 13:29:38,895 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=8 err=0 body=4 08103000
+2026-12-29 13:30:07,051 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=22 err=0 body=8 08d50810001a0110
+2026-12-29 13:30:07,054 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=23 err=0 body=4 08103000
+2026-12-29 13:30:22,327 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=26 err=0 body=8 08d30810101a0101
+2026-12-29 13:30:27,081 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=27 err=0 body=8 08d30810101a0101
+2026-12-29 13:30:30,238 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=28 err=0 body=8 08d30810101a0101
+2026-12-29 13:30:30,240 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=29 err=0 body=8 08d30810101a0101
+2026-12-29 13:30:36,279 INFO cfdg.game: client #1 CSHeader type=1213(cmd1213) seq=34 err=0 body=12 100108101a0608d9b3011002
+2026-12-29 13:30:36,281 INFO cfdg.logic: ActivateHeroTalent hero=16 talent=1(统兵之才) items=[[23001, 2]] trait=0 -> active=[1] count=1 quality=4 specialTrait=0
+2026-12-29 13:30:36,288 INFO cfdg.game: client #1 sent ? S2C type=552 (11238 bytes) note=RootAttrNtf
+2026-12-29 13:30:36,289 INFO cfdg.game: client #1 sent ? S2C type=1214 (21 bytes) note=talent-activate:1 hex=001308be091022288dda9d82ac343080db9d82ac34
+2026-12-29 13:30:36,420 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=35 err=0 body=8 08d30810101a0101
+2026-12-29 13:30:36,422 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=36 err=0 body=8 08d30810101a0101
+2026-12-29 13:30:41,496 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=42 err=0 body=8 08d30810101a0102
+2026-12-29 13:30:49,700 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=43 err=0 body=8 08d30810101a0102
+2026-12-29 13:30:58,808 INFO cfdg.game: client #1 CSHeader type=1213(cmd1213) seq=44 err=0 body=12 100208101a0608dab3011002
+2026-12-29 13:30:58,811 INFO cfdg.logic: ActivateHeroTalent hero=16 talent=2(技能修行) items=[[23002, 2]] trait=0 -> active=[1, 2] count=2 quality=5 specialTrait=0
+2026-12-29 13:30:58,818 INFO cfdg.game: client #1 sent ? S2C type=552 (11260 bytes) note=RootAttrNtf
+2026-12-29 13:30:58,818 INFO cfdg.game: client #1 sent ? S2C type=1214 (21 bytes) note=talent-activate:2 hex=001308be09102c28bd8a9f82ac3430828b9f82ac34
+2026-12-29 13:30:58,997 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=45 err=0 body=8 08d30810101a0102
+2026-12-29 13:30:58,999 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=46 err=0 body=8 08d30810101a0102
+2026-12-29 13:31:00,257 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=50 err=0 body=8 08d30810101a0102
+2026-12-29 13:31:00,260 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=51 err=0 body=8 08d30810101a0102
+2026-12-29 13:31:03,816 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=55 err=0 body=8 08d30810101a0103
+2026-12-29 13:31:07,032 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=56 err=0 body=8 08d30810101a0103
+2026-12-29 13:31:16,056 INFO cfdg.game: client #1 CSHeader type=1213(cmd1213) seq=59 err=0 body=16 2082c712100308101a0608d9b3011005
+2026-12-29 13:31:16,059 INFO cfdg.logic: ActivateHeroTalent hero=16 talent=3(谋略专精) items=[[23001, 5]] trait=304002 -> active=[1, 2, 3] count=3 quality=4 specialTrait=304002
+2026-12-29 13:31:16,066 INFO cfdg.game: client #1 sent ? S2C type=552 (11286 bytes) note=RootAttrNtf
+2026-12-29 13:31:16,067 INFO cfdg.game: client #1 sent ? S2C type=1214 (21 bytes) note=talent-activate:3 hex=001308be09103b289d91a082ac3430e291a082ac34
+2026-12-29 13:31:16,207 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=60 err=0 body=8 08d30810101a0103
+2026-12-29 13:31:16,209 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=61 err=0 body=8 08d30810101a0103
+2026-12-29 13:31:21,311 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=65 err=0 body=8 08d30810101a0104
+2026-12-29 13:31:29,750 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=66 err=0 body=8 08d30810101a0104
+2026-12-29 13:31:30,305 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=67 err=0 body=8 08d30810101a0104
+2026-12-29 13:31:30,307 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=68 err=0 body=8 08d30810101a0104
+2026-12-29 13:31:38,797 INFO cfdg.game: client #1 CSHeader type=1213(cmd1213) seq=75 err=0 body=12 100408101a0608d9b301100a
+2026-12-29 13:31:38,799 INFO cfdg.logic: ActivateHeroTalent hero=16 talent=4(合众之力) items=[[23001, 10]] trait=0 -> active=[1, 2, 3, 4] count=4 quality=4 specialTrait=0
+2026-12-29 13:31:38,806 INFO cfdg.game: client #1 sent ? S2C type=552 (11308 bytes) note=RootAttrNtf
+2026-12-29 13:31:38,806 INFO cfdg.game: client #1 sent ? S2C type=1214 (21 bytes) note=talent-activate:4 hex=001308be09104b28eac2a182ac3430b6c3a182ac34
+2026-12-29 13:31:38,938 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=76 err=0 body=8 08d30810101a0104
+2026-12-29 13:31:38,940 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=77 err=0 body=8 08d30810101a0104
+2026-12-29 13:31:44,261 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=81 err=0 body=8 08d30810101a0105
+2026-12-29 13:31:47,658 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=82 err=0 body=8 08d50810001a0110
+2026-12-29 13:31:47,661 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=83 err=0 body=4 08103000
+2026-12-29 13:32:00,378 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=84 err=0 body=8 08d50810001a0110
+2026-12-29 13:32:00,380 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=85 err=0 body=4 08103000
+2026-12-29 13:32:00,382 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=86 err=0 body=8 08d50810001a0110
+2026-12-29 13:32:00,384 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=87 err=0 body=4 08103000
+2026-12-29 13:32:15,112 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=93 err=0 body=8 08d50810001a0110
+2026-12-29 13:32:15,115 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=94 err=0 body=4 08103000
+2026-12-29 13:32:32,609 INFO cfdg.game: client #1 CSHeader type=1018(cmd1018) seq=98 err=0 body=8 20819b0c08101000
+2026-12-29 13:32:32,611 INFO cfdg.logic: HeroEquipSkill hero=16 slot=0 skill=200065 equipped=[200064, 200060, 200065]
+2026-12-29 13:32:32,619 INFO cfdg.game: client #1 sent ? S2C type=552 (11346 bytes) note=RootAttrNtf
+2026-12-29 13:32:32,740 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=99 err=0 body=8 08d50810001a0110
+2026-12-29 13:32:32,742 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=100 err=0 body=4 08103000
+2026-12-29 13:32:32,901 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=101 err=0 body=8 08d50810001a0110
+2026-12-29 13:32:32,904 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=102 err=0 body=4 08103000
+2026-12-29 13:32:32,906 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=103 err=0 body=8 08d50810001a0110
+2026-12-29 13:32:32,907 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=104 err=0 body=4 08103000
+2026-12-29 13:33:00,531 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=111 err=0 body=8 08d50810001a0110
+2026-12-29 13:33:00,534 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=112 err=0 body=4 08103000
+2026-12-29 13:33:00,535 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=113 err=0 body=8 08d50810001a0110
+2026-12-29 13:33:00,537 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=114 err=0 body=4 08103000
+2026-12-29 13:33:30,607 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=120 err=0 body=8 08d50810001a0110
+2026-12-29 13:33:30,609 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=121 err=0 body=4 08103000
+2026-12-29 13:33:30,611 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=122 err=0 body=8 08d50810001a0110
+2026-12-29 13:33:30,613 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=123 err=0 body=4 08103000
+2026-12-29 13:35:08,678 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 13:35:08,693 INFO cfdg.game: client #1 sent ? S2C type=552 (10814 bytes) note=RootAttrNtf
+2026-12-29 13:35:08,929 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=7 err=0 body=8 08d50810001a0110
+2026-12-29 13:35:08,931 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=8 err=0 body=4 08103000
+2026-12-29 13:35:30,238 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=24 err=0 body=8 08d50810001a0110
+2026-12-29 13:35:30,240 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=25 err=0 body=4 08103000
+2026-12-29 13:35:30,241 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=26 err=0 body=8 08d50810001a0110
+2026-12-29 13:35:30,243 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=27 err=0 body=4 08103000
+2026-12-29 13:36:03,457 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=37 err=0 body=8 08d50810001a0112
+2026-12-29 13:36:03,460 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=38 err=0 body=4 08123000
+2026-12-29 13:36:22,771 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=41 err=0 body=8 08d30810121a0101
+2026-12-29 13:36:27,480 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=42 err=0 body=8 08d30810121a0101
+2026-12-29 13:36:30,274 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=43 err=0 body=8 08d30810121a0101
+2026-12-29 13:36:30,277 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=44 err=0 body=8 08d30810121a0101
+2026-12-29 13:36:36,497 INFO cfdg.game: client #1 CSHeader type=1213(cmd1213) seq=49 err=0 body=12 100108121a0608d9b3011002
+2026-12-29 13:36:36,500 INFO cfdg.logic: ActivateHeroTalent hero=18 talent=1(统兵之才) items=[[23001, 2]] trait=0 -> active=[1] count=1 quality=4 specialTrait=0
+2026-12-29 13:36:36,506 INFO cfdg.game: client #1 sent ? S2C type=552 (10828 bytes) note=RootAttrNtf
+2026-12-29 13:36:36,507 INFO cfdg.game: client #1 sent ? S2C type=1214 (21 bytes) note=talent-activate:1 hex=001308be09103128c8d8b382ac34309bd9b382ac34
+2026-12-29 13:36:36,638 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=50 err=0 body=8 08d30810121a0101
+2026-12-29 13:36:36,640 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=51 err=0 body=8 08d30810121a0101
+2026-12-29 13:36:41,549 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=55 err=0 body=8 08d30810121a0102
+2026-12-29 13:36:43,546 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=56 err=0 body=8 08d30810121a0102
+2026-12-29 13:36:52,580 INFO cfdg.game: client #1 CSHeader type=1213(cmd1213) seq=59 err=0 body=12 100208121a0608dab3011002
+2026-12-29 13:36:52,582 INFO cfdg.logic: ActivateHeroTalent hero=18 talent=2(技能修行) items=[[23002, 2]] trait=0 -> active=[1, 2] count=2 quality=5 specialTrait=0
+2026-12-29 13:36:52,588 INFO cfdg.game: client #1 sent ? S2C type=552 (10850 bytes) note=RootAttrNtf
+2026-12-29 13:36:52,589 INFO cfdg.game: client #1 sent ? S2C type=1214 (21 bytes) note=talent-activate:2 hex=001308be09103b289fd6b482ac3430ecd6b482ac34
+2026-12-29 13:36:52,751 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=60 err=0 body=8 08d30810121a0102
+2026-12-29 13:36:52,754 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=61 err=0 body=8 08d30810121a0102
+2026-12-29 13:36:57,614 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=65 err=0 body=8 08d30810121a0103
+2026-12-29 13:36:59,613 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=66 err=0 body=8 08d30810121a0103
+2026-12-29 13:37:00,288 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=67 err=0 body=8 08d30810121a0103
+2026-12-29 13:37:00,292 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=68 err=0 body=8 08d30810121a0103
+2026-12-29 13:37:08,648 INFO cfdg.game: client #1 CSHeader type=1213(cmd1213) seq=72 err=0 body=16 2082c712100308121a0608d9b3011005
+2026-12-29 13:37:08,650 INFO cfdg.logic: ActivateHeroTalent hero=18 talent=3(谋略专精) items=[[23001, 5]] trait=304002 -> active=[1, 2, 3] count=3 quality=4 specialTrait=304002
+2026-12-29 13:37:08,657 INFO cfdg.game: client #1 sent ? S2C type=552 (10876 bytes) note=RootAttrNtf
+2026-12-29 13:37:08,658 INFO cfdg.game: client #1 sent ? S2C type=1214 (21 bytes) note=talent-activate:3 hex=001308be09104828d4d3b582ac3430b2d4b582ac34
+2026-12-29 13:37:08,809 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=73 err=0 body=8 08d30810121a0103
+2026-12-29 13:37:08,812 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=74 err=0 body=8 08d30810121a0103
+2026-12-29 13:37:13,691 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=78 err=0 body=8 08d30810121a0104
+2026-12-29 13:37:15,680 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=79 err=0 body=8 08d30810121a0104
+2026-12-29 13:37:24,699 INFO cfdg.game: client #1 CSHeader type=1213(cmd1213) seq=82 err=0 body=12 100408121a0608d9b301100a
+2026-12-29 13:37:24,701 INFO cfdg.logic: ActivateHeroTalent hero=18 talent=4(合众之力) items=[[23001, 10]] trait=0 -> active=[1, 2, 3, 4] count=4 quality=4 specialTrait=0
+2026-12-29 13:37:24,708 INFO cfdg.game: client #1 sent ? S2C type=552 (10898 bytes) note=RootAttrNtf
+2026-12-29 13:37:24,708 INFO cfdg.game: client #1 sent ? S2C type=1214 (21 bytes) note=talent-activate:4 hex=001308be091052288dd1b682ac3430e4d1b682ac34
+2026-12-29 13:37:24,830 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=83 err=0 body=8 08d30810121a0104
+2026-12-29 13:37:24,832 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=84 err=0 body=8 08d30810121a0104
+2026-12-29 13:37:29,752 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=88 err=0 body=8 08d30810121a0105
+2026-12-29 13:37:30,337 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=89 err=0 body=8 08d30810121a0105
+2026-12-29 13:37:30,340 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=90 err=0 body=8 08d30810121a0105
+2026-12-29 13:37:39,938 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=95 err=0 body=8 08d30810121a0105
+2026-12-29 13:37:48,964 INFO cfdg.game: client #1 CSHeader type=1213(cmd1213) seq=96 err=0 body=16 20f0ce12100508121a0608d9b301100a
+2026-12-29 13:37:48,966 INFO cfdg.logic: ActivateHeroTalent hero=18 talent=5(统军战策) items=[[23001, 10]] trait=305008 -> active=[1, 2, 3, 4, 5] count=5 quality=4 specialTrait=305008
+2026-12-29 13:37:48,973 INFO cfdg.game: client #1 sent ? S2C type=552 (10924 bytes) note=RootAttrNtf
+2026-12-29 13:37:48,973 INFO cfdg.game: client #1 sent ? S2C type=1214 (21 bytes) note=talent-activate:5 hex=001308be09106028e88eb882ac3430ad8fb882ac34
+2026-12-29 13:37:49,145 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=97 err=0 body=8 08d30810121a0105
+2026-12-29 13:37:49,147 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=98 err=0 body=8 08d30810121a0105
+2026-12-29 13:37:53,976 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=104 err=0 body=8 08d30810121a0106
+2026-12-29 13:37:55,981 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=105 err=0 body=8 08d30810121a0106
+2026-12-29 13:38:00,440 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=106 err=0 body=8 08d30810121a0106
+2026-12-29 13:38:00,443 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=107 err=0 body=8 08d30810121a0106
+2026-12-29 13:38:05,028 INFO cfdg.game: client #1 CSHeader type=1213(cmd1213) seq=111 err=0 body=16 20d3d612100608121a0608d9b301100a
+2026-12-29 13:38:05,031 INFO cfdg.logic: ActivateHeroTalent hero=18 talent=6(兵法秘要) items=[[23001, 10]] trait=306003 -> active=[1, 2, 3, 4, 5, 6] count=6 quality=4 specialTrait=306003
+2026-12-29 13:38:05,038 INFO cfdg.game: client #1 sent ? S2C type=552 (10950 bytes) note=RootAttrNtf
+2026-12-29 13:38:05,038 INFO cfdg.game: client #1 sent ? S2C type=1214 (21 bytes) note=talent-activate:6 hex=001308be09106f28948cb982ac3430ee8cb982ac34
+2026-12-29 13:38:05,180 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=112 err=0 body=8 08d30810121a0106
+2026-12-29 13:38:05,182 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=113 err=0 body=8 08d30810121a0106
+2026-12-29 13:38:10,051 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=117 err=0 body=8 08d30810121a0107
+2026-12-29 13:38:12,048 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=118 err=0 body=8 08d30810121a0107
+2026-12-29 13:38:30,419 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=121 err=0 body=8 08d30810121a0107
+2026-12-29 13:38:30,422 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=122 err=0 body=8 08d30810121a0107
+2026-12-29 13:39:00,524 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=129 err=0 body=8 08d30810121a0107
+2026-12-29 13:39:00,528 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=130 err=0 body=8 08d30810121a0107
+2026-12-29 13:39:14,724 INFO cfdg.game: client #1 CSHeader type=1213(cmd1213) seq=134 err=0 body=24 20b9de12100708121a060881960110041a0608d9b3011006
+2026-12-29 13:39:14,726 INFO cfdg.logic: ActivateHeroTalent hero=18 talent=7(谋守双绝) items=[[19201, 4], [23001, 6]] trait=307001 -> active=[1, 2, 3, 4, 5, 6, 7] count=7 quality=4 specialTrait=307001
+2026-12-29 13:39:14,732 INFO cfdg.game: client #1 sent ? S2C type=552 (10968 bytes) note=RootAttrNtf
+2026-12-29 13:39:14,733 INFO cfdg.game: client #1 sent ? S2C type=1214 (22 bytes) note=talent-activate:7 hex=001408be0910860128cbacbd82ac3430acadbd82ac34
+2026-12-29 13:39:14,886 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=135 err=0 body=8 08d30810121a0107
+2026-12-29 13:39:14,888 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=136 err=0 body=8 08d30810121a0107
+2026-12-29 13:39:20,960 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=140 err=0 body=8 08d30810121a0108
+2026-12-29 13:39:29,483 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=143 err=0 body=8 08d30810121a0108
+2026-12-29 13:39:30,540 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=144 err=0 body=8 08d30810121a0108
+2026-12-29 13:39:30,543 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=145 err=0 body=8 08d30810121a0108
+2026-12-29 13:39:39,688 INFO cfdg.game: client #1 CSHeader type=1213(cmd1213) seq=150 err=0 body=16 20a1e612100808121a0608dab3011004
+2026-12-29 13:39:39,690 INFO cfdg.logic: ActivateHeroTalent hero=18 talent=8(铁壁防线) items=[[23002, 4]] trait=308001 -> active=[1, 2, 3, 4, 5, 6, 7, 8] count=8 quality=5 specialTrait=308001
+2026-12-29 13:39:39,696 INFO cfdg.game: client #1 sent ? S2C type=552 (10994 bytes) note=RootAttrNtf
+2026-12-29 13:39:39,697 INFO cfdg.game: client #1 sent ? S2C type=1214 (22 bytes) note=talent-activate:8 hex=001408be0910960128d6efbe82ac3430b0f0be82ac34
+2026-12-29 13:39:39,860 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=151 err=0 body=8 08d30810121a0108
+2026-12-29 13:39:39,862 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=152 err=0 body=8 08d30810121a0108
+2026-12-29 13:39:45,958 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=156 err=0 body=8 08d30810121a0108
+2026-12-29 13:39:59,001 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=159 err=0 body=8 08d50810001a0112
+2026-12-29 13:39:59,004 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=160 err=0 body=4 08123000
+2026-12-29 13:40:00,682 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=161 err=0 body=8 08d50810001a0112
+2026-12-29 13:40:00,685 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=162 err=0 body=4 08123000
+2026-12-29 13:40:00,686 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=163 err=0 body=8 08d50810001a0112
+2026-12-29 13:40:00,688 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=164 err=0 body=4 08123000
+2026-12-29 13:40:25,363 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 13:40:25,378 INFO cfdg.game: client #1 sent ? S2C type=552 (10994 bytes) note=RootAttrNtf
+2026-12-29 13:40:25,664 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=7 err=0 body=8 08d50810001a0112
+2026-12-29 13:40:25,666 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=8 err=0 body=4 08123000
+2026-12-29 13:41:04,900 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=28 err=0 body=8 08d50810001a0112
+2026-12-29 13:41:04,903 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=29 err=0 body=4 08123000
+2026-12-29 13:41:09,407 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=32 err=0 body=8 08d30810121a0108
+2026-12-29 13:41:16,978 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=33 err=0 body=8 08d30810121a0108
+2026-12-29 13:41:16,981 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=34 err=0 body=8 08d30810121a0108
+2026-12-29 13:41:37,966 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 13:41:37,980 INFO cfdg.game: client #1 sent ? S2C type=552 (10666 bytes) note=RootAttrNtf
+2026-12-29 13:41:59,471 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=22 err=0 body=8 08d30810121a0108
+2026-12-29 13:41:59,474 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=23 err=0 body=8 08d30810121a0108
+2026-12-29 13:42:07,605 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=27 err=0 body=8 08d50810001a0112
+2026-12-29 13:42:07,607 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=28 err=0 body=4 08123000
+2026-12-29 13:42:29,639 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=31 err=0 body=8 08d50810001a0112
+2026-12-29 13:42:29,642 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=32 err=0 body=4 08123000
+2026-12-29 13:42:29,643 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=33 err=0 body=8 08d50810001a0112
+2026-12-29 13:42:29,645 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=34 err=0 body=4 08123000

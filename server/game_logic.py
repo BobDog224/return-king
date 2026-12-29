@@ -19,6 +19,7 @@ from typing import Any
 import game_protocol
 import hero_hunt
 import hero_recruit
+import hero_talent
 import player_data
 import proto
 import wish_recruit
@@ -3087,6 +3088,55 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
         return [
             Reply(503, proto.vint(1, key) + proto.vint(2, value), note=f"lord-setting-{key}={value}"),
             Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
+    if t == 837:  # HeroTalentUp_C2S {1:heroId, 2:talentId, 3:auto} -> 838
+        # Round 147（D15）：当前版本英雄天赋树（统兵之才 8 节点）为“激活式”（proto_HeroTalent.level=1，
+        # 无升级入口/无 837 请求）；显式拒绝而非 generic empty，避免客户端误弹成功提示。
+        fields = proto.as_dict(body)
+        log.info(
+            "HeroTalentUp rejected hero=%s talent=%s auto=%s: TALENT_UP_NOT_SUPPORTED",
+            proto.first_varint(fields, 1, 0),
+            proto.first_varint(fields, 2, 0),
+            proto.first_varint(fields, 3, 0),
+        )
+        return [
+            Reply(838, b"", note="TALENT_UP_NOT_SUPPORTED", error_code=1, error_msg="TALENT_UP_NOT_SUPPORTED")
+        ]
+
+    if t == 1213:  # ActivateHeroTalent_C2S {1:heroId, 2:talentId, 3:repeated ItemInfo, 4:traitId} -> 1214（空）+ 552
+        # Round 147（D15）：英雄天赋（统兵之才 8 节点）激活。
+        # 实机抓包：曹操(18) 节点 I `100108121a0608d9b3011002` = talentId=1, heroId=18,
+        # items=[{23001,2}]（任意紫色信物×2，一键放入）；前置/等级/颜色按 UI 原文校验（hero_talent.json）。
+        fields = proto.as_dict(body)
+        hero_id = int(proto.first_varint(fields, 1, 0) or 0)
+        talent_id = int(proto.first_varint(fields, 2, 0) or 0)
+        items: list[tuple[int, int]] = []
+        for raw in fields.get(3, []):
+            if isinstance(raw, (bytes, bytearray)):
+                it = proto.as_dict(bytes(raw))
+                items.append(
+                    (int(proto.first_varint(it, 1, 0) or 0), int(proto.first_varint(it, 2, 0) or 0))
+                )
+        trait_id = int(proto.first_varint(fields, 4, 0) or 0)
+        player = _ensure_player(state)
+        ok, err, info = hero_talent.activate_talent(player, hero_id, talent_id, items, trait_id)
+        if not ok:
+            log.info(
+                "ActivateHeroTalent rejected hero=%s talent=%s items=%s trait=%s: %s %s",
+                hero_id, talent_id, items, trait_id, err, info,
+            )
+            return [Reply(1214, b"", note=err, error_code=1, error_msg=err)]
+        state.store.save(player)
+        log.info(
+            "ActivateHeroTalent hero=%d talent=%d(%s) items=%s trait=%d -> active=%s count=%d quality=%d specialTrait=%d",
+            info["heroId"], info["talentId"], info["name"], info["consumed"], trait_id,
+            info["active"], info["count"], info["quality"], info["traitId"],
+        )
+        # 先 552 让天赋状态/信物数量落地，再回 1214；客户端 1214 成功后弹 PopupBox_HeroTalentActiveSuccess。
+        return [
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+            Reply(1214, b"", note=f"talent-activate:{info['talentId']}"),
         ]
 
     # ---- generic fallback: known request whose response may stay empty ------

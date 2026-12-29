@@ -757,7 +757,8 @@ class Player:
             for s in cur:
                 if s not in base and s not in extras:
                     extras.append(s)
-            h["skills"] = base + extras[:HERO_EQUIP_SKILL_SLOTS]
+            # Round 147（D15）：天赋 II「技能修行」激活后第二个装配槽解锁（equip_skill_slots）。
+            h["skills"] = base + extras[:equip_skill_slots(h, self)]
         if not self.skills:
             # Learned skills derived from HeroFactionRecommend (hero -> skill ids).
             self.skills = [
@@ -2416,6 +2417,55 @@ def hero_equipped_skills(h: dict[str, Any]) -> list[int]:
     return [int(s) for s in cur if int(s) > 0]
 
 
+def _inherent_skill_id(hero_id: int) -> int:
+    """英雄的固有技能 id：HERO_SKILLS[heroId] = [主将技, 固有技能]。"""
+    base = HERO_SKILLS.get(int(hero_id)) or []
+    return int(base[1]) if len(base) > 1 else 0
+
+
+def _owned_skill_level(p: Player | None, skill_id: int) -> int:
+    if p is None or int(skill_id or 0) <= 0:
+        return 0
+    for sk in getattr(p, "skills", None) or []:
+        if int(sk.get("id", 0)) == int(skill_id):
+            return max(1, int(sk.get("level", 1) or 1))
+    return 0
+
+
+# Round 147（D15）：实机 `PopupBox_ItemGetWay`「解锁技能槽位」原文（图 r2271）：
+#   “英雄等级达到5级时解锁技能槽位1。英雄在20级后激活天赋II‘技能修行’可解锁装配技能槽位2。
+#    解锁技能槽位2，同时固有技能等级达到10级，即可装配第二个技能技能。”
+#   解锁要求：腓力四世达到20级 / 至高王权(固有技能)达到10级 / 激活天赋II阶。
+HERO_SKILL_SLOT1_LEVEL = 5
+HERO_SKILL_SLOT2_LEVEL = 20
+HERO_SKILL_SLOT2_INHERENT_LEVEL = 10
+
+
+def equip_skill_slots(hero: dict[str, Any], p: Player | None = None) -> int:
+    """可装配技能槽位数：槽位1 需英雄等级≥5；槽位2 需等级≥20 + 天赋 II 激活 + 固有技能 Lv≥10。
+
+    实机依据：英雄页第 4 个技能圈点开 `PopupBox_ItemGetWay`「解锁技能槽位」列出上述三项条件；
+    天赋 II 激活后“激活天赋II阶”显示“已达成”，仅固有技能等级未满时仍锁（r2271）。
+    p 为空（旧档迁移等无 Player 上下文）时保守只给槽位1（若等级≥5）。
+    """
+    hid = int(hero.get("id", 0) or 0)
+    lv = int(hero.get("level", 1) or 1)
+    n = 1 if lv >= HERO_SKILL_SLOT1_LEVEL else 0
+    if n == 0 or p is None or lv < HERO_SKILL_SLOT2_LEVEL:
+        return n
+    try:
+        import hero_talent as _ht
+
+        if 2 not in _ht.active_ids(hero):
+            return n
+    except Exception:
+        return n
+    inh = _inherent_skill_id(hid)
+    if inh and _owned_skill_level(p, inh) >= HERO_SKILL_SLOT2_INHERENT_LEVEL:
+        n = 2
+    return n
+
+
 def learned_skill_ids(p: Player) -> set[int]:
     """All skill ids the player owns (learned list + every hero's base skills)."""
     out = {int(sk.get("id", 0)) for sk in p.skills if int(sk.get("id", 0)) > 0}
@@ -2442,7 +2492,7 @@ def equip_hero_skill(
     if skill_id <= 0 or skill_id not in learned_skill_ids(p):
         return False, "SKILL_NOT_FOUND"
     slot = int(skill_slot)
-    if slot < 0 or slot >= HERO_EQUIP_SKILL_SLOTS:
+    if slot < 0 or slot >= equip_skill_slots(hero, p):
         return False, "SKILL_SLOT_LOCKED"
     base = [int(s) for s in HERO_SKILLS.get(int(hero_id), [])]
     skills = hero_equipped_skills(hero)
@@ -2461,8 +2511,8 @@ def equip_hero_skill(
             obase = [int(s) for s in HERO_SKILLS.get(int(other.get("id", 0)), [])]
             oskills = hero_equipped_skills(other)
             oextras = [s for s in oskills if s not in obase and s != skill_id]
-            other["skills"] = obase + oextras[:HERO_EQUIP_SKILL_SLOTS]
-    hero["skills"] = base + [s for s in extras[:HERO_EQUIP_SKILL_SLOTS] if s > 0]
+            other["skills"] = obase + oextras[:equip_skill_slots(other, p)]
+    hero["skills"] = base + [s for s in extras[:equip_skill_slots(hero, p)] if s > 0]
     return True, ""
 
 
@@ -3338,6 +3388,20 @@ def hero_property_values(h: dict[str, Any], p: Player | None = None) -> dict[int
     # 英雄属性点：每点 +1（HeroAddAttr 1006 / ResetHeroAttr 1040）
     for attr_type, cnt in hero_attr_adds(h).items():
         props[attr_type] = round(props[attr_type] + float(cnt), 2)
+    # Round 147（D15）：天赋固定属性效果（实机 UI 原文：“不享受阵容加成”→ 固定加点，置于最后）：
+    #   III 谋略专精：谋略 +20；VII 谋守双绝：谋略 +13、守备 +13。
+    #   I/IV/V/VI/VIII 为兵种专精/全属性加成%/战斗效果，本服暂无对应战斗/加成模型（⚠️ 见 R147 证据）。
+    try:
+        import hero_talent as _ht
+
+        _ta = _ht.active_ids(h)
+        if 3 in _ta:
+            props[3] = round(props[3] + 20.0, 2)
+        if 7 in _ta:
+            props[3] = round(props[3] + 13.0, 2)
+            props[2] = round(props[2] + 13.0, 2)
+    except Exception:
+        pass
     return props
 
 
@@ -3397,7 +3461,8 @@ def _hero_entry(h: dict[str, Any], p: Player | None = None) -> bytes:
     # 时第三槽即使 1018 已装配成功也一直显示“+”（R130 实机 1018 hero=18 slot=0 skill=200034 已入存档、UI 未变）。
     hbase = [int(s) for s in HERO_SKILLS.get(int(h.get("id", 0)), [])]
     hextras = [int(s) for s in sids if int(s) not in hbase and int(s) > 0]
-    for _sid in hextras[:HERO_EQUIP_SKILL_SLOTS]:
+    _slots = equip_skill_slots(h, p)
+    for _sid in hextras[:_slots]:
         out += proto.vint(21, _sid)
     if not hextras:
         # repeated 字段在 552 中是合并追加；空时发 heroSkillSlot_is_cleared(2021)=true 清客户端旧缓存。
@@ -3406,7 +3471,7 @@ def _hero_entry(h: dict[str, Any], p: Player | None = None) -> bytes:
     # 备用技能槽（RPTT_Backup/休闲等备用配置）；技能页圆形箭头 ExchangeHeroEquipSkillLocation 交换
     # “当前装配槽 heroSkillSlot” ↔ “备用槽 heroSkillSlotBackup”。
     hbackup = [int(s) for s in (h.get("skill_slot_backup") or []) if int(s) > 0]
-    for _sid in hbackup[:HERO_EQUIP_SKILL_SLOTS]:
+    for _sid in hbackup[:_slots]:
         out += proto.vint(75, _sid)
     if not hbackup:
         out += proto.boolean(2075, True)
@@ -3432,6 +3497,14 @@ def _hero_entry(h: dict[str, Any], p: Player | None = None) -> bytes:
                     emitted += 1
         if emitted == 0:
             out += proto.boolean(clear_f, True)
+    # Round 147（D15）：proto_Hero.talent(18) repeated proto_HeroTalent{1:id, 2:activate,
+    # 3:specialTalentTrait, 4:level}；空则 talent_is_cleared(4018)=true。数据/规则见 hero_talent.py。
+    try:
+        import hero_talent as _ht
+
+        out += _ht.proto_fields(h)
+    except Exception:
+        pass
     return bytes(out)
 
 
