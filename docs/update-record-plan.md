@@ -1949,3 +1949,13 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - D16 状态列口径修正（监督指正）：第 3 列由单个「⚠️」改为明示 R148–150/151 进展与未做项；本轮不续做 D16。
 - 干净态：未改存档；r2427 主城干净。下一批：D10 剩余（海报/复刻选池）→ D17 剩余 → D13 入口 → D15 后续 → D16 仅线索明确时。
 
+## 149. Round 153（2026-12-29）：D17 剩余 1948/2936/1219/1905 服务端+单测（UI 入口未定位 ⚠️，191 项测试）
+
+- 协议/字段：ResetHeroSoldierType{heroId,soldierType}、ResetHeroInbornAbility{heroId}、ResetInherentHeroSkill{skillId,heroId,coinType}、ResetEquipSkill{skillId,heroId,coinType}；proto_Hero 51 selectSoldierAndStyleInfo、52 inbornAbilibyInfo。
+- 实现：新增 `server/hero_reset_ext.py`（4 函数）；`game_logic` 路由（成功 552+空 S2C、失败 error 不存盘、日志 ResetExt）；`player_data._hero_entry` 下发 51/52。
+- 自建 ⚠️：coinType 不扣费仅记录；1948 冷却 1h、2936 冷却 1 天、天赋结构自建；1219 第三技能须空或 Lv≤1、返还技能点；1905 保持装配、返还技能点。
+- 单测 188→191 OK（Round153HeroResetExtTests 3 项：成功/错误分支 + 552 51/52 解析 + 技能点 +1520/+540）；run-tests.cmd 全过。
+- 未完成 ⚠️：UI 入口未定位 → 仅单测（无实机画面/日志）；本轮未改存档（干净：15 英雄/22 道具/7003=150/coins15=1000013746/无 hero_arms）；D17 仍 ⚠️（1333/1563/1040/5999 实机；1346/1948/2936/1219/1905 单测）。
+- 证据 `analysis/r153_hero_reset_ext_evidence.md`；文档 清单 D17/§CS Round 153、README §124、本 §149。
+- 下一批：D13 1031/244/490 入口 → D15 后续（天赋核心/839/觉醒/第二装配槽）→ D10 剩余 → D17 实机入口 → D16 仅线索明确时。
+

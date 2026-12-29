@@ -20,6 +20,7 @@ import game_protocol
 import equip_forge
 import hero_hunt
 import hero_recruit
+import hero_reset_ext
 import hero_talent
 import player_data
 import proto
@@ -3174,6 +3175,47 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
         return [
             Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
             Reply(1214, b"", note=f"talent-activate:{info['talentId']}"),
+        ]
+
+    if t in (1948, 2936, 1219, 1905):
+        # Round 153（D17 剩余）：英雄重置扩展协议——兵种重置(1948)/先天能力重置(2936)/
+        # 固有技能重置(1219)/装配技能重置(1905)。服务端实现+单测；UI 入口本轮未定位（如实 ⚠️）；
+        # 自建规则见 hero_reset_ext.py；成功回 552 + 空 S2C，失败回 error（不存盘）。
+        fields = proto.as_dict(body)
+        player = _ensure_player(state)
+        if t == 1948:
+            info = hero_reset_ext.reset_hero_soldier_type(
+                player, proto.first_varint(fields, 1, 0), proto.first_varint(fields, 2, 0)
+            )
+            s2c, tag = 1949, "reset-hero-soldier-type"
+        elif t == 2936:
+            info = hero_reset_ext.reset_hero_inborn_ability(player, proto.first_varint(fields, 1, 0))
+            s2c, tag = 2937, "reset-hero-inborn-ability"
+        elif t == 1219:
+            info = hero_reset_ext.reset_inherent_hero_skill(
+                player,
+                proto.first_varint(fields, 1, 0),
+                proto.first_varint(fields, 2, 0),
+                proto.first_varint(fields, 3, 0),
+            )
+            s2c, tag = 1220, "reset-inherent-hero-skill"
+        else:
+            info = hero_reset_ext.reset_equip_skill(
+                player,
+                proto.first_varint(fields, 1, 0),
+                proto.first_varint(fields, 2, 0),
+                proto.first_varint(fields, 3, 0),
+            )
+            s2c, tag = 1906, "reset-equip-skill"
+        ok, reason, data = info
+        if not ok:
+            log.info("ResetExt %s rejected: %s %s", tag, reason, data)
+            return [Reply(s2c, b"", note=reason, error_code=1, error_msg=reason)]
+        state.store.save(player)
+        log.info("ResetExt %s ok: %s", tag, data)
+        return [
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+            Reply(s2c, b"", note=tag),
         ]
 
     if t == 3989:  # GetShowTimeArms_C2S (空) -> 3990 {1: repeated int32 armsId}

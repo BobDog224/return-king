@@ -3503,6 +3503,38 @@ def _hero_entry(h: dict[str, Any], p: Player | None = None) -> bytes:
                     emitted += 1
         if emitted == 0:
             out += proto.boolean(clear_f, True)
+    # Round 153（D17）：proto_Hero.selectSoldierAndStyleInfo(51) / inbornAbilibyInfo(52)
+    # （1948 兵种重置 / 2936 先天能力重置 的状态；自建规则见 hero_reset_ext.py）。
+    _sel = h.get("select_soldier") if isinstance(h.get("select_soldier"), dict) else {}
+    if _sel:
+        _m = proto.vint(1, int(_sel.get("selectSoldierCnt", 0) or 0)) + proto.vint(
+            2, int(_sel.get("selectBattleTypeCnt", 0) or 0)
+        )
+        if int(_sel.get("nextSelectSoldierTagSec", 0) or 0) > 0:
+            _m += proto.vint(3, int(_sel["nextSelectSoldierTagSec"]))
+        if int(_sel.get("nextSelectBattleTypSec", 0) or 0) > 0:
+            _m += proto.vint(4, int(_sel["nextSelectBattleTypSec"]))
+        out += proto.message(51, _m)
+    _ib = h.get("inborn_ability") if isinstance(h.get("inborn_ability"), dict) else {}
+    if _ib:
+        _m = proto.vint(1, int(_ib.get("totalInbornAbilibyPoint", 0) or 0)) + proto.vint(
+            2, int(_ib.get("usedInbornAbilibyPoint", 0) or 0)
+        )
+        for _t in _ib.get("inbornAbiliby") or []:
+            if isinstance(_t, dict) and int(_t.get("id", 0) or 0) > 0:
+                _m += proto.message(
+                    3,
+                    proto.vint(1, int(_t.get("id", 0)))
+                    + proto.vint(2, int(_t.get("activate", 1) or 1))
+                    + proto.vint(4, int(_t.get("level", 1) or 1)),
+                )
+        if int(_ib.get("resetTimes", 0) or 0) > 0:
+            _m += proto.vint(4, int(_ib["resetTimes"]))
+        if int(_ib.get("nextCanResetTimeSec", 0) or 0) > 0:
+            _m += proto.vint(5, int(_ib["nextCanResetTimeSec"]))
+        if int(_ib.get("version", 0) or 0) > 0:
+            _m += proto.vint(6, int(_ib["version"]))
+        out += proto.message(52, _m)
     # Round 147（D15）：proto_Hero.talent(18) repeated proto_HeroTalent{1:id, 2:activate,
     # 3:specialTalentTrait, 4:level}；空则 talent_is_cleared(4018)=true。数据/规则见 hero_talent.py。
     try:

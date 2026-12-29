@@ -1711,3 +1711,19 @@ python -m unittest discover -s server\tests -v
 - **D16 状态列口径修正（监督指正）**：清单 D16 第 3 列由单个「⚠️」改为「⚠️（R148–150 已实机：铁匠铺入口+3D 场景、装备锻造+装备列表、锻造工艺 x5；R151 协议族+3989；锻造结果卡空白、穿戴入口/精炼/符文石/分解/限时池/武器未做）」。
 - **下一批**：D10 剩余（海报内容/复刻选池抽卡、奖池推荐文案核对）→ D17 剩余（1948/2936/1219/1905/1346、5999 teamType）→ D13 1031/244/490 入口 → D15 后续（天赋核心 841/843、重置 839、觉醒 5294+、第二装配槽）→ D16 仅入口线索明确时续做。
 
+## 124. Round 153（2026-12-29）：D17 剩余——1948/2936/1219/1905 英雄重置扩展协议服务端+单测（UI 入口未定位 ⚠️，191 项测试）
+
+- **目标**：按监督批次推进 D17 剩余（1948 兵种重置、2936 先天能力重置、1219 固有技能重置、1905 装配技能重置）；1346/5999 已在 R110/R132 实现。
+- **协议/字段**：`ResetHeroSoldierType {heroId, soldierType}`、`ResetHeroInbornAbility {heroId}`、`ResetInherentHeroSkill {skillId, heroId, coinType}`、`ResetEquipSkill {skillId, heroId, coinType}`；`proto_Hero` 50 `battleType`、51 `selectSoldierAndStyleInfo{1:selectSoldierCnt,2:selectBattleTypeCnt,3:nextSelectSoldierTagSec,4:nextSelectBattleTypSec}`、52 `inbornAbilibyInfo{1:totalInbornAbilibyPoint,2:usedInbornAbilibyPoint,3:inbornAbiliby(proto_HeroTalent),4:resetTimes,5:nextCanResetTimeSec,6:version}`。客户端文案：“3技能是1级默认技能或处于未装配时，才能重置固有技能/装配了3技能时无法重置固有技能”（`Hero_Inherent_Reset_Fail`/`Hero_Skill_Unload_Fail`）；“重置兵种策略…重置后{1}内不可重新重置”（`Text_ResetSoldier`）。
+- **服务端（`server/hero_reset_ext.py` 新增 + `game_logic` 路由 + `player_data._hero_entry` 51/52 下发）**：
+  - 1948 → 1949+552：`hero.select_soldier={soldierType(0..5), selectSoldierCnt+1, nextSelectSoldierTagSec=now+3600}`；
+  - 2936 → 2937+552：`inborn_ability.used→0`、`inbornAbiliby` 清空（返还 used 点）、`resetTimes+1`、`nextCanResetTimeSec=now+86400`（冷却中 `INBORN_RESET_CD`）、`total/version` 保留；
+  - 1219 → 1220+552：固有技能（`HERO_SKILLS[heroId][1]`）等级→1，返还 `hero_skill_spent_points(level, quality)` 技能点；要求第三技能为空或 Lv≤1，否则 `INHERENT_RESET_BLOCKED_BY_EQUIP_SKILL`；非固有 `SKILL_NOT_INHERENT`；Lv1 `SKILL_AT_MIN_LEVEL`；
+  - 1905 → 1906+552：额外装配槽技能等级→1、返还技能点、保持装配；未装配 `SKILL_NOT_EQUIPPED`；Lv1 `SKILL_AT_MIN_LEVEL`；
+  - 失败一律 `error_code=1` 不存盘；成功日志 `ResetExt …`。
+- **自建规则 ⚠️**：`coinType` 仅记录不扣费（官方语义未还原）；兵种重置冷却 1h、先天能力重置冷却 1 天、inborn 天赋数据结构/取值域为自建；1219/1905 按现有技能点 100% 返还口径。
+- **单测（188→191 OK）**：`Round153HeroResetExtTests` 3 项（1948 成功+552 51 解析+非法参数；2936 清空/返还/冷却+552 52 解析；1219 成功/被第三技能阻断/非固有/最低级 + 1905 成功/最低级/未装配；技能点 +1520、+540 断言）。`run-tests.cmd` All tests passed。
+- **未完成/边界 ⚠️**：**UI 入口未定位** → 1948/2936/1219/1905 仅服务端+单测（无客户端实机画面/日志/存档证据）；本轮未改存档（保持干净：15 英雄/22 道具/7003=150/coins15=1000013746/无 talents/无 weaponRecruit/无 hero_arms；wish_season=10087）；D17 仍 ⚠️（1333 四路径/1563/1040/5999 实机；1346/1948/2936/1219/1905 单测）。
+- **证据/文档**：`analysis/r153_hero_reset_ext_evidence.md`、`server/hero_reset_ext.py`、`server/tests/test_protocol.py::Round153HeroResetExtTests`；清单 D17/§CS Round 153、README §124、update-record §149。（本轮无新截图/实机日志，如实。）
+- **下一批**：D13 1031/244/490 入口核对（如确无入口保持单测+⚠️）→ D15 后续（天赋核心 841/843、重置 839、觉醒 5294+、第二装配槽实机口径）→ D10 剩余（海报内容、复刻选池/抽卡）→ D17 实机入口 → D16 仅入口线索明确时（Menu_SelectHeroEquip→3620 EquipArms）。
+

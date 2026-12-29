@@ -9194,5 +9194,168 @@ class Round152ReplicaCalendarPoolTests(unittest.TestCase):
         self.assertTrue(all(pid in ids for pid in self.REPLICA))
 
 
+class Round153HeroResetExtTests(unittest.TestCase):
+    """Round 153（D17 剩余）：英雄重置扩展协议 1948/2936/1219/1905（服务端实现+单测；UI 入口未定位 ⚠️）。
+
+    - 1948 ResetHeroSoldierType {heroId, soldierType} → 1949 + 552（hero.selectSoldierAndStyleInfo(51)）
+    - 2936 ResetHeroInbornAbility {heroId} → 2937 + 552（hero.inbornAbilibyInfo(52)）
+    - 1219 ResetInherentHeroSkill {skillId, heroId, coinType} → 1220 + 552（固有技能等级→1、返还技能点；
+      第三技能须为空或 Lv≤1）
+    - 1905 ResetEquipSkill {skillId, heroId, coinType} → 1906 + 552（装配技能等级→1、返还技能点、保持装配）
+    自建规则（coinType 不扣费、冷却等）见 hero_reset_ext.py。
+    """
+
+    @staticmethod
+    def _login(tmp):
+        store = player_data.PlayerStore(tmp)
+        state = game_logic.PeerState(store=store)
+        game_logic.handle_message(
+            state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+        )
+        return store, state, state.player
+
+    @staticmethod
+    def _user_attr(reply):
+        root = proto.as_dict(reply.body)
+        ra = proto.as_dict(proto.first_bytes(root, 1))
+        return proto.as_dict(proto.first_bytes(ra, 1))
+
+    @staticmethod
+    def _hero18(ua):
+        hinfo = proto.as_dict(proto.first_bytes(ua, 25))
+        hd = [proto.as_dict(bytes(x)) for x in hinfo.get(1, [])]
+        return next(x for x in hd if int(proto.first_varint(x, 1, 0) or 0) == 18)
+
+    def test_reset_soldier_type_1948_round153(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            r = game_logic.handle_message(
+                state, make_frame(1948, 2, proto.vint(1, 18) + proto.vint(2, 1))
+            )
+            self.assertEqual([x.msg_type for x in r], [552, 1949], [x.note for x in r])
+            self.assertEqual(r[0].error_code, 0)
+            h = next(x for x in p.heroes if int(x["id"]) == 18)
+            sel = h.get("select_soldier") or {}
+            self.assertEqual((sel.get("soldierType"), sel.get("selectSoldierCnt")), (1, 1))
+            self.assertGreater(int(sel.get("nextSelectSoldierTagSec", 0)), 0)
+            h18 = self._hero18(self._user_attr(r[0]))
+            f51 = proto.as_dict(proto.first_bytes(h18, 51) or b"")
+            self.assertEqual(int(proto.first_varint(f51, 1, 0) or 0), 1)
+            self.assertEqual(
+                int(proto.first_varint(f51, 3, 0) or 0), int(sel["nextSelectSoldierTagSec"])
+            )
+            # 校验错误
+            r2 = game_logic.handle_message(
+                state, make_frame(1948, 3, proto.vint(1, 9999) + proto.vint(2, 1))
+            )
+            self.assertEqual((r2[0].msg_type, r2[0].error_code, r2[0].note), (1949, 1, "HERO_NOT_FOUND"))
+            r3 = game_logic.handle_message(
+                state, make_frame(1948, 4, proto.vint(1, 18) + proto.vint(2, 99))
+            )
+            self.assertEqual((r3[0].msg_type, r3[0].note), (1949, "SOLDIER_TYPE_INVALID"))
+
+    def test_reset_inborn_ability_2936_round153(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            h = next(x for x in p.heroes if int(x["id"]) == 18)
+            h["inborn_ability"] = {
+                "totalInbornAbilibyPoint": 5,
+                "usedInbornAbilibyPoint": 2,
+                "inbornAbiliby": [{"id": 101, "level": 1}, {"id": 102, "level": 1}],
+                "resetTimes": 0,
+            }
+            r = game_logic.handle_message(state, make_frame(2936, 2, proto.vint(1, 18)))
+            self.assertEqual([x.msg_type for x in r], [552, 2937], [x.note for x in r])
+            ib = h["inborn_ability"]
+            self.assertEqual((ib["totalInbornAbilibyPoint"], ib["usedInbornAbilibyPoint"]), (5, 0))
+            self.assertEqual(ib["inbornAbiliby"], [])
+            self.assertEqual(ib["resetTimes"], 1)
+            self.assertGreater(int(ib["nextCanResetTimeSec"]), 0)
+            h18 = self._hero18(self._user_attr(r[0]))
+            f52 = proto.as_dict(proto.first_bytes(h18, 52) or b"")
+            self.assertEqual(int(proto.first_varint(f52, 1, 0) or 0), 5)
+            self.assertEqual(int(proto.first_varint(f52, 2, 0) or 0), 0)
+            self.assertEqual(int(proto.first_varint(f52, 4, 0) or 0), 1)
+            self.assertFalse(f52.get(3))
+            # 冷却中拒绝
+            r2 = game_logic.handle_message(state, make_frame(2936, 3, proto.vint(1, 18)))
+            self.assertEqual((r2[0].msg_type, r2[0].error_code, r2[0].note), (2937, 1, "INBORN_RESET_CD"))
+            r3 = game_logic.handle_message(state, make_frame(2936, 4, proto.vint(1, 9999)))
+            self.assertEqual(r3[0].note, "HERO_NOT_FOUND")
+
+    def test_reset_inherent_and_equip_skill_1219_1905_round153(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            inh = player_data._inherent_skill_id(18)  # 200008
+            self.assertEqual(inh, 200008)
+            sk = {int(s["id"]): s for s in p.skills}
+            for sid in (200065, 200008, 200034):
+                if sid not in sk:
+                    p.skills.append({"id": sid, "level": 1, "stage": 1})
+            sk = {int(s["id"]): s for s in p.skills}
+            h18 = next(x for x in p.heroes if int(x["id"]) == 18)
+            h18["skills"] = [200065, 200008, 200034]  # 主将技 + 固有技能 + 第三技能（额外装配槽）
+            # 固有技能 Lv5，第三技能 200034 默认 Lv1 → 允许重置固有技能
+            sk[200008]["level"] = 5
+            sk[200034]["level"] = 1
+            before_pts = int(p.skill_points)
+            r = game_logic.handle_message(
+                state,
+                make_frame(1219, 2, proto.vint(1, inh) + proto.vint(2, 18) + proto.vint(3, 2)),
+            )
+            self.assertEqual([x.msg_type for x in r], [552, 1220], [x.note for x in r])
+            refund = player_data.hero_skill_spent_points(5, player_data.hero_skill_quality(inh))
+            self.assertEqual(sk[200008]["level"], 1)
+            self.assertEqual(int(p.skill_points), before_pts + refund)
+            # 第三技能 Lv2 时拒绝固有技能重置
+            sk[200008]["level"] = 3
+            sk[200034]["level"] = 2
+            r2 = game_logic.handle_message(
+                state,
+                make_frame(1219, 3, proto.vint(1, inh) + proto.vint(2, 18) + proto.vint(3, 2)),
+            )
+            self.assertEqual(
+                (r2[0].msg_type, r2[0].error_code, r2[0].note),
+                (1220, 1, "INHERENT_RESET_BLOCKED_BY_EQUIP_SKILL"),
+            )
+            # 非固有技能 / 等级过低
+            r3 = game_logic.handle_message(
+                state,
+                make_frame(1219, 4, proto.vint(1, 200065) + proto.vint(2, 18) + proto.vint(3, 2)),
+            )
+            self.assertEqual(r3[0].note, "SKILL_NOT_INHERENT")
+            sk[200034]["level"] = 1
+            sk[200008]["level"] = 1
+            r4 = game_logic.handle_message(
+                state,
+                make_frame(1219, 5, proto.vint(1, inh) + proto.vint(2, 18) + proto.vint(3, 2)),
+            )
+            self.assertEqual(r4[0].note, "SKILL_AT_MIN_LEVEL")
+            # 1905 装配技能重置：200034 Lv4 → Lv1 返还技能点、仍装配
+            sk[200034]["level"] = 4
+            pts2 = int(p.skill_points)
+            r5 = game_logic.handle_message(
+                state,
+                make_frame(1905, 6, proto.vint(1, 200034) + proto.vint(2, 18) + proto.vint(3, 2)),
+            )
+            self.assertEqual([x.msg_type for x in r5], [552, 1906], [x.note for x in r5])
+            refund4 = player_data.hero_skill_spent_points(4, player_data.hero_skill_quality(200034))
+            self.assertEqual(sk[200034]["level"], 1)
+            self.assertEqual(int(p.skill_points), pts2 + refund4)
+            h = next(x for x in p.heroes if int(x["id"]) == 18)
+            self.assertIn(200034, player_data.hero_equipped_skills(h))
+            # 已最低级 / 未装配
+            r6 = game_logic.handle_message(
+                state,
+                make_frame(1905, 7, proto.vint(1, 200034) + proto.vint(2, 18) + proto.vint(3, 2)),
+            )
+            self.assertEqual(r6[0].note, "SKILL_AT_MIN_LEVEL")
+            r7 = game_logic.handle_message(
+                state,
+                make_frame(1905, 8, proto.vint(1, 200016) + proto.vint(2, 18) + proto.vint(3, 2)),
+            )
+            self.assertEqual(r7[0].note, "SKILL_NOT_EQUIPPED")
+
+
 if __name__ == "__main__":
     unittest.main()
