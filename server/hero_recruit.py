@@ -63,6 +63,37 @@ PURPLE_PITY_DEFAULT = 5
 def _pity_cycle(pool_id: int) -> tuple[int, int]:
     """(橙保底阈值, 紫保底阈值)：官方 552 抓包 extroInfo 观测值（默认 25/5；池 4 橙=50）。"""
     return int(ORANGE_PITY_BY_POOL.get(int(pool_id), ORANGE_PITY_DEFAULT)), PURPLE_PITY_DEFAULT
+
+
+def _fresh_pool_state() -> dict[str, Any]:
+    """Round 137：单池保底/累计状态（每池独立 sinceOrange/sincePurple/pityOrange/totalRecruitCnt/gainedOrange）。"""
+    return {"gainedOrange": 0, "totalRecruitCnt": 0, "sinceOrange": 0, "sincePurple": 0, "pityOrange": 0}
+
+
+def get_extro_states(rec: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Round 137：按 poolId 分池的 extro/pity 状态（rec['extroByPool']）。
+
+    旧档迁移：无 extroByPool 时把旧的单一 rec['extro'] 归到其 poolId 指向的池（since* 缺失时
+    由旧 10 进制 before/next 反推，见 player_data.extro_since；pityOrange 取旧 rec['pityOrange']；
+    池累计取旧 rec['totalRecruitCnt']），其它池 fresh 默认。
+    """
+    states = rec.get("extroByPool") if isinstance(rec.get("extroByPool"), dict) else None
+    if states is None:
+        states = {}
+    if not states:
+        old = rec.get("extro") if isinstance(rec.get("extro"), dict) else None
+        if old:
+            pid = int(old.get("poolId", 0) or 0)
+            if pid > 0:
+                st = _fresh_pool_state()
+                st["gainedOrange"] = int(old.get("gainedOrange", 0) or 0)
+                st["totalRecruitCnt"] = int(rec.get("totalRecruitCnt", old.get("recruitIndex", 0)) or 0)
+                st["sinceOrange"] = player_data.extro_since(old, "Orange")
+                st["sincePurple"] = player_data.extro_since(old, "Purple")
+                st["pityOrange"] = int(rec.get("pityOrange", 0) or 0)
+                states[str(pid)] = st
+    rec["extroByPool"] = states
+    return states
 TIME_LIMIT_POOLS: tuple[int, ...] = (
     5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 19, 414, 512, 600,
 )
@@ -726,7 +757,10 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
     new_heroes: list[int] = []
     before = {int(h.get("id", 0)) for h in p.heroes}
     rec = p.hero_recruit if isinstance(p.hero_recruit, dict) else {}
-    pity_before = int(rec.get("pityOrange", 0) or 0)
+    # Round 137：pityOrange 按池独立（旧档无 extroByPool 时自动迁移）
+    _pity_states = get_extro_states(rec)
+    _pity_state = _pity_states.setdefault(str(int(pool_id)), _fresh_pool_state())
+    pity_before = int(_pity_state.get("pityOrange", 0) or 0)
     for _ in range(count):
         pulls.append(_draw_one(p, pool_id, rng))
 
@@ -837,8 +871,10 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
     # Round 133：before*=当前累计未出橙/紫抽数，next*=距下次必得还差抽数（官方 552 抓包语义）；
     # 橙保底阈值默认 25（池 4=50）、紫保底 5；抽到英雄卡（orange_gained）重置计数。
     # 注：实际抽卡保底（5 抽必得英雄 / 10 抽 featured）仍为自建规则，未与官方逐抽概率对照。
-    prev = rec.get("extro") if isinstance(rec.get("extro"), dict) else {}
-    # Round 135：兼容旧档（无 since* 时由旧 10 进制 before/next 反推累计，见 player_data.extro_since）
+    # Round 137：按 poolId 分池持久化（每池独立 sinceOrange/sincePurple/pityOrange/totalRecruitCnt/gainedOrange）。
+    # 552 每条 extroInfo 由对应池状态派生；1288 explicit 取同池；本函数只更新本次抽卡池；旧档自动迁移。
+    states = get_extro_states(rec)
+    prev = states.setdefault(str(int(pool_id)), _fresh_pool_state())
     since_orange = player_data.extro_since(prev, "Orange")
     since_purple = player_data.extro_since(prev, "Purple")
     after_orange = 0 if orange_gained else since_orange + count
@@ -848,21 +884,33 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
     _before_purple = after_purple % _purple_pity
     _next_orange = _orange_pity - _before_orange if _before_orange else _orange_pity
     _next_purple = _purple_pity - _before_purple if _before_purple else _purple_pity
+    _pool_total = int(prev.get("totalRecruitCnt", 0) or 0) + int(count)
     extro = {
         "poolId": int(pool_id),
         "gainedOrange": orange_gained,
-        "recruitIndex": int(rec["totalRecruitCnt"]),
+        "recruitIndex": int(_pool_total),
         "beforeOrange": _before_orange,
         "beforePurple": _before_purple,
         "nextOrange": _next_orange,
         "nextPurple": _next_purple,
         "sinceOrange": after_orange,
         "sincePurple": after_purple,
+        "pityOrange": int(pity_after),
+        "totalRecruitCnt": int(_pool_total),
         "closeTime": int(time.time()) + 86400 * 60,
         "confirmatSet": True,
         "isInheritSet": False,
     }
-    rec["extro"] = extro
+    states[str(int(pool_id))] = {
+        "gainedOrange": int(orange_gained),
+        "totalRecruitCnt": int(_pool_total),
+        "sinceOrange": int(after_orange),
+        "sincePurple": int(after_purple),
+        "pityOrange": int(pity_after),
+    }
+    rec["extroByPool"] = states
+    rec["extro"] = extro  # 兼容镜像：最近一次抽卡池记录（权威状态为 extroByPool）
+    rec["pityOrange"] = int(pity_after)
     p.hero_recruit = rec
 
     # ---- RecruitHero_S2C (493) ----
@@ -952,18 +1000,26 @@ def _time_limit_info(pool_id: int, now: int) -> bytes:
 
 
 def build_explicit_info(player: Any) -> bytes:
-    """RecruitGuaranteedExplicit (1288 field 3): 当前卡池保底剩余次数.
+    """RecruitGuaranteedExplicit (1288 field 3): 当前卡池保底剩余次数（Round 137：按池取值）.
 
-    HeroLotteryMgr.lua:240 读取每个池子的保底信息（netInfo）来显示
-    “下抽必得 / 已实现心愿”等状态，缺失时会报 nil；这里按最近招募的卡池推送。
+    HeroLotteryMgr.lua:240 读取每个池子的保底信息（netInfo）来显示“下抽必得 / 已实现心愿”等状态；
+    这里取最近招募的卡池（隐藏池归一 600），count 由该池独立状态 since* 与官方阈值派生（非跨池共享）。
     """
     rec = getattr(player, "hero_recruit", None) or {}
+    states = get_extro_states(rec) if isinstance(rec, dict) else {}
     extro = rec.get("extro") if isinstance(rec.get("extro"), dict) else {}
     pool_id = int(extro.get("poolId", DEFAULT_DISPLAY_POOL) or DEFAULT_DISPLAY_POOL)
     if pool_id not in DISPLAY_POOL_IDS:
         pool_id = DEFAULT_DISPLAY_POOL
-    count_orange = max(1, int(extro.get("nextOrange", ORANGE_PITY_DEFAULT) or ORANGE_PITY_DEFAULT))
-    count_purple = max(1, int(extro.get("nextPurple", PURPLE_PITY_DEFAULT) or PURPLE_PITY_DEFAULT))
+    st = states.get(str(pool_id)) if isinstance(states, dict) else None
+    if not isinstance(st, dict):
+        st = _fresh_pool_state()
+    _op, _pp = _pity_cycle(pool_id)
+    _so = player_data.extro_since(st, "Orange")
+    _sp = player_data.extro_since(st, "Purple")
+    _bo, _bp = _so % _op, _sp % _pp
+    count_orange = (_op - _bo) if _bo else _op
+    count_purple = (_pp - _bp) if _bp else _pp
     return proto.vint(1, pool_id) + proto.vint(2, count_orange) + proto.vint(3, count_purple)
 
 

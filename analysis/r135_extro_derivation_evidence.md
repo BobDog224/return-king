@@ -32,6 +32,6 @@
 - 清单 §CS Round 133、D8 行、README §104、update-record §129 追加 R135 更正说明；D8 行补充 R135 `extro_since` 旧档归一与验收式实机。
 
 ## 5. 边界
-- 计数仍为**单一共享 `extro` 记录**（跨池共享 since/pity；非当前池只显示默认值），并非官方“每池独立累计”；`rareGroup` 等未下发。
+- 计数当时为**单一共享 `extro` 记录**（**R137 已改为按 poolId 分池持久化**，见 `analysis/r137_perpool_extro_evidence.md`）；`rareGroup` 等未下发。
 - 旧档反推以 10 进制旧公式为前提（`next = max(1,10-after%10)`）；若旧 next=10（after%10=0）反推为 0，符合“抽到后重置”。
 - 抽卡保底/概率规则仍自建（与 R133 边界相同，未改）。

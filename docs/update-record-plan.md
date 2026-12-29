@@ -1788,3 +1788,11 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 测试：1288 用例增 pools[19].durationTime==720 断言；165 项 OK。
 - 边界：抽卡保底/概率仍自建（每5次必得传奇/池19 50抽特选/每次必赠史诗或传奇未重做）；600/201–203 时长自建；官方开放/结束时间字段未定位；D6/D7 仍 ⚠️。
 - 证据：analysis/r136_d6d7_pool_audit_evidence.md、analysis/r136_pool_config_audit.txt、图 549/r2069、README §107、清单 §CS Round 136。
+
+## 133. Round 137（2026-12-29）：extro/pity 按 poolId 分池持久化 + 实机验收
+
+- 修复跨池共享保底计数：extroByPool={poolId:{gainedOrange,totalRecruitCnt,sinceOrange,sincePurple,pityOrange}}；get_extro_states 旧档迁移（归到 poolId 池、缺 since* 反推、pity/池累计取旧全局、其它池 fresh）；recruit_hero 仅更新本次池；552 每池一条由对应池派生；1288 explicit 取最近池 state；extro/pityOrange 仅兼容镜像。
+- 单测 test_extro_per_pool_independence_round137（A 抽仅 A+1/B 仍 0/25；B 抽仅 B；隐藏池 2 独立；1288 同池；持久化；旧档迁移 A/B）；165→166 项 OK；更新 extro 断言与三处 run() 清各池 pity。
+- 实机：注入 A=600 since2、B=15 fresh → 11:05:01 登录 552 A 2/23、2/3；B 0/25、0/5 → 11:05:20 A 池单抽 20058（orange=0,pity=3）→ 抽后 552 A 3/22、3/2；B 仍 0/25、0/5；存档 extroByPool.600 since3/total43/pity3、15 不变 → 11:05:49 重登保持 → 恢复干净存档 11:06:10。
+- 证据：analysis/r137_perpool_extro_evidence.md、r137_perpool_live_log.txt、r137_552_login_pre_hex.txt、r137_552_after_pull_hex.txt、图 550–551、README §108、清单 §CS Round 137。
+- 边界：每池 gained/recruitIndex 语义自建；552 仅 25 池（官方 320 条）；抽卡保底/概率仍自建。

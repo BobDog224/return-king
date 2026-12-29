@@ -1261,13 +1261,19 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual(len(extros_all), 25)
             for pid in (1, 2, 201, 202, 203, 600, 700):
                 self.assertIn(pid, extro_by_pool)
-            extro = extro_by_pool[600]
-            # 最近招募池为普通池 2（已隐藏）→ extroInfo 默认归一到活动池 600
-            self.assertEqual(proto.first_varint(extro, 1), 600)  # poolId
-            self.assertGreaterEqual(proto.first_varint(extro, 2), 1)  # gainedOrange
-            self.assertEqual(proto.first_varint(extro, 3), 6)  # recruitIndex
+            # Round 137：分池持久化——最近抽的是普通池 2（隐藏）；每池独立，池 2 有累计、池 600 fresh
+            extro = extro_by_pool[2]
+            self.assertEqual(proto.first_varint(extro, 1), 2)  # poolId（不再归一改写到 600）
+            self.assertGreaterEqual(proto.first_varint(extro, 2), 1)  # gainedOrange（池 2）
+            self.assertEqual(proto.first_varint(extro, 3), 6)  # recruitIndex（池 2 累计 6 抽）
             self.assertGreaterEqual(proto.first_varint(extro, 7), 1)  # nextOrange
             self.assertGreaterEqual(proto.first_varint(extro, 8), 1)  # nextPurple
+            e600 = extro_by_pool[600]
+            self.assertEqual(proto.first_varint(e600, 2, 0), 0)  # 池 600 gainedOrange=0（未抽）
+            self.assertEqual(proto.first_varint(e600, 4, 0), 0)  # beforeOrange
+            self.assertEqual(proto.first_varint(e600, 7, 0), 25)  # nextOrange
+            self.assertEqual(proto.first_varint(e600, 5, 0), 0)  # beforePurple
+            self.assertEqual(proto.first_varint(e600, 8, 0), 5)  # nextPurple
             self.assertGreater(proto.first_varint(extro, 9), 0)  # closeTime
             self.assertEqual(proto.first_varint(extro, 11), 1)  # confirmatSet
             limits = [proto.as_dict(x) for x in hr.get(25, [])]
@@ -4075,8 +4081,12 @@ class EconomyTests(unittest.TestCase):
 
             def run(pull, b, seq):
                 # 避免连续单抽触发 5 抽保底替换掉我们构造的抽卡结果
+                # Round 137：pityOrange 分池持久化 → 同步清零各池 pity
                 if isinstance(p.hero_recruit, dict):
                     p.hero_recruit["pityOrange"] = 0
+                    for _st in (p.hero_recruit.get("extroByPool") or {}).values():
+                        if isinstance(_st, dict):
+                            _st["pityOrange"] = 0
                 with mock.patch.object(hero_recruit, "_draw_one", return_value=pull):
                     return game_logic.handle_message(state, make_frame(492, seq, b))
 
@@ -4233,6 +4243,9 @@ class EconomyTests(unittest.TestCase):
             def run(pull, b, seq):
                 if isinstance(p.hero_recruit, dict):
                     p.hero_recruit["pityOrange"] = 0
+                    for _st in (p.hero_recruit.get("extroByPool") or {}).values():
+                        if isinstance(_st, dict):
+                            _st["pityOrange"] = 0
                 with mock.patch.object(hero_recruit, "_draw_one", return_value=pull):
                     return game_logic.handle_message(state, make_frame(492, seq, b))
 
@@ -4513,6 +4526,9 @@ class EconomyTests(unittest.TestCase):
             def run(pool: int, rtype: int, cont: int, seq: int):
                 if isinstance(p.hero_recruit, dict):
                     p.hero_recruit["pityOrange"] = 0  # 防止自建 5 抽保底替换抽卡结果影响计数
+                    for _st in (p.hero_recruit.get("extroByPool") or {}).values():
+                        if isinstance(_st, dict):
+                            _st["pityOrange"] = 0
                 with mock.patch.object(hero_recruit, "_draw_one", return_value=[(20053, 1)]):
                     return game_logic.handle_message(state, make_frame(492, seq, body(pool, rtype, cont)))
 
@@ -4667,6 +4683,181 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual(int(saved["hero_recruit"]["extro"]["sinceOrange"]), 3)
             self.assertEqual(int(saved["hero_recruit"]["extro"]["beforeOrange"]), 3)
             self.assertEqual(int(saved["hero_recruit"]["extro"]["nextOrange"]), 22)
+
+    def test_extro_per_pool_independence_round137(self):
+        """Round 137：extro/pity 按 poolId 分池持久化（每池独立 sinceOrange/sincePurple/pityOrange/
+        totalRecruitCnt/gainedOrange）；552 每条 extroInfo 由对应池派生；1288 explicit 同池；
+        recruit_hero 只更新该池；旧档单条 extro 归到其 poolId 池、其它池 fresh；重登保持。
+        """
+        import json
+        import tempfile
+        from unittest import mock
+
+        def body(pool: int) -> bytes:
+            return (
+                proto.vint(1, pool)
+                + proto.vint(2, 1)
+                + proto.vint(3, 2)
+                + proto.vint(7, 0)
+                + proto.vint(8, 1)
+            )
+
+        def extro_map(pl) -> dict:
+            ua = proto.as_dict(player_data.build_user_attr(pl))
+            hi = proto.as_dict(proto.first_bytes(ua, 25) or b"")
+            hr = proto.as_dict(proto.first_bytes(hi, 2) or b"")
+            return {proto.first_varint(proto.as_dict(x), 1): proto.as_dict(x) for x in hr.get(26, [])}
+
+        def fields(e: dict) -> tuple:
+            return (
+                proto.first_varint(e, 4, 0),
+                proto.first_varint(e, 7, 0),
+                proto.first_varint(e, 5, 0),
+                proto.first_varint(e, 8, 0),
+            )
+
+        def explicit(pl, state) -> tuple:
+            r = game_logic.handle_message(state, make_frame(1287, 90, b""))
+            f = proto.as_dict(next(x for x in r if x.msg_type == 1288).body)
+            ex = proto.as_dict(proto.first_bytes(f, 3) or b"")
+            return (proto.first_varint(ex, 1, 0), proto.first_varint(ex, 2, 0), proto.first_varint(ex, 3, 0))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state,
+                make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)),
+            )
+            p = state.player
+            p.items["39002"] = 20  # 池 600 券
+            p.coins["1"] = 10_000_000  # 池 15 金币
+            p.coins["15"] = 10_000_000  # 池 2 帝国币
+            # fresh：A=600、B=15 均 0/25、紫 0/5
+            ex = extro_map(p)
+            self.assertEqual(fields(ex[600]), (0, 25, 0, 5))
+            self.assertEqual(fields(ex[15]), (0, 25, 0, 5))
+
+            def pull(pool: int, seq: int):
+                if isinstance(p.hero_recruit, dict):
+                    for _st in (p.hero_recruit.get("extroByPool") or {}).values():
+                        if isinstance(_st, dict):
+                            _st["pityOrange"] = 0  # 关自建 5 抽保底注入，精确验证分池计数
+                with mock.patch.object(hero_recruit, "_draw_one", return_value=[(20053, 1)]):
+                    return game_logic.handle_message(state, make_frame(492, seq, body(pool)))
+
+            # --- A 池 600 抽 1 次：仅 A 计数 +1（1/24、紫 1/4）；B 池 15 仍 0/25 ---
+            r = pull(600, 2)
+            self.assertEqual([x.msg_type for x in r], [493, 552], [x.note for x in r])
+            states = p.hero_recruit["extroByPool"]
+            self.assertEqual(
+                (states["600"]["sinceOrange"], states["600"]["sincePurple"]), (1, 1)
+            )
+            self.assertEqual((states["600"]["totalRecruitCnt"], states["600"]["gainedOrange"]), (1, 0))
+            self.assertNotIn("15", states)  # B 池未被触碰
+            ex = extro_map(p)
+            self.assertEqual(fields(ex[600]), (1, 24, 1, 4))
+            self.assertEqual(fields(ex[15]), (0, 25, 0, 5))  # B 池仍 fresh
+            self.assertEqual(proto.first_varint(ex[600], 3, 0), 1)  # 池 600 recruitIndex=1
+            self.assertEqual(explicit(p, state), (600, 24, 4))  # 1288 同池（最近池 600）
+            # --- B 池 15 抽 1 次：仅 B +1；A 池保持 1/24 ---
+            r = pull(15, 3)
+            self.assertEqual([x.msg_type for x in r], [493, 552], [x.note for x in r])
+            states = p.hero_recruit["extroByPool"]
+            self.assertEqual((states["15"]["sinceOrange"], states["15"]["totalRecruitCnt"]), (1, 1))
+            self.assertEqual((states["600"]["sinceOrange"], states["600"]["totalRecruitCnt"]), (1, 1))
+            ex = extro_map(p)
+            self.assertEqual(fields(ex[600]), (1, 24, 1, 4))
+            self.assertEqual(fields(ex[15]), (1, 24, 1, 4))
+            self.assertEqual(proto.first_varint(ex[15], 3, 0), 1)
+            self.assertEqual(explicit(p, state), (15, 24, 4))  # 最近池 15 → 1288 取池 15
+            # --- 隐藏池 2 抽 1 次：1288 归一 600 并取池 600 状态（1/24），池 2 独立计数 ---
+            r = pull(2, 4)
+            self.assertEqual([x.msg_type for x in r], [493, 552], [x.note for x in r])
+            ex = extro_map(p)
+            self.assertEqual(fields(ex[2])[0:2], (1, 24))  # 池 2 独立
+            self.assertEqual(fields(ex[600]), (1, 24, 1, 4))  # A 池未被池 2 抽卡影响
+            self.assertEqual(explicit(p, state), (600, 24, 4))
+            # --- 持久化/重登：按池状态保存于存档，重建 Player 后 552 一致 ---
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            self.assertIn("extroByPool", saved["hero_recruit"])
+            p2 = player_data.Player(**saved)
+            ex2 = extro_map(p2)
+            self.assertEqual(fields(ex2[600]), (1, 24, 1, 4))
+            self.assertEqual(fields(ex2[15]), (1, 24, 1, 4))
+            self.assertEqual(fields(ex2[2])[0:2], (1, 24))
+
+        # --- 旧档迁移：旧单一 extro（poolId=201, since=2）+ pityOrange=2 → 归到池 201，其它池 fresh ---
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state,
+                make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)),
+            )
+            p = state.player
+            p.hero_recruit = dict(p.hero_recruit or {})
+            p.hero_recruit["totalRecruitCnt"] = 42
+            p.hero_recruit["pityOrange"] = 2
+            p.hero_recruit["extro"] = {
+                "poolId": 201,
+                "gainedOrange": 1,
+                "recruitIndex": 42,
+                "beforeOrange": 9,
+                "beforePurple": 9,
+                "nextOrange": 8,
+                "nextPurple": 8,
+                "sinceOrange": 2,
+                "sincePurple": 2,
+                "confirmatSet": True,
+            }
+            ex = extro_map(p)
+            self.assertEqual(fields(ex[201]), (2, 23, 2, 3))  # 迁移到池 201
+            self.assertEqual(proto.first_varint(ex[201], 2, 0), 1)  # gainedOrange 保留
+            self.assertEqual(proto.first_varint(ex[201], 3, 0), 42)  # 池累计=旧全局 42
+            self.assertEqual(fields(ex[600]), (0, 25, 0, 5))  # 其它池 fresh
+            self.assertEqual(proto.first_varint(ex[600], 2, 0), 0)
+            self.assertEqual(proto.first_varint(ex[600], 3, 0), 0)
+            states = p.hero_recruit["extroByPool"]
+            self.assertEqual(sorted(states.keys()), ["201"])
+            self.assertEqual(states["201"]["pityOrange"], 2)  # 旧全局 pity 归到池 201
+            # 抽池 600：池 201 保持 2/23；池 600 独立从 0→1/24
+            p.items["39002"] = 5
+            with mock.patch.object(hero_recruit, "_draw_one", return_value=[(20053, 1)]):
+                r = game_logic.handle_message(state, make_frame(492, 7, body(600)))
+            self.assertEqual([x.msg_type for x in r], [493, 552], [x.note for x in r])
+            ex = extro_map(p)
+            self.assertEqual(fields(ex[201]), (2, 23, 2, 3))
+            self.assertEqual(fields(ex[600]), (1, 24, 1, 4))
+            states = p.hero_recruit["extroByPool"]
+            self.assertEqual((states["201"]["sinceOrange"], states["600"]["sinceOrange"]), (2, 1))
+            self.assertEqual((states["201"]["totalRecruitCnt"], states["600"]["totalRecruitCnt"]), (42, 1))
+
+        # --- 旧档无 since*（只有旧 10 进制 before/next=9/8）：迁移时反推 since=2 ---
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state,
+                make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)),
+            )
+            p = state.player
+            p.hero_recruit = dict(p.hero_recruit or {})
+            p.hero_recruit["totalRecruitCnt"] = 17
+            p.hero_recruit["extro"] = {
+                "poolId": 201,
+                "gainedOrange": 0,
+                "recruitIndex": 17,
+                "beforeOrange": 9,
+                "beforePurple": 9,
+                "nextOrange": 8,
+                "nextPurple": 8,
+            }
+            ex = extro_map(p)
+            self.assertEqual(fields(ex[201]), (2, 23, 2, 3))  # (10-8)%10 = 2
+            self.assertEqual(fields(ex[600]), (0, 25, 0, 5))
+            states = p.hero_recruit["extroByPool"]
+            self.assertEqual((states["201"]["sinceOrange"], states["201"]["sincePurple"]), (2, 2))
 
     def test_lord_setting_502_503_persists_and_user_attr_setting_info(self):
         """Round 107（E4b/D10）：502 LordSettingInfoSet → 503 echo + 552；设置写入

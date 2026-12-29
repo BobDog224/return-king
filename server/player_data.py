@@ -3650,59 +3650,45 @@ def _hero_recruit_attr(p: Player) -> bytes:
         + proto.vint(18, int(r.get("totalGetHeroCnt", 0) or 0))  # totalGetHeroCnt
         + proto.vint(19, int(r.get("totalGetSkillCnt", 0) or 0))  # totalGetSkillCnt
     )
-    extro = r.get("extro") if isinstance(r.get("extro"), dict) else {}
-    # 普通卡池（1/2/3/4）已按用户要求隐藏：若最近招募池是普通池，默认切到活动池 600（万里江山）。
+    # Round 137：按 poolId 分池 extro/pity 状态（rec['extroByPool']；旧档自动迁移）；552 每池一条由对应池派生。
     try:
         import hero_recruit as _hrx
 
-        _visible = set(_hrx.DISPLAY_POOL_IDS)
-    except Exception:
-        _visible = set()
-    if _visible and int(extro.get("poolId", 600) or 600) not in _visible:
-        extro = dict(extro)
-        extro["poolId"] = 600
-    # extroInfo(26) 每个卡池一条：结果弹窗 PopupBox_HeroLotteryShowReward.RefreshWishInfo
-    # 会按当前抽卡池（含赛季卡包 201/202/203）查 extroInfo，缺失时报
-    # "attempt to index a nil value (local 'extroInfo')"。因此对所有可见池都推一条。
-    extro_pool_id = int(extro.get("poolId", 600) or 600)
-    try:
+        _states = _hrx.get_extro_states(r) if isinstance(r, dict) else {}
         _extro_pool_ids = [int(x) for x in _hrx.POOL_GROUP.keys()]
     except Exception:
+        _states = {}
         _extro_pool_ids = []
     if not _extro_pool_ids:
-        _extro_pool_ids = [extro_pool_id]
+        _extro_pool_ids = [600]
+
     def _pity_defaults(_pid: int) -> tuple[int, int]:
         try:
             return _hrx._pity_cycle(_pid)
         except Exception:
             return 25, 5
 
+    _last_extro = r.get("extro") if isinstance(r.get("extro"), dict) else {}
     for _epid in _extro_pool_ids:
         _op, _pp = _pity_defaults(_epid)
-        if _epid == extro_pool_id:
-            _e = dict(extro)
-            _e["poolId"] = _epid
-            # Round 133：before*/next* 由已累计 since* 与官方阈值派生（兼容旧档 10 进制遗留值，重登即归一）。
-            _so = extro_since(extro, "Orange")
-            _sp = extro_since(extro, "Purple")
-            _bo, _bp = _so % _op, _sp % _pp
-            _e["beforeOrange"] = _bo
-            _e["nextOrange"] = (_op - _bo) if _bo else _op
-            _e["beforePurple"] = _bp
-            _e["nextPurple"] = (_pp - _bp) if _bp else _pp
-        else:
-            _e = {
-                "poolId": _epid,
-                "gainedOrange": 0,
-                "recruitIndex": int(extro.get("recruitIndex", 0) or 0),
-                "beforeOrange": 0,
-                "beforePurple": 0,
-                "nextOrange": _op,
-                "nextPurple": _pp,
-                "closeTime": int(extro.get("closeTime", now + 86400 * 60) or (now + 86400 * 60)),
-                "confirmatSet": True,
-                "isInheritSet": False,
-            }
+        _st = _states.get(str(_epid)) if isinstance(_states, dict) else None
+        if not isinstance(_st, dict):
+            _st = {"gainedOrange": 0, "totalRecruitCnt": 0, "sinceOrange": 0, "sincePurple": 0, "pityOrange": 0}
+        _so = extro_since(_st, "Orange")
+        _sp = extro_since(_st, "Purple")
+        _bo, _bp = _so % _op, _sp % _pp
+        _e = {
+            "poolId": _epid,
+            "gainedOrange": int(_st.get("gainedOrange", 0) or 0),
+            "recruitIndex": int(_st.get("totalRecruitCnt", 0) or 0),
+            "beforeOrange": _bo,
+            "beforePurple": _bp,
+            "nextOrange": (_op - _bo) if _bo else _op,
+            "nextPurple": (_pp - _bp) if _bp else _pp,
+            "closeTime": int(_last_extro.get("closeTime", now + 86400 * 60) or (now + 86400 * 60)),
+            "confirmatSet": True,
+            "isInheritSet": False,
+        }
         out += proto.message(26, _recruit_extro_info(_e, now))
     # recruitLimit(25) repeated proto_HeroRecruitPoolLimit{1:poolId, 2:dailyRecruitTimes,
     # 3:totalRecruitTimes, 4:durationToFresh}: 每个卡池的每日/累计招募计数与刷新倒计时。
