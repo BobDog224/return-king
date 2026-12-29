@@ -2066,3 +2066,10 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 仅勘查无代码改动（199 OK）；证据 `analysis/r165_slot2_impl_followup_evidence.md`；文档 清单 D15/§CS Round 165、README §136、本 §161。
 - 下一批：R166 D15 再试 1 轮（upvalue 表/运行时打点）→ 若不可得转 觉醒 5294+（schema 可补时）/D10 复刻抽卡；D16 仅入口明确一轮闭环时做 3618/3655。
 
+## 162. Round 166（2026-12-29）：D15 判定源终判（GetSkillLevelInMax 实现体不在已加载 Lua proto）+ 觉醒 5294+ 可行性判定（本版本无文本/配置）（仅勘查；199 项测试保持）
+
+- D15：两个 GetSkillLevelInMax TString 引用穷尽（tstr1→5 K proto；tstr2→仅 HeroDataCtrl:3535 包装）→ 无定义 proto；HeroSkillUtil 27 proto 无该常量；实现体不在已加载 Lua 堆（疑 C#/xLua 侧/非当前堆）→ 判定数据源仍未定位；不再无限扩展。
+- 觉醒 5294+：pc_proto_ids 名=HeroAwakenLevelUp/UnlockSkill/ExchangeItem；apk_net_pb 无 schema；TextClient awaken key 0；无 HeroAwaken 配置表；APK 仅名人觉醒贴图 → 不可实机验收，保持未实现。
+- 仅勘查（199 OK）；证据 `analysis/r166_d15_final_negative_and_awaken_feasibility.md`；文档 清单 D15/§CS Round 166、README §137、本 §162。
+- 下一批：R167 转 D10 复刻/抽卡剩余项（核实复刻池 411/412/413/511/512/513 招募页限时池抽卡入口）；D16 仅入口明确一轮闭环时做 3618/3655。
+
