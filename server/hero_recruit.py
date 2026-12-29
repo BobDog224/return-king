@@ -31,6 +31,7 @@ with a real TotalPool group (1/2/3/5/6/7/17/18) keep the generic sandbox below.
 from __future__ import annotations
 
 import json
+import os
 import random
 import time
 from pathlib import Path
@@ -278,8 +279,15 @@ for _wpid in WISH_POOL_IDS:
     POOL_GROUP.setdefault(_wpid, 1000 + int(wish_recruit.default_featured_hero(_wpid)))
     POOL_SKILL_POINTS.setdefault(_wpid, int(_wp.get("gainSkillPoints", 10) or 10))
 # 心愿池加入招募页展示列表（与限时/活动池、赛季卡包、传奇英杰并列；客户端按 f15 sort 排序）
+# Round 169（D10 连续招募实机）：连续招募按钮/弹窗仅在 HRPT_Base 池（pool 1 精锐招募）出现
+# （Menu_HeroLotteryMain_UGUI.InitBtnUI：m_BtnContinuous:SetVisible(lotterType ~= HRPT_Base)
+# 经实机反证：精锐招募看板显示「连续招募」，复刻/限时池(type=4)不显示）。1/2 属普通卡池，
+# 按用户此前要求默认隐藏；实机验收时用环境变量 CFDG_RECRUIT_SHOW_BASE_POOLS=1 临时把 1/2
+# 加入 1288 展示（诊断直通），默认展示列表与 R168 完全一致。
+BASE_POOL_DIAGNOSTIC: bool = os.environ.get("CFDG_RECRUIT_SHOW_BASE_POOLS", "").strip() == "1"
+BASE_POOLS_DIAG: tuple[int, ...] = (1, 2) if BASE_POOL_DIAGNOSTIC else ()
 DISPLAY_POOL_IDS: tuple[int, ...] = (
-    TIME_LIMIT_POOLS + tuple(SEASON_POOLS.keys()) + (YINGJIE_POOL_ID,) + WISH_POOL_IDS
+    BASE_POOLS_DIAG + TIME_LIMIT_POOLS + tuple(SEASON_POOLS.keys()) + (YINGJIE_POOL_ID,) + WISH_POOL_IDS
 )
 
 
@@ -339,7 +347,11 @@ FEATURED_HEROES: tuple[int, ...] = tuple(
 RECRUIT_HERO_IDS: tuple[int, ...] = tuple(
     dict.fromkeys(FEATURED_HEROES + (41, 201, 4, 14, 16, 18))
 )
-MAX_RECRUIT_COUNT = 30
+#: Round 169（D10 连续招募实机）：官方连续招募弹窗 PopupBox_HeroLotteryContinuous 的
+#: maxNum = min(上限, GetCostMaxCount(铜币/单价))；pool 1 铜币 374,354 时弹窗默认拉满
+#: **748 次 / 374,000 铜币**（r2619）。旧值 30 会把官方滑块请求截断 → 提高上限以覆盖
+#: 正常余额范围（官方上限常量疑似 33267/9999 级；此处取 9999，仍远小于异常请求）。
+MAX_RECRUIT_COUNT = 9999
 # Round 138（池 19「新人特选」官方 f39 规则）：奖池“在50抽内，必赠以下特选英雄中的一个：孙尚香、李广、
 # 廉颇、项楚、汉尼拔”“总计可抽取50次，抽取50次后卡池将自动隐藏”。服务端以池独立累计 totalRecruitCnt 计：
 # 第 50 抽必赠 5 选 1 特选英雄卡（未拥有优先→新英雄；已有→信物），达到 50 抽后拒绝再抽（RECRUIT_LIMIT）。
@@ -1295,6 +1307,13 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
             out += proto.message(4, proto.vint(1, int(_ct)) + proto.vint(2, _cost))
     if int(rewards["decompose_num"]) > 0:
         out += proto.vint(5, int(rewards["decompose_num"]))  # decomposeNum
+    if is_continue_recruit:
+        # Round 169（D10 连续招募实机）：493 field6 realRecruitNumInContinue = 本次实际完成次数。
+        # 客户端 PopupBox_HeroLotteryNew.RefreshUI 读取 netInfo.realRecruitNumInContinue 计算
+        # “完成招募 N 次”、招募消耗（HeroLotteryUtil.GetCostCoinByType）；缺省 nil 时
+        # HeroLotteryUtil.lua:758 对 nil 做算术报错、汇总页停在预制默认值（R169 实机定位）。
+        # 自动停止时此处为实际抽数（< 请求 continueRecruitNum）。
+        out += proto.vint(6, int(count))  # realRecruitNumInContinue
     out += proto.vint(10, int(pay_mode or 0))  # payMode
     for _st in stage_res["info"]:
         # field12 levelUpStageInfo: repeated LevelUpStageInfo

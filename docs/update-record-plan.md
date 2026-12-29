@@ -2094,3 +2094,16 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 存档恢复干净（15 英雄/22 道具/coins15 1000013746/sp 1350/poolTotal 无复刻池新增/total 42）；证据 `analysis/r168_replica_pools_display_evidence.md`、`r168_replica_pools_live_log*.txt`、图 748–767；文档 清单 D10/复刻日历/§CS Round 168、README §139、本 §164。
 - 下一批：D10 连续招募滑块/复刻池 5 连 10 连抽查 → D16 仅入口明确一轮闭环时做 3618/3655 → D15 判定源（如需运行时打点）。
 
+## 165. Round 169（2026-12-29）：D10 连续招募实机闭环——入口=精锐招募（pool 1）、493 补 field6、汇总页修复（207 项测试）
+
+- 入口：连续招募按钮仅在精锐招募（pool 1，HRPT_Base）看板（普通 500/高级 2500 铜币 + 连续招募，r2618）；传奇现世/限时复刻池无（r2604/r2574）。修正 R134“仅 HRPT_Advanced”。
+- 诊断：env CFDG_RECRUIT_SHOW_BASE_POOLS=1 临时展示 1/2（1288 1079B/53 池）；默认仍隐藏（1053B/51 池）。
+- 服务端：493 增 field6 realRecruitNumInContinue（连续招募实际完成次数；自动停止=实际抽数）；MAX_RECRUIT_COUNT 30→9999。
+- 实机 19:19–19:33（图 768–781）：10 次（`492 seq=59 body=4800180138005000400110040801300a2000`，铜币−5000，493 192B，新英雄 83）；51 次（`seq=31 …0130332000`，−25500，493 887B，heroes→21）；687 次（`seq=62 …0130af052000`，−343500，493 11692B，poolTotal['1']→748，total→790，heroes→34，items→70）。
+- 汇总页缺陷：缺 field6 → PopupBox_HeroLotteryNew.RefreshUI→HeroLotteryUtil.lua:758 nil 报错（完成0次/360,000,000，r2623）；补 field6 后 51 抽显示 完成51次/25500（r2628）、687 抽显示 完成687次/343500 + 获得4星结果 李道玄 x1（r2636）。
+- 重登保持：19:29:41 重启重连 → HUD 铜币 34.3万（r2629）、精锐招募看板三按钮（r2632）、连续招募弹窗默认 687/343,500（r2635）；extroByPool['1'] total=61。
+- 单测：Round169ContinuousRecruitTests +4（203→207 OK）。干净存档恢复（15 英雄/22 道具/coins15=1000013746/poolTotal 无 1/2/total 42）；默认模式重启 1288=1053B（r2637/r2638）。
+- 边界：入口默认隐藏；自动停止仅入口判定+单测；奖励总览仅绿/蓝/紫；autoCost>0 未实机。
+- 证据：analysis/r169_continuous_recruit_evidence.md、r169_continuous_recruit_live_log*.txt、r169_dump_mem.py、图 768–781；文档 清单 D10/E4/§CS Round 169、README §140、本 §165。
+- 下一批：D16 3618 分解/3655 拓印（碎片/转换入口线索）→ D10 复刻池 5 连/10 连 → D15 判定源。
+

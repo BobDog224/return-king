@@ -9404,6 +9404,137 @@ class Round152ReplicaCalendarPoolTests(unittest.TestCase):
         self.assertTrue(all(pid in ids for pid in self.REPLICA))
 
 
+class Round169ContinuousRecruitTests(unittest.TestCase):
+    """Round 169（D10 连续招募实机）：精锐招募（池 1, HRPT_Base）「连续招募」弹窗 → 492。
+
+    实抓 492（19:22:53，18B）`4800180138005000400110040801300a2000`
+      = {1:poolId=1, 2:recruitType=4(HRT_Continue), 3:poolType=1(HRPT_Base),
+         4:0, 6:continueRecruitNum=10, 7:0, 8:payMode=1, 9:0, 10:0}
+    服务端按 pool_cost(1,10)=5000 铜币扣费；493 需带 field6 realRecruitNumInContinue（实际完成次数），
+    否则 PopupBox_HeroLotteryNew.RefreshUI 在 HeroLotteryUtil.GetCostCoinByType(nil) 报错、汇总页停在默认值。
+    """
+
+    @staticmethod
+    def _login(tmp):
+        store = player_data.PlayerStore(tmp)
+        state = game_logic.PeerState(store=store)
+        game_logic.handle_message(
+            state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+        )
+        return store, state, state.player
+
+    def test_continuous_recruit_captured_body_round169(self):
+        self.assertGreaterEqual(hero_recruit.MAX_RECRUIT_COUNT, 748)  # 官方滑块可达 748
+        # 实抓 492 body 字段语义（按 proto 解析，与客户端字节序无关）
+        fields = proto.as_dict(bytes.fromhex("4800180138005000400110040801300a2000"))
+        self.assertEqual(int(proto.first_varint(fields, 1)), 1)   # poolId
+        self.assertEqual(int(proto.first_varint(fields, 2)), 4)   # recruitType=HRT_Continue
+        self.assertEqual(int(proto.first_varint(fields, 3)), 1)   # poolType=HRPT_Base
+        self.assertEqual(int(proto.first_varint(fields, 6)), 10)  # continueRecruitNum
+        self.assertEqual(int(proto.first_varint(fields, 8)), 1)   # payMode
+        with tempfile.TemporaryDirectory() as tmp:
+            _, state, p = self._login(tmp)
+            before_copper = int(p.coins.get("2", 0) or 0)
+            before_sp = int(p.skill_points or 0)
+            before_total = int((p.hero_recruit or {}).get("totalRecruitCnt", 0) or 0)
+            replies = game_logic.handle_message(
+                state,
+                make_frame(492, 59, bytes.fromhex("4800180138005000400110040801300a2000")),
+            )
+            self.assertEqual([r.msg_type for r in replies], [493, 552], [r.note for r in replies])
+            self.assertEqual(replies[0].error_code, 0)
+            s = proto.as_dict(replies[0].body)
+            self.assertEqual(len(s.get(1, [])), 10)             # pulls=10（field1 ItemArray×10）
+            self.assertEqual(int(proto.first_varint(s, 6, 0)), 10)  # realRecruitNumInContinue
+            hr = p.hero_recruit or {}
+            self.assertEqual(int((hr.get("poolTotal") or {}).get("1", 0) or 0), 10)
+            self.assertEqual(int(hr.get("totalRecruitCnt", 0) or 0), before_total + 10)
+            # 铜币：coins['2'] 与 resources['7'].stock 同步扣 5000
+            self.assertEqual(int(p.coins.get("2", 0) or 0), before_copper - 5000)
+            self.assertEqual(int(float(p.resources["7"]["stock"])), before_copper - 5000)
+            self.assertEqual(int(p.skill_points or 0), before_sp)  # 池 1 每抽 0 技能点
+
+    def test_base_pools_hidden_by_default_and_diag_toggle_round169(self):
+        """默认仍是 R168 展示（隐藏 1 精锐招募 / 2 传奇现世）；诊断开关可临时展示 1/2 以实机验证连续招募。"""
+        self.assertEqual(hero_recruit.BASE_POOLS_DIAG, ())
+        self.assertNotIn(1, hero_recruit.DISPLAY_POOL_IDS)
+        self.assertNotIn(2, hero_recruit.DISPLAY_POOL_IDS)
+        m = proto.as_dict(hero_recruit.build_time_limit_pool_s2c(player=None))
+        shown = [int(proto.first_varint(proto.as_dict(x), 1, 0) or 0) for x in m.get(1, [])]
+        self.assertEqual(len(shown), 51)
+        self.assertNotIn(1, shown)
+        self.assertNotIn(2, shown)
+        # 诊断态（env CFDG_RECRUIT_SHOW_BASE_POOLS=1 时模块导入后等价）：1/2 加入展示
+        diag = (1, 2) + tuple(hero_recruit.DISPLAY_POOL_IDS)
+        from unittest import mock
+
+        with mock.patch.object(hero_recruit, "DISPLAY_POOL_IDS", diag), mock.patch.object(
+            hero_recruit, "BASE_POOLS_DIAG", (1, 2)
+        ):
+            m2 = proto.as_dict(hero_recruit.build_time_limit_pool_s2c(player=None))
+        shown2 = [int(proto.first_varint(proto.as_dict(x), 1, 0) or 0) for x in m2.get(1, [])]
+        self.assertEqual(len(shown2), 53)
+        self.assertIn(1, shown2)
+        self.assertIn(2, shown2)
+
+    def test_continuous_recruit_large_count_and_single_no_field6_round169(self):
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            _, state, p = self._login(tmp)
+            p.resources["7"]["stock"] = 400000.0
+            p.coins["2"] = 400000
+            p.hero_recruit = p.hero_recruit or {}
+            p.hero_recruit["poolTotal"] = {}
+            p.hero_recruit["totalRecruitCnt"] = 0
+            p.hero_recruit["dailyRecruitCnt"] = 0
+            # 连续招募 60 次（旧上限 30 会被截断；R169 提高 MAX 后应全量执行）
+            body60 = (
+                proto.vint(1, 1)
+                + proto.vint(2, 4)
+                + proto.vint(3, 1)
+                + proto.vint(6, 60)
+                + proto.vint(8, 1)
+            )
+            with mock.patch.object(hero_recruit, "_draw_one", return_value=[(20053, 1)]):
+                r = game_logic.handle_message(state, make_frame(492, 60, body60))
+            self.assertEqual([x.msg_type for x in r], [493, 552], [x.note for x in r])
+            s = proto.as_dict(r[0].body)
+            self.assertEqual(len(s.get(1, [])), 60)
+            self.assertEqual(int(proto.first_varint(s, 6, 0)), 60)
+            self.assertEqual(int(p.coins.get("2", 0) or 0), 400000 - 60 * 500)
+            self.assertEqual(int((p.hero_recruit.get("poolTotal") or {}).get("1", 0) or 0), 60)
+            # 普通单抽（recruitType=1）：不写 field6（realRecruitNumInContinue 仅连续招募语义）
+            body1 = proto.vint(1, 1) + proto.vint(2, 1) + proto.vint(3, 1) + proto.vint(7, 0) + proto.vint(8, 1)
+            with mock.patch.object(hero_recruit, "_draw_one", return_value=[(20053, 1)]):
+                r1 = game_logic.handle_message(state, make_frame(492, 61, body1))
+            self.assertEqual(r1[0].msg_type, 493)
+            s1 = proto.as_dict(r1[0].body)
+            self.assertEqual(len(s1.get(1, [])), 1)
+            self.assertNotIn(6, s1)
+
+    def test_continuous_recruit_autostop_sets_actual_count_round169(self):
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            _, state, p = self._login(tmp)
+            p.resources["7"]["stock"] = 1200.0
+            p.coins["2"] = 1200
+            p.hero_recruit = p.hero_recruit or {}
+            p.hero_recruit["poolTotal"] = {}
+            p.hero_recruit["totalRecruitCnt"] = 0
+            p.hero_recruit["dailyRecruitCnt"] = 0
+            body = proto.vint(1, 1) + proto.vint(2, 4) + proto.vint(3, 1) + proto.vint(6, 10) + proto.vint(8, 1)
+            with mock.patch.object(hero_recruit, "_draw_one", return_value=[(20053, 1)]):
+                r = game_logic.handle_message(state, make_frame(492, 70, body))
+            self.assertEqual([x.msg_type for x in r], [493, 552], [x.note for x in r])
+            s = proto.as_dict(r[0].body)
+            self.assertEqual(len(s.get(1, [])), 2)               # 铜币 1200 只够 2 抽
+            self.assertEqual(int(proto.first_varint(s, 6, 0)), 2)  # 实际完成次数=2（非请求 10）
+            self.assertEqual(int(float(p.resources["7"]["stock"])), 200)
+            self.assertEqual(int((p.hero_recruit.get("poolTotal") or {}).get("1", 0) or 0), 2)
+
+
 class Round168ReplicaPoolsDisplayTests(unittest.TestCase):
     """Round 168（D10 复刻池其余核查）：5 个复刻池补入展示/分组/价格/缺组预览并可直接抽卡。
 

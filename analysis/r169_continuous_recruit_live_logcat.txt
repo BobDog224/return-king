@@ -1,0 +1,11 @@
+﻿12-29 19:21:42.830 W/Unity   (11596): LUA: Open stack UI, UIName: PopupBox_HeroLotteryContinuous
+12-29 19:22:54.225 W/Unity   (11596): LUA: Close stack UI, UIName: PopupBox_HeroLotteryContinuous
+12-29 19:22:54.231 W/Unity   (11596): LUA: Open stack UI, UIName: PopupBox_HeroLotteryNew
+12-29 19:22:54.278 E/Unity   (11596): LUA: ./Module/Hero/Util/HeroLotteryUtil.lua.bytes:758: attempt to perform arithmetic on a nil value (local 'count')
+12-29 19:22:54.278 E/Unity   (11596): 	./Module/Hero/Util/HeroLotteryUtil.lua.bytes: in function 'Module.Hero.Util.HeroLotteryUtil.GetCostCoinByType'
+12-29 19:22:54.278 E/Unity   (11596): 	./Module/HeroLottery/UI/PopupBox_HeroLotteryNew.lua.bytes:135: in function 'Module.HeroLottery.UI.PopupBox_HeroLotteryNew.RefreshUI'
+12-29 19:27:39.361 W/Unity   (11596): LUA: Close stack UI, UIName: PopupBox_HeroLotteryContinuous
+12-29 19:27:39.367 W/Unity   (11596): LUA: Open stack UI, UIName: PopupBox_HeroLotteryNew
+12-29 19:31:39.280 W/Unity   (11596): LUA: Open stack UI, UIName: PopupBox_HeroLotteryContinuous
+12-29 19:31:55.076 W/Unity   (11596): LUA: Close stack UI, UIName: PopupBox_HeroLotteryContinuous
+12-29 19:31:55.082 W/Unity   (11596): LUA: Open stack UI, UIName: PopupBox_HeroLotteryNew

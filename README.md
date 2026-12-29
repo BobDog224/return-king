@@ -1951,3 +1951,25 @@ python -m unittest discover -s server\tests -v
 - **证据/文档**：`analysis/r168_replica_pools_display_evidence.md`、`r168_replica_pools_live_log.txt`（22 行）、`r168_replica_pools_live_logcat.txt`、图 748–767；清单 D10/复刻日历/§CS Round 168、README §139、update-record §164。
 - **下一批**：D10 连续招募滑块/复刻池 5 连 10 连抽查 → D16 仅入口明确且一轮可闭环时做 3618 分解/3655 拓印（重置口径维持“主流程实机 ✅ / 成功弹窗返还明细 ⚠️”）→ D15 判定源（如需运行时打点再续）。
 
+## 140. Round 169（2026-12-29）：D10 连续招募实机闭环——入口=精锐招募（pool 1, HRPT_Base）、493 补 field6、汇总页修复（203→207 项测试）
+
+- **目标**：D10 连续招募此前仅协议+单测（R134），入口未定位。本轮定位真实入口并实机打通弹窗→492→493→汇总页。
+- **入口定位（修正 R134 结论）**：连续招募按钮只在 **精锐招募（pool 1，HRPT_Base）** 看板出现（普通招募 500 铜币 / 高级招募 2500 铜币 / **连续招募**，r2618）；传奇现世（pool 2）与 type=4 限时/复刻池均无该按钮（r2604/r2574）。`Menu_HeroLotteryMain_UGUI.InitBtnUI`：`m_BtnContinuous:SetVisible(lotterType == HRPT_Base)`；`PopupBox_HeroLotteryContinuous` 滑块 `maxNum=min(上限, GetCostMaxCount)`（=铜币÷500，客户端与服务器同读 `resources['7']`），文案 `Text_ContinuousRecruit_Intro`。
+- **诊断展示**：精锐招募按 R32 用户要求默认隐藏。新增 env `CFDG_RECRUIT_SHOW_BASE_POOLS=1` 把 1/2 临时加入 `DISPLAY_POOL_IDS`（1288 1079B/53 池）供实机验收；**默认仍为 51 池/1053B（R168 行为不变）**。收尾已以默认模式重启并复核（r2638）。
+- **服务端改动（`server/hero_recruit.py`）**：
+  - 493 构建增加 `if is_continue_recruit: proto.vint(6, count)`（`realRecruitNumInContinue`=实际完成次数；自动停止时为实际抽数）。根因：缺 field6 → `PopupBox_HeroLotteryNew.RefreshUI`→`HeroLotteryUtil.GetCostCoinByType` 对 nil 做算术报错（`HeroLotteryUtil.lua:758`），汇总页停在预制默认 完成0次/招募消耗360,000,000/分解消耗360,000,000（r2623；logcat 栈见证据）。
+  - `MAX_RECRUIT_COUNT` 30→**9999**（官方滑块默认拉满可达 748/687，旧上限会截断请求）。
+- **实机（19:19–19:33，图 768–781）**：
+  | 次数 | 实抓 492（CSHeader） | 服务端 | 493 | 结果/存档 |
+  | --- | --- | --- | --- | --- |
+  | 10 | `seq=59 body=18 4800180138005000400110040801300a2000` = {1:1,2:4,3:1,4:0,6:10,7:0,8:1,9:0,10:0} | `RecruitHero pool=1 x10 spentRes={'resource_id':7,'amount':5000} newHeroes=[83] continueReq=10 continueAct=10 continueStop=False` | 192B | 铜币−5,000；poolTotal['1']=10；heroes 15→16；items 22→31 |
+  | 51 | `seq=31 body=18 …0130332000`（6:51） | `pool=1 x51 spentRes=…25500 newHeroes=[21,58,41,8,37]` | 887B | 铜币 369,373→343,903；poolTotal['1']=61；total 103；heroes 21；items 48 |
+  | 687 | `seq=62 body=19 …0130af052000`（6:687） | `pool=1 x687 spentRes=…343500 newHeroes=[17,10,20,88,42,44,12,201,11,39,26,38,36]` | 11,692B | 铜币 343,919→~453；poolTotal['1']→**748**；total→**790**；heroes 21→**34**；items 48→70 |
+  - 汇总页：修复前 10 抽 r2623 显示 完成0次/360,000,000；修复后 51 抽 r2628 显示 完成招募 **51 次**、招募消耗 **25500**、分解消耗 0/0；687 抽 r2636 显示 完成招募 **687 次**、招募消耗 **343500**、分解消耗 0/0、总览=获得技能点 0 + **获得4星结果：李道玄 x1**（绿/蓝/紫分组渲染验证）。
+  - 重登保持：51 抽后重启重连（19:29:41 Login）→ 主城 HUD 铜币 34.3万（r2629）；精锐招募看板三按钮/保底文案保持（r2632）；连续招募弹窗默认 **687 次/343,500**（r2635）=持久化余额 343,919÷500；`extroByPool['1']={gainedOrange:5,totalRecruitCnt:61,sinceOrange:0,sincePurple:0,pityOrange:0}`。
+- **单测**：新增 `Round169ContinuousRecruitTests` 4 项（实抓 492 字段+10 抽→field6=10/铜币−5000/池累计；60 抽>旧上限+普通单抽不写 field6；自动停止余额 1200 请求 10→2 抽 field6=2；默认隐藏 1/2+诊断 53 池）→ **203→207 OK**。
+- **边界 ⚠️**：① 连续招募入口仅精锐招募，默认隐藏 → 常态 UI 不可达（诊断 env 实机验证；若需常驻入口需重新展示精锐招募，待用户决策）；② 自动停止在入口按余额判定（正常 UI 滑块上限=余额/500，未自然触发；`continueStop` 由 R134+R169 单测覆盖）；官方“过程中自动分解额外铜币耗尽提前停止”未抓包对齐，本服一次性预扣招募费（自建 ⚠️）；③ 奖励总览只汇总绿/蓝/紫英雄/技能卡（10/51 抽仅 5★卡与信物 → 仅技能点行；687 抽 4★李道玄已渲染；绿/蓝行样本未出现）；④ `autoCost>0` 汇总未实机（池 1 不产技能卡，autoCost=0/0）；⑤ 748 未提交，687 已覆盖大批量与 MAX 上调。
+- **干净态**：备份 `_save_before_r169.json`；收尾恢复并以**默认模式**重启（19:32:57 Login）→ 主城（r2637），开招募 `1288 (1053 bytes)` 51 池、无精锐招募（r2638）→ 关闭；核对：**15 英雄 / 22 道具 / 7003=150 / coins15=1000013746 / coins1=1000000019 / skill_points=1350 / poolTotal={'2':5,'600':13,'203':6,'7':5,'700':1,'201':6} / totalRecruitCnt=42 / hero_arms=[] / 无 talents**；服务端运行中（默认模式）。
+- **证据/文档**：`analysis/r169_continuous_recruit_evidence.md`、`r169_continuous_recruit_live_log.txt`（19 行）、`r169_continuous_recruit_live_logcat.txt`（11 行）、`r169_dump_mem.py`、图 768–781；清单 D10/E4/§CS Round 169、README §140、update-record §165。
+- **下一批**：D16 仅入口明确且一轮可闭环时做 **3618 分解**或 **3655 拓印**（R169 文案线索：装备碎片可分解为熔火石/乌金陨铁，装备碎片来自锻造/转换）→ D10 复刻池 5 连/10 连抽查 → D15 判定源（如需运行时打点再续）。
+
