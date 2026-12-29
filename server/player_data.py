@@ -3635,6 +3635,11 @@ def _recruit_extro_info(e: dict[str, Any], now: int) -> bytes:
         + proto.boolean(11, True)  # confirmatSet
         + proto.boolean(14, bool(e.get("isInheritSet", False)))  # isInheritSet
     )
+    # Round 144（D10）：extroInfo field 12 = wishControl（proto_WishRecruitInfo）
+    # 由 hero_recruit 心愿池逐池状态生成（wishId/slots/activeRewarded）；仅心愿池传入。
+    _wc = e.get("wishControl")
+    if isinstance(_wc, (bytes, bytearray)) and _wc:
+        out += proto.message(12, bytes(_wc))
     return out
 
 
@@ -3691,6 +3696,15 @@ def _hero_recruit_attr(p: Player) -> bytes:
             "confirmatSet": True,
             "isInheritSet": False,
         }
+        # Round 144（D10）：心愿池 extroInfo 追加 wishControl(12)（wishId/slots/activeRewarded）。
+        try:
+            import wish_recruit as _wr
+
+            _wc = _wr.build_wish_control(r, _epid)
+            if _wc:
+                _e["wishControl"] = _wc
+        except Exception:  # pragma: no cover - 防御性
+            pass
         out += proto.message(26, _recruit_extro_info(_e, now))
     # recruitLimit(25) repeated proto_HeroRecruitPoolLimit{1:poolId, 2:dailyRecruitTimes,
     # 3:totalRecruitTimes, 4:durationToFresh}: 每个卡池的每日/累计招募计数与刷新倒计时。
@@ -3753,6 +3767,15 @@ def _hero_recruit_attr(p: Player) -> bytes:
         import logging as _logging
 
         _logging.getLogger("cfdg.player").warning("recruitSeason build failed: %s", exc)
+    # Round 144（D10）：heroRecruit.wishPoolRewardIdSet(43) repeated int32（已领档位 rewardId 集合）。
+    try:
+        import wish_recruit as _wr2
+
+        _wset = _wr2.wish_reward_id_set(r)
+        if _wset:
+            out += proto.packed_varints(43, [int(x) for x in _wset])
+    except Exception:  # pragma: no cover - 防御性
+        pass
     return out
 
 

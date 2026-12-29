@@ -1,0 +1,18 @@
+# Round 144 实机 adb logcat 摘录（2026-12-29；会话中分段 `adb logcat -c` 后 `logcat -d -v time` 抓取）
+# 格式：时间 级别/标签 LUA: 事件（完整原行见各次命令输出）
+12-29 12:19:05.498 W/Unity (23683): LUA: Open stack UI, UIName: Menu_ChooseWishHero
+12-29 12:19:38.033 W/Unity (23683): LUA: Close stack UI, UIName: Menu_ChooseWishHero   # 2199 确定后返回招募页（12:19:36 2199；12:19:37 2200+552）
+12-29 12:20:59.449 W/Unity (23683): LUA: Open stack UI, UIName: PopupBox_NewHeroN      # 首抽 493：新英雄 88/37/81/70
+12-29 12:20:59.482 W/Unity (23683): LUA: Open stack UI, UIName: Menu_HeroLotteryVideo
+12-29 12:21:32.109 W/Unity (23683): LUA: Close stack UI, UIName: PopupBox_NewHeroN
+12-29 12:21:32.142 W/Unity (23683): LUA: Open stack UI, UIName: PopupBox_HeroLotteryShowReward
+12-29 12:21:45.832 W/Unity (23683): LUA: Close stack UI, UIName: PopupBox_HeroLotteryShowReward
+12-29 12:21:45.880 W/Unity (23683): LUA: Open stack UI, UIName: PopupBox_NewHeroN      # 第 2 个五连：新英雄 53 张飞/59 张良
+12-29 12:21:45.908 W/Unity (23683): LUA: Open stack UI, UIName: Menu_HeroLotteryVideo
+12-29 12:22:00.327 W/Unity (23683): LUA: Close stack UI, UIName: PopupBox_NewHeroN
+12-29 12:22:00.358 W/Unity (23683): LUA: Open stack UI, UIName: PopupBox_HeroLotteryShowReward
+12-29 12:23:40.282 W/Unity (23683): LUA: Close stack UI, UIName: PopupBox_HeroLotteryShowReward   # 关闭结算弹窗回心愿面板
+12-29 12:23:50.606 W/Unity (23683): LUA: Open stack UI, UIName: PopupBox_GetItem2        # 2205/2206 领 50 档：帝国币×100
+12-29 12:24:02.314 W/Unity (23683): LUA: Close stack UI, UIName: PopupBox_GetItem2
+12-29 12:25:24.584 W/Unity (23683): LUA: Open stack UI, UIName: PopupBox_GetItem2        # 2205/2206 领 100 档：帝国币×100
+12-29 12:27:06.885 W/Unity (23683): LUA: Open stack UI, UIName: PopupBox_GetItem2        # 2205/2206 领 160 档：帝国币×200

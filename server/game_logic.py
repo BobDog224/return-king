@@ -21,6 +21,7 @@ import hero_hunt
 import hero_recruit
 import player_data
 import proto
+import wish_recruit
 import world
 
 
@@ -2485,7 +2486,8 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             "newHeroes=%s orange=%d pity=%d skillPoint+%d pulls=%s "
             "continueReq=%d continueAct=%d continueStop=%s limitStop=%s specialHero=%d "
             "autoStageUp=%s autoDecompose=%s autoCost=%s decomposeNum=%d autoSkillPoint+%d "
-            "tenEpic=%s fiveLegend=%s dailyStop=%s dailyUsed=%d dailyLimit=%d",
+            "tenEpic=%s fiveLegend=%s dailyStop=%s dailyUsed=%d dailyLimit=%d "
+            "wishGuaranteed=%s wishFinished=%s wishSlots=%s",
             info["pool_id"],
             info["count"],
             info.get("is_free"),
@@ -2513,10 +2515,68 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             info.get("daily_limit_stopped", False),
             info.get("daily_used", 0),
             info.get("daily_limit", 0),
+            (info.get("wish") or {}).get("guaranteed", []),
+            (info.get("wish") or {}).get("finished", []),
+            (info.get("wish") or {}).get("slots", []),
         )
         return [
             Reply(493, info["body"], note=f"recruit pool={info['pool_id']} x{info['count']}"),
             Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
+    if t == 2199:  # ChooseRecruitWish_C2S {1:poolId, 2:repeated WishSlotInfo{1:slotId,2:rewardId}} -> 2200
+        # Round 144（D10）：选择/切换心愿（Menu_ChooseWishHero → HeroLotteryNet.Req_ChooseRecruitWish_A2S）。
+        # 校验池/槽位/候选 rewardId（WishSelectPoolConfig）；未获得前可切换（保留已累计积分，自建语义），
+        # 完成后不可再选（intoCount>=intoLimit）；状态存 hero_recruit.wishState[poolId]，552 下发 wishControl。
+        fields = proto.as_dict(body)
+        player = _ensure_player(state)
+        info = wish_recruit.choose_wish(player, fields)
+        if info.get("error"):
+            log.info(
+                "ChooseRecruitWish rejected pool=%s req=%s: %s",
+                info.get("pool_id"), info.get("requested"), info["error"],
+            )
+            return [Reply(2200, b"", note=info["error"], error_code=1, error_msg=info["error"])]
+        state.store.save(player)
+        log.info(
+            "ChooseRecruitWish pool=%d changed=%s slots=%s",
+            info["pool_id"], info.get("changed"), info.get("slots"),
+        )
+        return [
+            Reply(2200, b"", note=f"choose-recruit-wish pool={info['pool_id']}"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
+    if t == 2205:  # GetWishRecruitActiveReward_C2S {1:poolId, 2:rewardIndex} -> 2206 {1:ItemArray items}
+        # Round 144（D10）：领取心愿档位奖励（Menu_HeroLotteryMain L2711 OnClickWishReawrd →
+        # HeroLotteryNet.Req_GetWishRecruitActiveReward_A2S）。客户端把 activeRewardInfo[index].recruitCnt
+        # 作为 rewardIndex 发送（如 48/88/148）；按阈值匹配并兼容 1-based 索引。校验未重复领取、
+        # 该池累计招募次数 >= recruitCnt；按官方 RewardConfData 奖励包入包并 552 刷新。
+        fields = proto.as_dict(body)
+        player = _ensure_player(state)
+        info = wish_recruit.claim_active_reward(player, fields)
+        if info.get("error"):
+            log.info(
+                "GetWishRecruitActiveReward rejected pool=%s key=%s: %s",
+                info.get("pool_id"), info.get("key"), info["error"],
+            )
+            return [Reply(2206, b"", note=info["error"], error_code=1, error_msg=info["error"])]
+        state.store.save(player)
+        log.info(
+            "GetWishRecruitActiveReward pool=%d key=%s matched=%s rewardId=%d recruitCnt=%d "
+            "total=%d granted=%s activeRewarded=%s wishPoolRewardIdSet=%s",
+            info["pool_id"], info["key"], info.get("matched", ""), info["rewardId"],
+            info["recruitCnt"], info["total"], info.get("granted"),
+            info.get("activeRewarded"), info.get("reward_id_set"),
+        )
+        body_2206 = proto.message(1, player_data._mail_reward_info(info.get("granted") or []))
+        return [
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+            Reply(
+                2206,
+                body_2206,
+                note=f"wish-active-reward pool={info['pool_id']} rewardId={info['rewardId']}",
+            ),
         ]
 
     # ---- hero growth: 升级 / 技能升级 / 升红 / 一键升星 / 合成 / 经验 --------

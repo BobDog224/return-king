@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import json
 import os
 import logging
 import struct
 import sys
+import tempfile
 import time
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SERVER_DIR = os.path.dirname(HERE)
@@ -20,6 +23,7 @@ import gcloud  # noqa: E402
 import hero_recruit  # noqa: E402
 import player_data  # noqa: E402
 import proto  # noqa: E402
+import wish_recruit  # noqa: E402
 
 # The dispatcher logs generic fallbacks at WARNING/INFO; keep test output clean.
 logging.getLogger("cfdg.logic").setLevel(logging.CRITICAL + 1)
@@ -1165,11 +1169,12 @@ class EconomyTests(unittest.TestCase):
             r = game_logic.handle_message(state, make_frame(1287, 2, b""))
             self.assertEqual([x.msg_type for x in r], [682, 1288])
             f = proto.as_dict(next(x for x in r if x.msg_type == 1288).body)
-            # 只展示活动/限时池(17) + 赛季卡包 + 传奇英杰(500)：field1 承载 17 活动池 + 2 个赛季池 + 英杰池
-            # （默认 on_shelf=问鼎 201 由 field5 单条 SeasonCardInfo 承载）→ 共 20 条；
+            # 只展示活动/限时池(17) + 赛季卡包 + 传奇英杰(500) + 26 个官方心愿池（R144）：field1 承载
+            # 17 活动池 + 2 个赛季池 + 英杰池 + 26 心愿池（默认 on_shelf=问鼎 201 由 field5 单条承载）→ 共 46 条；
             # field5 + field1 合计恰好 3 条赛季条目，不再重复（Round 64 D7 修复）。
             shown_ids = [proto.first_varint(proto.as_dict(x), 1) for x in f.get(1, [])]
-            self.assertEqual(len(shown_ids), 20)
+            self.assertEqual(len(shown_ids), len(hero_recruit.DISPLAY_POOL_IDS) - 1)
+            self.assertEqual(len(shown_ids), 46)
             self.assertEqual(
                 set(shown_ids), set(hero_recruit.DISPLAY_POOL_IDS) - {201}
             )
@@ -1257,8 +1262,8 @@ class EconomyTests(unittest.TestCase):
             self.assertIn(26, hr)
             extros_all = [proto.as_dict(x) for x in hr.get(26, [])]
             extro_by_pool = {proto.first_varint(e, 1): e for e in extros_all}
-            # extroInfo 覆盖全部 25 个卡池（含官方 500 传奇英杰池）
-            self.assertEqual(len(extros_all), 25)
+            # extroInfo 覆盖全部 51 个卡池（原 25 个 + R144 的 26 个官方心愿池）
+            self.assertEqual(len(extros_all), 51)
             for pid in (1, 2, 201, 202, 203, 600, 500):
                 self.assertIn(pid, extro_by_pool)
             # Round 137：分池持久化——最近抽的是普通池 2（隐藏）；每池独立，池 2 有累计、池 600 fresh
@@ -1277,7 +1282,7 @@ class EconomyTests(unittest.TestCase):
             self.assertGreater(proto.first_varint(extro, 9), 0)  # closeTime
             self.assertEqual(proto.first_varint(extro, 11), 1)  # confirmatSet
             limits = [proto.as_dict(x) for x in hr.get(25, [])]
-            self.assertEqual(len(limits), 25)  # 含官方 500 传奇英杰池
+            self.assertEqual(len(limits), 51)  # 含官方 500 传奇英杰池 + R144 的 26 个官方心愿池
             self.assertEqual(proto.first_varint(limits[0], 1), 1)
             self.assertGreater(proto.first_varint(limits[0], 4), 0)  # durationToFresh
 
@@ -1931,9 +1936,10 @@ class EconomyTests(unittest.TestCase):
             pools = {
                 proto.first_varint(proto.as_dict(x), 1): proto.as_dict(x) for x in f.get(1, [])
             }
-            # Round 64：field5 单条 SeasonCardInfo 承载 on_shelf=201；R141 英杰池改为官方 500 → 20 个页签
+            # Round 64：field5 单条 SeasonCardInfo 承载 on_shelf=201；R141 英杰池改为官方 500；
+            # R144 新增 26 个官方心愿池（319..549）→ field1 共 46 条（另 field5 单条 201）
             card5 = proto.as_dict(proto.first_bytes(f, 5) or b"")
-            self.assertEqual(len(pools), 20)  # 17 活动池 + 2 赛季池(202/203) + 传奇英杰池(500)
+            self.assertEqual(len(pools), 46)  # 17 活动池 + 2 赛季池(202/203) + 传奇英杰池(500) + 26 心愿池
             self.assertEqual(proto.first_varint(pools[5], 4), 720)  # 30 天
             self.assertEqual(proto.first_varint(pools[15], 4), 120)  # 潜龙出渊 5 天
             self.assertEqual(proto.first_varint(pools[600], 4), 168)  # 万里江山 7 天
@@ -1951,10 +1957,11 @@ class EconomyTests(unittest.TestCase):
             )
             self.assertTrue({202, 203}.issubset(set(pools)))
 
-            # 25 个卡池（含官方 500 传奇英杰池）逐一：5 连必得新英雄；10 连必得 featured；按配置扣对应币种/道具
+            # 25 个卡池（含官方 500 传奇英杰池；R144 新增 26 个官方心愿池由 WishRecruitRound144Tests 单独覆盖）
+            # 逐一：5 连必得新英雄；10 连必得 featured；按配置扣对应币种/道具
             # 英杰池 500 规则不同（2055 券、优先未拥有英杰、激活 isCollectorHero），由
             # test_yingjie_pool_700_recruit_uses_ticket_and_activates_collector 单独覆盖。
-            self.assertEqual(len(hero_recruit.POOL_COST_CFG), 25)
+            self.assertEqual(len(hero_recruit.POOL_COST_CFG), 51)
             self.assertEqual(set(hero_recruit.POOL_COST_CFG), set(hero_recruit.POOL_GROUP))
             ticket_ids = (2005, 2025, 39002)
 
@@ -1997,6 +2004,10 @@ class EconomyTests(unittest.TestCase):
 
             for pid in sorted(hero_recruit.POOL_GROUP):
                 if pid == hero_recruit.YINGJIE_POOL_ID:
+                    continue
+                if pid in hero_recruit.WISH_POOL_IDS:
+                    # Round 144：心愿池走心愿积分/保底逻辑（无通用 5 抽/10 连自建保底），由
+                    # WishRecruitRound144Tests 覆盖抽卡/保底/领奖；此处跳过通用池断言。
                     continue
                 # 5 连：保底至少 1 名新英雄
                 q = fresh()
@@ -4467,7 +4478,7 @@ class EconomyTests(unittest.TestCase):
             hi = proto.as_dict(proto.first_bytes(ua, 25) or b"")
             hr = proto.as_dict(proto.first_bytes(hi, 2) or b"")
             ex = {proto.first_varint(proto.as_dict(x), 1): proto.as_dict(x) for x in hr.get(26, [])}
-            self.assertEqual(len(ex), 25)
+            self.assertEqual(len(ex), 51)  # R144：原 25 池 + 26 个官方心愿池
             for pid, o_pity in ((600, 25), (15, 25), (4, 50)):
                 e = ex[pid]
                 self.assertEqual(proto.first_varint(e, 4, 0), 0)  # beforeOrange
@@ -5352,8 +5363,9 @@ class EconomyTests(unittest.TestCase):
         self.assertIn(500, hero_recruit.DISPLAY_POOL_IDS)
         self.assertNotIn(700, hero_recruit.POOL_GROUP)
         self.assertNotIn(700, hero_recruit.DISPLAY_POOL_IDS)
-        self.assertEqual(len(hero_recruit.POOL_GROUP), 25)
-        self.assertEqual(len(hero_recruit.POOL_COST_CFG), 25)
+        # Round 144（D10）：新增 26 个官方心愿池 319..549 → 25 + 26 = 51
+        self.assertEqual(len(hero_recruit.POOL_GROUP), 51)
+        self.assertEqual(len(hero_recruit.POOL_COST_CFG), 51)
         self.assertEqual(set(hero_recruit.POOL_COST_CFG), set(hero_recruit.POOL_GROUP))
         # 官方 57 名传奇英杰：HeroRecruitGeneralConfig_replace(65535) 的 57 行（1-56 + 154 陆逊）
         official = set(range(1, 57)) | {154}
@@ -7457,6 +7469,639 @@ class MilestoneNtfTests(unittest.TestCase):
             r = game_logic.handle_message(state, make_frame(1287, 2, b""))
             self.assertEqual([x.msg_type for x in r], [682, 1288])
             self.assertEqual(r[0].body, body)
+
+class WishRecruitRound144Tests(unittest.TestCase):
+    """Round 144（D10）：心愿招募接入——官方 26 池配置、2199 选心愿、492 心愿抽卡/保底、
+    2205 领档位奖励、552 wishControl/wishPoolRewardIdSet、存档/重登保持。"""
+
+    WISH_IDS = (
+        319, 322, 326, 330, 334, 345, 351, 361, 367, 368, 373, 376, 377,
+        385, 428, 433, 439, 451, 456, 463, 478, 481, 494, 534, 539, 549,
+    )
+
+    def _login(self, tmp):
+        store = player_data.PlayerStore(tmp)
+        state = game_logic.PeerState(store=store)
+        game_logic.handle_message(
+            state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+        )
+        p = state.player
+        p.items["99103"] = 100
+        return store, state, p
+
+    @staticmethod
+    def _extro_and_hr(p):
+        ua = proto.as_dict(player_data.build_user_attr(p))
+        hi = proto.as_dict(proto.first_bytes(ua, 25) or b"")
+        hr = proto.as_dict(proto.first_bytes(hi, 2) or b"")
+        ex = {
+            proto.first_varint(proto.as_dict(x), 1): proto.as_dict(x)
+            for x in hr.get(26, [])
+        }
+        return hr, ex
+
+    @staticmethod
+    def _unpack(raw):
+        out = []
+        pos = 0
+        while pos < len(raw):
+            v, pos = proto.read_varint(raw, pos)
+            out.append(v)
+        return out
+
+    @classmethod
+    def _wish_info(cls, p, pid=319):
+        hr, ex = cls._extro_and_hr(p)
+        wc = proto.as_dict(proto.first_bytes(ex[pid], 12) or b"")
+        slots = [proto.as_dict(x) for x in wc.get(2, [])]
+        ar = []
+        for raw in wc.get(3, []):
+            if isinstance(raw, (bytes, bytearray)):
+                ar.extend(cls._unpack(bytes(raw)))
+            else:
+                ar.append(int(raw))
+        wset = []
+        for raw in hr.get(43, []):
+            if isinstance(raw, (bytes, bytearray)):
+                wset.extend(cls._unpack(bytes(raw)))
+            else:
+                wset.append(int(raw))
+        return hr, ex, wc, slots, ar, wset
+
+    @staticmethod
+    def _pulls(reply):
+        out = []
+        for raw in proto.as_dict(reply.body).get(1, []):
+            ia = proto.as_dict(raw)
+            out.append(
+                [
+                    (
+                        proto.first_varint(proto.as_dict(it), 1),
+                        proto.first_varint(proto.as_dict(it), 2),
+                    )
+                    for it in ia.get(1, [])
+                ]
+            )
+        return out
+
+    @staticmethod
+    def _items_2206(reply):
+        f = proto.as_dict(reply.body)
+        ia = proto.as_dict(proto.first_bytes(f, 1) or b"")
+        return [
+            (
+                proto.first_varint(proto.as_dict(x), 1),
+                proto.first_varint(proto.as_dict(x), 2),
+            )
+            for x in ia.get(1, [])
+        ]
+
+    @staticmethod
+    def _choose_body(pool, pairs):
+        body = proto.vint(1, pool)
+        for sid, rid in pairs:
+            body += proto.message(2, proto.vint(1, sid) + proto.vint(2, rid))
+        return body
+
+    @staticmethod
+    def _single(pool):
+        return (
+            proto.vint(1, pool)
+            + proto.vint(2, 1)
+            + proto.vint(3, 2)
+            + proto.vint(4, 1)
+            + proto.vint(7, 0)
+            + proto.vint(8, 1)
+        )
+
+    @staticmethod
+    def _five(pool):
+        return (
+            proto.vint(1, pool)
+            + proto.vint(2, 2)
+            + proto.vint(3, 2)
+            + proto.vint(4, 1)
+            + proto.vint(7, 0)
+            + proto.vint(8, 1)
+        )
+
+    # ------------------------------------------------------------------ 配置
+    def test_wish_pool_config_round144(self):
+        """官方 26 个心愿池（319..549）进入服务端池体系：名称/价格/排序/心愿配置/候选/奖励包/1288/552。"""
+        self.assertEqual(tuple(wish_recruit.WISH_POOL_IDS), self.WISH_IDS)
+        self.assertEqual(tuple(hero_recruit.WISH_POOL_IDS), self.WISH_IDS)
+        self.assertEqual(len(self.WISH_IDS), 26)
+        # 全部进入 POOL_GROUP / 名称 / 价格 / 展示列表
+        for pid in self.WISH_IDS:
+            self.assertIn(pid, hero_recruit.POOL_GROUP)
+            self.assertIn(pid, hero_recruit.POOL_NAMES)
+            self.assertIn(pid, hero_recruit.POOL_COST_CFG)
+            self.assertIn(pid, hero_recruit.DISPLAY_POOL_IDS)
+        self.assertEqual(len(hero_recruit.POOL_GROUP), 51)
+        self.assertEqual(len(hero_recruit.DISPLAY_POOL_IDS), 47)
+        # 名称（官方 f12）
+        self.assertEqual(hero_recruit.POOL_NAMES[319], "心愿招募")
+        self.assertEqual(hero_recruit.POOL_NAMES[322], "周年心愿")
+        self.assertEqual(hero_recruit.POOL_NAMES[326], "开拓心愿")
+        self.assertEqual(hero_recruit.POOL_NAMES[330], "技能心愿")
+        self.assertEqual(hero_recruit.POOL_NAMES[368], "起航心愿")
+        self.assertEqual(hero_recruit.POOL_NAMES[376], "起航特选")
+        self.assertEqual(hero_recruit.POOL_NAMES[478], "感恩心愿")
+        self.assertEqual(hero_recruit.POOL_NAMES[539], "神策心愿")
+        self.assertEqual(hero_recruit.POOL_NAMES[549], "新服心愿")
+        # 价格（官方 f8：{1:coinId,3:single,4:five} 或 {5:itemId}）
+        self.assertEqual(hero_recruit.POOL_COST_CFG[319], {"coin": 15, "single": 198, "five": 928})
+        self.assertEqual(hero_recruit.POOL_COST_CFG[368], {"coin": 15, "single": 198, "five": 928})
+        self.assertEqual(hero_recruit.POOL_COST_CFG[330], {"coin": 1, "single": 198, "five": 928})
+        self.assertEqual(hero_recruit.POOL_COST_CFG[376], {"item": 99103, "single": 1, "five": 5})
+        self.assertEqual(hero_recruit.pool_cost(319, 1), 198)
+        self.assertEqual(hero_recruit.pool_cost(319, 5), 928)
+        self.assertEqual(hero_recruit.pool_cost(376, 5), 5)
+
+        # WishRecruitControlConfig（官方 26 行）
+        wc319 = wish_recruit.wish_cfg(319)
+        self.assertEqual(wc319["wishId"], 1)
+        self.assertEqual(
+            [(s["slotId"], s["guaranteedCount"], s["wishPoolId"], s["intoLimit"]) for s in wc319["slots"]],
+            [(1, 160, 10, 1)],
+        )
+        self.assertEqual(
+            [(t["recruitCnt"], t["rewardId"]) for t in wc319["activeRewardInfo"]],
+            [(48, 2300222), (88, 2300223), (148, 2300224)],
+        )
+        wc368 = wish_recruit.wish_cfg(368)
+        self.assertEqual(
+            [(s["slotId"], s["guaranteedCount"], s["wishPoolId"], s["intoLimit"]) for s in wc368["slots"]],
+            [(1, 100, 80, 1)],
+        )
+        self.assertEqual(
+            [(t["recruitCnt"], t["rewardId"]) for t in wc368["activeRewardInfo"]],
+            [(25, 2300222), (50, 2300223), (80, 2300224)],
+        )
+        wc376 = wish_recruit.wish_cfg(376)
+        self.assertEqual(
+            [(s["slotId"], s["guaranteedCount"], s["wishPoolId"], s["intoLimit"]) for s in wc376["slots"]],
+            [(1, 90, 88, 1), (2, 180, 88, 1)],
+        )
+        self.assertEqual(
+            [(t["recruitCnt"], t["rewardId"]) for t in wc376["activeRewardInfo"]],
+            [(50, 2300311), (100, 2300312), (160, 2300313)],
+        )
+        wc330 = wish_recruit.wish_cfg(330)
+        self.assertEqual(
+            [(s["slotId"], s["guaranteedCount"], s["wishPoolId"], s["intoLimit"]) for s in wc330["slots"]],
+            [(1, 60, 32, 2)],
+        )
+        wc478 = wish_recruit.wish_cfg(478)
+        self.assertEqual(
+            [(s["slotId"], s["guaranteedCount"], s["wishPoolId"], s["intoLimit"]) for s in wc478["slots"]],
+            [(1, 12, 82, 1), (2, 25, 81, 1)],
+        )
+        self.assertEqual(
+            [(t["recruitCnt"], t["rewardId"]) for t in wc478["activeRewardInfo"]],
+            [(5, 2300311), (10, 2300312), (20, 2300313)],
+        )
+        wc539 = wish_recruit.wish_cfg(539)
+        self.assertEqual(
+            [(s["slotId"], s["guaranteedCount"], s["wishPoolId"], s["intoLimit"]) for s in wc539["slots"]],
+            [(1, 50, 89, 1), (2, 200, 90, 1), (3, 100, 89, 1)],
+        )
+        wc322 = wish_recruit.wish_cfg(322)
+        self.assertEqual(
+            [(t["recruitCnt"], t["rewardId"]) for t in wc322["activeRewardInfo"]],
+            [(48, 2300222), (88, 2300223), (148, 2300224), (228, 2500285)],
+        )
+
+        # WishSelectPoolConfig（官方候选）
+        c319 = wish_recruit.candidates_for_pool(319)
+        self.assertEqual([c["rewardId"] for c in c319], [2000058, 2000040, 2000048])
+        self.assertEqual([c["name"] for c in c319], ["廉颇", "孙尚香", "李广"])
+        self.assertEqual([c["kind"] for c in c319], ["hero", "hero", "hero"])
+        self.assertEqual([c["targetId"] for c in c319], [58, 40, 48])
+        c322 = wish_recruit.candidates_for_pool(322)
+        self.assertEqual(len(c322), 24)  # 22（wishPool 13）+ 2（wishPool 12）
+        self.assertEqual(
+            {c["rewardId"] for c in wish_recruit.candidates_for_slot(322, 2)}, {2000053, 2000052}
+        )
+        c330 = wish_recruit.candidates_for_pool(330)
+        self.assertEqual(len(c330), 9)
+        self.assertTrue(all(c["kind"] == "skill" for c in c330))
+        self.assertEqual(c330[0]["rewardId"], 2020012)
+        self.assertEqual(c330[0]["itemId"], 20012)
+        self.assertEqual(c330[0]["name"], "沉默誓言")
+        # 全部池的每个 slot 的 wishPoolId 都能在 WishSelectPoolConfig 中找到候选
+        for pid in self.WISH_IDS:
+            for s in wish_recruit.wish_cfg(pid)["slots"]:
+                self.assertTrue(
+                    wish_recruit.candidates_for_slot(pid, s["slotId"]),
+                    f"pool {pid} slot {s['slotId']} wishPool {s['wishPoolId']} has no candidates",
+                )
+
+        # 官方档位奖励包（RewardConfData_15/17）
+        self.assertEqual(wish_recruit.REWARD_PACKAGES[2300222], [[30092, 1]])
+        self.assertEqual(wish_recruit.REWARD_PACKAGES[2300223], [[30092, 3]])
+        self.assertEqual(wish_recruit.REWARD_PACKAGES[2300224], [[30092, 5]])
+        self.assertEqual(wish_recruit.REWARD_PACKAGES[2300311], [[7003, 100]])
+        self.assertEqual(wish_recruit.REWARD_PACKAGES[2300312], [[7003, 100]])
+        self.assertEqual(wish_recruit.REWARD_PACKAGES[2300313], [[7003, 200]])
+        self.assertEqual(wish_recruit.REWARD_PACKAGES[2300326], [[7003, 100]])
+        self.assertEqual(wish_recruit.REWARD_PACKAGES[2300327], [[7003, 100]])
+        self.assertEqual(wish_recruit.REWARD_PACKAGES[2300328], [[7003, 100]])
+        self.assertEqual(wish_recruit.REWARD_PACKAGES[2500285], [[42123, 1]])
+
+        # 预览（1338→1337）与 featured 映射
+        self.assertEqual(hero_recruit._featured_hero(319), 58)
+        self.assertEqual(hero_recruit.pool_preview_reward_ids(368), (2000083, 2000084, 2000089, 2000099, 2000109, 2000095))
+
+        # 1288：26 个心愿池全部出现在 field1；552：extroInfo/recruitLimit 覆盖 51 池
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            r = game_logic.handle_message(state, make_frame(1287, 2, b""))
+            f = proto.as_dict(next(x for x in r if x.msg_type == 1288).body)
+            shown = [proto.first_varint(proto.as_dict(x), 1) for x in f.get(1, [])]
+            self.assertEqual(len(shown), 46)
+            for pid in self.WISH_IDS:
+                self.assertIn(pid, shown)
+            hr, ex, wc, slots, ar, wset = self._wish_info(p, 319)
+            self.assertEqual(len(ex), 51)
+            self.assertEqual(len(hr.get(25, [])), 51)  # recruitLimit
+            self.assertEqual(proto.first_varint(wc, 1, 0), 1)  # wishId=1（WhetherToDisplayWishPool）
+            self.assertEqual(len(slots), 1)
+            s0 = slots[0]
+            self.assertEqual(proto.first_varint(s0, 1, 0), 1)  # slotId
+            self.assertEqual(proto.first_varint(s0, 2, 0), 0)  # rewardId 未选
+            self.assertEqual(proto.first_varint(s0, 3, 0), 160)  # guaranteed=官方阈值
+            self.assertEqual(proto.first_varint(s0, 5, 0), 0)  # beforeGua
+            self.assertEqual(proto.first_varint(s0, 6, 0), 0)  # intoCount
+            self.assertEqual(proto.first_varint(s0, 7, 0), 0)  # isFinishWish
+            self.assertEqual(proto.first_varint(s0, 8, 0), 0)  # finishWishReward
+            self.assertEqual(ar, [])
+            self.assertEqual(wset, [])
+            # 368/376/539 的 wishControl 槽位数与官方 slotCount 对齐
+            for pid, n in ((368, 1), (376, 2), (539, 3), (322, 2)):
+                _, _, wc2, slots2, _, _ = self._wish_info(p, pid)
+                self.assertEqual(proto.first_varint(wc2, 1, 0), 1)
+                self.assertEqual(len(slots2), n)
+                self.assertEqual(
+                    [proto.first_varint(x, 3, 0) for x in slots2],
+                    [s["guaranteedCount"] for s in wish_recruit.wish_cfg(pid)["slots"]],
+                )
+            # 1338→1337 预览：319 的官方候选 rewardId 列表
+            rp = game_logic.handle_message(state, make_frame(1338, 3, proto.vint(1, 319)))
+            self.assertEqual([x.msg_type for x in rp], [1337])
+            pf = proto.as_dict(rp[0].body)
+            got = [proto.first_varint(proto.as_dict(x), 1) for x in pf.get(2, [])]
+            self.assertEqual(got, [2000058, 2000040, 2000048])
+
+    # ------------------------------------------------------------------ 2199
+    def test_choose_recruit_wish_2199(self):
+        """2199 选择/切换/校验/多槽位/重登保持；完成或达 intoLimit 后拒绝。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            # A) 319 槽 1 选孙尚香 2000040（官方候选）
+            r = game_logic.handle_message(state, make_frame(2199, 2, self._choose_body(319, [(1, 2000040)])))
+            self.assertEqual([x.msg_type for x in r], [2200, 552], [x.note for x in r])
+            st = p.hero_recruit["wishState"]["319"]["slots"]["1"]
+            self.assertEqual(st["rewardId"], 2000040)
+            self.assertEqual(st["intoCount"], 0)
+            self.assertGreater(st["addTimeSec"], 0)
+            self.assertEqual(st["beforeGua"], 0)
+            self.assertFalse(st["isFinishWish"])
+            _, _, wc, slots, ar, wset = self._wish_info(p, 319)
+            s0 = slots[0]
+            self.assertEqual(proto.first_varint(s0, 2, 0), 2000040)
+            self.assertEqual(proto.first_varint(s0, 3, 0), 160)
+            self.assertEqual(proto.first_varint(s0, 4, 0), st["addTimeSec"])
+            self.assertEqual(ar, [])
+            # 存档落盘
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            self.assertEqual(
+                saved["hero_recruit"]["wishState"]["319"]["slots"]["1"]["rewardId"], 2000040
+            )
+            # B) 未获得前可随时切换（保留已累计积分，自建语义）
+            p.hero_recruit["wishState"]["319"]["slots"]["1"]["beforeGua"] = 7
+            r = game_logic.handle_message(state, make_frame(2199, 3, self._choose_body(319, [(1, 2000058)])))
+            self.assertEqual([x.msg_type for x in r], [2200, 552])
+            st = p.hero_recruit["wishState"]["319"]["slots"]["1"]
+            self.assertEqual(st["rewardId"], 2000058)
+            self.assertEqual(st["beforeGua"], 7)
+            # C) 非法：池/槽位/候选/空/重复，均 2200 拒绝且不改状态
+            cases = [
+                ("WISH_POOL_INVALID", self._choose_body(600, [(1, 2000040)])),
+                ("WISH_SLOT_INVALID", self._choose_body(319, [(2, 2000040)])),
+                ("WISH_REWARD_INVALID", self._choose_body(319, [(1, 2000018)])),  # 曹操不在 319 候选
+                ("WISH_REWARD_INVALID", self._choose_body(319, [(1, 2020072)])),  # 技能不在 319 候选
+                ("WISH_SLOTS_EMPTY", proto.vint(1, 319)),
+                (
+                    "WISH_SLOT_DUPLICATE",
+                    proto.vint(1, 319)
+                    + proto.message(2, proto.vint(1, 1) + proto.vint(2, 2000040))
+                    + proto.message(2, proto.vint(1, 1) + proto.vint(2, 2000058)),
+                ),
+            ]
+            for err, body in cases:
+                rr = game_logic.handle_message(state, make_frame(2199, 4, body))
+                self.assertEqual([x.msg_type for x in rr], [2200], err)
+                self.assertEqual((rr[0].error_code, rr[0].note), (1, err))
+                self.assertEqual(p.hero_recruit["wishState"]["319"]["slots"]["1"]["rewardId"], 2000058)
+            # D) 多槽位池 376：槽1/槽2 同时选择
+            r = game_logic.handle_message(
+                state,
+                make_frame(2199, 5, self._choose_body(376, [(1, 2000088), (2, 2000053)])),
+            )
+            self.assertEqual([x.msg_type for x in r], [2200, 552], [x.note for x in r])
+            st376 = p.hero_recruit["wishState"]["376"]["slots"]
+            self.assertEqual(st376["1"]["rewardId"], 2000088)
+            self.assertEqual(st376["2"]["rewardId"], 2000053)
+            _, _, _, slots376, _, _ = self._wish_info(p, 376)
+            self.assertEqual([proto.first_varint(x, 2, 0) for x in slots376], [2000088, 2000053])
+            self.assertEqual([proto.first_varint(x, 3, 0) for x in slots376], [90, 180])
+            # E) 清空心愿（rewardId=0）：保留积分；重登保持
+            p.hero_recruit["wishState"]["319"]["slots"]["1"]["beforeGua"] = 12
+            r = game_logic.handle_message(state, make_frame(2199, 6, self._choose_body(319, [(1, 0)])))
+            self.assertEqual([x.msg_type for x in r], [2200, 552])
+            st = p.hero_recruit["wishState"]["319"]["slots"]["1"]
+            self.assertEqual(st["rewardId"], 0)
+            self.assertEqual(st["addTimeSec"], 0)
+            self.assertEqual(st["beforeGua"], 12)  # 自建：清空不清积分
+            # 重登（新 store 实例读取同一存档）
+            reloaded = player_data.PlayerStore(tmp).get_or_create(7116277387, "cfdg_x")
+            _, _, _, slots_r, _, _ = self._wish_info(reloaded, 376)
+            self.assertEqual([proto.first_varint(x, 2, 0) for x in slots_r], [2000088, 2000053])
+            self.assertEqual(reloaded.hero_recruit["wishState"]["319"]["slots"]["1"]["rewardId"], 0)
+            # F) 已完成且达 intoLimit=1 → 拒绝（319）
+            p.hero_recruit["wishState"]["319"]["slots"]["1"].update(
+                {"rewardId": 2000040, "isFinishWish": True, "intoCount": 1, "finishWishReward": 2000040}
+            )
+            rr = game_logic.handle_message(state, make_frame(2199, 7, self._choose_body(319, [(1, 2000058)])))
+            self.assertEqual([x.msg_type for x in rr], [2200])
+            self.assertEqual((rr[0].error_code, rr[0].note), (1, "WISH_CONVERT_MAX"))
+            self.assertEqual(p.hero_recruit["wishState"]["319"]["slots"]["1"]["rewardId"], 2000040)
+            # G) 330 技能心愿 intoLimit=2：完成 1 次后仍可再许愿一轮（自建：重置积分/完成态）
+            p.hero_recruit["wishState"]["330"] = {
+                "wishId": 1,
+                "slots": {
+                    "1": {
+                        "slotId": 1, "rewardId": 2020012, "guaranteed": 60, "addTimeSec": 1,
+                        "beforeGua": 60, "intoCount": 1, "isFinishWish": True,
+                        "finishWishReward": 2020012, "intoLimit": 2, "wishPoolId": 32,
+                    }
+                },
+                "activeRewarded": [],
+            }
+            r = game_logic.handle_message(state, make_frame(2199, 8, self._choose_body(330, [(1, 2020022)])))
+            self.assertEqual([x.msg_type for x in r], [2200, 552], [x.note for x in r])
+            st330 = p.hero_recruit["wishState"]["330"]["slots"]["1"]
+            self.assertEqual(st330["rewardId"], 2020022)
+            self.assertFalse(st330["isFinishWish"])
+            self.assertEqual(st330["beforeGua"], 0)
+            self.assertEqual(st330["intoCount"], 1)
+            self.assertEqual(st330["finishWishReward"], 0)
+            # 之后再完成 1 次（intoCount=2）→ 达上限拒绝
+            st330["isFinishWish"] = True
+            st330["intoCount"] = 2
+            rr = game_logic.handle_message(state, make_frame(2199, 9, self._choose_body(330, [(1, 2020012)])))
+            self.assertEqual((rr[0].error_code, rr[0].note), (1, "WISH_CONVERT_MAX"))
+
+    # ------------------------------------------------------------------ 492 抽卡
+    def test_wish_draw_progress_and_guarantee_round144(self):
+        """心愿抽卡：5 连=5 积分；积分达阈值后下抽必得许愿英雄；提前抽到同样完成；完成后不再加分。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            # 选孙尚香 2000040（319；guaranteed=160）；打桩普通抽取返回非候选道具，便于确定性验证
+            game_logic.handle_message(state, make_frame(2199, 2, self._choose_body(319, [(1, 2000040)])))
+            coins_before = int(p.coins["15"])
+            sp_before = int(p.skill_points)
+            with mock.patch.object(hero_recruit, "_draw_wish_one", return_value=[(2005, 1)]):
+                r = game_logic.handle_message(state, make_frame(492, 3, self._five(319)))
+            self.assertEqual([x.msg_type for x in r], [493, 552], [x.note for x in r])
+            self.assertEqual(r[0].error_code, 0)
+            self.assertEqual(int(p.coins["15"]), coins_before - 928)
+            pulls = self._pulls(r[0])
+            self.assertEqual(len(pulls), 5)
+            self.assertTrue(all(pull == [(2005, 1)] for pull in pulls))
+            self.assertNotIn(14, proto.as_dict(r[0].body))  # 未命中/未完成：无 wishSlotInfo
+            st = p.hero_recruit["wishState"]["319"]["slots"]["1"]
+            self.assertEqual(st["beforeGua"], 5)  # 5 连 = 5 点积分
+            self.assertFalse(st["isFinishWish"])
+            self.assertEqual(st["intoCount"], 0)
+            self.assertEqual(p.hero_recruit["extroByPool"]["319"]["totalRecruitCnt"], 5)
+            self.assertEqual(int(p.skill_points), sp_before + 50)  # 官方 f18=10 技能点/抽
+            # A) 保底：beforeGua=158，5 连第 3 抽（积分先到 160，下抽必得）强制给许愿英雄
+            p.hero_recruit["wishState"]["319"]["slots"]["1"]["beforeGua"] = 158
+            owned_before = any(int(h["id"]) == 40 for h in p.heroes)
+            expect_card = 19040 if owned_before else 1040
+            with mock.patch.object(hero_recruit, "_draw_wish_one", return_value=[(2005, 1)]):
+                r2 = game_logic.handle_message(state, make_frame(492, 4, self._five(319)))
+            self.assertEqual([x.msg_type for x in r2], [493, 552], [x.note for x in r2])
+            pulls2 = self._pulls(r2[0])
+            self.assertEqual(len(pulls2), 5)
+            self.assertEqual(pulls2[0], [(2005, 1)])
+            self.assertEqual(pulls2[1], [(2005, 1)])
+            self.assertEqual(pulls2[2], [(expect_card, 1)])  # 第 3 抽必得许愿英雄
+            self.assertEqual(pulls2[3], [(2005, 1)])
+            self.assertEqual(pulls2[4], [(2005, 1)])
+            # 493 field14 wishSlotInfo：本批完成心愿的位（slotId=1、rewardId=许愿目标 2000040）
+            ws14 = [
+                proto.as_dict(x) for x in proto.as_dict(r2[0].body).get(14, [])
+            ]
+            self.assertEqual(
+                [
+                    (proto.first_varint(x, 1, 0), proto.first_varint(x, 2, 0))
+                    for x in ws14
+                ],
+                [(1, 2000040)],
+            )
+            st = p.hero_recruit["wishState"]["319"]["slots"]["1"]
+            self.assertTrue(st["isFinishWish"])
+            self.assertEqual(st["intoCount"], 1)
+            self.assertEqual(st["finishWishReward"], 2000040)
+            self.assertEqual(st["beforeGua"], 160)
+            if not owned_before:
+                self.assertTrue(any(int(h["id"]) == 40 for h in p.heroes))
+            _, _, _, slots3, _, wset3 = self._wish_info(p, 319)
+            s0 = slots3[0]
+            self.assertEqual(proto.first_varint(s0, 2, 0), 2000040)
+            self.assertEqual(proto.first_varint(s0, 5, 0), 160)
+            self.assertEqual(proto.first_varint(s0, 6, 0), 1)
+            self.assertEqual(proto.first_varint(s0, 7, 0), 1)
+            self.assertEqual(proto.first_varint(s0, 8, 0), 2000040)
+            self.assertEqual(wset3, [2000040])  # 552 field43 = finishWishReward 汇总
+            self.assertEqual(p.hero_recruit.get("wishPoolRewardIdSet"), [2000040])
+            # B) 完成后继续抽：不再增加积分、不重复完成
+            with mock.patch.object(hero_recruit, "_draw_wish_one", return_value=[(2005, 1)]):
+                r3 = game_logic.handle_message(state, make_frame(492, 5, self._single(319)))
+            self.assertEqual([x.msg_type for x in r3], [493, 552])
+            st = p.hero_recruit["wishState"]["319"]["slots"]["1"]
+            self.assertEqual(st["beforeGua"], 160)
+            self.assertEqual(st["intoCount"], 1)
+            self.assertTrue(st["isFinishWish"])
+            self.assertEqual(p.hero_recruit["extroByPool"]["319"]["totalRecruitCnt"], 11)
+            # C) 提前抽到同样完成：普通抽取直接给许愿英雄（孙尚香）
+            with tempfile.TemporaryDirectory() as tmp2:
+                store2, state2, p2 = self._login(tmp2)
+                game_logic.handle_message(state2, make_frame(2199, 2, self._choose_body(319, [(1, 2000040)])))
+                owned2 = any(int(h["id"]) == 40 for h in p2.heroes)
+                expect2 = 19040 if owned2 else 1040
+                with mock.patch.object(
+                    hero_recruit,
+                    "_draw_wish_one",
+                    side_effect=lambda pp, pool_id, rng: [hero_recruit._apply_hero_card(pp, 40)],
+                ):
+                    r4 = game_logic.handle_message(state2, make_frame(492, 3, self._single(319)))
+                self.assertEqual([x.msg_type for x in r4], [493, 552], [x.note for x in r4])
+                self.assertEqual(self._pulls(r4[0]), [[(expect2, 1)]])
+                ws14b = [
+                    proto.as_dict(x) for x in proto.as_dict(r4[0].body).get(14, [])
+                ]
+                self.assertEqual(
+                    [
+                        (proto.first_varint(x, 1, 0), proto.first_varint(x, 2, 0))
+                        for x in ws14b
+                    ],
+                    [(1, 2000040)],
+                )
+                st2 = p2.hero_recruit["wishState"]["319"]["slots"]["1"]
+                self.assertTrue(st2["isFinishWish"])
+                self.assertEqual(st2["intoCount"], 1)
+                self.assertEqual(st2["finishWishReward"], 2000040)
+                self.assertEqual(st2["beforeGua"], 0)  # 提前完成：本抽不再加积分
+                _, _, _, _, _, wset_e = self._wish_info(p2, 319)
+                self.assertEqual(wset_e, [2000040])
+                self.assertEqual(p2.hero_recruit.get("wishPoolRewardIdSet"), [2000040])
+            # D) 未选心愿：抽卡不累计积分、不完成
+            with tempfile.TemporaryDirectory() as tmp3:
+                store3, state3, p3 = self._login(tmp3)
+                with mock.patch.object(hero_recruit, "_draw_wish_one", return_value=[(2005, 1)]):
+                    r5 = game_logic.handle_message(state3, make_frame(492, 2, self._five(368)))
+                self.assertEqual([x.msg_type for x in r5], [493, 552], [x.note for x in r5])
+                self.assertNotIn(14, proto.as_dict(r5[0].body))  # 未选心愿/未命中：无 wishSlotInfo
+                st3 = p3.hero_recruit["wishState"]["368"]["slots"]["1"]
+                self.assertEqual(st3["rewardId"], 0)
+                self.assertEqual(st3["beforeGua"], 0)
+                self.assertFalse(st3["isFinishWish"])
+                self.assertEqual(p3.hero_recruit["extroByPool"]["368"]["totalRecruitCnt"], 5)
+
+    # ------------------------------------------------------------------ 2205 领奖
+    def test_wish_active_reward_2205(self):
+        """2205 领档位奖励：未达拒绝/达标领取/重复拒绝/非法档位/1-based 兼容/7003 奖励包/重登保持。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            # 选心愿（368：孙权 2000083；guaranteed=100）
+            r = game_logic.handle_message(state, make_frame(2199, 2, self._choose_body(368, [(1, 2000083)])))
+            self.assertEqual([x.msg_type for x in r], [2200, 552])
+            # 第 1 个五连第 1 抽提前抽到孙权（2000083）→ 心愿完成；wishPoolRewardIdSet=finishWishReward 汇总
+            with mock.patch.object(
+                hero_recruit,
+                "_draw_wish_one",
+                side_effect=lambda pp, pool_id, rng: [hero_recruit._apply_hero_card(pp, 83)],
+            ):
+                rr = game_logic.handle_message(state, make_frame(492, 9, self._five(368)))
+            self.assertEqual([x.msg_type for x in rr], [493, 552], [x.note for x in rr])
+            st368 = p.hero_recruit["wishState"]["368"]["slots"]["1"]
+            self.assertTrue(st368["isFinishWish"])
+            self.assertEqual(st368["intoCount"], 1)
+            self.assertEqual(st368["finishWishReward"], 2000083)
+            self.assertEqual(st368["beforeGua"], 0)  # 提前完成：不再累计积分
+            self.assertEqual(p.hero_recruit.get("wishPoolRewardIdSet"), [2000083])
+            hr0, _, _, _, _, wset0 = self._wish_info(p, 368)
+            self.assertEqual(wset0, [2000083])  # 552 field43 = finishWishReward 汇总（非档位包 2300xxx）
+            self.assertNotIn(2300311, wset0)
+            # 再抽 20 次（4 个五连，打桩非目标道具）：累计 25；未达 50
+            with mock.patch.object(hero_recruit, "_draw_wish_one", return_value=[(2005, 1)]):
+                for i in range(4):
+                    rr = game_logic.handle_message(state, make_frame(492, 10 + i, self._five(368)))
+                    self.assertEqual([x.msg_type for x in rr], [493, 552], [x.note for x in rr])
+            self.assertEqual(p.hero_recruit["extroByPool"]["368"]["totalRecruitCnt"], 25)
+            self.assertEqual(p.hero_recruit["wishState"]["368"]["slots"]["1"]["beforeGua"], 0)  # 完成后不再加分
+            self.assertEqual(p.hero_recruit["wishState"]["368"]["slots"]["1"]["guaranteed"], 100)
+            # 未达标（50）拒绝
+            rr = game_logic.handle_message(state, make_frame(2205, 20, proto.vint(1, 368) + proto.vint(2, 50)))
+            self.assertEqual([x.msg_type for x in rr], [2206])
+            self.assertEqual((rr[0].error_code, rr[0].note), (1, "WISH_REWARD_NOT_REACHED"))
+            self.assertNotIn("30092", p.items)
+            # 非法档位（999）拒绝
+            rr = game_logic.handle_message(state, make_frame(2205, 21, proto.vint(1, 368) + proto.vint(2, 999)))
+            self.assertEqual((rr[0].error_code, rr[0].note), (1, "WISH_REWARD_INVALID"))
+            # 非心愿池拒绝
+            rr = game_logic.handle_message(state, make_frame(2205, 22, proto.vint(1, 600) + proto.vint(2, 25)))
+            self.assertEqual((rr[0].error_code, rr[0].note), (1, "WISH_POOL_INVALID"))
+            # 达标 25 → 领取 2300222 → 限时卡池招募券 30092×1
+            r = game_logic.handle_message(state, make_frame(2205, 23, proto.vint(1, 368) + proto.vint(2, 25)))
+            self.assertEqual([x.msg_type for x in r], [552, 2206], [x.note for x in r])
+            self.assertEqual(r[1].error_code, 0)
+            self.assertEqual(self._items_2206(r[1]), [(30092, 1)])
+            self.assertEqual(p.items.get("30092"), 1)
+            self.assertEqual(p.hero_recruit["wishState"]["368"]["activeRewarded"], [25])
+            self.assertEqual(p.hero_recruit.get("wishPoolRewardIdSet"), [2000083])
+            hr, ex, wc, slots, ar, wset = self._wish_info(p, 368)
+            self.assertEqual(ar, [25])  # activeRewarded = 已领档位 recruitCnt
+            self.assertEqual(wset, [2000083])  # wishPoolRewardIdSet(43) = finishWishReward 汇总
+            self.assertIn(368, ex)
+            # 重复领取 25 → WISH_REWARD_CLAIMED，不重复发奖
+            rr = game_logic.handle_message(state, make_frame(2205, 24, proto.vint(1, 368) + proto.vint(2, 25)))
+            self.assertEqual([x.msg_type for x in rr], [2206])
+            self.assertEqual((rr[0].error_code, rr[0].note), (1, "WISH_REWARD_CLAIMED"))
+            self.assertEqual(p.items.get("30092"), 1)
+            # 再抽 25 → 累计 50；用 1-based 索引 key=2 命中 50 档（2300223 → 30092×3）
+            with mock.patch.object(hero_recruit, "_draw_wish_one", return_value=[(2005, 1)]):
+                for i in range(5):
+                    rr = game_logic.handle_message(state, make_frame(492, 30 + i, self._five(368)))
+                    self.assertEqual([x.msg_type for x in rr], [493, 552], [x.note for x in rr])
+            self.assertEqual(p.hero_recruit["extroByPool"]["368"]["totalRecruitCnt"], 50)
+            r = game_logic.handle_message(state, make_frame(2205, 40, proto.vint(1, 368) + proto.vint(2, 2)))
+            self.assertEqual([x.msg_type for x in r], [552, 2206], [x.note for x in r])
+            self.assertEqual(self._items_2206(r[1]), [(30092, 3)])
+            self.assertEqual(p.items.get("30092"), 4)
+            self.assertEqual(p.hero_recruit["wishState"]["368"]["activeRewarded"], [25, 50])
+            self.assertEqual(p.hero_recruit.get("wishPoolRewardIdSet"), [2000083])
+            # 再抽 30（6 个五连）→ 累计 80；领 80 档（2300224 → 30092×5）
+            with mock.patch.object(hero_recruit, "_draw_wish_one", return_value=[(2005, 1)]):
+                for i in range(6):
+                    rr = game_logic.handle_message(state, make_frame(492, 50 + i, self._five(368)))
+                    self.assertEqual([x.msg_type for x in rr], [493, 552], [x.note for x in rr])
+            self.assertEqual(p.hero_recruit["extroByPool"]["368"]["totalRecruitCnt"], 80)
+            r = game_logic.handle_message(state, make_frame(2205, 60, proto.vint(1, 368) + proto.vint(2, 80)))
+            self.assertEqual([x.msg_type for x in r], [552, 2206], [x.note for x in r])
+            self.assertEqual(self._items_2206(r[1]), [(30092, 5)])
+            self.assertEqual(p.items.get("30092"), 9)
+            self.assertEqual(p.hero_recruit["wishState"]["368"]["activeRewarded"], [25, 50, 80])
+            self.assertEqual(p.hero_recruit.get("wishPoolRewardIdSet"), [2000083])
+            # 552 全量对齐 + 重登保持
+            hr, ex, wc, slots, ar, wset = self._wish_info(p, 368)
+            self.assertEqual(ar, [25, 50, 80])
+            self.assertEqual(wset, [2000083])
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            self.assertEqual(saved["items"].get("30092"), 9)
+            reloaded = player_data.PlayerStore(tmp).get_or_create(7116277387, "cfdg_x")
+            self.assertEqual(reloaded.items.get("30092"), 9)
+            _, _, _, _, ar2, wset2 = self._wish_info(reloaded, 368)
+            self.assertEqual(ar2, [25, 50, 80])
+            self.assertEqual(wset2, [2000083])
+            self.assertEqual(reloaded.hero_recruit["wishState"]["368"]["slots"]["1"]["beforeGua"], 0)
+            self.assertEqual(reloaded.hero_recruit["wishState"]["368"]["slots"]["1"]["rewardId"], 2000083)
+
+        # ---- 7003 帝国币奖励包（539 神策心愿 20 档 → 2300326 → 7003×100）----
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            gold_before = int(p.coins["1"])
+            with mock.patch.object(hero_recruit, "_draw_wish_one", return_value=[(2005, 1)]):
+                for i in range(4):  # 4 个五连 = 20 抽；cost 金币 928/五连
+                    rr = game_logic.handle_message(state, make_frame(492, 10 + i, self._five(539)))
+                    self.assertEqual([x.msg_type for x in rr], [493, 552], [x.note for x in rr])
+            self.assertEqual(int(p.coins["1"]), gold_before - 4 * 928)
+            self.assertEqual(p.hero_recruit["extroByPool"]["539"]["totalRecruitCnt"], 20)
+            before_7003 = player_data.item_count(p, 7003)
+            r = game_logic.handle_message(state, make_frame(2205, 20, proto.vint(1, 539) + proto.vint(2, 20)))
+            self.assertEqual([x.msg_type for x in r], [552, 2206], [x.note for x in r])
+            self.assertEqual(self._items_2206(r[1]), [(7003, 100)])
+            self.assertEqual(player_data.item_count(p, 7003), before_7003 + 100)
+            self.assertEqual(p.hero_recruit["wishState"]["539"]["activeRewarded"], [20])
+            # 未选心愿/未完成：wishPoolRewardIdSet 为空（不含档位包 2300326）
+            self.assertEqual(p.hero_recruit.get("wishPoolRewardIdSet"), [])
+            _, _, _, _, _, wset_539 = self._wish_info(p, 539)
+            self.assertEqual(wset_539, [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -40,6 +40,7 @@ import hero_collect_data
 import hero_data
 import player_data
 import proto
+import wish_recruit
 
 # ---- Round 140：逐池 f39 规则表（服务端权威配置）----------------------------
 # 官方 HeroRecruitGeneralPool_replace.pbin f39 规则文本 + 客户端招募页展示逐池抽取，存于
@@ -253,6 +254,22 @@ POOL_COST_CFG: dict[int, dict[str, int]] = {
 }
 DEFAULT_COST_RULE: dict[str, int] = {"coin": 15, "single": 198, "five": 928}
 
+# ---- Round 144（D10）：26 个官方心愿池（story-1004 HeroRecruitGeneralPool 行 319..549）----
+# 官方行/WishRecruitControlConfig/WishSelectPoolConfig/奖励包来自 server/wish_recruit.json
+# （analysis/r144_build_wish_config.py 由 story-1004 原表生成，非自建池行）。
+# 池角色/名称/价格/排序/wishConfigIdx/wishBgId 取官方；featured/抽取概率/保底推进为自建 ⚠️。
+WISH_POOL_IDS: tuple[int, ...] = tuple(wish_recruit.WISH_POOL_IDS)
+for _wpid in WISH_POOL_IDS:
+    _wp = wish_recruit.pool_cfg(_wpid)
+    POOL_NAMES.setdefault(_wpid, str(_wp.get("name", "") or f"心愿池{_wpid}"))
+    POOL_COST_CFG.setdefault(_wpid, dict(_wp.get("cost") or {}))
+    POOL_GROUP.setdefault(_wpid, 1000 + int(wish_recruit.default_featured_hero(_wpid)))
+    POOL_SKILL_POINTS.setdefault(_wpid, int(_wp.get("gainSkillPoints", 10) or 10))
+# 心愿池加入招募页展示列表（与限时/活动池、赛季卡包、传奇英杰并列；客户端按 f15 sort 排序）
+DISPLAY_POOL_IDS: tuple[int, ...] = (
+    TIME_LIMIT_POOLS + tuple(SEASON_POOLS.keys()) + (YINGJIE_POOL_ID,) + WISH_POOL_IDS
+)
+
 
 def pool_cost_rule(pool_id: int) -> dict[str, int]:
     """卡池支付方式：coin(金币/帝国币) 或 resource(铜币) 或 item(专用招募券)."""
@@ -338,6 +355,9 @@ RULE_POOL_IDS: tuple[int, ...] = tuple(sorted(int(_pk) for _pk in POOL_RULES))
 
 def _featured_hero(pool_id: int) -> int:
     """Featured hero of a pool = group - 1000 (group->reward->item 1000+heroId)."""
+    if wish_recruit.is_wish_pool(pool_id):
+        # 自建：心愿池未选心愿时取首个官方候选英雄；实际心愿保底走 _wish_draw_batch 的所选目标。
+        return wish_recruit.default_featured_hero(pool_id)
     group = POOL_GROUP.get(int(pool_id), 1001)
     hero_id = int(group) - 1000
     if 1000 + hero_id <= 0:
@@ -474,6 +494,8 @@ def _draw_one(p: Any, pool_id: int, rng: random.Random) -> list[tuple[int, int]]
     pool_id = int(pool_id)
     if pool_id == YINGJIE_POOL_ID:
         return _draw_yingjie(p)
+    if wish_recruit.is_wish_pool(pool_id):
+        return _draw_wish_one(p, pool_id, rng)
     if pool_id in MISSING_GROUP_POOL_IDS:
         return _draw_pool_specific(p, pool_id, rng)
     featured = _featured_hero(pool_id)
@@ -493,6 +515,115 @@ def _draw_one(p: Any, pool_id: int, rng: random.Random) -> list[tuple[int, int]]
         return [(19000 + rng.choice(_owned_hero_ids(p)), rng.choice((1, 2, 2, 3)))]
     sid = rng.choice(_owned_skill_ids(p))
     return [(22000 + (sid % 100000), rng.choice((1, 1, 2)))]
+
+
+def _wish_candidate_pull(p: Any, cand: dict[str, Any]) -> list[tuple[int, int]]:
+    """把官方候选元数据（WishSelect rewardId 2000xxx/2020xxx）映射为实际发放项。"""
+    if str(cand.get("kind", "")) == "hero":
+        return [_apply_hero_card(p, int(cand.get("targetId", 0) or 0))]
+    return [(int(cand.get("itemId", 0) or 0), 1)]
+
+
+def _draw_wish_one(p: Any, pool_id: int, rng: random.Random) -> list[tuple[int, int]]:
+    """心愿池普通抽取（自建 ⚠️）：从该池官方 WishSelect 候选并集等概率抽取。
+
+    英雄候选 → 英雄卡（已拥有转 19000+heroId 信物）；技能候选 → 技能道具（20000+skillId）。
+    官方逐抽概率/权重未读取（AOEPBIN/未定位概率表），此处为自建，官方对照 ⚠️。
+    """
+    cands = wish_recruit.candidates_for_pool(pool_id)
+    if not cands:
+        return [_apply_hero_card(p, 1)]
+    return _wish_candidate_pull(p, rng.choice(cands))
+
+
+def _pull_has_candidate(items: list[int], cand: dict[str, Any]) -> bool:
+    """判断本次抽取结果是否命中许愿目标（新英雄卡/已拥有转信物/技能道具）。"""
+    if not cand:
+        return False
+    if str(cand.get("kind", "")) == "hero":
+        hid = int(cand.get("targetId", 0) or 0)
+        return (1000 + hid) in items or (19000 + hid) in items
+    return int(cand.get("itemId", 0) or 0) in items
+
+
+def _wish_draw_batch(
+    p: Any, rec: dict[str, Any], pool_id: int, count: int, rng: random.Random
+) -> dict[str, Any]:
+    """心愿池抽卡（Round 144，D10）：逐抽推进心愿积分/保底/完成状态并生成 pulls。
+
+    官方 f39 规则（319 示例）：“每招募一次积攒 1 点心愿积分，一次高级招募视作 5 点积分；
+    当积分达到 <guaranteedCount> 后，下抽必得许愿英雄；未招募到许愿英雄前可随时切换；
+    提前招募到同样视为许愿完成；完成后仍可继续招募，但不会再增加心愿积分。”
+    - beforeGua：当前心愿积分（每抽 +1，封顶 guaranteed）；guaranteed：官方 guaranteedCount 阈值；
+    - 抽前若某未完成心愿位 beforeGua >= guaranteed → 本抽强制给该位许愿目标（按 slotId 升序，
+      一抽最多触发一个保底位）；否则正常从候选并集抽取；
+    - 本抽结果命中任一未完成心愿位的许愿目标（保底或提前抽到）→ isFinishWish=True、
+      intoCount+1、finishWishReward=该位 rewardId（自建语义 ⚠️）；
+    - 本抽结束后所有仍未完成且已选心愿的槽位 beforeGua+1（封顶 guaranteed）；
+    - 未选心愿（rewardId=0）的槽位不累计积分、不触发保底；完成后不再增加积分。
+    自建规则（概率/候选权重/保底推进/intoCount 语义）如实标注，官方对照 ⚠️。
+    """
+    ws = wish_recruit.get_wish_state(rec, pool_id, create=True)
+    cfg = wish_recruit.wish_cfg(pool_id) or {}
+    slot_ids = sorted(int(s.get("slotId", 0) or 0) for s in (cfg.get("slots") or []))
+    pulls: list[list[tuple[int, int]]] = []
+    guaranteed_hits: list[int] = []
+    finished: list[int] = []
+    for _i in range(int(count)):
+        force_sid: int | None = None
+        for sid in slot_ids:
+            ss = ws["slots"].get(str(sid)) or {}
+            cap = int(ss.get("guaranteed", 0) or 0)
+            if (
+                int(ss.get("rewardId", 0) or 0) > 0
+                and not bool(ss.get("isFinishWish"))
+                and cap > 0
+                and int(ss.get("beforeGua", 0) or 0) >= cap
+            ):
+                force_sid = sid
+                break
+        if force_sid is not None:
+            ss = ws["slots"][str(force_sid)]
+            cand = wish_recruit.candidate(int(ss.get("rewardId", 0) or 0))
+            pull = _wish_candidate_pull(p, cand) if cand else _draw_wish_one(p, pool_id, rng)
+            guaranteed_hits.append(force_sid)
+        else:
+            pull = _draw_wish_one(p, pool_id, rng)
+        pulls.append(pull)
+        items = [int(iid) for iid, _n in pull]
+        hit: list[int] = []
+        for sid in slot_ids:
+            ss = ws["slots"].get(str(sid)) or {}
+            if int(ss.get("rewardId", 0) or 0) <= 0 or bool(ss.get("isFinishWish")):
+                continue
+            cand = wish_recruit.candidate(int(ss.get("rewardId", 0) or 0))
+            if cand and _pull_has_candidate(items, cand):
+                hit.append(sid)
+        for sid in hit:
+            ss = ws["slots"][str(sid)]
+            ss["isFinishWish"] = True
+            ss["finishWishReward"] = int(ss.get("rewardId", 0) or 0)
+            ss["intoCount"] = int(ss.get("intoCount", 0) or 0) + 1
+            finished.append(sid)
+        for sid in slot_ids:
+            ss = ws["slots"].get(str(sid)) or {}
+            if int(ss.get("rewardId", 0) or 0) <= 0 or bool(ss.get("isFinishWish")):
+                continue
+            cap = int(ss.get("guaranteed", 0) or 0)
+            cur = int(ss.get("beforeGua", 0) or 0) + 1
+            if cap > 0:
+                cur = min(cur, cap)
+            ss["beforeGua"] = cur
+    rec["wishState"] = rec.get("wishState") if isinstance(rec.get("wishState"), dict) else {}
+    rec["wishState"][str(int(pool_id))] = ws
+    # 552 field43 wishPoolRewardIdSet = finishWishReward 汇总（官方 552 样本语义）
+    rec["wishPoolRewardIdSet"] = wish_recruit.wish_reward_id_set(rec)
+    return {
+        "pulls": pulls,
+        "guaranteed": guaranteed_hits,
+        "finished": finished,
+        "slots": wish_recruit.describe_state(rec, pool_id),
+    }
 
 
 def _draw_pool_specific(p: Any, pool_id: int, rng: random.Random) -> list[tuple[int, int]]:
@@ -919,8 +1050,14 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
     _pity_states = get_extro_states(rec)
     _pity_state = _pity_states.setdefault(str(int(pool_id)), _fresh_pool_state())
     pity_before = int(_pity_state.get("pityOrange", 0) or 0)
-    for _ in range(count):
-        pulls.append(_draw_one(p, pool_id, rng))
+    # Round 144（D10）：心愿池走心愿逐抽逻辑（积分/保底/完成），不走通用 5 抽/10 连自建保底。
+    _wish_draw_info: dict[str, Any] = {}
+    if wish_recruit.is_wish_pool(pool_id):
+        _wish_draw_info = _wish_draw_batch(p, rec, int(pool_id), count, rng)
+        pulls = _wish_draw_info["pulls"]
+    else:
+        for _ in range(count):
+            pulls.append(_draw_one(p, pool_id, rng))
 
     def has_new_hero() -> bool:
         # 已拥有英雄卡会转信物，不算“出英雄”；新英雄会直接加入 p.heroes
@@ -945,7 +1082,11 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
         # Round 140：规则表已列出的池（如池 19）只按其 f39 规则执行（10 抽史诗/传奇 + 第 50 抽特选），
         # 不再叠加通用 5 抽保底，避免“5 抽必得英雄”把官方 10 抽保底提前消耗掉。
         pass
-    elif not has_new_hero() and (pity_before + count) >= 5:
+    elif (
+        not wish_recruit.is_wish_pool(pool_id)
+        and not has_new_hero()
+        and (pity_before + count) >= 5
+    ):
         pulls[-1] = _ensure_card(
             p, _featured_hero(pool_id), allowed=_pool_hero_ids(pool_id)
         )
@@ -962,7 +1103,7 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
                     p, _featured_hero(pool_id), allowed=_pool_hero_ids(pool_id)
                 )
                 _ten_epic.append(_ti)
-    elif count >= 10:
+    elif count >= 10 and not wish_recruit.is_wish_pool(pool_id):
         featured = _featured_hero(pool_id)
         featured_card = 1000 + featured
         if not any(featured_card in [iid for iid, _n in pull] for pull in pulls):
@@ -1156,6 +1297,21 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
     for _idx, _iid in enumerate(rewards["decomposed"]):
         # field13 newDecomposeItems: repeated DecomposeItemInfo{1:index, 2:itemId}
         out += proto.message(13, proto.vint(1, int(_idx)) + proto.vint(2, int(_iid)))
+    # Round 144（D10）：493 field14 wishSlotInfo repeated WishSlotInfo{1:slotId, 2:rewardId}——
+    # 本批完成/命中许愿的心愿位（含保底必得与提前抽到）。PopupBox_HeroLotteryShowReward 读取
+    # 493 的 wishSlotInfo 与 extroInfo.wishControl.slots 匹配，显示“许愿完成/必得”标记与进度动画；
+    # 493 先于 552 到达，弹窗此时拿到的是上一份 552 的 wishControl，因此必须靠本字段告知命中位。
+    for _wsid in _wish_draw_info.get("finished") or []:
+        _ws = next(
+            (
+                x
+                for x in (_wish_draw_info.get("slots") or [])
+                if int(x.get("slotId", 0) or 0) == int(_wsid)
+            ),
+            None,
+        )
+        _wrid = int((_ws or {}).get("finishWishReward") or (_ws or {}).get("rewardId") or 0)
+        out += proto.message(14, proto.vint(1, int(_wsid)) + proto.vint(2, _wrid))
     return {
         "body": bytes(out),
         "pool_id": int(pool_id),
@@ -1187,6 +1343,7 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
         "daily_limit_stopped": bool(_daily_job_stopped),
         "daily_limit": int(_daily_limit),
         "daily_used": int(_daily_used + (int(count) if _daily_limit > 0 else 0)),
+        "wish": _wish_draw_info,
     }
 
 
@@ -1623,6 +1780,9 @@ def pool_preview_reward_ids(pool_id: int) -> tuple[int, ...]:
         pool = int(pool_id)
     except Exception:
         pool = 0
+    if wish_recruit.is_wish_pool(pool):
+        # Round 144：心愿池预览 = 该池官方 WishSelect 候选奖励包（英雄 2000xxx / 技能 2020xxx）。
+        return tuple(int(c["rewardId"]) for c in wish_recruit.candidates_for_pool(pool))
     if pool in POOL_TOTAL_POOL_ID:
         total = POOL_TOTAL_POOL_ID[pool]
         return RECRUIT_TOTAL_POOL_REWARD_IDS.get(

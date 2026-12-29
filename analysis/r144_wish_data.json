@@ -1,0 +1,6361 @@
+{
+ "pools": {
+  "319": {
+   "poolId": 319,
+   "name": "心愿招募",
+   "type": 4,
+   "cost": {
+    "1": 15,
+    "3": 198,
+    "4": 928
+   },
+   "wishConfigIdx": 319,
+   "wishBgId": 18,
+   "wishBgId2": 19,
+   "wishBgIdV": 20,
+   "wishBgId2V": 21,
+   "rules": "1. 心愿招募卡池开放期间领主大人可以从 <color=#ffc766>孙尚香、廉颇、李广</color>中任选一位英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>160</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishId": 1,
+   "slotCount": 1,
+   "zoneInfo": "0",
+   "slots": [
+    {
+     "slotId": 1,
+     "guaranteedCount": 160,
+     "wishPoolId": 10,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    }
+   ],
+   "activeRewardInfo": [
+    {
+     "recruitCnt": 48,
+     "rewardId": 2300222
+    },
+    {
+     "recruitCnt": 88,
+     "rewardId": 2300223
+    },
+    {
+     "recruitCnt": 148,
+     "rewardId": 2300224
+    }
+   ],
+   "selectPools": [
+    10
+   ]
+  },
+  "322": {
+   "poolId": 322,
+   "name": "周年心愿",
+   "type": 4,
+   "cost": {
+    "1": 15,
+    "3": 198,
+    "4": 928
+   },
+   "wishConfigIdx": 322,
+   "wishBgId": 36,
+   "wishBgId2": 37,
+   "wishBgIdV": 38,
+   "wishBgId2V": 39,
+   "rules": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>100</color>与<color=#ffc766>200</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishId": 1,
+   "slotCount": 2,
+   "zoneInfo": "0",
+   "slots": [
+    {
+     "slotId": 1,
+     "guaranteedCount": 100,
+     "wishPoolId": 13,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    },
+    {
+     "slotId": 2,
+     "guaranteedCount": 200,
+     "wishPoolId": 12,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    }
+   ],
+   "activeRewardInfo": [
+    {
+     "recruitCnt": 48,
+     "rewardId": 2300222
+    },
+    {
+     "recruitCnt": 88,
+     "rewardId": 2300223
+    },
+    {
+     "recruitCnt": 148,
+     "rewardId": 2300224
+    },
+    {
+     "recruitCnt": 228,
+     "rewardId": 2500285
+    }
+   ],
+   "selectPools": [
+    13,
+    12
+   ]
+  },
+  "326": {
+   "poolId": 326,
+   "name": "开拓心愿",
+   "type": 4,
+   "cost": {
+    "1": 15,
+    "3": 198,
+    "4": 928
+   },
+   "wishConfigIdx": 326,
+   "wishBgId": 46,
+   "wishBgId2": 47,
+   "wishBgIdV": 48,
+   "wishBgId2V": 49,
+   "rules": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>100</color>与<color=#ffc766>200</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishId": 1,
+   "slotCount": 2,
+   "zoneInfo": "0",
+   "slots": [
+    {
+     "slotId": 1,
+     "guaranteedCount": 100,
+     "wishPoolId": 13,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    },
+    {
+     "slotId": 2,
+     "guaranteedCount": 200,
+     "wishPoolId": 12,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    }
+   ],
+   "activeRewardInfo": [
+    {
+     "recruitCnt": 48,
+     "rewardId": 2300222
+    },
+    {
+     "recruitCnt": 88,
+     "rewardId": 2300223
+    },
+    {
+     "recruitCnt": 148,
+     "rewardId": 2300224
+    },
+    {
+     "recruitCnt": 228,
+     "rewardId": 2500285
+    }
+   ],
+   "selectPools": [
+    13,
+    12
+   ]
+  },
+  "330": {
+   "poolId": 330,
+   "name": "技能心愿",
+   "type": 4,
+   "cost": {
+    "1": 1,
+    "3": 198,
+    "4": 928
+   },
+   "wishConfigIdx": 330,
+   "wishBgId": 70,
+   "wishBgId2": 71,
+   "wishBgIdV": 72,
+   "wishBgId2V": 73,
+   "rules": "1. 心愿招募卡池开放期间领主大人可以从技能列表中选择一个技能进行许愿，共有<color=#ffc766>2</color>次许愿机会；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>60</color>后，下抽必得许愿技能；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿技能！获得许愿技能后视为许愿完成；\n5. 未招募到许愿技能前领主大人可以随时切换许愿技能；\n6. 若领主大人提前招募到了许愿技能，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishId": 1,
+   "slotCount": 1,
+   "zoneInfo": "0",
+   "slots": [
+    {
+     "slotId": 1,
+     "guaranteedCount": 60,
+     "wishPoolId": 32,
+     "intoLimit": 2,
+     "guaCntFluctuation": null
+    }
+   ],
+   "activeRewardInfo": [
+    {
+     "recruitCnt": 40,
+     "rewardId": 2300222
+    },
+    {
+     "recruitCnt": 80,
+     "rewardId": 2300223
+    },
+    {
+     "recruitCnt": 120,
+     "rewardId": 2300224
+    }
+   ],
+   "selectPools": [
+    32
+   ]
+  },
+  "334": {
+   "poolId": 334,
+   "name": "心愿招募",
+   "type": 4,
+   "cost": {
+    "1": 15,
+    "3": 198,
+    "4": 928
+   },
+   "wishConfigIdx": 334,
+   "wishBgId": 74,
+   "wishBgId2": 75,
+   "wishBgIdV": 76,
+   "wishBgId2V": 77,
+   "rules": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>50</color>与<color=#ffc766>100</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishId": 1,
+   "slotCount": 2,
+   "zoneInfo": "0",
+   "slots": [
+    {
+     "slotId": 1,
+     "guaranteedCount": 50,
+     "wishPoolId": 37,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    },
+    {
+     "slotId": 2,
+     "guaranteedCount": 100,
+     "wishPoolId": 36,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    }
+   ],
+   "activeRewardInfo": [
+    {
+     "recruitCnt": 40,
+     "rewardId": 2300326
+    },
+    {
+     "recruitCnt": 80,
+     "rewardId": 2300327
+    },
+    {
+     "recruitCnt": 120,
+     "rewardId": 2300328
+    }
+   ],
+   "selectPools": [
+    37,
+    36
+   ]
+  },
+  "345": {
+   "poolId": 345,
+   "name": "新春心愿",
+   "type": 4,
+   "cost": {
+    "1": 1,
+    "3": 198,
+    "4": 928
+   },
+   "wishConfigIdx": 345,
+   "wishBgId": 78,
+   "wishBgId2": 79,
+   "wishBgIdV": 80,
+   "wishBgId2V": 81,
+   "rules": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>25</color>与<color=#ffc766>50</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishId": 1,
+   "slotCount": 2,
+   "zoneInfo": "0",
+   "slots": [
+    {
+     "slotId": 1,
+     "guaranteedCount": 25,
+     "wishPoolId": 27,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    },
+    {
+     "slotId": 2,
+     "guaranteedCount": 50,
+     "wishPoolId": 26,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    }
+   ],
+   "activeRewardInfo": [
+    {
+     "recruitCnt": 10,
+     "rewardId": 2300311
+    },
+    {
+     "recruitCnt": 20,
+     "rewardId": 2300312
+    },
+    {
+     "recruitCnt": 40,
+     "rewardId": 2300313
+    }
+   ],
+   "selectPools": [
+    27,
+    26
+   ]
+  },
+  "351": {
+   "poolId": 351,
+   "name": "赛季心愿",
+   "type": 4,
+   "cost": {
+    "1": 1,
+    "3": 198,
+    "4": 928
+   },
+   "wishConfigIdx": 351,
+   "wishBgId": 66,
+   "wishBgId2": 67,
+   "wishBgIdV": 68,
+   "wishBgId2V": 69,
+   "rules": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>25</color>与<color=#ffc766>50</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 如果没有招募到许愿英雄，当前心愿积分会在进入下赛季后清空；\n6. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n7. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n8 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。\n9. <color=#ffc766>赛季心愿每赛季仅可获得2个英雄，每个心愿英雄所有赛季仅可获得1次</color>。",
+   "wishId": 1,
+   "slotCount": 2,
+   "zoneInfo": "0",
+   "slots": [
+    {
+     "slotId": 1,
+     "guaranteedCount": 25,
+     "wishPoolId": 27,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    },
+    {
+     "slotId": 2,
+     "guaranteedCount": 50,
+     "wishPoolId": 26,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    }
+   ],
+   "activeRewardInfo": [
+    {
+     "recruitCnt": 10,
+     "rewardId": 2300311
+    },
+    {
+     "recruitCnt": 20,
+     "rewardId": 2300312
+    },
+    {
+     "recruitCnt": 40,
+     "rewardId": 2300313
+    }
+   ],
+   "selectPools": [
+    27,
+    26
+   ]
+  },
+  "361": {
+   "poolId": 361,
+   "name": "赛季心愿",
+   "type": 4,
+   "cost": {
+    "1": 1,
+    "3": 198,
+    "4": 928
+   },
+   "wishConfigIdx": 361,
+   "wishBgId": 66,
+   "wishBgId2": 67,
+   "wishBgIdV": 68,
+   "wishBgId2V": 69,
+   "rules": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>25</color>与<color=#ffc766>50</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 如果没有招募到许愿英雄，当前心愿积分会在进入下赛季后清空；\n6. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n7. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n8 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。\n9. <color=#ffc766>赛季心愿每赛季仅可获得2个英雄，每个心愿英雄所有赛季仅可获得1次</color>。",
+   "wishId": 1,
+   "slotCount": 2,
+   "zoneInfo": "0",
+   "slots": [
+    {
+     "slotId": 1,
+     "guaranteedCount": 25,
+     "wishPoolId": 57,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    },
+    {
+     "slotId": 2,
+     "guaranteedCount": 50,
+     "wishPoolId": 56,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    }
+   ],
+   "activeRewardInfo": [
+    {
+     "recruitCnt": 10,
+     "rewardId": 2300311
+    },
+    {
+     "recruitCnt": 20,
+     "rewardId": 2300312
+    },
+    {
+     "recruitCnt": 40,
+     "rewardId": 2300313
+    }
+   ],
+   "selectPools": [
+    57,
+    56
+   ]
+  },
+  "367": {
+   "poolId": 367,
+   "name": "赛季心愿",
+   "type": 4,
+   "cost": {
+    "1": 1,
+    "3": 198,
+    "4": 928
+   },
+   "wishConfigIdx": 367,
+   "wishBgId": 66,
+   "wishBgId2": 67,
+   "wishBgIdV": 68,
+   "wishBgId2V": 69,
+   "rules": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>25</color>与<color=#ffc766>50</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 如果没有招募到许愿英雄，当前心愿积分会在进入下赛季后清空；\n6. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n7. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n8 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。\n9. <color=#ffc766>赛季心愿每赛季仅可获得2个英雄，每个心愿英雄所有赛季仅可获得1次</color>。",
+   "wishId": 1,
+   "slotCount": 2,
+   "zoneInfo": "0",
+   "slots": [
+    {
+     "slotId": 1,
+     "guaranteedCount": 25,
+     "wishPoolId": 82,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    },
+    {
+     "slotId": 2,
+     "guaranteedCount": 50,
+     "wishPoolId": 81,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    }
+   ],
+   "activeRewardInfo": [
+    {
+     "recruitCnt": 10,
+     "rewardId": 2300311
+    },
+    {
+     "recruitCnt": 20,
+     "rewardId": 2300312
+    },
+    {
+     "recruitCnt": 40,
+     "rewardId": 2300313
+    }
+   ],
+   "selectPools": [
+    82,
+    81
+   ]
+  },
+  "368": {
+   "poolId": 368,
+   "name": "起航心愿",
+   "type": 4,
+   "cost": {
+    "1": 15,
+    "3": 198,
+    "4": 928
+   },
+   "wishConfigIdx": 368,
+   "wishBgId": 106,
+   "wishBgId2": 107,
+   "wishBgIdV": 108,
+   "wishBgId2V": 109,
+   "rules": "1. 心愿招募卡池开放期间领主大人可以从 <color=#ffc766>张辽、孙权、上官婉儿、小乔、大乔、孙策</color>中任选一位英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>100</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishId": 1,
+   "slotCount": 1,
+   "zoneInfo": "0",
+   "slots": [
+    {
+     "slotId": 1,
+     "guaranteedCount": 100,
+     "wishPoolId": 80,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    }
+   ],
+   "activeRewardInfo": [
+    {
+     "recruitCnt": 25,
+     "rewardId": 2300222
+    },
+    {
+     "recruitCnt": 50,
+     "rewardId": 2300223
+    },
+    {
+     "recruitCnt": 80,
+     "rewardId": 2300224
+    }
+   ],
+   "selectPools": [
+    80
+   ]
+  },
+  "373": {
+   "poolId": 373,
+   "name": "赛季心愿",
+   "type": 4,
+   "cost": {
+    "1": 1,
+    "3": 198,
+    "4": 928
+   },
+   "wishConfigIdx": 373,
+   "wishBgId": 66,
+   "wishBgId2": 67,
+   "wishBgIdV": 68,
+   "wishBgId2V": 69,
+   "rules": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>25</color>与<color=#ffc766>50</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 如果没有招募到许愿英雄，当前心愿积分会在进入下赛季后清空；\n6. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n7. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n8 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。\n9. <color=#ffc766>赛季心愿每赛季仅可获得2个英雄，每个心愿英雄所有赛季仅可获得1次</color>。",
+   "wishId": 1,
+   "slotCount": 2,
+   "zoneInfo": "0",
+   "slots": [
+    {
+     "slotId": 1,
+     "guaranteedCount": 25,
+     "wishPoolId": 87,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    },
+    {
+     "slotId": 2,
+     "guaranteedCount": 50,
+     "wishPoolId": 86,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    }
+   ],
+   "activeRewardInfo": [
+    {
+     "recruitCnt": 10,
+     "rewardId": 2300311
+    },
+    {
+     "recruitCnt": 20,
+     "rewardId": 2300312
+    },
+    {
+     "recruitCnt": 40,
+     "rewardId": 2300313
+    }
+   ],
+   "selectPools": [
+    87,
+    86
+   ]
+  },
+  "376": {
+   "poolId": 376,
+   "name": "起航特选",
+   "type": 4,
+   "cost": {
+    "3": 1,
+    "4": 5,
+    "5": 99103
+   },
+   "wishConfigIdx": 376,
+   "wishBgId": 124,
+   "wishBgId2": 125,
+   "wishBgIdV": 126,
+   "wishBgId2V": 127,
+   "rules": "1. 起航特选卡池开放期间领主大人可以从 <color=#ffc766>荆轲、张飞、黄忠、SP关羽、张良、吕布</color>中任选一位英雄进行许愿，并且有2次许愿机会；\n2. 在起航特选卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到特选英雄的概率逐步提升，当积分达到<color=#ffc766>90</color>后，获得第一位特选英雄，当积分达到<color=#ffc766>180</color>后，获得第二位特选英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得特选英雄！获得特选英雄后视为许愿完成；\n5. 未招募到特选英雄前领主大人可以随时切换特选英雄；\n6.起航特选奖池仅在S1赛季开放。\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishId": 1,
+   "slotCount": 2,
+   "zoneInfo": "0",
+   "slots": [
+    {
+     "slotId": 1,
+     "guaranteedCount": 90,
+     "wishPoolId": 88,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    },
+    {
+     "slotId": 2,
+     "guaranteedCount": 180,
+     "wishPoolId": 88,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    }
+   ],
+   "activeRewardInfo": [
+    {
+     "recruitCnt": 50,
+     "rewardId": 2300311
+    },
+    {
+     "recruitCnt": 100,
+     "rewardId": 2300312
+    },
+    {
+     "recruitCnt": 160,
+     "rewardId": 2300313
+    }
+   ],
+   "selectPools": [
+    88,
+    88
+   ]
+  },
+  "377": {
+   "poolId": 377,
+   "name": "起航心愿",
+   "type": 4,
+   "cost": {
+    "1": 15,
+    "3": 198,
+    "4": 928
+   },
+   "wishConfigIdx": 377,
+   "wishBgId": 122,
+   "wishBgId2": 107,
+   "wishBgIdV": 123,
+   "wishBgId2V": 109,
+   "rules": "1. 心愿招募卡池开放期间领主大人可以从 <color=#ffc766>荆轲、张飞、黄忠、SP关羽、张良、吕布</color>中任选一位英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>50</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishId": 1,
+   "slotCount": 1,
+   "zoneInfo": "0",
+   "slots": [
+    {
+     "slotId": 1,
+     "guaranteedCount": 50,
+     "wishPoolId": 88,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    }
+   ],
+   "activeRewardInfo": [
+    {
+     "recruitCnt": 10,
+     "rewardId": 2300311
+    },
+    {
+     "recruitCnt": 20,
+     "rewardId": 2300312
+    },
+    {
+     "recruitCnt": 40,
+     "rewardId": 2300313
+    }
+   ],
+   "selectPools": [
+    88
+   ]
+  },
+  "385": {
+   "poolId": 385,
+   "name": "赛季心愿",
+   "type": 4,
+   "cost": {
+    "1": 1,
+    "3": 198,
+    "4": 928
+   },
+   "wishConfigIdx": 385,
+   "wishBgId": 66,
+   "wishBgId2": 67,
+   "wishBgIdV": 68,
+   "wishBgId2V": 69,
+   "rules": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>25</color>与<color=#ffc766>50</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 如果没有招募到许愿英雄，当前心愿积分会在进入下赛季后清空；\n6. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n7. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n8 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。\n9. <color=#ffc766>赛季心愿每赛季仅可获得2个英雄，每个心愿英雄所有赛季仅可获得1次</color>。",
+   "wishId": 1,
+   "slotCount": 2,
+   "zoneInfo": "0",
+   "slots": [
+    {
+     "slotId": 1,
+     "guaranteedCount": 25,
+     "wishPoolId": 92,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    },
+    {
+     "slotId": 2,
+     "guaranteedCount": 50,
+     "wishPoolId": 91,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    }
+   ],
+   "activeRewardInfo": [
+    {
+     "recruitCnt": 10,
+     "rewardId": 2300311
+    },
+    {
+     "recruitCnt": 20,
+     "rewardId": 2300312
+    },
+    {
+     "recruitCnt": 40,
+     "rewardId": 2300313
+    }
+   ],
+   "selectPools": [
+    92,
+    91
+   ]
+  },
+  "428": {
+   "poolId": 428,
+   "name": "周年心愿",
+   "type": 4,
+   "cost": {
+    "1": 15,
+    "3": 198,
+    "4": 928
+   },
+   "wishConfigIdx": 428,
+   "wishBgId": 82,
+   "wishBgId2": 83,
+   "wishBgIdV": 84,
+   "wishBgId2V": 85,
+   "rules": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>50</color>与<color=#ffc766>100</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishId": 1,
+   "slotCount": 2,
+   "zoneInfo": "0",
+   "slots": [
+    {
+     "slotId": 1,
+     "guaranteedCount": 50,
+     "wishPoolId": 49,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    },
+    {
+     "slotId": 2,
+     "guaranteedCount": 100,
+     "wishPoolId": 48,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    }
+   ],
+   "activeRewardInfo": [
+    {
+     "recruitCnt": 40,
+     "rewardId": 2300326
+    },
+    {
+     "recruitCnt": 80,
+     "rewardId": 2300327
+    },
+    {
+     "recruitCnt": 120,
+     "rewardId": 2300328
+    }
+   ],
+   "selectPools": [
+    49,
+    48
+   ]
+  },
+  "433": {
+   "poolId": 433,
+   "name": "仲夏心愿",
+   "type": 4,
+   "cost": {
+    "1": 1,
+    "3": 198,
+    "4": 928
+   },
+   "wishConfigIdx": 433,
+   "wishBgId": 86,
+   "wishBgId2": 87,
+   "wishBgIdV": 88,
+   "wishBgId2V": 89,
+   "rules": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>25</color>与<color=#ffc766>50</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishId": 1,
+   "slotCount": 2,
+   "zoneInfo": "0",
+   "slots": [
+    {
+     "slotId": 1,
+     "guaranteedCount": 25,
+     "wishPoolId": 65,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    },
+    {
+     "slotId": 2,
+     "guaranteedCount": 50,
+     "wishPoolId": 64,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    }
+   ],
+   "activeRewardInfo": [
+    {
+     "recruitCnt": 10,
+     "rewardId": 2300311
+    },
+    {
+     "recruitCnt": 20,
+     "rewardId": 2300312
+    },
+    {
+     "recruitCnt": 40,
+     "rewardId": 2300313
+    }
+   ],
+   "selectPools": [
+    65,
+    64
+   ]
+  },
+  "439": {
+   "poolId": 439,
+   "name": "周年心愿",
+   "type": 4,
+   "cost": {
+    "1": 15,
+    "3": 198,
+    "4": 928
+   },
+   "wishConfigIdx": 439,
+   "wishBgId": 90,
+   "wishBgId2": 91,
+   "wishBgIdV": 92,
+   "wishBgId2V": 93,
+   "rules": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>50</color>与<color=#ffc766>100</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishId": 1,
+   "slotCount": 2,
+   "zoneInfo": "0",
+   "slots": [
+    {
+     "slotId": 1,
+     "guaranteedCount": 50,
+     "wishPoolId": 71,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    },
+    {
+     "slotId": 2,
+     "guaranteedCount": 100,
+     "wishPoolId": 70,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    }
+   ],
+   "activeRewardInfo": [
+    {
+     "recruitCnt": 40,
+     "rewardId": 2300326
+    },
+    {
+     "recruitCnt": 80,
+     "rewardId": 2300327
+    },
+    {
+     "recruitCnt": 120,
+     "rewardId": 2300328
+    }
+   ],
+   "selectPools": [
+    71,
+    70
+   ]
+  },
+  "451": {
+   "poolId": 451,
+   "name": "开拓心愿",
+   "type": 4,
+   "cost": {
+    "1": 1,
+    "3": 198,
+    "4": 928
+   },
+   "wishConfigIdx": 451,
+   "wishBgId": 94,
+   "wishBgId2": 95,
+   "wishBgIdV": 96,
+   "wishBgId2V": 97,
+   "rules": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>25</color>与<color=#ffc766>50</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishId": 1,
+   "slotCount": 2,
+   "zoneInfo": "0",
+   "slots": [
+    {
+     "slotId": 1,
+     "guaranteedCount": 25,
+     "wishPoolId": 57,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    },
+    {
+     "slotId": 2,
+     "guaranteedCount": 50,
+     "wishPoolId": 56,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    }
+   ],
+   "activeRewardInfo": [
+    {
+     "recruitCnt": 10,
+     "rewardId": 2300311
+    },
+    {
+     "recruitCnt": 20,
+     "rewardId": 2300312
+    },
+    {
+     "recruitCnt": 40,
+     "rewardId": 2300313
+    }
+   ],
+   "selectPools": [
+    57,
+    56
+   ]
+  },
+  "456": {
+   "poolId": 456,
+   "name": "金秋心愿",
+   "type": 4,
+   "cost": {
+    "1": 1,
+    "3": 198,
+    "4": 928
+   },
+   "wishConfigIdx": 456,
+   "wishBgId": 98,
+   "wishBgId2": 99,
+   "wishBgIdV": 100,
+   "wishBgId2V": 101,
+   "rules": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>25</color>与<color=#ffc766>50</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishId": 1,
+   "slotCount": 2,
+   "zoneInfo": "0",
+   "slots": [
+    {
+     "slotId": 1,
+     "guaranteedCount": 25,
+     "wishPoolId": 57,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    },
+    {
+     "slotId": 2,
+     "guaranteedCount": 50,
+     "wishPoolId": 56,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    }
+   ],
+   "activeRewardInfo": [
+    {
+     "recruitCnt": 10,
+     "rewardId": 2300311
+    },
+    {
+     "recruitCnt": 20,
+     "rewardId": 2300312
+    },
+    {
+     "recruitCnt": 40,
+     "rewardId": 2300313
+    }
+   ],
+   "selectPools": [
+    57,
+    56
+   ]
+  },
+  "463": {
+   "poolId": 463,
+   "name": "狂欢心愿",
+   "type": 4,
+   "cost": {
+    "1": 1,
+    "3": 198,
+    "4": 928
+   },
+   "wishConfigIdx": 463,
+   "wishBgId": 102,
+   "wishBgId2": 103,
+   "wishBgIdV": 104,
+   "wishBgId2V": 105,
+   "rules": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>25</color>与<color=#ffc766>50</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishId": 1,
+   "slotCount": 2,
+   "zoneInfo": "0",
+   "slots": [
+    {
+     "slotId": 1,
+     "guaranteedCount": 25,
+     "wishPoolId": 57,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    },
+    {
+     "slotId": 2,
+     "guaranteedCount": 50,
+     "wishPoolId": 56,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    }
+   ],
+   "activeRewardInfo": [
+    {
+     "recruitCnt": 10,
+     "rewardId": 2300311
+    },
+    {
+     "recruitCnt": 20,
+     "rewardId": 2300312
+    },
+    {
+     "recruitCnt": 40,
+     "rewardId": 2300313
+    }
+   ],
+   "selectPools": [
+    57,
+    56
+   ]
+  },
+  "478": {
+   "poolId": 478,
+   "name": "感恩心愿",
+   "type": 4,
+   "cost": {
+    "1": 1,
+    "3": 198,
+    "4": 928
+   },
+   "wishConfigIdx": 478,
+   "wishBgId": 110,
+   "wishBgId2": 111,
+   "wishBgIdV": 112,
+   "wishBgId2V": 113,
+   "rules": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>12</color>与<color=#ffc766>25</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishId": 1,
+   "slotCount": 2,
+   "zoneInfo": "0",
+   "slots": [
+    {
+     "slotId": 1,
+     "guaranteedCount": 12,
+     "wishPoolId": 82,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    },
+    {
+     "slotId": 2,
+     "guaranteedCount": 25,
+     "wishPoolId": 81,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    }
+   ],
+   "activeRewardInfo": [
+    {
+     "recruitCnt": 5,
+     "rewardId": 2300311
+    },
+    {
+     "recruitCnt": 10,
+     "rewardId": 2300312
+    },
+    {
+     "recruitCnt": 20,
+     "rewardId": 2300313
+    }
+   ],
+   "selectPools": [
+    82,
+    81
+   ]
+  },
+  "481": {
+   "poolId": 481,
+   "name": "启程心愿",
+   "type": 4,
+   "cost": {
+    "1": 1,
+    "3": 198,
+    "4": 928
+   },
+   "wishConfigIdx": 481,
+   "wishBgId": 114,
+   "wishBgId2": 115,
+   "wishBgIdV": 116,
+   "wishBgId2V": 117,
+   "rules": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>25</color>与<color=#ffc766>50</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishId": 1,
+   "slotCount": 2,
+   "zoneInfo": "0",
+   "slots": [
+    {
+     "slotId": 1,
+     "guaranteedCount": 25,
+     "wishPoolId": 82,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    },
+    {
+     "slotId": 2,
+     "guaranteedCount": 50,
+     "wishPoolId": 81,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    }
+   ],
+   "activeRewardInfo": [
+    {
+     "recruitCnt": 10,
+     "rewardId": 2300311
+    },
+    {
+     "recruitCnt": 20,
+     "rewardId": 2300312
+    },
+    {
+     "recruitCnt": 40,
+     "rewardId": 2300313
+    }
+   ],
+   "selectPools": [
+    82,
+    81
+   ]
+  },
+  "494": {
+   "poolId": 494,
+   "name": "新春心愿",
+   "type": 4,
+   "cost": {
+    "1": 15,
+    "3": 198,
+    "4": 928
+   },
+   "wishConfigIdx": 494,
+   "wishBgId": 118,
+   "wishBgId2": 119,
+   "wishBgIdV": 120,
+   "wishBgId2V": 121,
+   "rules": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>50</color>与<color=#ffc766>100</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishId": 1,
+   "slotCount": 2,
+   "zoneInfo": "0",
+   "slots": [
+    {
+     "slotId": 1,
+     "guaranteedCount": 50,
+     "wishPoolId": 87,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    },
+    {
+     "slotId": 2,
+     "guaranteedCount": 100,
+     "wishPoolId": 86,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    }
+   ],
+   "activeRewardInfo": [
+    {
+     "recruitCnt": 20,
+     "rewardId": 2300326
+    },
+    {
+     "recruitCnt": 40,
+     "rewardId": 2300327
+    },
+    {
+     "recruitCnt": 80,
+     "rewardId": 2300328
+    }
+   ],
+   "selectPools": [
+    87,
+    86
+   ]
+  },
+  "534": {
+   "poolId": 534,
+   "name": "周年心愿",
+   "type": 4,
+   "cost": {
+    "1": 15,
+    "3": 198,
+    "4": 928
+   },
+   "wishConfigIdx": 534,
+   "wishBgId": 90,
+   "wishBgId2": 91,
+   "wishBgIdV": 92,
+   "wishBgId2V": 93,
+   "rules": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>50</color>与<color=#ffc766>100</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishId": 1,
+   "slotCount": 2,
+   "zoneInfo": "0",
+   "slots": [
+    {
+     "slotId": 1,
+     "guaranteedCount": 50,
+     "wishPoolId": 87,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    },
+    {
+     "slotId": 2,
+     "guaranteedCount": 100,
+     "wishPoolId": 86,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    }
+   ],
+   "activeRewardInfo": [
+    {
+     "recruitCnt": 20,
+     "rewardId": 2300326
+    },
+    {
+     "recruitCnt": 40,
+     "rewardId": 2300327
+    },
+    {
+     "recruitCnt": 80,
+     "rewardId": 2300328
+    }
+   ],
+   "selectPools": [
+    87,
+    86
+   ]
+  },
+  "539": {
+   "poolId": 539,
+   "name": "神策心愿",
+   "type": 4,
+   "cost": {
+    "1": 1,
+    "3": 198,
+    "4": 928
+   },
+   "wishConfigIdx": 539,
+   "wishBgId": 128,
+   "wishBgId2": 129,
+   "wishBgIdV": 130,
+   "wishBgId2V": 131,
+   "rules": "1. 心愿招募卡池开放期间领主大人可以分别从三个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>50</color>与<color=#ffc766>100</color>与<color=#ffc766>200</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishId": 1,
+   "slotCount": 3,
+   "zoneInfo": "0",
+   "slots": [
+    {
+     "slotId": 1,
+     "guaranteedCount": 50,
+     "wishPoolId": 89,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    },
+    {
+     "slotId": 2,
+     "guaranteedCount": 200,
+     "wishPoolId": 90,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    },
+    {
+     "slotId": 3,
+     "guaranteedCount": 100,
+     "wishPoolId": 89,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    }
+   ],
+   "activeRewardInfo": [
+    {
+     "recruitCnt": 20,
+     "rewardId": 2300326
+    },
+    {
+     "recruitCnt": 40,
+     "rewardId": 2300327
+    },
+    {
+     "recruitCnt": 80,
+     "rewardId": 2300328
+    }
+   ],
+   "selectPools": [
+    89,
+    90,
+    89
+   ]
+  },
+  "549": {
+   "poolId": 549,
+   "name": "新服心愿",
+   "type": 4,
+   "cost": {
+    "1": 15,
+    "3": 198,
+    "4": 928
+   },
+   "wishConfigIdx": 549,
+   "wishBgId": 132,
+   "wishBgId2": 133,
+   "wishBgIdV": 134,
+   "wishBgId2V": 135,
+   "rules": "1. 心愿招募卡池开放期间领主大人可以从英雄列表中选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>100</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishId": 1,
+   "slotCount": 1,
+   "zoneInfo": "0",
+   "slots": [
+    {
+     "slotId": 1,
+     "guaranteedCount": 100,
+     "wishPoolId": 91,
+     "intoLimit": 1,
+     "guaCntFluctuation": null
+    }
+   ],
+   "activeRewardInfo": [
+    {
+     "recruitCnt": 10,
+     "rewardId": 2300311
+    },
+    {
+     "recruitCnt": 20,
+     "rewardId": 2300312
+    },
+    {
+     "recruitCnt": 40,
+     "rewardId": 2300313
+    }
+   ],
+   "selectPools": [
+    91
+   ]
+  }
+ },
+ "control": {
+  "319": [
+   {
+    "wishId": 1,
+    "slotCount": 1,
+    "zoneInfo": "0",
+    "slots": [
+     {
+      "slotId": 1,
+      "guaranteedCount": 160,
+      "wishPoolId": 10,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     }
+    ],
+    "activeRewardInfo": [
+     {
+      "recruitCnt": 48,
+      "rewardId": 2300222
+     },
+     {
+      "recruitCnt": 88,
+      "rewardId": 2300223
+     },
+     {
+      "recruitCnt": 148,
+      "rewardId": 2300224
+     }
+    ]
+   }
+  ],
+  "322": [
+   {
+    "wishId": 1,
+    "slotCount": 2,
+    "zoneInfo": "0",
+    "slots": [
+     {
+      "slotId": 1,
+      "guaranteedCount": 100,
+      "wishPoolId": 13,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     },
+     {
+      "slotId": 2,
+      "guaranteedCount": 200,
+      "wishPoolId": 12,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     }
+    ],
+    "activeRewardInfo": [
+     {
+      "recruitCnt": 48,
+      "rewardId": 2300222
+     },
+     {
+      "recruitCnt": 88,
+      "rewardId": 2300223
+     },
+     {
+      "recruitCnt": 148,
+      "rewardId": 2300224
+     },
+     {
+      "recruitCnt": 228,
+      "rewardId": 2500285
+     }
+    ]
+   }
+  ],
+  "326": [
+   {
+    "wishId": 1,
+    "slotCount": 2,
+    "zoneInfo": "0",
+    "slots": [
+     {
+      "slotId": 1,
+      "guaranteedCount": 100,
+      "wishPoolId": 13,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     },
+     {
+      "slotId": 2,
+      "guaranteedCount": 200,
+      "wishPoolId": 12,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     }
+    ],
+    "activeRewardInfo": [
+     {
+      "recruitCnt": 48,
+      "rewardId": 2300222
+     },
+     {
+      "recruitCnt": 88,
+      "rewardId": 2300223
+     },
+     {
+      "recruitCnt": 148,
+      "rewardId": 2300224
+     },
+     {
+      "recruitCnt": 228,
+      "rewardId": 2500285
+     }
+    ]
+   }
+  ],
+  "330": [
+   {
+    "wishId": 1,
+    "slotCount": 1,
+    "zoneInfo": "0",
+    "slots": [
+     {
+      "slotId": 1,
+      "guaranteedCount": 60,
+      "wishPoolId": 32,
+      "intoLimit": 2,
+      "guaCntFluctuation": null
+     }
+    ],
+    "activeRewardInfo": [
+     {
+      "recruitCnt": 40,
+      "rewardId": 2300222
+     },
+     {
+      "recruitCnt": 80,
+      "rewardId": 2300223
+     },
+     {
+      "recruitCnt": 120,
+      "rewardId": 2300224
+     }
+    ]
+   }
+  ],
+  "334": [
+   {
+    "wishId": 1,
+    "slotCount": 2,
+    "zoneInfo": "0",
+    "slots": [
+     {
+      "slotId": 1,
+      "guaranteedCount": 50,
+      "wishPoolId": 37,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     },
+     {
+      "slotId": 2,
+      "guaranteedCount": 100,
+      "wishPoolId": 36,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     }
+    ],
+    "activeRewardInfo": [
+     {
+      "recruitCnt": 40,
+      "rewardId": 2300326
+     },
+     {
+      "recruitCnt": 80,
+      "rewardId": 2300327
+     },
+     {
+      "recruitCnt": 120,
+      "rewardId": 2300328
+     }
+    ]
+   }
+  ],
+  "345": [
+   {
+    "wishId": 1,
+    "slotCount": 2,
+    "zoneInfo": "0",
+    "slots": [
+     {
+      "slotId": 1,
+      "guaranteedCount": 25,
+      "wishPoolId": 27,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     },
+     {
+      "slotId": 2,
+      "guaranteedCount": 50,
+      "wishPoolId": 26,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     }
+    ],
+    "activeRewardInfo": [
+     {
+      "recruitCnt": 10,
+      "rewardId": 2300311
+     },
+     {
+      "recruitCnt": 20,
+      "rewardId": 2300312
+     },
+     {
+      "recruitCnt": 40,
+      "rewardId": 2300313
+     }
+    ]
+   }
+  ],
+  "351": [
+   {
+    "wishId": 1,
+    "slotCount": 2,
+    "zoneInfo": "0",
+    "slots": [
+     {
+      "slotId": 1,
+      "guaranteedCount": 25,
+      "wishPoolId": 27,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     },
+     {
+      "slotId": 2,
+      "guaranteedCount": 50,
+      "wishPoolId": 26,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     }
+    ],
+    "activeRewardInfo": [
+     {
+      "recruitCnt": 10,
+      "rewardId": 2300311
+     },
+     {
+      "recruitCnt": 20,
+      "rewardId": 2300312
+     },
+     {
+      "recruitCnt": 40,
+      "rewardId": 2300313
+     }
+    ]
+   }
+  ],
+  "361": [
+   {
+    "wishId": 1,
+    "slotCount": 2,
+    "zoneInfo": "0",
+    "slots": [
+     {
+      "slotId": 1,
+      "guaranteedCount": 25,
+      "wishPoolId": 57,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     },
+     {
+      "slotId": 2,
+      "guaranteedCount": 50,
+      "wishPoolId": 56,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     }
+    ],
+    "activeRewardInfo": [
+     {
+      "recruitCnt": 10,
+      "rewardId": 2300311
+     },
+     {
+      "recruitCnt": 20,
+      "rewardId": 2300312
+     },
+     {
+      "recruitCnt": 40,
+      "rewardId": 2300313
+     }
+    ]
+   }
+  ],
+  "367": [
+   {
+    "wishId": 1,
+    "slotCount": 2,
+    "zoneInfo": "0",
+    "slots": [
+     {
+      "slotId": 1,
+      "guaranteedCount": 25,
+      "wishPoolId": 82,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     },
+     {
+      "slotId": 2,
+      "guaranteedCount": 50,
+      "wishPoolId": 81,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     }
+    ],
+    "activeRewardInfo": [
+     {
+      "recruitCnt": 10,
+      "rewardId": 2300311
+     },
+     {
+      "recruitCnt": 20,
+      "rewardId": 2300312
+     },
+     {
+      "recruitCnt": 40,
+      "rewardId": 2300313
+     }
+    ]
+   }
+  ],
+  "368": [
+   {
+    "wishId": 1,
+    "slotCount": 1,
+    "zoneInfo": "0",
+    "slots": [
+     {
+      "slotId": 1,
+      "guaranteedCount": 100,
+      "wishPoolId": 80,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     }
+    ],
+    "activeRewardInfo": [
+     {
+      "recruitCnt": 25,
+      "rewardId": 2300222
+     },
+     {
+      "recruitCnt": 50,
+      "rewardId": 2300223
+     },
+     {
+      "recruitCnt": 80,
+      "rewardId": 2300224
+     }
+    ]
+   }
+  ],
+  "373": [
+   {
+    "wishId": 1,
+    "slotCount": 2,
+    "zoneInfo": "0",
+    "slots": [
+     {
+      "slotId": 1,
+      "guaranteedCount": 25,
+      "wishPoolId": 87,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     },
+     {
+      "slotId": 2,
+      "guaranteedCount": 50,
+      "wishPoolId": 86,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     }
+    ],
+    "activeRewardInfo": [
+     {
+      "recruitCnt": 10,
+      "rewardId": 2300311
+     },
+     {
+      "recruitCnt": 20,
+      "rewardId": 2300312
+     },
+     {
+      "recruitCnt": 40,
+      "rewardId": 2300313
+     }
+    ]
+   }
+  ],
+  "376": [
+   {
+    "wishId": 1,
+    "slotCount": 2,
+    "zoneInfo": "0",
+    "slots": [
+     {
+      "slotId": 1,
+      "guaranteedCount": 90,
+      "wishPoolId": 88,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     },
+     {
+      "slotId": 2,
+      "guaranteedCount": 180,
+      "wishPoolId": 88,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     }
+    ],
+    "activeRewardInfo": [
+     {
+      "recruitCnt": 50,
+      "rewardId": 2300311
+     },
+     {
+      "recruitCnt": 100,
+      "rewardId": 2300312
+     },
+     {
+      "recruitCnt": 160,
+      "rewardId": 2300313
+     }
+    ]
+   }
+  ],
+  "377": [
+   {
+    "wishId": 1,
+    "slotCount": 1,
+    "zoneInfo": "0",
+    "slots": [
+     {
+      "slotId": 1,
+      "guaranteedCount": 50,
+      "wishPoolId": 88,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     }
+    ],
+    "activeRewardInfo": [
+     {
+      "recruitCnt": 10,
+      "rewardId": 2300311
+     },
+     {
+      "recruitCnt": 20,
+      "rewardId": 2300312
+     },
+     {
+      "recruitCnt": 40,
+      "rewardId": 2300313
+     }
+    ]
+   }
+  ],
+  "385": [
+   {
+    "wishId": 1,
+    "slotCount": 2,
+    "zoneInfo": "0",
+    "slots": [
+     {
+      "slotId": 1,
+      "guaranteedCount": 25,
+      "wishPoolId": 92,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     },
+     {
+      "slotId": 2,
+      "guaranteedCount": 50,
+      "wishPoolId": 91,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     }
+    ],
+    "activeRewardInfo": [
+     {
+      "recruitCnt": 10,
+      "rewardId": 2300311
+     },
+     {
+      "recruitCnt": 20,
+      "rewardId": 2300312
+     },
+     {
+      "recruitCnt": 40,
+      "rewardId": 2300313
+     }
+    ]
+   }
+  ],
+  "428": [
+   {
+    "wishId": 1,
+    "slotCount": 2,
+    "zoneInfo": "0",
+    "slots": [
+     {
+      "slotId": 1,
+      "guaranteedCount": 50,
+      "wishPoolId": 49,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     },
+     {
+      "slotId": 2,
+      "guaranteedCount": 100,
+      "wishPoolId": 48,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     }
+    ],
+    "activeRewardInfo": [
+     {
+      "recruitCnt": 40,
+      "rewardId": 2300326
+     },
+     {
+      "recruitCnt": 80,
+      "rewardId": 2300327
+     },
+     {
+      "recruitCnt": 120,
+      "rewardId": 2300328
+     }
+    ]
+   }
+  ],
+  "433": [
+   {
+    "wishId": 1,
+    "slotCount": 2,
+    "zoneInfo": "0",
+    "slots": [
+     {
+      "slotId": 1,
+      "guaranteedCount": 25,
+      "wishPoolId": 65,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     },
+     {
+      "slotId": 2,
+      "guaranteedCount": 50,
+      "wishPoolId": 64,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     }
+    ],
+    "activeRewardInfo": [
+     {
+      "recruitCnt": 10,
+      "rewardId": 2300311
+     },
+     {
+      "recruitCnt": 20,
+      "rewardId": 2300312
+     },
+     {
+      "recruitCnt": 40,
+      "rewardId": 2300313
+     }
+    ]
+   }
+  ],
+  "439": [
+   {
+    "wishId": 1,
+    "slotCount": 2,
+    "zoneInfo": "0",
+    "slots": [
+     {
+      "slotId": 1,
+      "guaranteedCount": 50,
+      "wishPoolId": 71,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     },
+     {
+      "slotId": 2,
+      "guaranteedCount": 100,
+      "wishPoolId": 70,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     }
+    ],
+    "activeRewardInfo": [
+     {
+      "recruitCnt": 40,
+      "rewardId": 2300326
+     },
+     {
+      "recruitCnt": 80,
+      "rewardId": 2300327
+     },
+     {
+      "recruitCnt": 120,
+      "rewardId": 2300328
+     }
+    ]
+   }
+  ],
+  "451": [
+   {
+    "wishId": 1,
+    "slotCount": 2,
+    "zoneInfo": "0",
+    "slots": [
+     {
+      "slotId": 1,
+      "guaranteedCount": 25,
+      "wishPoolId": 57,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     },
+     {
+      "slotId": 2,
+      "guaranteedCount": 50,
+      "wishPoolId": 56,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     }
+    ],
+    "activeRewardInfo": [
+     {
+      "recruitCnt": 10,
+      "rewardId": 2300311
+     },
+     {
+      "recruitCnt": 20,
+      "rewardId": 2300312
+     },
+     {
+      "recruitCnt": 40,
+      "rewardId": 2300313
+     }
+    ]
+   }
+  ],
+  "456": [
+   {
+    "wishId": 1,
+    "slotCount": 2,
+    "zoneInfo": "0",
+    "slots": [
+     {
+      "slotId": 1,
+      "guaranteedCount": 25,
+      "wishPoolId": 57,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     },
+     {
+      "slotId": 2,
+      "guaranteedCount": 50,
+      "wishPoolId": 56,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     }
+    ],
+    "activeRewardInfo": [
+     {
+      "recruitCnt": 10,
+      "rewardId": 2300311
+     },
+     {
+      "recruitCnt": 20,
+      "rewardId": 2300312
+     },
+     {
+      "recruitCnt": 40,
+      "rewardId": 2300313
+     }
+    ]
+   }
+  ],
+  "463": [
+   {
+    "wishId": 1,
+    "slotCount": 2,
+    "zoneInfo": "0",
+    "slots": [
+     {
+      "slotId": 1,
+      "guaranteedCount": 25,
+      "wishPoolId": 57,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     },
+     {
+      "slotId": 2,
+      "guaranteedCount": 50,
+      "wishPoolId": 56,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     }
+    ],
+    "activeRewardInfo": [
+     {
+      "recruitCnt": 10,
+      "rewardId": 2300311
+     },
+     {
+      "recruitCnt": 20,
+      "rewardId": 2300312
+     },
+     {
+      "recruitCnt": 40,
+      "rewardId": 2300313
+     }
+    ]
+   }
+  ],
+  "478": [
+   {
+    "wishId": 1,
+    "slotCount": 2,
+    "zoneInfo": "0",
+    "slots": [
+     {
+      "slotId": 1,
+      "guaranteedCount": 12,
+      "wishPoolId": 82,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     },
+     {
+      "slotId": 2,
+      "guaranteedCount": 25,
+      "wishPoolId": 81,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     }
+    ],
+    "activeRewardInfo": [
+     {
+      "recruitCnt": 5,
+      "rewardId": 2300311
+     },
+     {
+      "recruitCnt": 10,
+      "rewardId": 2300312
+     },
+     {
+      "recruitCnt": 20,
+      "rewardId": 2300313
+     }
+    ]
+   }
+  ],
+  "481": [
+   {
+    "wishId": 1,
+    "slotCount": 2,
+    "zoneInfo": "0",
+    "slots": [
+     {
+      "slotId": 1,
+      "guaranteedCount": 25,
+      "wishPoolId": 82,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     },
+     {
+      "slotId": 2,
+      "guaranteedCount": 50,
+      "wishPoolId": 81,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     }
+    ],
+    "activeRewardInfo": [
+     {
+      "recruitCnt": 10,
+      "rewardId": 2300311
+     },
+     {
+      "recruitCnt": 20,
+      "rewardId": 2300312
+     },
+     {
+      "recruitCnt": 40,
+      "rewardId": 2300313
+     }
+    ]
+   }
+  ],
+  "494": [
+   {
+    "wishId": 1,
+    "slotCount": 2,
+    "zoneInfo": "0",
+    "slots": [
+     {
+      "slotId": 1,
+      "guaranteedCount": 50,
+      "wishPoolId": 87,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     },
+     {
+      "slotId": 2,
+      "guaranteedCount": 100,
+      "wishPoolId": 86,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     }
+    ],
+    "activeRewardInfo": [
+     {
+      "recruitCnt": 20,
+      "rewardId": 2300326
+     },
+     {
+      "recruitCnt": 40,
+      "rewardId": 2300327
+     },
+     {
+      "recruitCnt": 80,
+      "rewardId": 2300328
+     }
+    ]
+   }
+  ],
+  "534": [
+   {
+    "wishId": 1,
+    "slotCount": 2,
+    "zoneInfo": "0",
+    "slots": [
+     {
+      "slotId": 1,
+      "guaranteedCount": 50,
+      "wishPoolId": 87,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     },
+     {
+      "slotId": 2,
+      "guaranteedCount": 100,
+      "wishPoolId": 86,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     }
+    ],
+    "activeRewardInfo": [
+     {
+      "recruitCnt": 20,
+      "rewardId": 2300326
+     },
+     {
+      "recruitCnt": 40,
+      "rewardId": 2300327
+     },
+     {
+      "recruitCnt": 80,
+      "rewardId": 2300328
+     }
+    ]
+   }
+  ],
+  "539": [
+   {
+    "wishId": 1,
+    "slotCount": 3,
+    "zoneInfo": "0",
+    "slots": [
+     {
+      "slotId": 1,
+      "guaranteedCount": 50,
+      "wishPoolId": 89,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     },
+     {
+      "slotId": 2,
+      "guaranteedCount": 200,
+      "wishPoolId": 90,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     },
+     {
+      "slotId": 3,
+      "guaranteedCount": 100,
+      "wishPoolId": 89,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     }
+    ],
+    "activeRewardInfo": [
+     {
+      "recruitCnt": 20,
+      "rewardId": 2300326
+     },
+     {
+      "recruitCnt": 40,
+      "rewardId": 2300327
+     },
+     {
+      "recruitCnt": 80,
+      "rewardId": 2300328
+     }
+    ]
+   }
+  ],
+  "549": [
+   {
+    "wishId": 1,
+    "slotCount": 1,
+    "zoneInfo": "0",
+    "slots": [
+     {
+      "slotId": 1,
+      "guaranteedCount": 100,
+      "wishPoolId": 91,
+      "intoLimit": 1,
+      "guaCntFluctuation": null
+     }
+    ],
+    "activeRewardInfo": [
+     {
+      "recruitCnt": 10,
+      "rewardId": 2300311
+     },
+     {
+      "recruitCnt": 20,
+      "rewardId": 2300312
+     },
+     {
+      "recruitCnt": 40,
+      "rewardId": 2300313
+     }
+    ]
+   }
+  ]
+ },
+ "select": {
+  "10": [
+   {
+    "rewardId": 2000058,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000040,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000048,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   }
+  ],
+  "11": [
+   {
+    "rewardId": 2020072,
+    "typeId": 2,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2020005,
+    "typeId": 2,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2020159,
+    "typeId": 2,
+    "rareId": 3,
+    "needRedDot": null
+   }
+  ],
+  "12": [
+   {
+    "rewardId": 2000053,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000052,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   }
+  ],
+  "13": [
+   {
+    "rewardId": 2000018,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000048,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000054,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000058,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000068,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000082,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000040,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000086,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000090,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000096,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000097,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000007,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000012,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000013,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000014,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000023,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000025,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000027,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000029,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000033,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000034,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000035,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   }
+  ],
+  "26": [
+   {
+    "rewardId": 2000052,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000053,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000059,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000081,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000083,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000088,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   }
+  ],
+  "27": [
+   {
+    "rewardId": 2000018,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000048,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000054,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000058,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000068,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000082,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000040,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000086,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000090,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000096,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000097,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000007,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000012,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000013,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000014,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000023,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000025,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000027,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000029,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000033,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000034,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000035,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000101,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000100,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000111,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   }
+  ],
+  "32": [
+   {
+    "rewardId": 2020012,
+    "typeId": 2,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2020022,
+    "typeId": 2,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2020023,
+    "typeId": 2,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2020029,
+    "typeId": 2,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2020046,
+    "typeId": 2,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2020064,
+    "typeId": 2,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2020073,
+    "typeId": 2,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2020079,
+    "typeId": 2,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2020201,
+    "typeId": 2,
+    "rareId": 2,
+    "needRedDot": null
+   }
+  ],
+  "36": [
+   {
+    "rewardId": 2000052,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000053,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000081,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   }
+  ],
+  "37": [
+   {
+    "rewardId": 2000018,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000048,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000054,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000058,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000068,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000082,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000040,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000086,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000090,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000096,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000097,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000007,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000012,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000013,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000014,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000023,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000025,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000027,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000029,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000033,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000034,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000035,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000101,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   }
+  ],
+  "48": [
+   {
+    "rewardId": 2000052,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000053,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000081,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   }
+  ],
+  "49": [
+   {
+    "rewardId": 2000018,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000048,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000054,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000058,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000068,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000082,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000040,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000086,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000090,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000096,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000097,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000007,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000012,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000013,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000014,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000023,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000025,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000027,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000029,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000033,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000034,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000035,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000101,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000111,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   }
+  ],
+  "56": [
+   {
+    "rewardId": 2000052,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000053,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000059,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000081,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000083,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000088,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000070,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000084,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   }
+  ],
+  "57": [
+   {
+    "rewardId": 2000018,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000048,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000054,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000058,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000068,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000082,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000040,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000086,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000090,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000096,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000097,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000007,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000012,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000013,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000014,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000023,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000025,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000027,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000029,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000033,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000034,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000035,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000101,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000100,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000111,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000072,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   }
+  ],
+  "64": [
+   {
+    "rewardId": 2000052,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000053,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000059,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000081,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000083,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000088,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000070,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000084,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   }
+  ],
+  "65": [
+   {
+    "rewardId": 2000018,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000048,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000054,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000058,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000068,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000082,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000040,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000086,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000090,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000096,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000097,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000007,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000012,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000013,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000014,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000023,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000025,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000027,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000029,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000033,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000034,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000035,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000101,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000100,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000111,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000072,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   }
+  ],
+  "70": [
+   {
+    "rewardId": 2000052,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000053,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000059,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000081,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000083,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000088,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000070,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000084,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   }
+  ],
+  "71": [
+   {
+    "rewardId": 2000018,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000048,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000054,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000058,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000068,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000082,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000040,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000086,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000090,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000096,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000097,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000007,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000012,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000013,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000014,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000023,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000025,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000027,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000029,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000033,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000034,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000035,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000101,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000100,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000111,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000072,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   }
+  ],
+  "80": [
+   {
+    "rewardId": 2000083,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000084,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000089,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000099,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000109,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000095,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   }
+  ],
+  "81": [
+   {
+    "rewardId": 2000052,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000053,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000059,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000081,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000083,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000088,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000070,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000084,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000037,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000067,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000095,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000089,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000099,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000109,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   }
+  ],
+  "82": [
+   {
+    "rewardId": 2000018,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000048,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000054,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000058,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000068,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000082,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000040,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000086,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000090,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000096,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000097,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000007,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000012,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000013,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000014,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000023,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000025,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000027,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000029,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000033,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000034,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000035,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000101,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000100,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000111,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000072,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000038,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   }
+  ],
+  "86": [
+   {
+    "rewardId": 2000052,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000053,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000059,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000081,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000083,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000088,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000070,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000084,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000037,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000067,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000095,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000089,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000099,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000109,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000112,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000154,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   }
+  ],
+  "87": [
+   {
+    "rewardId": 2000018,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000048,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000054,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000058,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000068,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000082,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000040,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000086,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000090,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000096,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000097,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000007,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000012,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000013,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000014,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000023,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000025,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000027,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000029,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000033,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000034,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000035,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000101,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000100,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000111,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000072,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000038,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000114,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000120,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000129,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000156,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   }
+  ],
+  "88": [
+   {
+    "rewardId": 2000088,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000053,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000081,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000070,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000037,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000059,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": null
+   }
+  ],
+  "89": [
+   {
+    "rewardId": 2000052,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000053,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000059,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000081,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000083,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000088,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000070,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000084,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000037,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000067,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000095,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000089,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000099,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000109,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000112,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000154,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000186,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000183,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000163,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000162,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000155,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000135,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000160,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   }
+  ],
+  "90": [
+   {
+    "rewardId": 2000079,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000094,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000087,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000108,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000117,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000126,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000153,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000065,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   }
+  ],
+  "91": [
+   {
+    "rewardId": 2000037,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000039,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000052,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000053,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000059,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000067,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000070,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000081,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000083,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000084,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000085,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000088,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000089,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000095,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000099,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000109,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000112,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000135,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000154,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000155,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000162,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000163,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000183,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000160,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000186,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000045,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000057,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000188,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   }
+  ],
+  "92": [
+   {
+    "rewardId": 2000018,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000048,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000054,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000058,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000068,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000082,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000040,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000086,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000090,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000096,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000097,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000007,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000012,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000013,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000014,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000023,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000025,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000027,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000029,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000033,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000034,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000035,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000101,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000100,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000111,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000072,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000038,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000114,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000120,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000129,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000156,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000168,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000184,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000189,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   },
+   {
+    "rewardId": 2000303,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": null
+   }
+  ]
+ },
+ "candidates": {
+  "2000058": {
+   "rewardId": 2000058,
+   "typeId": 1,
+   "rareId": 3,
+   "needRedDot": null,
+   "itemId": 1058,
+   "num": 1,
+   "itemName": "廉颇",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄廉颇。如果已经解锁，将获得廉颇信物。",
+   "targetId": 58
+  },
+  "2000040": {
+   "rewardId": 2000040,
+   "typeId": 1,
+   "rareId": 3,
+   "needRedDot": null,
+   "itemId": 1040,
+   "num": 1,
+   "itemName": "孙尚香",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄孙尚香。如果已经解锁，将获得孙尚香信物。",
+   "targetId": 40
+  },
+  "2000048": {
+   "rewardId": 2000048,
+   "typeId": 1,
+   "rareId": 3,
+   "needRedDot": null,
+   "itemId": 1048,
+   "num": 1,
+   "itemName": "李广",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄李广。如果已经解锁，将获得李广信物。",
+   "targetId": 48
+  },
+  "2020072": {
+   "rewardId": 2020072,
+   "typeId": 2,
+   "rareId": 3,
+   "needRedDot": null,
+   "itemId": 20072,
+   "num": 1,
+   "itemName": "弱点进攻",
+   "itemType": 70,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁技能弱点进攻。如果已经解锁，将获得弱点进攻信物。",
+   "targetId": 200072
+  },
+  "2020005": {
+   "rewardId": 2020005,
+   "typeId": 2,
+   "rareId": 3,
+   "needRedDot": null,
+   "itemId": 20005,
+   "num": 1,
+   "itemName": "怒火猛攻",
+   "itemType": 70,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁技能怒火猛攻。如果已经解锁，将获得怒火猛攻信物。",
+   "targetId": 200005
+  },
+  "2020159": {
+   "rewardId": 2020159,
+   "typeId": 2,
+   "rareId": 3,
+   "needRedDot": null,
+   "itemId": 20159,
+   "num": 1,
+   "itemName": "沸腾战吼",
+   "itemType": 70,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁技能沸腾战吼。如果已经解锁，将获得沸腾战吼信物。",
+   "targetId": 200159
+  },
+  "2000053": {
+   "rewardId": 2000053,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1053,
+   "num": 1,
+   "itemName": "张飞",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄张飞。如果已经解锁，将获得张飞信物。",
+   "targetId": 53
+  },
+  "2000052": {
+   "rewardId": 2000052,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1052,
+   "num": 1,
+   "itemName": "芈月",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄芈月。如果已经解锁，将获得芈月信物。",
+   "targetId": 52
+  },
+  "2000018": {
+   "rewardId": 2000018,
+   "typeId": 1,
+   "rareId": 3,
+   "needRedDot": null,
+   "itemId": 1018,
+   "num": 1,
+   "itemName": "曹操",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄曹操。如果已经解锁，将获得曹操信物。",
+   "targetId": 18
+  },
+  "2000054": {
+   "rewardId": 2000054,
+   "typeId": 1,
+   "rareId": 3,
+   "needRedDot": null,
+   "itemId": 1054,
+   "num": 1,
+   "itemName": "鬼谷子",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄鬼谷子。如果已经解锁，将获得鬼谷子信物。",
+   "targetId": 54
+  },
+  "2000068": {
+   "rewardId": 2000068,
+   "typeId": 1,
+   "rareId": 3,
+   "needRedDot": null,
+   "itemId": 1068,
+   "num": 1,
+   "itemName": "夏侯惇",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄夏侯惇。如果已经解锁，将获得夏侯惇信物。",
+   "targetId": 68
+  },
+  "2000082": {
+   "rewardId": 2000082,
+   "typeId": 1,
+   "rareId": 3,
+   "needRedDot": null,
+   "itemId": 1082,
+   "num": 1,
+   "itemName": "李靖",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄李靖。如果已经解锁，将获得李靖信物。",
+   "targetId": 82
+  },
+  "2000086": {
+   "rewardId": 2000086,
+   "typeId": 1,
+   "rareId": 3,
+   "needRedDot": null,
+   "itemId": 1086,
+   "num": 1,
+   "itemName": "李牧",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄李牧。如果已经解锁，将获得李牧信物。",
+   "targetId": 86
+  },
+  "2000090": {
+   "rewardId": 2000090,
+   "typeId": 1,
+   "rareId": 3,
+   "needRedDot": null,
+   "itemId": 1090,
+   "num": 1,
+   "itemName": "勾践",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄勾践。如果已经解锁，将获得勾践信物。",
+   "targetId": 90
+  },
+  "2000096": {
+   "rewardId": 2000096,
+   "typeId": 1,
+   "rareId": 3,
+   "needRedDot": null,
+   "itemId": 1096,
+   "num": 1,
+   "itemName": "SP花木兰",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄SP花木兰。如果已经解锁，将获得SP花木兰信物。",
+   "targetId": 96
+  },
+  "2000097": {
+   "rewardId": 2000097,
+   "typeId": 1,
+   "rareId": 3,
+   "needRedDot": null,
+   "itemId": 1097,
+   "num": 1,
+   "itemName": "程咬金",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄程咬金。如果已经解锁，将获得程咬金信物。",
+   "targetId": 97
+  },
+  "2000007": {
+   "rewardId": 2000007,
+   "typeId": 1,
+   "rareId": 3,
+   "needRedDot": null,
+   "itemId": 1007,
+   "num": 1,
+   "itemName": "项楚",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄项楚。如果已经解锁，将获得项楚信物。",
+   "targetId": 7
+  },
+  "2000012": {
+   "rewardId": 2000012,
+   "typeId": 1,
+   "rareId": 3,
+   "needRedDot": null,
+   "itemId": 1012,
+   "num": 1,
+   "itemName": "萨拉丁",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄萨拉丁。如果已经解锁，将获得萨拉丁信物。",
+   "targetId": 12
+  },
+  "2000013": {
+   "rewardId": 2000013,
+   "typeId": 1,
+   "rareId": 3,
+   "needRedDot": null,
+   "itemId": 1013,
+   "num": 1,
+   "itemName": "列奥尼达",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄列奥尼达。如果已经解锁，将获得列奥尼达信物。",
+   "targetId": 13
+  },
+  "2000014": {
+   "rewardId": 2000014,
+   "typeId": 1,
+   "rareId": 3,
+   "needRedDot": null,
+   "itemId": 1014,
+   "num": 1,
+   "itemName": "孙武",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄孙武。如果已经解锁，将获得孙武信物。",
+   "targetId": 14
+  },
+  "2000023": {
+   "rewardId": 2000023,
+   "typeId": 1,
+   "rareId": 3,
+   "needRedDot": null,
+   "itemId": 1023,
+   "num": 1,
+   "itemName": "汉尼拔",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄汉尼拔。如果已经解锁，将获得汉尼拔信物。",
+   "targetId": 23
+  },
+  "2000025": {
+   "rewardId": 2000025,
+   "typeId": 1,
+   "rareId": 3,
+   "needRedDot": null,
+   "itemId": 1025,
+   "num": 1,
+   "itemName": "穆桂英",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄穆桂英。如果已经解锁，将获得穆桂英信物。",
+   "targetId": 25
+  },
+  "2000027": {
+   "rewardId": 2000027,
+   "typeId": 1,
+   "rareId": 3,
+   "needRedDot": null,
+   "itemId": 1027,
+   "num": 1,
+   "itemName": "兰陵王",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄兰陵王。如果已经解锁，将获得兰陵王信物。",
+   "targetId": 27
+  },
+  "2000029": {
+   "rewardId": 2000029,
+   "typeId": 1,
+   "rareId": 3,
+   "needRedDot": null,
+   "itemId": 1029,
+   "num": 1,
+   "itemName": "白起",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄白起。如果已经解锁，将获得白起信物。",
+   "targetId": 29
+  },
+  "2000033": {
+   "rewardId": 2000033,
+   "typeId": 1,
+   "rareId": 3,
+   "needRedDot": null,
+   "itemId": 1033,
+   "num": 1,
+   "itemName": "诸葛亮",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄诸葛亮。如果已经解锁，将获得诸葛亮信物。",
+   "targetId": 33
+  },
+  "2000034": {
+   "rewardId": 2000034,
+   "typeId": 1,
+   "rareId": 3,
+   "needRedDot": null,
+   "itemId": 1034,
+   "num": 1,
+   "itemName": "屋大维",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄屋大维。如果已经解锁，将获得屋大维信物。",
+   "targetId": 34
+  },
+  "2000035": {
+   "rewardId": 2000035,
+   "typeId": 1,
+   "rareId": 3,
+   "needRedDot": null,
+   "itemId": 1035,
+   "num": 1,
+   "itemName": "韩信",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄韩信。如果已经解锁，将获得韩信信物。",
+   "targetId": 35
+  },
+  "2000059": {
+   "rewardId": 2000059,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1059,
+   "num": 1,
+   "itemName": "张良",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄张良。如果已经解锁，将获得张良信物。",
+   "targetId": 59
+  },
+  "2000081": {
+   "rewardId": 2000081,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1081,
+   "num": 1,
+   "itemName": "黄忠",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄黄忠。如果已经解锁，将获得黄忠信物。",
+   "targetId": 81
+  },
+  "2000083": {
+   "rewardId": 2000083,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1083,
+   "num": 1,
+   "itemName": "孙权",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄孙权。如果已经解锁，将获得孙权信物。",
+   "targetId": 83
+  },
+  "2000088": {
+   "rewardId": 2000088,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1088,
+   "num": 1,
+   "itemName": "荆轲",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄荆轲。如果已经解锁，将获得荆轲信物。",
+   "targetId": 88
+  },
+  "2000101": {
+   "rewardId": 2000101,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1101,
+   "num": 1,
+   "itemName": "钟无艳",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄钟无艳。如果已经解锁，将获得钟无艳信物。",
+   "targetId": 101
+  },
+  "2000100": {
+   "rewardId": 2000100,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1100,
+   "num": 1,
+   "itemName": "夫差",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄夫差。如果已经解锁，将获得夫差信物。",
+   "targetId": 100
+  },
+  "2000111": {
+   "rewardId": 2000111,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1111,
+   "num": 1,
+   "itemName": "狄仁杰",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄狄仁杰。如果已经解锁，将获得狄仁杰信物。",
+   "targetId": 111
+  },
+  "2020012": {
+   "rewardId": 2020012,
+   "typeId": 2,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 20012,
+   "num": 1,
+   "itemName": "沉默誓言",
+   "itemType": 70,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁技能沉默誓言。如果已经解锁，将获得沉默誓言信物。",
+   "targetId": 200012
+  },
+  "2020022": {
+   "rewardId": 2020022,
+   "typeId": 2,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 20022,
+   "num": 1,
+   "itemName": "孤注一掷",
+   "itemType": 70,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁技能孤注一掷。如果已经解锁，将获得孤注一掷信物。",
+   "targetId": 200022
+  },
+  "2020023": {
+   "rewardId": 2020023,
+   "typeId": 2,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 20023,
+   "num": 1,
+   "itemName": "狂怒血脉",
+   "itemType": 70,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁技能狂怒血脉。如果已经解锁，将获得狂怒血脉信物。",
+   "targetId": 200023
+  },
+  "2020029": {
+   "rewardId": 2020029,
+   "typeId": 2,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 20029,
+   "num": 1,
+   "itemName": "胜利军规",
+   "itemType": 70,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁技能胜利军规。如果已经解锁，将获得胜利军规信物。",
+   "targetId": 200029
+  },
+  "2020046": {
+   "rewardId": 2020046,
+   "typeId": 2,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 20046,
+   "num": 1,
+   "itemName": "敏锐洞察",
+   "itemType": 70,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁技能敏锐洞察。如果已经解锁，将获得敏锐洞察信物。",
+   "targetId": 200046
+  },
+  "2020064": {
+   "rewardId": 2020064,
+   "typeId": 2,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 20064,
+   "num": 1,
+   "itemName": "胜利的代价",
+   "itemType": 70,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁技能胜利的代价。如果已经解锁，将获得胜利的代价信物。",
+   "targetId": 200064
+  },
+  "2020073": {
+   "rewardId": 2020073,
+   "typeId": 2,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 20073,
+   "num": 1,
+   "itemName": "侵蚀之焰",
+   "itemType": 70,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁技能侵蚀之焰。如果已经解锁，将获得侵蚀之焰信物。",
+   "targetId": 200073
+  },
+  "2020079": {
+   "rewardId": 2020079,
+   "typeId": 2,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 20079,
+   "num": 1,
+   "itemName": "波澜攻势",
+   "itemType": 70,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁技能波澜攻势。如果已经解锁，将获得波澜攻势信物。",
+   "targetId": 200079
+  },
+  "2020201": {
+   "rewardId": 2020201,
+   "typeId": 2,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 20201,
+   "num": 1,
+   "itemName": "伏虎定邦",
+   "itemType": 70,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁技能伏虎定邦。如果已经解锁，将获得伏虎定邦信物。",
+   "targetId": 200201
+  },
+  "2000070": {
+   "rewardId": 2000070,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1070,
+   "num": 1,
+   "itemName": "SP关羽",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄SP关羽。如果已经解锁，将获得SP关羽信物。",
+   "targetId": 70
+  },
+  "2000084": {
+   "rewardId": 2000084,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1084,
+   "num": 1,
+   "itemName": "上官婉儿",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄上官婉儿。如果已经解锁，将获得上官婉儿信物。",
+   "targetId": 84
+  },
+  "2000072": {
+   "rewardId": 2000072,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1072,
+   "num": 1,
+   "itemName": "王翦",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄王翦。如果已经解锁，将获得王翦信物。",
+   "targetId": 72
+  },
+  "2000089": {
+   "rewardId": 2000089,
+   "typeId": 1,
+   "rareId": 3,
+   "needRedDot": null,
+   "itemId": 1089,
+   "num": 1,
+   "itemName": "小乔",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄小乔。如果已经解锁，将获得小乔信物。",
+   "targetId": 89
+  },
+  "2000099": {
+   "rewardId": 2000099,
+   "typeId": 1,
+   "rareId": 3,
+   "needRedDot": null,
+   "itemId": 1099,
+   "num": 1,
+   "itemName": "张辽",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄张辽。如果已经解锁，将获得张辽信物。",
+   "targetId": 99
+  },
+  "2000109": {
+   "rewardId": 2000109,
+   "typeId": 1,
+   "rareId": 3,
+   "needRedDot": null,
+   "itemId": 1109,
+   "num": 1,
+   "itemName": "孙策",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄孙策。如果已经解锁，将获得孙策信物。",
+   "targetId": 109
+  },
+  "2000095": {
+   "rewardId": 2000095,
+   "typeId": 1,
+   "rareId": 3,
+   "needRedDot": null,
+   "itemId": 1095,
+   "num": 1,
+   "itemName": "大乔",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄大乔。如果已经解锁，将获得大乔信物。",
+   "targetId": 95
+  },
+  "2000037": {
+   "rewardId": 2000037,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1037,
+   "num": 1,
+   "itemName": "吕布",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄吕布。如果已经解锁，将获得吕布信物。",
+   "targetId": 37
+  },
+  "2000067": {
+   "rewardId": 2000067,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1067,
+   "num": 1,
+   "itemName": "平阳昭公主",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄平阳昭公主。如果已经解锁，将获得平阳昭公主信物。",
+   "targetId": 67
+  },
+  "2000038": {
+   "rewardId": 2000038,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1038,
+   "num": 1,
+   "itemName": "貂蝉",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄貂蝉。如果已经解锁，将获得貂蝉信物。",
+   "targetId": 38
+  },
+  "2000112": {
+   "rewardId": 2000112,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1112,
+   "num": 1,
+   "itemName": "SP吕布",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄SP吕布。如果已经解锁，将获得SP吕布信物。",
+   "targetId": 112
+  },
+  "2000154": {
+   "rewardId": 2000154,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1154,
+   "num": 1,
+   "itemName": "陆逊",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄陆逊。如果已经解锁，将获得陆逊信物。",
+   "targetId": 154
+  },
+  "2000114": {
+   "rewardId": 2000114,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1114,
+   "num": 1,
+   "itemName": "卫子夫",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄卫子夫。如果已经解锁，将获得卫子夫信物。",
+   "targetId": 114
+  },
+  "2000120": {
+   "rewardId": 2000120,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1120,
+   "num": 1,
+   "itemName": "薛仁贵",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄薛仁贵。如果已经解锁，将获得薛仁贵信物。",
+   "targetId": 120
+  },
+  "2000129": {
+   "rewardId": 2000129,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1129,
+   "num": 1,
+   "itemName": "卓文君",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄卓文君。如果已经解锁，将获得卓文君信物。",
+   "targetId": 129
+  },
+  "2000156": {
+   "rewardId": 2000156,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1156,
+   "num": 1,
+   "itemName": "太平公主",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄太平公主。如果已经解锁，将获得太平公主信物。",
+   "targetId": 156
+  },
+  "2000186": {
+   "rewardId": 2000186,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1186,
+   "num": 1,
+   "itemName": "张角",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄张角。如果已经解锁，将获得张角信物。",
+   "targetId": 186
+  },
+  "2000183": {
+   "rewardId": 2000183,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1183,
+   "num": 1,
+   "itemName": "公孙昔",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄公孙昔。如果已经解锁，将获得公孙昔信物。",
+   "targetId": 183
+  },
+  "2000163": {
+   "rewardId": 2000163,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1163,
+   "num": 1,
+   "itemName": "奢香夫人",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄奢香夫人。如果已经解锁，将获得奢香夫人信物。",
+   "targetId": 163
+  },
+  "2000162": {
+   "rewardId": 2000162,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1162,
+   "num": 1,
+   "itemName": "卫青",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄卫青。如果已经解锁，将获得卫青信物。",
+   "targetId": 162
+  },
+  "2000155": {
+   "rewardId": 2000155,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1155,
+   "num": 1,
+   "itemName": "扁鹊",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄扁鹊。如果已经解锁，将获得扁鹊信物。",
+   "targetId": 155
+  },
+  "2000135": {
+   "rewardId": 2000135,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1135,
+   "num": 1,
+   "itemName": "甄姬",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄甄姬。如果已经解锁，将获得甄姬信物。",
+   "targetId": 135
+  },
+  "2000160": {
+   "rewardId": 2000160,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1160,
+   "num": 1,
+   "itemName": "姬发",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄姬发。如果已经解锁，将获得姬发信物。",
+   "targetId": 160
+  },
+  "2000079": {
+   "rewardId": 2000079,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1079,
+   "num": 1,
+   "itemName": "嬴政",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄嬴政。如果已经解锁，将获得嬴政信物。",
+   "targetId": 79
+  },
+  "2000094": {
+   "rewardId": 2000094,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1094,
+   "num": 1,
+   "itemName": "刘彻",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄刘彻。如果已经解锁，将获得刘彻信物。",
+   "targetId": 94
+  },
+  "2000087": {
+   "rewardId": 2000087,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1087,
+   "num": 1,
+   "itemName": "刘备",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄刘备。如果已经解锁，将获得刘备信物。",
+   "targetId": 87
+  },
+  "2000108": {
+   "rewardId": 2000108,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1108,
+   "num": 1,
+   "itemName": "李世民",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄李世民。如果已经解锁，将获得李世民信物。",
+   "targetId": 108
+  },
+  "2000117": {
+   "rewardId": 2000117,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1117,
+   "num": 1,
+   "itemName": "刘邦",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄刘邦。如果已经解锁，将获得刘邦信物。",
+   "targetId": 117
+  },
+  "2000126": {
+   "rewardId": 2000126,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1126,
+   "num": 1,
+   "itemName": "观星·诸葛亮",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄观星·诸葛亮。如果已经解锁，将获得观星·诸葛亮信物。",
+   "targetId": 126
+  },
+  "2000153": {
+   "rewardId": 2000153,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1153,
+   "num": 1,
+   "itemName": "霍去病",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄霍去病。如果已经解锁，将获得霍去病信物。",
+   "targetId": 153
+  },
+  "2000065": {
+   "rewardId": 2000065,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1065,
+   "num": 1,
+   "itemName": "周瑜",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄周瑜。如果已经解锁，将获得周瑜信物。",
+   "targetId": 65
+  },
+  "2000039": {
+   "rewardId": 2000039,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1039,
+   "num": 1,
+   "itemName": "李白",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄李白。如果已经解锁，将获得李白信物。",
+   "targetId": 39
+  },
+  "2000085": {
+   "rewardId": 2000085,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1085,
+   "num": 1,
+   "itemName": "SP孙武",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄SP孙武。如果已经解锁，将获得SP孙武信物。",
+   "targetId": 85
+  },
+  "2000045": {
+   "rewardId": 2000045,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1045,
+   "num": 1,
+   "itemName": "马超",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄马超。如果已经解锁，将获得马超信物。",
+   "targetId": 45
+  },
+  "2000057": {
+   "rewardId": 2000057,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1057,
+   "num": 1,
+   "itemName": "SP赵云",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄SP赵云。如果已经解锁，将获得SP赵云信物。",
+   "targetId": 57
+  },
+  "2000188": {
+   "rewardId": 2000188,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1188,
+   "num": 1,
+   "itemName": "美人·虞姬",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄美人·虞姬。如果已经解锁，将获得美人·虞姬信物。",
+   "targetId": 188
+  },
+  "2000168": {
+   "rewardId": 2000168,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1168,
+   "num": 1,
+   "itemName": "太史慈",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄太史慈。如果已经解锁，将获得太史慈信物。",
+   "targetId": 168
+  },
+  "2000184": {
+   "rewardId": 2000184,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1184,
+   "num": 1,
+   "itemName": "谢道韫",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄谢道韫。如果已经解锁，将获得谢道韫信物。",
+   "targetId": 184
+  },
+  "2000189": {
+   "rewardId": 2000189,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1189,
+   "num": 1,
+   "itemName": "郑和",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄郑和。如果已经解锁，将获得郑和信物。",
+   "targetId": 189
+  },
+  "2000303": {
+   "rewardId": 2000303,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": null,
+   "itemId": 1303,
+   "num": 1,
+   "itemName": "马云禄",
+   "itemType": 72,
+   "itemQuality": 5,
+   "itemDesc": "获得后，将解锁英雄马云禄。如果已经解锁，将获得马云禄信物。",
+   "targetId": 303
+  }
+ },
+ "rewards": {
+  "2300222": {
+   "raw": {
+    "1": 2300222,
+    "2": 1,
+    "3": 1,
+    "5": {
+     "1": 30092,
+     "2": 1,
+     "3": 10000,
+     "6": 0
+    },
+    "6": 1
+   },
+   "items": [
+    {
+     "id": 30092,
+     "num": 1,
+     "relativeWeight": 10000,
+     "absoluteProbability": null,
+     "expire": null,
+     "effect": 0,
+     "item": {
+      "itemId": 30092,
+      "name": "限时卡池招募券",
+      "typeTxt": "限时卡池招募券",
+      "desc": "可以在荣耀之路解锁的限时招募卡池和英雄集结卡池中使用，跨赛季保留。",
+      "descTxt": "限时卡池招募券",
+      "type": 118,
+      "subType": null,
+      "contentType": 1,
+      "quality": 5,
+      "icon": 30092,
+      "display": 2
+     }
+    }
+   ],
+   "minNum": 1,
+   "maxNum": 1,
+   "numWeight": null,
+   "customizedOrder": 1,
+   "chooseNum": null
+  },
+  "2300223": {
+   "raw": {
+    "1": 2300223,
+    "2": 1,
+    "3": 1,
+    "5": {
+     "1": 30092,
+     "2": 3,
+     "3": 10000,
+     "6": 0
+    },
+    "6": 1
+   },
+   "items": [
+    {
+     "id": 30092,
+     "num": 3,
+     "relativeWeight": 10000,
+     "absoluteProbability": null,
+     "expire": null,
+     "effect": 0,
+     "item": {
+      "itemId": 30092,
+      "name": "限时卡池招募券",
+      "typeTxt": "限时卡池招募券",
+      "desc": "可以在荣耀之路解锁的限时招募卡池和英雄集结卡池中使用，跨赛季保留。",
+      "descTxt": "限时卡池招募券",
+      "type": 118,
+      "subType": null,
+      "contentType": 1,
+      "quality": 5,
+      "icon": 30092,
+      "display": 2
+     }
+    }
+   ],
+   "minNum": 1,
+   "maxNum": 1,
+   "numWeight": null,
+   "customizedOrder": 1,
+   "chooseNum": null
+  },
+  "2300224": {
+   "raw": {
+    "1": 2300224,
+    "2": 1,
+    "3": 1,
+    "5": {
+     "1": 30092,
+     "2": 5,
+     "3": 10000,
+     "6": 0
+    },
+    "6": 1
+   },
+   "items": [
+    {
+     "id": 30092,
+     "num": 5,
+     "relativeWeight": 10000,
+     "absoluteProbability": null,
+     "expire": null,
+     "effect": 0,
+     "item": {
+      "itemId": 30092,
+      "name": "限时卡池招募券",
+      "typeTxt": "限时卡池招募券",
+      "desc": "可以在荣耀之路解锁的限时招募卡池和英雄集结卡池中使用，跨赛季保留。",
+      "descTxt": "限时卡池招募券",
+      "type": 118,
+      "subType": null,
+      "contentType": 1,
+      "quality": 5,
+      "icon": 30092,
+      "display": 2
+     }
+    }
+   ],
+   "minNum": 1,
+   "maxNum": 1,
+   "numWeight": null,
+   "customizedOrder": 1,
+   "chooseNum": null
+  },
+  "2500285": {
+   "raw": {
+    "1": 2500285,
+    "5": "088bc902100121000000000000f03f"
+   },
+   "items": [
+    {
+     "id": 42123,
+     "num": 1,
+     "relativeWeight": null,
+     "absoluteProbability": "000000000000f03f",
+     "expire": null,
+     "effect": null,
+     "item": {
+      "itemId": 42123,
+      "name": "30天祥云祈愿头像框",
+      "typeTxt": "30天祥云祈愿头像框",
+      "desc": "恭祝领主大人达成心愿！\n（如已拥有非限时的该装扮，自动转化为帝国币）",
+      "descTxt": "30天祥云祈愿头像框",
+      "type": 91,
+      "subType": 10052,
+      "contentType": 1,
+      "quality": 4,
+      "icon": 42123,
+      "display": null
+     }
+    }
+   ],
+   "minNum": null,
+   "maxNum": null,
+   "numWeight": null,
+   "customizedOrder": null,
+   "chooseNum": null
+  },
+  "2300311": {
+   "raw": {
+    "1": 2300311,
+    "2": 1,
+    "3": 1,
+    "5": {
+     "1": 7003,
+     "2": 100,
+     "3": 10000
+    },
+    "6": 1
+   },
+   "items": [
+    {
+     "id": 7003,
+     "num": 100,
+     "relativeWeight": 10000,
+     "absoluteProbability": null,
+     "expire": null,
+     "effect": null,
+     "item": {
+      "itemId": 7003,
+      "name": "1帝国币",
+      "typeTxt": "帝国币",
+      "desc": "使用后获得帝国币",
+      "descTxt": "1帝国币",
+      "type": 19,
+      "subType": 15,
+      "contentType": 1,
+      "quality": 4,
+      "icon": 7001,
+      "display": 1
+     }
+    }
+   ],
+   "minNum": 1,
+   "maxNum": 1,
+   "numWeight": null,
+   "customizedOrder": 1,
+   "chooseNum": null
+  },
+  "2300312": {
+   "raw": {
+    "1": 2300312,
+    "2": 1,
+    "3": 1,
+    "5": {
+     "1": 7003,
+     "2": 100,
+     "3": 10000
+    },
+    "6": 1
+   },
+   "items": [
+    {
+     "id": 7003,
+     "num": 100,
+     "relativeWeight": 10000,
+     "absoluteProbability": null,
+     "expire": null,
+     "effect": null,
+     "item": {
+      "itemId": 7003,
+      "name": "1帝国币",
+      "typeTxt": "帝国币",
+      "desc": "使用后获得帝国币",
+      "descTxt": "1帝国币",
+      "type": 19,
+      "subType": 15,
+      "contentType": 1,
+      "quality": 4,
+      "icon": 7001,
+      "display": 1
+     }
+    }
+   ],
+   "minNum": 1,
+   "maxNum": 1,
+   "numWeight": null,
+   "customizedOrder": 1,
+   "chooseNum": null
+  },
+  "2300313": {
+   "raw": {
+    "1": 2300313,
+    "2": 1,
+    "3": 1,
+    "5": {
+     "1": 7003,
+     "2": 200,
+     "3": 10000
+    },
+    "6": 1
+   },
+   "items": [
+    {
+     "id": 7003,
+     "num": 200,
+     "relativeWeight": 10000,
+     "absoluteProbability": null,
+     "expire": null,
+     "effect": null,
+     "item": {
+      "itemId": 7003,
+      "name": "1帝国币",
+      "typeTxt": "帝国币",
+      "desc": "使用后获得帝国币",
+      "descTxt": "1帝国币",
+      "type": 19,
+      "subType": 15,
+      "contentType": 1,
+      "quality": 4,
+      "icon": 7001,
+      "display": 1
+     }
+    }
+   ],
+   "minNum": 1,
+   "maxNum": 1,
+   "numWeight": null,
+   "customizedOrder": 1,
+   "chooseNum": null
+  },
+  "2300326": {
+   "raw": {
+    "1": 2300326,
+    "2": 1,
+    "3": 1,
+    "5": {
+     "1": 7003,
+     "2": 100,
+     "3": 10000
+    },
+    "6": 1
+   },
+   "items": [
+    {
+     "id": 7003,
+     "num": 100,
+     "relativeWeight": 10000,
+     "absoluteProbability": null,
+     "expire": null,
+     "effect": null,
+     "item": {
+      "itemId": 7003,
+      "name": "1帝国币",
+      "typeTxt": "帝国币",
+      "desc": "使用后获得帝国币",
+      "descTxt": "1帝国币",
+      "type": 19,
+      "subType": 15,
+      "contentType": 1,
+      "quality": 4,
+      "icon": 7001,
+      "display": 1
+     }
+    }
+   ],
+   "minNum": 1,
+   "maxNum": 1,
+   "numWeight": null,
+   "customizedOrder": 1,
+   "chooseNum": null
+  },
+  "2300327": {
+   "raw": {
+    "1": 2300327,
+    "2": 1,
+    "3": 1,
+    "5": {
+     "1": 7003,
+     "2": 100,
+     "3": 10000
+    },
+    "6": 1
+   },
+   "items": [
+    {
+     "id": 7003,
+     "num": 100,
+     "relativeWeight": 10000,
+     "absoluteProbability": null,
+     "expire": null,
+     "effect": null,
+     "item": {
+      "itemId": 7003,
+      "name": "1帝国币",
+      "typeTxt": "帝国币",
+      "desc": "使用后获得帝国币",
+      "descTxt": "1帝国币",
+      "type": 19,
+      "subType": 15,
+      "contentType": 1,
+      "quality": 4,
+      "icon": 7001,
+      "display": 1
+     }
+    }
+   ],
+   "minNum": 1,
+   "maxNum": 1,
+   "numWeight": null,
+   "customizedOrder": 1,
+   "chooseNum": null
+  },
+  "2300328": {
+   "raw": {
+    "1": 2300328,
+    "2": 1,
+    "3": 1,
+    "5": {
+     "1": 7003,
+     "2": 100,
+     "3": 10000
+    },
+    "6": 1
+   },
+   "items": [
+    {
+     "id": 7003,
+     "num": 100,
+     "relativeWeight": 10000,
+     "absoluteProbability": null,
+     "expire": null,
+     "effect": null,
+     "item": {
+      "itemId": 7003,
+      "name": "1帝国币",
+      "typeTxt": "帝国币",
+      "desc": "使用后获得帝国币",
+      "descTxt": "1帝国币",
+      "type": 19,
+      "subType": 15,
+      "contentType": 1,
+      "quality": 4,
+      "icon": 7001,
+      "display": 1
+     }
+    }
+   ],
+   "minNum": 1,
+   "maxNum": 1,
+   "numWeight": null,
+   "customizedOrder": 1,
+   "chooseNum": null
+  }
+ }
+}

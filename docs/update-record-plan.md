@@ -1617,12 +1617,12 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - HUD 产量根因：Pan_TopNCommonL 0x3b5207b5480 汇总 resources[].efficiencyPerSec；PlayerResCtrl 0x3b51cd82780 城内输出=commonEfficiency+efficiencyPerSec×GetPeasantWorkCnt+buildingEfficiency+raidResourceLandEfficiency；仍 +7200 待续。
 - 未实机：60101 训练速度（与 60102 互斥+兵力满 6000，仅单测）；战力 +1000 展示位未定位。存档：learned {'50101':1,'50201':1,'60102':1}、coins['15']=1000001644、soldier_train_queue 1000 精锐剑士 single_ms=5000、食物≈142.9 万；证据 analysis/h11_national_strategy_evidence.md §9；图 422–427；README §89；清单 §CK。
 
-## 115. Round 119（2026-12-28）：H11 60301 英雄理财实机（铜币 421/时对账）+ D10 心愿勘查（配置缺失边界）（145 项测试）
+## 115. Round 119（2026-12-28）：H11 60301 英雄理财实机（铜币 421/时对账）+ D10 心愿勘查（历史：当时误判配置缺失；R142 更正为配置存在/本服未接入）（145 项测试）
 
 - 服务端：LORD_SKILL_FINANCE_HERO_ATTR=1324；lord_skill_copper_hour_bonus=30×英雄数；lord_skill_production_rate_bonus(rid=7) 并入铜币产量；60302 内政理财不加成；单测+1（145 项全绿）。
 - 实机（21:16；pid 64741；服务端 21:15 重启）：文化发展树 60201 战时急救（图 428/r1682，260 08a9d6031000，learned total=4）→ 60301 英雄理财（图 429/r1684，260 088dd7031000，learned total=5）→ 存档 learned {'50101':1,'50201':1,'60102':1,'60201':1,'60301':1}（图 430/r1685）。
 - 存档 tick 对账（54.36s）：铜币 +6.357 → ≈421/小时 = 1+30×14 英雄，精确吻合。
-- D10 心愿勘查：2199 ChooseRecruitWish / 2205 GetWishRecruitActiveReward；OnClickWishBtn2 需 showCfg.wishControl + GetWishCfgByPoolId；无心愿配置表（仅协议 tba 命中）→ 心愿不可开、不实现不伪造；D10 心愿仍 ❌。 **（R142 更正：story-1004 实际有 WishRecruitControlConfig_replace 26 行 + 26 个心愿池行 319..549；R119 只搜 dev_cfg/device_pbin 故误判；本服未接入心愿池 → 仍 ❌，见 §138）**
+- D10 心愿勘查（历史；R144 已接入，见 §140）：2199 ChooseRecruitWish / 2205 GetWishRecruitActiveReward；OnClickWishBtn2 需 showCfg.wishControl + GetWishCfgByPoolId；当时误判无心愿配置表（仅协议 tba 命中；R142 更正：story-1004 有 WishRecruitControlConfig 26 行 + 26 个心愿池 319..549，本服未接入）→ 心愿不可开、不实现不伪造；D10 心愿仍 ❌。 **（R142 更正：story-1004 实际有 WishRecruitControlConfig_replace 26 行 + 26 个心愿池行 319..549；R119 只搜 dev_cfg/device_pbin 故误判；当时本服未接入心愿池 → 当时 ❌；R144 已接入，见 §140；§138 为 R142 记录）**
 - 存档：learned 5 节点、coins['15']=1000001644、铜币≈349522（421/时）、训练队列 1000 精锐剑士进行中；证据 analysis/h11_national_strategy_evidence.md §10；图 428–430；README §90；清单 §CL。
 
 ## 116. Round 120（2026-12-28）：C4 训练加速再调查——config 原值 48/240（非缺失）、守卫/取数重读、MiscConf 热更实验已回滚（145 项测试，净变更 0）
@@ -1683,7 +1683,7 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 ## 122. Round 126（2026-12-28）：story-1004 覆盖表对齐审计（建筑升级实机=合并值、MonsterUnit 消费字段无差异、HeroLv 自建偏差、H3 基线、招募池/奖励对齐）
 
 - 方法：拉取 data_story_1004 217 文件 + base 22 表；analysis/audit_story1004.py 逐表 diff（_merge/_replace/_tmerge）。
-- 已对齐：CityBuildingLevelUpConfData（building_levelup.json 已叠加 _merge；427/427 行失配 0；实机 TC 升级页 90万×3/繁荣度 118,050/220,000，图 470–471/r1801–r1802；服务端 prosperity 118050、门槛 220000、时长 166815s 一致；BUILDING_POWER_NOT_ENOUGH 未提交升级）；CastleTechConfData 用 _replace；HeroRecruitGeneralPool（POOL_NAMES 21/21；hotfix=replace+{201,202,203,700}）、HeroRecruitTotalPool_1（55/55）、RecruitPoolPackageConfig（hotfix==replace）、SoldierConf 无覆盖。
+- 已对齐：CityBuildingLevelUpConfData（building_levelup.json 已叠加 _merge；427/427 行失配 0；实机 TC 升级页 90万×3/繁荣度 118,050/220,000，图 470–471/r1801–r1802；服务端 prosperity 118050、门槛 220000、时长 166815s 一致；BUILDING_POWER_NOT_ENOUGH 未提交升级）；CastleTechConfData 用 _replace；HeroRecruitGeneralPool（POOL_NAMES 21/21；hotfix=replace+{201,202,203,700}（历史；R141 已改 {201,202,203,500}））、HeroRecruitTotalPool_1（55/55）、RecruitPoolPackageConfig（hotfix==replace）、SoldierConf 无覆盖。
 - 消费字段无差异：MonsterUnitConf（12/211 level/soldiers/rewardGroup 未变；仅文本/f6；RewardConfData_3_merge 0 差异）；CityBuildingBasic 仅文本。
 - 未消费/仅文本：HeroLotteryPreview、HeroRecommend_1、HeroRecruitMiscConf、BaseHeroRecruitPool、HeroOpenConf、GeneralRecruitController_1、BuildingPowerConf、InnerResourceLandConfData、CombatHeroSkillConf_24（12 技能 desc/效果改动）、MonsterHurtRewardGroupConfData（210 行全改）。
 - 自建偏差：HeroLvConfigData（merge 100 行 expId1/2×Lv1–50；expNeed 累计 Lv2=300/Lv30=1,047,400/Lv50=28,697,400；服务端未消费 flat 300/cap30）；基线 server/hero_lv.json。
@@ -1834,15 +1834,15 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 证据：analysis/r141_official_pool500_yingjie_and_aoepbin_evidence.md、r141_pool500_live_log.txt（22行）、r141_patch_pool500_yingjie.py、_hotfix_before_r141_pool500.pbin、r141_frida_scan.py、r141_memscan2/3.out、r141_maps.txt、mem23/arena.bin（仅本地）、图 558–559、README §112、清单 §CS Round 141。
 - 边界：官方500行无f39→概率/保底/优先顺序自建；今日上限200仅客户端展示、服务端未强制；依赖1379热更（story-1004原表无500行）；五连入口客户端隐藏仅单测；前20优先顺序自建；其余37英杰未逐一激活实机；D10/D13/D15/D16本轮未推进。
 
-## 138. Round 142（2026-12-29）：官方英杰池每日上限 200 服务端强制（实机）+ D10 心愿配置复核（纠错）
+## 138. Round 142（2026-12-29）：官方英杰池每日上限 200 服务端强制（实机）+ D10 心愿配置复核（纠错）；R144 已接入心愿（§140）
 
 - 规则：row 500 f36=200「今日招募次数上限：200」；server/hero_recruit_rules.json 新增 daily_limits.500={daily_limit:200,source,rule}；hero_recruit.DAILY_LIMITS 派生（缺表回退 {500:200}）。
 - 实现：recruit_hero 每日上限块（池19上限后、英杰券预检前）：状态 hero_recruit.dailyLimitCounts[pool]={date,count} 持久化、本地日期跨日归零；remain<=0 → 493 RECRUIT_LIMIT 不抽不扣；count>remain → 截断（daily_limit_stopped）；抽后计数同步 poolDaily[500]=当日计数（552 recruitLimit.dailyRecruitTimes 对齐）；info daily_limit_stopped/daily_limit/daily_used；492 日志 dailyStop/dailyUsed/dailyLimit。
 - 单测 test_yingjie_daily_limit_200_round142（199→单抽第200次成功、count=200、552 dailyRecruitTimes=200、再抽 RECRUIT_LIMIT；198+五连→只抽2扣2券；跨日归零；池600不受影响；存档保持）170→171 项 OK。
 - 实机：干净档+2055×5+dailyLimitCounts.500={2026-12-29,199} → 11:52:53 登录 552(8968B)+1379(73583B) → 11:53:19 单抽（第200次）492 body=17 38004001100120001808480008f4035000 → 日志 RecruitHero pool=500 x1 … newHeroes=[154] … dailyStop=False dailyUsed=200 dailyLimit=200 → 493(41B)+552(9297B)；存档 dailyLimitCounts.500={date:2026-12-29,count:200}、poolDaily.500=200、2055 5→4、英雄15→16、sp1350→1360（图560/r2109 上限前、图561/r2112 第200次后可招募4）→ 11:53:55 第201次 → 客户端仍发492 → RecruitHero rejected pool=500 x0: RECRUIT_LIMIT（493 38B hex=002408ed0310241801220d524543525549545f4c494d49542894d3bbffab3430fbd3bbffab34）→ 客户端通用弹窗「protoId: 492 errorCode: 1」（图562/r2113），存档不变 → 11:54:23 重登保持（552 recruitLimit[500] dailyRecruitTimes=200/totalRecruitTimes=1/durationToFresh=43527）→ 11:54:52 恢复干净档。
-- D10 心愿复核（纠错）：s1004_WishRecruitControlConfig_replace.pbin（1635B/26行；65535版4634B/81行）可读；story-1004 HeroRecruitGeneralPool_replace 含26个心愿池行 id 319,322,326,330,334,345,351,361,367,368,373,376,377,385,428,433,439,451,456,463,478,481,494,534,539,549；样例319心愿招募 type=4 帝国币198/928 f11=500 f15=96 f36=200；322周年心愿/326开拓心愿/368起航心愿/549新服心愿 f11=250 f36=250；Wish 行 319 {1:1,2:1,3:{1:1,2:160,3:10,4:1},4:[{1:48,2:2300222},{1:88,2:2300223},{1:148,2:2300224}],5:'0'}、368 门槛 25/50/80；协议 2199/2205。R119“无心愿配置表”不完整（只搜 dev_cfg/device_pbin）。本服 POOL_GROUP 未含319..549、未消费 Wish 表/2199/2205 → D10 心愿仍 ❌/未实现；性质更正为“官方配置与池行存在（story-1004），本服尚未接入 26 个心愿池与选心愿/领奖流程”。
+- D10 心愿复核（纠错；R144 已接入，见 §140）：s1004_WishRecruitControlConfig_replace.pbin（1635B/26行；65535版4634B/81行）可读；story-1004 HeroRecruitGeneralPool_replace 含26个心愿池行 id 319,322,326,330,334,345,351,361,367,368,373,376,377,385,428,433,439,451,456,463,478,481,494,534,539,549；样例319心愿招募 type=4 帝国币198/928 f11=500 f15=96 f36=200；322周年心愿/326开拓心愿/368起航心愿/549新服心愿 f11=250 f36=250；Wish 行 319 {1:1,2:1,3:{1:1,2:160,3:10,4:1},4:[{1:48,2:2300222},{1:88,2:2300223},{1:148,2:2300224}],5:'0'}、368 门槛 25/50/80；协议 2199/2205。R119“无心愿配置表”不完整（只搜 dev_cfg/device_pbin）。当时本服 POOL_GROUP 未含319..549、未消费 Wish 表/2199/2205 → D10 心愿当时 ❌/未实现（R144 已接入，见 §140）；性质更正为“官方配置与池行存在（story-1004），当时本服尚未接入 26 个心愿池与选心愿/领奖流程（R144 已接入）”。
 - 证据：analysis/r142_yingjie_daily_limit_and_wish_recheck_evidence.md、r142_yingjie_daily_live_log.txt（13行）、_save_before_r142_yingjie_daily.json、图560–562、README §113、清单 §CS Round 142。
-- 边界：客户端未本地化上限文案（通用 protoId:492 errorCode:1）；今日上限200为静态文案；本地日历日；五连隐藏仅单测；f40=99999总上限未强制；跨日仅单测；心愿仅复核未实现。
+- 边界：客户端未本地化上限文案（通用 protoId:492 errorCode:1）；今日上限200为静态文案；本地日历日；五连隐藏仅单测；f40=99999总上限未强制；跨日仅单测；心愿仅复核未实现（R144 已接入，见 §140）。
 - 下一批：D10 心愿池接入（26池+Wish表+2199/2205+实机）→ D9 官方奖励/阈值（AOEPBIN ⚠️）→ D13 悬项 → D15/D16。
 
 ## 139. Round 143（2026-12-29）：清单/D18b 状态列与旧句修正（700/type=8）+ D9 图鉴领奖奖励按图标旁证对齐（实机）
@@ -1854,3 +1854,16 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 边界：奖励道具为图标旁证（非 AtlasRewardData 直读；官方 rewardId 数值仍未知）；档位阈值 num 仍自建 → D9 官方对照仍 ⚠️；图 566/567 为注入态（已恢复干净档）。R142 英杰每日上限 200 已完成实机（§138；即监督“下一批”项）。
 - 证据：analysis/r143_checklist_corrections_d9_reward_icon_evidence.md、r143_d9_reward_icon_live_log.txt（12 行）、图 563–567、README §114、清单 §CS Round 143。
 - 下一批：D10 心愿池接入（26 池 319..549+WishRecruitControlConfig+2199/2205+实机）；奖池推荐/复刻日历；D13 悬项；D15/D16。
+
+## 140. Round 144（2026-12-29）：D10 心愿招募接入（26 个官方心愿池 + 2199/2205 + 552 wishControl + 492/493 心愿抽卡；实机，175 项测试）
+
+- 目标：D10 心愿真正接入——26 个官方心愿池（319–549，story-1004，非自建行）加入服务端池体系；WishRecruitControlConfig/WishSelectPoolConfig 解析；2199 选心愿、2205 领档位奖励、552/1288（wishControl/extroInfo/wishPoolRewardIdSet）、493 field14；实机看到/打开心愿池页签、选愿、抽卡、领档位奖励并重登保持；单测覆盖；不确定处标自建、官方对照 ⚠️。
+- 官方配置（analysis/r144_build_wish_config.py → server/wish_recruit.json 160,430B）：26 池行（f2=4/f8 价格/f12 名称/f15 sort/f18=10/f19/f20/f28/f36=200|250/f39 规则文本/f44=wishConfigIdx/f45-48 wishBgId；330/478 f16=30 f50=1030）；WishRecruitControlConfig 26 行（wishId=1；slotInfo{slotId,guaranteedCount,wishPoolId,intoLimit}；activeRewardInfo{recruitCnt,rewardId}）；WishSelectPoolConfig 27 行（26 个被引用/80 候选；typeId 1=英雄/2=技能）；奖励包：2300222/223/224→30092 限时卡池招募券×1/3/5；2300311/312→7003×100、2300313→×200、2300326/327/328→×100；2500285→42123 30天祥云祈愿头像框×1。
+- 服务端：新增 server/wish_recruit.py（wishState/choose_wish/claim_active_reward/build_wish_control/wish_reward_id_set）；hero_recruit.py（WISH_POOL_IDS 并入 POOL_GROUP 25→51/NAMES/COST_CFG/SKILL_POINTS/DISPLAY_POOL_IDS 20→46 条 field1；_draw_wish_one 官方候选等概率；_wish_draw_batch 逐抽积分/保底/提前完成/完成停分/多槽；跳过通用 5 抽/10 连保底；493 field14 wishSlotInfo；预览=候选并集；wish 日志字段）；player_data.py（extroInfo field12 wishControl 51 池、未选也发 slots 全 0；heroRecruit field43 wishPoolRewardIdSet packed）；game_logic.py（2199→2200+552；2205→552+2206{1:ItemArray}；错误 error_code=1）。
+- 语义：WhetherToDisplayWishPool 仅判池行 f44；GetWishCfgByPoolId 用 wishControl.wishId(1) 匹配 wishPool[].wishId；slots 以 slotId 作数组下标→稠密升序全量；guaranteed=官方 guaranteedCount；beforeGua=心愿积分（每抽+1/五连 5 分；达阈值下一抽必得；提前抽到同样完成；完成后停分）；GetWishRewardState=activeRewarded[recruitCnt]==true；2205 rewardIndex=recruitCnt 阈值（实机 50/100/160 证实；兼容 1-based）；领奖条件 extro.recruitIndex>=recruitCnt；wishPoolRewardIdSet=finishWishReward 汇总（官方 552 样本语义；客户端不读）；493 field14 供 Popup 显示「心愿英雄/已实现/必得」。
+- 单测（171→175 OK）：旧断言 1288 20→46、552 25→51、POOL 25→51；WishRecruitRound144Tests 4 项（配置/2199/抽卡+保底+提前完成+493 field14/2205+重登+7003 包）。
+- 实机（图 568–583；r144_wish_live_log.txt 127 行）：26 心愿池页签（起航特选/周年心愿/新服心愿/神策心愿/赛季心愿…；需重进刷新 1379）→ 376 起航特选两槽（0/90、0/180；档位 50/100/160；上限 250）→ 选愿页官方 6 候选（荆轲/SP关羽/吕布/黄忠/张飞/张良）→ 2199 body=19 08f802 1206 0801 10d8897a 1206 0802 10bb897a → 选荆轲+张良 → 抽 160 次（第1个五连 pull1 荆轲提前完成 wishFinished=[1] beforeGua=0 intoCount=1；第2个五连 pull4 张良提前完成 wishFinished=[2] beforeGua=8；新英雄 88/37/81/70/53/59；sp 1350→2950）→ 弹窗「心愿英雄/已实现/张良 5/180」→ 2205 50/100/160（08f8021032/08f8021064/08f80210a001）→ 2300311/312/313 → 7003×100/×100/×200（2206 30/31/32B）→ 弹窗×100/×100/×200；items[7003] 150→550；档位依次绿勾；重登（552 12,916B）160/160/三档绿勾/两心愿 1/1 保持；恢复干净档（552 11,078B）15 英雄/sp 1350/7003=150/无 99103/无 wishState，面板 0/90、0/180、0/160。
+- 边界（官方对照 ⚠️）：概率提升曲线未找到→候选等概率自建；intoCount/isFinishWish/addTimeSec/finishWishReward 语义/时机自建；赛季池跨赛季清空/每赛季 2 英雄/每英雄 1 次未实现；保底强制、330 intoLimit=2 重开、539 三槽、2500285 228 档仅单测/配置；实机仅 376；resWishVersion 未发；rareId/needRedDot/guaCntFluctuation 未用；wishPoolRewardIdSet 客户端不读；7003 是道具入包；Popup 仅槽 1/2。
+- 证据：analysis/r144_wish_integration_evidence.md、r144_wish_research_a.md、r144_wish_research_b.md、r144_wish_data.json、r144_build_wish_config.py、r144_wish_live_log.txt（127 行）、r144_wish_live_logcat.txt、_save_before_r144_wish.json、_save_after_r144_wish_live.json；图 568–583；清单 D10/§CS Round 144；README §115。
+- 下一批：D9 官方阈值（AOEPBIN ⚠️；奖励 23002/23001 已对齐）→ D13 悬项（1031/244、属性点 +0/+20）→ D15/D16 天赋装备 → 奖池推荐/复刻日历。
+

@@ -1,0 +1,7964 @@
+{
+ "_meta": {
+  "round": "R144",
+  "source": [
+   "analysis/apk_story/s1004_HeroRecruitGeneralPool_replace.pbin",
+   "analysis/apk_story/s1004_WishRecruitControlConfig_replace.pbin",
+   "analysis/story1004/WishSelectPoolConfig_replace.pbin",
+   "chongfan1218.apk:assets/res/main/protobuf/cfg/pbin_story/data_story_1004/HeroRecruitGeneralConfig_replace.pbin",
+   "analysis/decrypted_pbin/RewardConfData_15.pbin + RewardConfData_17.pbin"
+  ],
+  "officialFields": "pool rows/wishControl/select/reward packages 均为官方配置原值；积分与保底推进、intoCount/isFinishWish/finishWishReward 语义为自建（官方对照⚠️）",
+  "poolIds": [
+   319,
+   322,
+   326,
+   330,
+   334,
+   345,
+   351,
+   361,
+   367,
+   368,
+   373,
+   376,
+   377,
+   385,
+   428,
+   433,
+   439,
+   451,
+   456,
+   463,
+   478,
+   481,
+   494,
+   534,
+   539,
+   549
+  ],
+  "unusedWishSelectPoolIds": [
+   11
+  ]
+ },
+ "pools": {
+  "319": {
+   "id": 319,
+   "name": "心愿招募",
+   "poolType": 4,
+   "cost": {
+    "coin": 15,
+    "single": 198,
+    "five": 928
+   },
+   "dailyRecruitPoolNum": 500,
+   "sort": 96,
+   "sceneId": 0,
+   "gainSkillPoints": 10,
+   "tagAtlas": "ui_n_menuhero",
+   "tagSprite": "wishstone",
+   "showTips": 4,
+   "dailyRecruitPoolCliNum": 200,
+   "ruleText": "1. 心愿招募卡池开放期间领主大人可以从 <color=#ffc766>孙尚香、廉颇、李广</color>中任选一位英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>160</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishConfigIdx": 319,
+   "wishBgId": 18,
+   "wishBgId2": 19,
+   "wishBgIdV": 20,
+   "wishBgId2V": 21,
+   "scenePathId": 0,
+   "wishPoolIdList": [
+    10
+   ],
+   "slotCount": 1,
+   "ruleNote": "规则文本 f39 来自官方 story-1004；心愿积分/保底/切换/完成语义部分自建（见 docs）"
+  },
+  "322": {
+   "id": 322,
+   "name": "周年心愿",
+   "poolType": 4,
+   "cost": {
+    "coin": 15,
+    "single": 198,
+    "five": 928
+   },
+   "dailyRecruitPoolNum": 250,
+   "sort": 96,
+   "sceneId": 0,
+   "gainSkillPoints": 10,
+   "tagAtlas": "ui_n_menuhero",
+   "tagSprite": "wishstone",
+   "showTips": 4,
+   "dailyRecruitPoolCliNum": 250,
+   "ruleText": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>100</color>与<color=#ffc766>200</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishConfigIdx": 322,
+   "wishBgId": 36,
+   "wishBgId2": 37,
+   "wishBgIdV": 38,
+   "wishBgId2V": 39,
+   "scenePathId": 0,
+   "wishPoolIdList": [
+    13,
+    12
+   ],
+   "slotCount": 2,
+   "ruleNote": "规则文本 f39 来自官方 story-1004；心愿积分/保底/切换/完成语义部分自建（见 docs）"
+  },
+  "326": {
+   "id": 326,
+   "name": "开拓心愿",
+   "poolType": 4,
+   "cost": {
+    "coin": 15,
+    "single": 198,
+    "five": 928
+   },
+   "dailyRecruitPoolNum": 250,
+   "sort": 96,
+   "sceneId": 0,
+   "gainSkillPoints": 10,
+   "tagAtlas": "ui_n_menuhero",
+   "tagSprite": "wishstone",
+   "showTips": 4,
+   "dailyRecruitPoolCliNum": 250,
+   "ruleText": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>100</color>与<color=#ffc766>200</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishConfigIdx": 326,
+   "wishBgId": 46,
+   "wishBgId2": 47,
+   "wishBgIdV": 48,
+   "wishBgId2V": 49,
+   "scenePathId": 0,
+   "wishPoolIdList": [
+    13,
+    12
+   ],
+   "slotCount": 2,
+   "ruleNote": "规则文本 f39 来自官方 story-1004；心愿积分/保底/切换/完成语义部分自建（见 docs）"
+  },
+  "330": {
+   "id": 330,
+   "name": "技能心愿",
+   "poolType": 4,
+   "cost": {
+    "coin": 1,
+    "single": 198,
+    "five": 928
+   },
+   "dailyRecruitPoolNum": 250,
+   "sort": 97,
+   "sceneId": 30,
+   "gainSkillPoints": 10,
+   "tagAtlas": "ui_n_menuhero",
+   "tagSprite": "wishstone",
+   "showTips": 4,
+   "dailyRecruitPoolCliNum": 250,
+   "ruleText": "1. 心愿招募卡池开放期间领主大人可以从技能列表中选择一个技能进行许愿，共有<color=#ffc766>2</color>次许愿机会；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>60</color>后，下抽必得许愿技能；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿技能！获得许愿技能后视为许愿完成；\n5. 未招募到许愿技能前领主大人可以随时切换许愿技能；\n6. 若领主大人提前招募到了许愿技能，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishConfigIdx": 330,
+   "wishBgId": 70,
+   "wishBgId2": 71,
+   "wishBgIdV": 72,
+   "wishBgId2V": 73,
+   "scenePathId": 1030,
+   "wishPoolIdList": [
+    32
+   ],
+   "slotCount": 1,
+   "ruleNote": "规则文本 f39 来自官方 story-1004；心愿积分/保底/切换/完成语义部分自建（见 docs）"
+  },
+  "334": {
+   "id": 334,
+   "name": "心愿招募",
+   "poolType": 4,
+   "cost": {
+    "coin": 15,
+    "single": 198,
+    "five": 928
+   },
+   "dailyRecruitPoolNum": 250,
+   "sort": 96,
+   "sceneId": 0,
+   "gainSkillPoints": 10,
+   "tagAtlas": "ui_n_menuhero",
+   "tagSprite": "wishstone",
+   "showTips": 4,
+   "dailyRecruitPoolCliNum": 250,
+   "ruleText": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>50</color>与<color=#ffc766>100</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishConfigIdx": 334,
+   "wishBgId": 74,
+   "wishBgId2": 75,
+   "wishBgIdV": 76,
+   "wishBgId2V": 77,
+   "scenePathId": 0,
+   "wishPoolIdList": [
+    37,
+    36
+   ],
+   "slotCount": 2,
+   "ruleNote": "规则文本 f39 来自官方 story-1004；心愿积分/保底/切换/完成语义部分自建（见 docs）"
+  },
+  "345": {
+   "id": 345,
+   "name": "新春心愿",
+   "poolType": 4,
+   "cost": {
+    "coin": 1,
+    "single": 198,
+    "five": 928
+   },
+   "dailyRecruitPoolNum": 250,
+   "sort": 96,
+   "sceneId": 0,
+   "gainSkillPoints": 10,
+   "tagAtlas": "ui_n_menuhero",
+   "tagSprite": "wishstone",
+   "showTips": 4,
+   "dailyRecruitPoolCliNum": 250,
+   "ruleText": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>25</color>与<color=#ffc766>50</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishConfigIdx": 345,
+   "wishBgId": 78,
+   "wishBgId2": 79,
+   "wishBgIdV": 80,
+   "wishBgId2V": 81,
+   "scenePathId": 0,
+   "wishPoolIdList": [
+    27,
+    26
+   ],
+   "slotCount": 2,
+   "ruleNote": "规则文本 f39 来自官方 story-1004；心愿积分/保底/切换/完成语义部分自建（见 docs）"
+  },
+  "351": {
+   "id": 351,
+   "name": "赛季心愿",
+   "poolType": 4,
+   "cost": {
+    "coin": 1,
+    "single": 198,
+    "five": 928
+   },
+   "dailyRecruitPoolNum": 250,
+   "sort": 96,
+   "sceneId": 0,
+   "gainSkillPoints": 10,
+   "tagAtlas": "ui_n_menuhero",
+   "tagSprite": "wishstone",
+   "showTips": 4,
+   "dailyRecruitPoolCliNum": 250,
+   "ruleText": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>25</color>与<color=#ffc766>50</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 如果没有招募到许愿英雄，当前心愿积分会在进入下赛季后清空；\n6. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n7. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n8 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。\n9. <color=#ffc766>赛季心愿每赛季仅可获得2个英雄，每个心愿英雄所有赛季仅可获得1次</color>。",
+   "wishConfigIdx": 351,
+   "wishBgId": 66,
+   "wishBgId2": 67,
+   "wishBgIdV": 68,
+   "wishBgId2V": 69,
+   "scenePathId": 0,
+   "wishPoolIdList": [
+    27,
+    26
+   ],
+   "slotCount": 2,
+   "ruleNote": "规则文本 f39 来自官方 story-1004；心愿积分/保底/切换/完成语义部分自建（见 docs）"
+  },
+  "361": {
+   "id": 361,
+   "name": "赛季心愿",
+   "poolType": 4,
+   "cost": {
+    "coin": 1,
+    "single": 198,
+    "five": 928
+   },
+   "dailyRecruitPoolNum": 250,
+   "sort": 96,
+   "sceneId": 0,
+   "gainSkillPoints": 10,
+   "tagAtlas": "ui_n_menuhero",
+   "tagSprite": "wishstone",
+   "showTips": 4,
+   "dailyRecruitPoolCliNum": 250,
+   "ruleText": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>25</color>与<color=#ffc766>50</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 如果没有招募到许愿英雄，当前心愿积分会在进入下赛季后清空；\n6. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n7. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n8 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。\n9. <color=#ffc766>赛季心愿每赛季仅可获得2个英雄，每个心愿英雄所有赛季仅可获得1次</color>。",
+   "wishConfigIdx": 361,
+   "wishBgId": 66,
+   "wishBgId2": 67,
+   "wishBgIdV": 68,
+   "wishBgId2V": 69,
+   "scenePathId": 0,
+   "wishPoolIdList": [
+    57,
+    56
+   ],
+   "slotCount": 2,
+   "ruleNote": "规则文本 f39 来自官方 story-1004；心愿积分/保底/切换/完成语义部分自建（见 docs）"
+  },
+  "367": {
+   "id": 367,
+   "name": "赛季心愿",
+   "poolType": 4,
+   "cost": {
+    "coin": 1,
+    "single": 198,
+    "five": 928
+   },
+   "dailyRecruitPoolNum": 250,
+   "sort": 4052,
+   "sceneId": 0,
+   "gainSkillPoints": 10,
+   "tagAtlas": "ui_n_menuhero",
+   "tagSprite": "wishstone",
+   "showTips": 4,
+   "dailyRecruitPoolCliNum": 250,
+   "ruleText": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>25</color>与<color=#ffc766>50</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 如果没有招募到许愿英雄，当前心愿积分会在进入下赛季后清空；\n6. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n7. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n8 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。\n9. <color=#ffc766>赛季心愿每赛季仅可获得2个英雄，每个心愿英雄所有赛季仅可获得1次</color>。",
+   "wishConfigIdx": 367,
+   "wishBgId": 66,
+   "wishBgId2": 67,
+   "wishBgIdV": 68,
+   "wishBgId2V": 69,
+   "scenePathId": 0,
+   "wishPoolIdList": [
+    82,
+    81
+   ],
+   "slotCount": 2,
+   "ruleNote": "规则文本 f39 来自官方 story-1004；心愿积分/保底/切换/完成语义部分自建（见 docs）"
+  },
+  "368": {
+   "id": 368,
+   "name": "起航心愿",
+   "poolType": 4,
+   "cost": {
+    "coin": 15,
+    "single": 198,
+    "five": 928
+   },
+   "dailyRecruitPoolNum": 250,
+   "sort": 4051,
+   "sceneId": 0,
+   "gainSkillPoints": 10,
+   "tagAtlas": "ui_n_menuhero",
+   "tagSprite": "wishstone",
+   "showTips": 4,
+   "dailyRecruitPoolCliNum": 250,
+   "ruleText": "1. 心愿招募卡池开放期间领主大人可以从 <color=#ffc766>张辽、孙权、上官婉儿、小乔、大乔、孙策</color>中任选一位英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>100</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishConfigIdx": 368,
+   "wishBgId": 106,
+   "wishBgId2": 107,
+   "wishBgIdV": 108,
+   "wishBgId2V": 109,
+   "scenePathId": 0,
+   "wishPoolIdList": [
+    80
+   ],
+   "slotCount": 1,
+   "ruleNote": "规则文本 f39 来自官方 story-1004；心愿积分/保底/切换/完成语义部分自建（见 docs）"
+  },
+  "373": {
+   "id": 373,
+   "name": "赛季心愿",
+   "poolType": 4,
+   "cost": {
+    "coin": 1,
+    "single": 198,
+    "five": 928
+   },
+   "dailyRecruitPoolNum": 250,
+   "sort": 4052,
+   "sceneId": 0,
+   "gainSkillPoints": 10,
+   "tagAtlas": "ui_n_menuhero",
+   "tagSprite": "wishstone",
+   "showTips": 4,
+   "dailyRecruitPoolCliNum": 250,
+   "ruleText": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>25</color>与<color=#ffc766>50</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 如果没有招募到许愿英雄，当前心愿积分会在进入下赛季后清空；\n6. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n7. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n8 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。\n9. <color=#ffc766>赛季心愿每赛季仅可获得2个英雄，每个心愿英雄所有赛季仅可获得1次</color>。",
+   "wishConfigIdx": 373,
+   "wishBgId": 66,
+   "wishBgId2": 67,
+   "wishBgIdV": 68,
+   "wishBgId2V": 69,
+   "scenePathId": 0,
+   "wishPoolIdList": [
+    87,
+    86
+   ],
+   "slotCount": 2,
+   "ruleNote": "规则文本 f39 来自官方 story-1004；心愿积分/保底/切换/完成语义部分自建（见 docs）"
+  },
+  "376": {
+   "id": 376,
+   "name": "起航特选",
+   "poolType": 4,
+   "cost": {
+    "item": 99103,
+    "single": 1,
+    "five": 5
+   },
+   "dailyRecruitPoolNum": 250,
+   "sort": 4501,
+   "sceneId": 0,
+   "gainSkillPoints": 10,
+   "tagAtlas": "ui_n_menuhero",
+   "tagSprite": "lottery02_qhtx1",
+   "showTips": 4,
+   "dailyRecruitPoolCliNum": 250,
+   "ruleText": "1. 起航特选卡池开放期间领主大人可以从 <color=#ffc766>荆轲、张飞、黄忠、SP关羽、张良、吕布</color>中任选一位英雄进行许愿，并且有2次许愿机会；\n2. 在起航特选卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到特选英雄的概率逐步提升，当积分达到<color=#ffc766>90</color>后，获得第一位特选英雄，当积分达到<color=#ffc766>180</color>后，获得第二位特选英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得特选英雄！获得特选英雄后视为许愿完成；\n5. 未招募到特选英雄前领主大人可以随时切换特选英雄；\n6.起航特选奖池仅在S1赛季开放。\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishConfigIdx": 376,
+   "wishBgId": 124,
+   "wishBgId2": 125,
+   "wishBgIdV": 126,
+   "wishBgId2V": 127,
+   "scenePathId": 0,
+   "wishPoolIdList": [
+    88,
+    88
+   ],
+   "slotCount": 2,
+   "ruleNote": "规则文本 f39 来自官方 story-1004；心愿积分/保底/切换/完成语义部分自建（见 docs）"
+  },
+  "377": {
+   "id": 377,
+   "name": "起航心愿",
+   "poolType": 4,
+   "cost": {
+    "coin": 15,
+    "single": 198,
+    "five": 928
+   },
+   "dailyRecruitPoolNum": 250,
+   "sort": 4051,
+   "sceneId": 0,
+   "gainSkillPoints": 10,
+   "tagAtlas": "ui_n_menuhero",
+   "tagSprite": "wishstone",
+   "showTips": 4,
+   "dailyRecruitPoolCliNum": 250,
+   "ruleText": "1. 心愿招募卡池开放期间领主大人可以从 <color=#ffc766>荆轲、张飞、黄忠、SP关羽、张良、吕布</color>中任选一位英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>50</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishConfigIdx": 377,
+   "wishBgId": 122,
+   "wishBgId2": 107,
+   "wishBgIdV": 123,
+   "wishBgId2V": 109,
+   "scenePathId": 0,
+   "wishPoolIdList": [
+    88
+   ],
+   "slotCount": 1,
+   "ruleNote": "规则文本 f39 来自官方 story-1004；心愿积分/保底/切换/完成语义部分自建（见 docs）"
+  },
+  "385": {
+   "id": 385,
+   "name": "赛季心愿",
+   "poolType": 4,
+   "cost": {
+    "coin": 1,
+    "single": 198,
+    "five": 928
+   },
+   "dailyRecruitPoolNum": 250,
+   "sort": 4052,
+   "sceneId": 0,
+   "gainSkillPoints": 10,
+   "tagAtlas": "ui_n_menuhero",
+   "tagSprite": "wishstone",
+   "showTips": 4,
+   "dailyRecruitPoolCliNum": 250,
+   "ruleText": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>25</color>与<color=#ffc766>50</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 如果没有招募到许愿英雄，当前心愿积分会在进入下赛季后清空；\n6. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n7. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n8 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。\n9. <color=#ffc766>赛季心愿每赛季仅可获得2个英雄，每个心愿英雄所有赛季仅可获得1次</color>。",
+   "wishConfigIdx": 385,
+   "wishBgId": 66,
+   "wishBgId2": 67,
+   "wishBgIdV": 68,
+   "wishBgId2V": 69,
+   "scenePathId": 0,
+   "wishPoolIdList": [
+    92,
+    91
+   ],
+   "slotCount": 2,
+   "ruleNote": "规则文本 f39 来自官方 story-1004；心愿积分/保底/切换/完成语义部分自建（见 docs）"
+  },
+  "428": {
+   "id": 428,
+   "name": "周年心愿",
+   "poolType": 4,
+   "cost": {
+    "coin": 15,
+    "single": 198,
+    "five": 928
+   },
+   "dailyRecruitPoolNum": 250,
+   "sort": 96,
+   "sceneId": 0,
+   "gainSkillPoints": 10,
+   "tagAtlas": "ui_n_menuhero",
+   "tagSprite": "wishstone",
+   "showTips": 4,
+   "dailyRecruitPoolCliNum": 250,
+   "ruleText": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>50</color>与<color=#ffc766>100</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishConfigIdx": 428,
+   "wishBgId": 82,
+   "wishBgId2": 83,
+   "wishBgIdV": 84,
+   "wishBgId2V": 85,
+   "scenePathId": 0,
+   "wishPoolIdList": [
+    49,
+    48
+   ],
+   "slotCount": 2,
+   "ruleNote": "规则文本 f39 来自官方 story-1004；心愿积分/保底/切换/完成语义部分自建（见 docs）"
+  },
+  "433": {
+   "id": 433,
+   "name": "仲夏心愿",
+   "poolType": 4,
+   "cost": {
+    "coin": 1,
+    "single": 198,
+    "five": 928
+   },
+   "dailyRecruitPoolNum": 250,
+   "sort": 96,
+   "sceneId": 0,
+   "gainSkillPoints": 10,
+   "tagAtlas": "ui_n_menuhero",
+   "tagSprite": "wishstone",
+   "showTips": 4,
+   "dailyRecruitPoolCliNum": 250,
+   "ruleText": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>25</color>与<color=#ffc766>50</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishConfigIdx": 433,
+   "wishBgId": 86,
+   "wishBgId2": 87,
+   "wishBgIdV": 88,
+   "wishBgId2V": 89,
+   "scenePathId": 0,
+   "wishPoolIdList": [
+    65,
+    64
+   ],
+   "slotCount": 2,
+   "ruleNote": "规则文本 f39 来自官方 story-1004；心愿积分/保底/切换/完成语义部分自建（见 docs）"
+  },
+  "439": {
+   "id": 439,
+   "name": "周年心愿",
+   "poolType": 4,
+   "cost": {
+    "coin": 15,
+    "single": 198,
+    "five": 928
+   },
+   "dailyRecruitPoolNum": 250,
+   "sort": 96,
+   "sceneId": 0,
+   "gainSkillPoints": 10,
+   "tagAtlas": "ui_n_menuhero",
+   "tagSprite": "wishstone",
+   "showTips": 4,
+   "dailyRecruitPoolCliNum": 250,
+   "ruleText": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>50</color>与<color=#ffc766>100</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishConfigIdx": 439,
+   "wishBgId": 90,
+   "wishBgId2": 91,
+   "wishBgIdV": 92,
+   "wishBgId2V": 93,
+   "scenePathId": 0,
+   "wishPoolIdList": [
+    71,
+    70
+   ],
+   "slotCount": 2,
+   "ruleNote": "规则文本 f39 来自官方 story-1004；心愿积分/保底/切换/完成语义部分自建（见 docs）"
+  },
+  "451": {
+   "id": 451,
+   "name": "开拓心愿",
+   "poolType": 4,
+   "cost": {
+    "coin": 1,
+    "single": 198,
+    "five": 928
+   },
+   "dailyRecruitPoolNum": 250,
+   "sort": 96,
+   "sceneId": 0,
+   "gainSkillPoints": 10,
+   "tagAtlas": "ui_n_menuhero",
+   "tagSprite": "wishstone",
+   "showTips": 4,
+   "dailyRecruitPoolCliNum": 250,
+   "ruleText": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>25</color>与<color=#ffc766>50</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishConfigIdx": 451,
+   "wishBgId": 94,
+   "wishBgId2": 95,
+   "wishBgIdV": 96,
+   "wishBgId2V": 97,
+   "scenePathId": 0,
+   "wishPoolIdList": [
+    57,
+    56
+   ],
+   "slotCount": 2,
+   "ruleNote": "规则文本 f39 来自官方 story-1004；心愿积分/保底/切换/完成语义部分自建（见 docs）"
+  },
+  "456": {
+   "id": 456,
+   "name": "金秋心愿",
+   "poolType": 4,
+   "cost": {
+    "coin": 1,
+    "single": 198,
+    "five": 928
+   },
+   "dailyRecruitPoolNum": 250,
+   "sort": 96,
+   "sceneId": 0,
+   "gainSkillPoints": 10,
+   "tagAtlas": "ui_n_menuhero",
+   "tagSprite": "wishstone",
+   "showTips": 4,
+   "dailyRecruitPoolCliNum": 250,
+   "ruleText": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>25</color>与<color=#ffc766>50</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishConfigIdx": 456,
+   "wishBgId": 98,
+   "wishBgId2": 99,
+   "wishBgIdV": 100,
+   "wishBgId2V": 101,
+   "scenePathId": 0,
+   "wishPoolIdList": [
+    57,
+    56
+   ],
+   "slotCount": 2,
+   "ruleNote": "规则文本 f39 来自官方 story-1004；心愿积分/保底/切换/完成语义部分自建（见 docs）"
+  },
+  "463": {
+   "id": 463,
+   "name": "狂欢心愿",
+   "poolType": 4,
+   "cost": {
+    "coin": 1,
+    "single": 198,
+    "five": 928
+   },
+   "dailyRecruitPoolNum": 250,
+   "sort": 96,
+   "sceneId": 0,
+   "gainSkillPoints": 10,
+   "tagAtlas": "ui_n_menuhero",
+   "tagSprite": "wishstone",
+   "showTips": 4,
+   "dailyRecruitPoolCliNum": 250,
+   "ruleText": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>25</color>与<color=#ffc766>50</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishConfigIdx": 463,
+   "wishBgId": 102,
+   "wishBgId2": 103,
+   "wishBgIdV": 104,
+   "wishBgId2V": 105,
+   "scenePathId": 0,
+   "wishPoolIdList": [
+    57,
+    56
+   ],
+   "slotCount": 2,
+   "ruleNote": "规则文本 f39 来自官方 story-1004；心愿积分/保底/切换/完成语义部分自建（见 docs）"
+  },
+  "478": {
+   "id": 478,
+   "name": "感恩心愿",
+   "poolType": 4,
+   "cost": {
+    "coin": 1,
+    "single": 198,
+    "five": 928
+   },
+   "dailyRecruitPoolNum": 250,
+   "sort": 97,
+   "sceneId": 30,
+   "gainSkillPoints": 10,
+   "tagAtlas": "ui_n_menuhero",
+   "tagSprite": "wishstone",
+   "showTips": 4,
+   "dailyRecruitPoolCliNum": 250,
+   "ruleText": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>12</color>与<color=#ffc766>25</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishConfigIdx": 478,
+   "wishBgId": 110,
+   "wishBgId2": 111,
+   "wishBgIdV": 112,
+   "wishBgId2V": 113,
+   "scenePathId": 1030,
+   "wishPoolIdList": [
+    82,
+    81
+   ],
+   "slotCount": 2,
+   "ruleNote": "规则文本 f39 来自官方 story-1004；心愿积分/保底/切换/完成语义部分自建（见 docs）"
+  },
+  "481": {
+   "id": 481,
+   "name": "启程心愿",
+   "poolType": 4,
+   "cost": {
+    "coin": 1,
+    "single": 198,
+    "five": 928
+   },
+   "dailyRecruitPoolNum": 250,
+   "sort": 96,
+   "sceneId": 0,
+   "gainSkillPoints": 10,
+   "tagAtlas": "ui_n_menuhero",
+   "tagSprite": "wishstone",
+   "showTips": 4,
+   "dailyRecruitPoolCliNum": 250,
+   "ruleText": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>25</color>与<color=#ffc766>50</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishConfigIdx": 481,
+   "wishBgId": 114,
+   "wishBgId2": 115,
+   "wishBgIdV": 116,
+   "wishBgId2V": 117,
+   "scenePathId": 0,
+   "wishPoolIdList": [
+    82,
+    81
+   ],
+   "slotCount": 2,
+   "ruleNote": "规则文本 f39 来自官方 story-1004；心愿积分/保底/切换/完成语义部分自建（见 docs）"
+  },
+  "494": {
+   "id": 494,
+   "name": "新春心愿",
+   "poolType": 4,
+   "cost": {
+    "coin": 15,
+    "single": 198,
+    "five": 928
+   },
+   "dailyRecruitPoolNum": 250,
+   "sort": 97,
+   "sceneId": 0,
+   "gainSkillPoints": 10,
+   "tagAtlas": "ui_n_menuhero",
+   "tagSprite": "wishstone",
+   "showTips": 4,
+   "dailyRecruitPoolCliNum": 250,
+   "ruleText": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>50</color>与<color=#ffc766>100</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishConfigIdx": 494,
+   "wishBgId": 118,
+   "wishBgId2": 119,
+   "wishBgIdV": 120,
+   "wishBgId2V": 121,
+   "scenePathId": 0,
+   "wishPoolIdList": [
+    87,
+    86
+   ],
+   "slotCount": 2,
+   "ruleNote": "规则文本 f39 来自官方 story-1004；心愿积分/保底/切换/完成语义部分自建（见 docs）"
+  },
+  "534": {
+   "id": 534,
+   "name": "周年心愿",
+   "poolType": 4,
+   "cost": {
+    "coin": 15,
+    "single": 198,
+    "five": 928
+   },
+   "dailyRecruitPoolNum": 250,
+   "sort": 4053,
+   "sceneId": 0,
+   "gainSkillPoints": 10,
+   "tagAtlas": "ui_n_menuhero",
+   "tagSprite": "wishstone",
+   "showTips": 4,
+   "dailyRecruitPoolCliNum": 250,
+   "ruleText": "1. 心愿招募卡池开放期间领主大人可以分别从两个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>50</color>与<color=#ffc766>100</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishConfigIdx": 534,
+   "wishBgId": 90,
+   "wishBgId2": 91,
+   "wishBgIdV": 92,
+   "wishBgId2V": 93,
+   "scenePathId": 0,
+   "wishPoolIdList": [
+    87,
+    86
+   ],
+   "slotCount": 2,
+   "ruleNote": "规则文本 f39 来自官方 story-1004；心愿积分/保底/切换/完成语义部分自建（见 docs）"
+  },
+  "539": {
+   "id": 539,
+   "name": "神策心愿",
+   "poolType": 4,
+   "cost": {
+    "coin": 1,
+    "single": 198,
+    "five": 928
+   },
+   "dailyRecruitPoolNum": 250,
+   "sort": 4053,
+   "sceneId": 0,
+   "gainSkillPoints": 10,
+   "tagAtlas": "ui_n_menuhero",
+   "tagSprite": "wishstone",
+   "showTips": 4,
+   "dailyRecruitPoolCliNum": 250,
+   "ruleText": "1. 心愿招募卡池开放期间领主大人可以分别从三个英雄列表中各选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>50</color>与<color=#ffc766>100</color>与<color=#ffc766>200</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishConfigIdx": 539,
+   "wishBgId": 128,
+   "wishBgId2": 129,
+   "wishBgIdV": 130,
+   "wishBgId2V": 131,
+   "scenePathId": 0,
+   "wishPoolIdList": [
+    89,
+    90,
+    89
+   ],
+   "slotCount": 3,
+   "ruleNote": "规则文本 f39 来自官方 story-1004；心愿积分/保底/切换/完成语义部分自建（见 docs）"
+  },
+  "549": {
+   "id": 549,
+   "name": "新服心愿",
+   "poolType": 4,
+   "cost": {
+    "coin": 15,
+    "single": 198,
+    "five": 928
+   },
+   "dailyRecruitPoolNum": 250,
+   "sort": 4053,
+   "sceneId": 0,
+   "gainSkillPoints": 10,
+   "tagAtlas": "ui_n_menuhero",
+   "tagSprite": "wishstone",
+   "showTips": 4,
+   "dailyRecruitPoolCliNum": 250,
+   "ruleText": "1. 心愿招募卡池开放期间领主大人可以从英雄列表中选一个英雄进行许愿；\n2. 在心愿招募卡池每招募一次积攒1点心愿积分，一次高级招募视作5点积分；\n3. 招募到许愿道具的概率逐步提升，当积分达到<color=#ffc766>100</color>后，下抽必得许愿英雄；\n4. 心愿积分越高获得许愿道具的机会越大，当积分满后的下一抽必得许愿英雄！获得许愿英雄后视为许愿完成；\n5. 未招募到许愿英雄前领主大人可以随时切换许愿英雄；\n6. 若领主大人提前招募到了许愿英雄，同样视为许愿完成；\n7. 许愿完成后，领主大人仍然可以继续进行招募，但不会再增加心愿积分。",
+   "wishConfigIdx": 549,
+   "wishBgId": 132,
+   "wishBgId2": 133,
+   "wishBgIdV": 134,
+   "wishBgId2V": 135,
+   "scenePathId": 0,
+   "wishPoolIdList": [
+    91
+   ],
+   "slotCount": 1,
+   "ruleNote": "规则文本 f39 来自官方 story-1004；心愿积分/保底/切换/完成语义部分自建（见 docs）"
+  }
+ },
+ "wishControl": {
+  "319": {
+   "id": 319,
+   "wishPool": [
+    {
+     "wishId": 1,
+     "slotCount": 1,
+     "slots": [
+      {
+       "slotId": 1,
+       "guaranteedCount": 160,
+       "wishPoolId": 10,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      }
+     ],
+     "activeRewardInfo": [
+      {
+       "recruitCnt": 48,
+       "rewardId": 2300222,
+       "items": [
+        [
+         30092,
+         1
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 88,
+       "rewardId": 2300223,
+       "items": [
+        [
+         30092,
+         3
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 148,
+       "rewardId": 2300224,
+       "items": [
+        [
+         30092,
+         5
+        ]
+       ]
+      }
+     ],
+     "zoneInfo": "0"
+    }
+   ]
+  },
+  "322": {
+   "id": 322,
+   "wishPool": [
+    {
+     "wishId": 1,
+     "slotCount": 2,
+     "slots": [
+      {
+       "slotId": 1,
+       "guaranteedCount": 100,
+       "wishPoolId": 13,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      },
+      {
+       "slotId": 2,
+       "guaranteedCount": 200,
+       "wishPoolId": 12,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      }
+     ],
+     "activeRewardInfo": [
+      {
+       "recruitCnt": 48,
+       "rewardId": 2300222,
+       "items": [
+        [
+         30092,
+         1
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 88,
+       "rewardId": 2300223,
+       "items": [
+        [
+         30092,
+         3
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 148,
+       "rewardId": 2300224,
+       "items": [
+        [
+         30092,
+         5
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 228,
+       "rewardId": 2500285,
+       "items": [
+        [
+         42123,
+         1
+        ]
+       ]
+      }
+     ],
+     "zoneInfo": "0"
+    }
+   ]
+  },
+  "326": {
+   "id": 326,
+   "wishPool": [
+    {
+     "wishId": 1,
+     "slotCount": 2,
+     "slots": [
+      {
+       "slotId": 1,
+       "guaranteedCount": 100,
+       "wishPoolId": 13,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      },
+      {
+       "slotId": 2,
+       "guaranteedCount": 200,
+       "wishPoolId": 12,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      }
+     ],
+     "activeRewardInfo": [
+      {
+       "recruitCnt": 48,
+       "rewardId": 2300222,
+       "items": [
+        [
+         30092,
+         1
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 88,
+       "rewardId": 2300223,
+       "items": [
+        [
+         30092,
+         3
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 148,
+       "rewardId": 2300224,
+       "items": [
+        [
+         30092,
+         5
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 228,
+       "rewardId": 2500285,
+       "items": [
+        [
+         42123,
+         1
+        ]
+       ]
+      }
+     ],
+     "zoneInfo": "0"
+    }
+   ]
+  },
+  "330": {
+   "id": 330,
+   "wishPool": [
+    {
+     "wishId": 1,
+     "slotCount": 1,
+     "slots": [
+      {
+       "slotId": 1,
+       "guaranteedCount": 60,
+       "wishPoolId": 32,
+       "intoLimit": 2,
+       "guaCntFluctuation": 0
+      }
+     ],
+     "activeRewardInfo": [
+      {
+       "recruitCnt": 40,
+       "rewardId": 2300222,
+       "items": [
+        [
+         30092,
+         1
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 80,
+       "rewardId": 2300223,
+       "items": [
+        [
+         30092,
+         3
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 120,
+       "rewardId": 2300224,
+       "items": [
+        [
+         30092,
+         5
+        ]
+       ]
+      }
+     ],
+     "zoneInfo": "0"
+    }
+   ]
+  },
+  "334": {
+   "id": 334,
+   "wishPool": [
+    {
+     "wishId": 1,
+     "slotCount": 2,
+     "slots": [
+      {
+       "slotId": 1,
+       "guaranteedCount": 50,
+       "wishPoolId": 37,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      },
+      {
+       "slotId": 2,
+       "guaranteedCount": 100,
+       "wishPoolId": 36,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      }
+     ],
+     "activeRewardInfo": [
+      {
+       "recruitCnt": 40,
+       "rewardId": 2300326,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 80,
+       "rewardId": 2300327,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 120,
+       "rewardId": 2300328,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      }
+     ],
+     "zoneInfo": "0"
+    }
+   ]
+  },
+  "345": {
+   "id": 345,
+   "wishPool": [
+    {
+     "wishId": 1,
+     "slotCount": 2,
+     "slots": [
+      {
+       "slotId": 1,
+       "guaranteedCount": 25,
+       "wishPoolId": 27,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      },
+      {
+       "slotId": 2,
+       "guaranteedCount": 50,
+       "wishPoolId": 26,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      }
+     ],
+     "activeRewardInfo": [
+      {
+       "recruitCnt": 10,
+       "rewardId": 2300311,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 20,
+       "rewardId": 2300312,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 40,
+       "rewardId": 2300313,
+       "items": [
+        [
+         7003,
+         200
+        ]
+       ]
+      }
+     ],
+     "zoneInfo": "0"
+    }
+   ]
+  },
+  "351": {
+   "id": 351,
+   "wishPool": [
+    {
+     "wishId": 1,
+     "slotCount": 2,
+     "slots": [
+      {
+       "slotId": 1,
+       "guaranteedCount": 25,
+       "wishPoolId": 27,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      },
+      {
+       "slotId": 2,
+       "guaranteedCount": 50,
+       "wishPoolId": 26,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      }
+     ],
+     "activeRewardInfo": [
+      {
+       "recruitCnt": 10,
+       "rewardId": 2300311,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 20,
+       "rewardId": 2300312,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 40,
+       "rewardId": 2300313,
+       "items": [
+        [
+         7003,
+         200
+        ]
+       ]
+      }
+     ],
+     "zoneInfo": "0"
+    }
+   ]
+  },
+  "361": {
+   "id": 361,
+   "wishPool": [
+    {
+     "wishId": 1,
+     "slotCount": 2,
+     "slots": [
+      {
+       "slotId": 1,
+       "guaranteedCount": 25,
+       "wishPoolId": 57,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      },
+      {
+       "slotId": 2,
+       "guaranteedCount": 50,
+       "wishPoolId": 56,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      }
+     ],
+     "activeRewardInfo": [
+      {
+       "recruitCnt": 10,
+       "rewardId": 2300311,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 20,
+       "rewardId": 2300312,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 40,
+       "rewardId": 2300313,
+       "items": [
+        [
+         7003,
+         200
+        ]
+       ]
+      }
+     ],
+     "zoneInfo": "0"
+    }
+   ]
+  },
+  "367": {
+   "id": 367,
+   "wishPool": [
+    {
+     "wishId": 1,
+     "slotCount": 2,
+     "slots": [
+      {
+       "slotId": 1,
+       "guaranteedCount": 25,
+       "wishPoolId": 82,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      },
+      {
+       "slotId": 2,
+       "guaranteedCount": 50,
+       "wishPoolId": 81,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      }
+     ],
+     "activeRewardInfo": [
+      {
+       "recruitCnt": 10,
+       "rewardId": 2300311,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 20,
+       "rewardId": 2300312,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 40,
+       "rewardId": 2300313,
+       "items": [
+        [
+         7003,
+         200
+        ]
+       ]
+      }
+     ],
+     "zoneInfo": "0"
+    }
+   ]
+  },
+  "368": {
+   "id": 368,
+   "wishPool": [
+    {
+     "wishId": 1,
+     "slotCount": 1,
+     "slots": [
+      {
+       "slotId": 1,
+       "guaranteedCount": 100,
+       "wishPoolId": 80,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      }
+     ],
+     "activeRewardInfo": [
+      {
+       "recruitCnt": 25,
+       "rewardId": 2300222,
+       "items": [
+        [
+         30092,
+         1
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 50,
+       "rewardId": 2300223,
+       "items": [
+        [
+         30092,
+         3
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 80,
+       "rewardId": 2300224,
+       "items": [
+        [
+         30092,
+         5
+        ]
+       ]
+      }
+     ],
+     "zoneInfo": "0"
+    }
+   ]
+  },
+  "373": {
+   "id": 373,
+   "wishPool": [
+    {
+     "wishId": 1,
+     "slotCount": 2,
+     "slots": [
+      {
+       "slotId": 1,
+       "guaranteedCount": 25,
+       "wishPoolId": 87,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      },
+      {
+       "slotId": 2,
+       "guaranteedCount": 50,
+       "wishPoolId": 86,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      }
+     ],
+     "activeRewardInfo": [
+      {
+       "recruitCnt": 10,
+       "rewardId": 2300311,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 20,
+       "rewardId": 2300312,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 40,
+       "rewardId": 2300313,
+       "items": [
+        [
+         7003,
+         200
+        ]
+       ]
+      }
+     ],
+     "zoneInfo": "0"
+    }
+   ]
+  },
+  "376": {
+   "id": 376,
+   "wishPool": [
+    {
+     "wishId": 1,
+     "slotCount": 2,
+     "slots": [
+      {
+       "slotId": 1,
+       "guaranteedCount": 90,
+       "wishPoolId": 88,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      },
+      {
+       "slotId": 2,
+       "guaranteedCount": 180,
+       "wishPoolId": 88,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      }
+     ],
+     "activeRewardInfo": [
+      {
+       "recruitCnt": 50,
+       "rewardId": 2300311,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 100,
+       "rewardId": 2300312,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 160,
+       "rewardId": 2300313,
+       "items": [
+        [
+         7003,
+         200
+        ]
+       ]
+      }
+     ],
+     "zoneInfo": "0"
+    }
+   ]
+  },
+  "377": {
+   "id": 377,
+   "wishPool": [
+    {
+     "wishId": 1,
+     "slotCount": 1,
+     "slots": [
+      {
+       "slotId": 1,
+       "guaranteedCount": 50,
+       "wishPoolId": 88,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      }
+     ],
+     "activeRewardInfo": [
+      {
+       "recruitCnt": 10,
+       "rewardId": 2300311,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 20,
+       "rewardId": 2300312,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 40,
+       "rewardId": 2300313,
+       "items": [
+        [
+         7003,
+         200
+        ]
+       ]
+      }
+     ],
+     "zoneInfo": "0"
+    }
+   ]
+  },
+  "385": {
+   "id": 385,
+   "wishPool": [
+    {
+     "wishId": 1,
+     "slotCount": 2,
+     "slots": [
+      {
+       "slotId": 1,
+       "guaranteedCount": 25,
+       "wishPoolId": 92,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      },
+      {
+       "slotId": 2,
+       "guaranteedCount": 50,
+       "wishPoolId": 91,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      }
+     ],
+     "activeRewardInfo": [
+      {
+       "recruitCnt": 10,
+       "rewardId": 2300311,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 20,
+       "rewardId": 2300312,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 40,
+       "rewardId": 2300313,
+       "items": [
+        [
+         7003,
+         200
+        ]
+       ]
+      }
+     ],
+     "zoneInfo": "0"
+    }
+   ]
+  },
+  "428": {
+   "id": 428,
+   "wishPool": [
+    {
+     "wishId": 1,
+     "slotCount": 2,
+     "slots": [
+      {
+       "slotId": 1,
+       "guaranteedCount": 50,
+       "wishPoolId": 49,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      },
+      {
+       "slotId": 2,
+       "guaranteedCount": 100,
+       "wishPoolId": 48,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      }
+     ],
+     "activeRewardInfo": [
+      {
+       "recruitCnt": 40,
+       "rewardId": 2300326,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 80,
+       "rewardId": 2300327,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 120,
+       "rewardId": 2300328,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      }
+     ],
+     "zoneInfo": "0"
+    }
+   ]
+  },
+  "433": {
+   "id": 433,
+   "wishPool": [
+    {
+     "wishId": 1,
+     "slotCount": 2,
+     "slots": [
+      {
+       "slotId": 1,
+       "guaranteedCount": 25,
+       "wishPoolId": 65,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      },
+      {
+       "slotId": 2,
+       "guaranteedCount": 50,
+       "wishPoolId": 64,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      }
+     ],
+     "activeRewardInfo": [
+      {
+       "recruitCnt": 10,
+       "rewardId": 2300311,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 20,
+       "rewardId": 2300312,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 40,
+       "rewardId": 2300313,
+       "items": [
+        [
+         7003,
+         200
+        ]
+       ]
+      }
+     ],
+     "zoneInfo": "0"
+    }
+   ]
+  },
+  "439": {
+   "id": 439,
+   "wishPool": [
+    {
+     "wishId": 1,
+     "slotCount": 2,
+     "slots": [
+      {
+       "slotId": 1,
+       "guaranteedCount": 50,
+       "wishPoolId": 71,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      },
+      {
+       "slotId": 2,
+       "guaranteedCount": 100,
+       "wishPoolId": 70,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      }
+     ],
+     "activeRewardInfo": [
+      {
+       "recruitCnt": 40,
+       "rewardId": 2300326,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 80,
+       "rewardId": 2300327,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 120,
+       "rewardId": 2300328,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      }
+     ],
+     "zoneInfo": "0"
+    }
+   ]
+  },
+  "451": {
+   "id": 451,
+   "wishPool": [
+    {
+     "wishId": 1,
+     "slotCount": 2,
+     "slots": [
+      {
+       "slotId": 1,
+       "guaranteedCount": 25,
+       "wishPoolId": 57,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      },
+      {
+       "slotId": 2,
+       "guaranteedCount": 50,
+       "wishPoolId": 56,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      }
+     ],
+     "activeRewardInfo": [
+      {
+       "recruitCnt": 10,
+       "rewardId": 2300311,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 20,
+       "rewardId": 2300312,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 40,
+       "rewardId": 2300313,
+       "items": [
+        [
+         7003,
+         200
+        ]
+       ]
+      }
+     ],
+     "zoneInfo": "0"
+    }
+   ]
+  },
+  "456": {
+   "id": 456,
+   "wishPool": [
+    {
+     "wishId": 1,
+     "slotCount": 2,
+     "slots": [
+      {
+       "slotId": 1,
+       "guaranteedCount": 25,
+       "wishPoolId": 57,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      },
+      {
+       "slotId": 2,
+       "guaranteedCount": 50,
+       "wishPoolId": 56,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      }
+     ],
+     "activeRewardInfo": [
+      {
+       "recruitCnt": 10,
+       "rewardId": 2300311,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 20,
+       "rewardId": 2300312,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 40,
+       "rewardId": 2300313,
+       "items": [
+        [
+         7003,
+         200
+        ]
+       ]
+      }
+     ],
+     "zoneInfo": "0"
+    }
+   ]
+  },
+  "463": {
+   "id": 463,
+   "wishPool": [
+    {
+     "wishId": 1,
+     "slotCount": 2,
+     "slots": [
+      {
+       "slotId": 1,
+       "guaranteedCount": 25,
+       "wishPoolId": 57,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      },
+      {
+       "slotId": 2,
+       "guaranteedCount": 50,
+       "wishPoolId": 56,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      }
+     ],
+     "activeRewardInfo": [
+      {
+       "recruitCnt": 10,
+       "rewardId": 2300311,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 20,
+       "rewardId": 2300312,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 40,
+       "rewardId": 2300313,
+       "items": [
+        [
+         7003,
+         200
+        ]
+       ]
+      }
+     ],
+     "zoneInfo": "0"
+    }
+   ]
+  },
+  "478": {
+   "id": 478,
+   "wishPool": [
+    {
+     "wishId": 1,
+     "slotCount": 2,
+     "slots": [
+      {
+       "slotId": 1,
+       "guaranteedCount": 12,
+       "wishPoolId": 82,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      },
+      {
+       "slotId": 2,
+       "guaranteedCount": 25,
+       "wishPoolId": 81,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      }
+     ],
+     "activeRewardInfo": [
+      {
+       "recruitCnt": 5,
+       "rewardId": 2300311,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 10,
+       "rewardId": 2300312,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 20,
+       "rewardId": 2300313,
+       "items": [
+        [
+         7003,
+         200
+        ]
+       ]
+      }
+     ],
+     "zoneInfo": "0"
+    }
+   ]
+  },
+  "481": {
+   "id": 481,
+   "wishPool": [
+    {
+     "wishId": 1,
+     "slotCount": 2,
+     "slots": [
+      {
+       "slotId": 1,
+       "guaranteedCount": 25,
+       "wishPoolId": 82,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      },
+      {
+       "slotId": 2,
+       "guaranteedCount": 50,
+       "wishPoolId": 81,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      }
+     ],
+     "activeRewardInfo": [
+      {
+       "recruitCnt": 10,
+       "rewardId": 2300311,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 20,
+       "rewardId": 2300312,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 40,
+       "rewardId": 2300313,
+       "items": [
+        [
+         7003,
+         200
+        ]
+       ]
+      }
+     ],
+     "zoneInfo": "0"
+    }
+   ]
+  },
+  "494": {
+   "id": 494,
+   "wishPool": [
+    {
+     "wishId": 1,
+     "slotCount": 2,
+     "slots": [
+      {
+       "slotId": 1,
+       "guaranteedCount": 50,
+       "wishPoolId": 87,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      },
+      {
+       "slotId": 2,
+       "guaranteedCount": 100,
+       "wishPoolId": 86,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      }
+     ],
+     "activeRewardInfo": [
+      {
+       "recruitCnt": 20,
+       "rewardId": 2300326,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 40,
+       "rewardId": 2300327,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 80,
+       "rewardId": 2300328,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      }
+     ],
+     "zoneInfo": "0"
+    }
+   ]
+  },
+  "534": {
+   "id": 534,
+   "wishPool": [
+    {
+     "wishId": 1,
+     "slotCount": 2,
+     "slots": [
+      {
+       "slotId": 1,
+       "guaranteedCount": 50,
+       "wishPoolId": 87,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      },
+      {
+       "slotId": 2,
+       "guaranteedCount": 100,
+       "wishPoolId": 86,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      }
+     ],
+     "activeRewardInfo": [
+      {
+       "recruitCnt": 20,
+       "rewardId": 2300326,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 40,
+       "rewardId": 2300327,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 80,
+       "rewardId": 2300328,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      }
+     ],
+     "zoneInfo": "0"
+    }
+   ]
+  },
+  "539": {
+   "id": 539,
+   "wishPool": [
+    {
+     "wishId": 1,
+     "slotCount": 3,
+     "slots": [
+      {
+       "slotId": 1,
+       "guaranteedCount": 50,
+       "wishPoolId": 89,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      },
+      {
+       "slotId": 2,
+       "guaranteedCount": 200,
+       "wishPoolId": 90,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      },
+      {
+       "slotId": 3,
+       "guaranteedCount": 100,
+       "wishPoolId": 89,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      }
+     ],
+     "activeRewardInfo": [
+      {
+       "recruitCnt": 20,
+       "rewardId": 2300326,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 40,
+       "rewardId": 2300327,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 80,
+       "rewardId": 2300328,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      }
+     ],
+     "zoneInfo": "0"
+    }
+   ]
+  },
+  "549": {
+   "id": 549,
+   "wishPool": [
+    {
+     "wishId": 1,
+     "slotCount": 1,
+     "slots": [
+      {
+       "slotId": 1,
+       "guaranteedCount": 100,
+       "wishPoolId": 91,
+       "intoLimit": 1,
+       "guaCntFluctuation": 0
+      }
+     ],
+     "activeRewardInfo": [
+      {
+       "recruitCnt": 10,
+       "rewardId": 2300311,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 20,
+       "rewardId": 2300312,
+       "items": [
+        [
+         7003,
+         100
+        ]
+       ]
+      },
+      {
+       "recruitCnt": 40,
+       "rewardId": 2300313,
+       "items": [
+        [
+         7003,
+         200
+        ]
+       ]
+      }
+     ],
+     "zoneInfo": "0"
+    }
+   ]
+  }
+ },
+ "wishSelect": {
+  "10": [
+   {
+    "rewardId": 2000058,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 58,
+    "itemId": 1058,
+    "name": "廉颇",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000040,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 40,
+    "itemId": 1040,
+    "name": "孙尚香",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000048,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 48,
+    "itemId": 1048,
+    "name": "李广",
+    "quality": 5
+   }
+  ],
+  "12": [
+   {
+    "rewardId": 2000053,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 53,
+    "itemId": 1053,
+    "name": "张飞",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000052,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 52,
+    "itemId": 1052,
+    "name": "芈月",
+    "quality": 5
+   }
+  ],
+  "13": [
+   {
+    "rewardId": 2000018,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 18,
+    "itemId": 1018,
+    "name": "曹操",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000048,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 48,
+    "itemId": 1048,
+    "name": "李广",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000054,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 54,
+    "itemId": 1054,
+    "name": "鬼谷子",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000058,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 58,
+    "itemId": 1058,
+    "name": "廉颇",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000068,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 68,
+    "itemId": 1068,
+    "name": "夏侯惇",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000082,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 82,
+    "itemId": 1082,
+    "name": "李靖",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000040,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 40,
+    "itemId": 1040,
+    "name": "孙尚香",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000086,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 86,
+    "itemId": 1086,
+    "name": "李牧",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000090,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 90,
+    "itemId": 1090,
+    "name": "勾践",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000096,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 96,
+    "itemId": 1096,
+    "name": "SP花木兰",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000097,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 97,
+    "itemId": 1097,
+    "name": "程咬金",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000007,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 7,
+    "itemId": 1007,
+    "name": "项楚",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000012,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 12,
+    "itemId": 1012,
+    "name": "萨拉丁",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000013,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 13,
+    "itemId": 1013,
+    "name": "列奥尼达",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000014,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 14,
+    "itemId": 1014,
+    "name": "孙武",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000023,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 23,
+    "itemId": 1023,
+    "name": "汉尼拔",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000025,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 25,
+    "itemId": 1025,
+    "name": "穆桂英",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000027,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 27,
+    "itemId": 1027,
+    "name": "兰陵王",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000029,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 29,
+    "itemId": 1029,
+    "name": "白起",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000033,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 33,
+    "itemId": 1033,
+    "name": "诸葛亮",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000034,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 34,
+    "itemId": 1034,
+    "name": "屋大维",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000035,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 35,
+    "itemId": 1035,
+    "name": "韩信",
+    "quality": 5
+   }
+  ],
+  "26": [
+   {
+    "rewardId": 2000052,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 52,
+    "itemId": 1052,
+    "name": "芈月",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000053,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 53,
+    "itemId": 1053,
+    "name": "张飞",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000059,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 59,
+    "itemId": 1059,
+    "name": "张良",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000081,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 81,
+    "itemId": 1081,
+    "name": "黄忠",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000083,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 83,
+    "itemId": 1083,
+    "name": "孙权",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000088,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 88,
+    "itemId": 1088,
+    "name": "荆轲",
+    "quality": 5
+   }
+  ],
+  "27": [
+   {
+    "rewardId": 2000018,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 18,
+    "itemId": 1018,
+    "name": "曹操",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000048,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 48,
+    "itemId": 1048,
+    "name": "李广",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000054,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 54,
+    "itemId": 1054,
+    "name": "鬼谷子",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000058,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 58,
+    "itemId": 1058,
+    "name": "廉颇",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000068,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 68,
+    "itemId": 1068,
+    "name": "夏侯惇",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000082,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 82,
+    "itemId": 1082,
+    "name": "李靖",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000040,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 40,
+    "itemId": 1040,
+    "name": "孙尚香",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000086,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 86,
+    "itemId": 1086,
+    "name": "李牧",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000090,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 90,
+    "itemId": 1090,
+    "name": "勾践",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000096,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 96,
+    "itemId": 1096,
+    "name": "SP花木兰",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000097,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 97,
+    "itemId": 1097,
+    "name": "程咬金",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000007,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 7,
+    "itemId": 1007,
+    "name": "项楚",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000012,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 12,
+    "itemId": 1012,
+    "name": "萨拉丁",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000013,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 13,
+    "itemId": 1013,
+    "name": "列奥尼达",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000014,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 14,
+    "itemId": 1014,
+    "name": "孙武",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000023,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 23,
+    "itemId": 1023,
+    "name": "汉尼拔",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000025,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 25,
+    "itemId": 1025,
+    "name": "穆桂英",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000027,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 27,
+    "itemId": 1027,
+    "name": "兰陵王",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000029,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 29,
+    "itemId": 1029,
+    "name": "白起",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000033,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 33,
+    "itemId": 1033,
+    "name": "诸葛亮",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000034,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 34,
+    "itemId": 1034,
+    "name": "屋大维",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000035,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 35,
+    "itemId": 1035,
+    "name": "韩信",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000101,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 101,
+    "itemId": 1101,
+    "name": "钟无艳",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000100,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 100,
+    "itemId": 1100,
+    "name": "夫差",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000111,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 111,
+    "itemId": 1111,
+    "name": "狄仁杰",
+    "quality": 5
+   }
+  ],
+  "32": [
+   {
+    "rewardId": 2020012,
+    "typeId": 2,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "skill",
+    "targetId": 20012,
+    "itemId": 20012,
+    "name": "沉默誓言",
+    "quality": 5
+   },
+   {
+    "rewardId": 2020022,
+    "typeId": 2,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "skill",
+    "targetId": 20022,
+    "itemId": 20022,
+    "name": "孤注一掷",
+    "quality": 5
+   },
+   {
+    "rewardId": 2020023,
+    "typeId": 2,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "skill",
+    "targetId": 20023,
+    "itemId": 20023,
+    "name": "狂怒血脉",
+    "quality": 5
+   },
+   {
+    "rewardId": 2020029,
+    "typeId": 2,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "skill",
+    "targetId": 20029,
+    "itemId": 20029,
+    "name": "胜利军规",
+    "quality": 5
+   },
+   {
+    "rewardId": 2020046,
+    "typeId": 2,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "skill",
+    "targetId": 20046,
+    "itemId": 20046,
+    "name": "敏锐洞察",
+    "quality": 5
+   },
+   {
+    "rewardId": 2020064,
+    "typeId": 2,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "skill",
+    "targetId": 20064,
+    "itemId": 20064,
+    "name": "胜利的代价",
+    "quality": 5
+   },
+   {
+    "rewardId": 2020073,
+    "typeId": 2,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "skill",
+    "targetId": 20073,
+    "itemId": 20073,
+    "name": "侵蚀之焰",
+    "quality": 5
+   },
+   {
+    "rewardId": 2020079,
+    "typeId": 2,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "skill",
+    "targetId": 20079,
+    "itemId": 20079,
+    "name": "波澜攻势",
+    "quality": 5
+   },
+   {
+    "rewardId": 2020201,
+    "typeId": 2,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "skill",
+    "targetId": 20201,
+    "itemId": 20201,
+    "name": "伏虎定邦",
+    "quality": 5
+   }
+  ],
+  "36": [
+   {
+    "rewardId": 2000052,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 52,
+    "itemId": 1052,
+    "name": "芈月",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000053,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 53,
+    "itemId": 1053,
+    "name": "张飞",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000081,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 81,
+    "itemId": 1081,
+    "name": "黄忠",
+    "quality": 5
+   }
+  ],
+  "37": [
+   {
+    "rewardId": 2000018,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 18,
+    "itemId": 1018,
+    "name": "曹操",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000048,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 48,
+    "itemId": 1048,
+    "name": "李广",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000054,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 54,
+    "itemId": 1054,
+    "name": "鬼谷子",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000058,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 58,
+    "itemId": 1058,
+    "name": "廉颇",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000068,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 68,
+    "itemId": 1068,
+    "name": "夏侯惇",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000082,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 82,
+    "itemId": 1082,
+    "name": "李靖",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000040,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 40,
+    "itemId": 1040,
+    "name": "孙尚香",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000086,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 86,
+    "itemId": 1086,
+    "name": "李牧",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000090,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 90,
+    "itemId": 1090,
+    "name": "勾践",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000096,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 96,
+    "itemId": 1096,
+    "name": "SP花木兰",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000097,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 97,
+    "itemId": 1097,
+    "name": "程咬金",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000007,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 7,
+    "itemId": 1007,
+    "name": "项楚",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000012,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 12,
+    "itemId": 1012,
+    "name": "萨拉丁",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000013,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 13,
+    "itemId": 1013,
+    "name": "列奥尼达",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000014,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 14,
+    "itemId": 1014,
+    "name": "孙武",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000023,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 23,
+    "itemId": 1023,
+    "name": "汉尼拔",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000025,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 25,
+    "itemId": 1025,
+    "name": "穆桂英",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000027,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 27,
+    "itemId": 1027,
+    "name": "兰陵王",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000029,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 29,
+    "itemId": 1029,
+    "name": "白起",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000033,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 33,
+    "itemId": 1033,
+    "name": "诸葛亮",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000034,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 34,
+    "itemId": 1034,
+    "name": "屋大维",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000035,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 35,
+    "itemId": 1035,
+    "name": "韩信",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000101,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 101,
+    "itemId": 1101,
+    "name": "钟无艳",
+    "quality": 5
+   }
+  ],
+  "48": [
+   {
+    "rewardId": 2000052,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 52,
+    "itemId": 1052,
+    "name": "芈月",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000053,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 53,
+    "itemId": 1053,
+    "name": "张飞",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000081,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 81,
+    "itemId": 1081,
+    "name": "黄忠",
+    "quality": 5
+   }
+  ],
+  "49": [
+   {
+    "rewardId": 2000018,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 18,
+    "itemId": 1018,
+    "name": "曹操",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000048,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 48,
+    "itemId": 1048,
+    "name": "李广",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000054,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 54,
+    "itemId": 1054,
+    "name": "鬼谷子",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000058,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 58,
+    "itemId": 1058,
+    "name": "廉颇",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000068,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 68,
+    "itemId": 1068,
+    "name": "夏侯惇",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000082,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 82,
+    "itemId": 1082,
+    "name": "李靖",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000040,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 40,
+    "itemId": 1040,
+    "name": "孙尚香",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000086,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 86,
+    "itemId": 1086,
+    "name": "李牧",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000090,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 90,
+    "itemId": 1090,
+    "name": "勾践",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000096,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 96,
+    "itemId": 1096,
+    "name": "SP花木兰",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000097,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 97,
+    "itemId": 1097,
+    "name": "程咬金",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000007,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 7,
+    "itemId": 1007,
+    "name": "项楚",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000012,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 12,
+    "itemId": 1012,
+    "name": "萨拉丁",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000013,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 13,
+    "itemId": 1013,
+    "name": "列奥尼达",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000014,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 14,
+    "itemId": 1014,
+    "name": "孙武",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000023,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 23,
+    "itemId": 1023,
+    "name": "汉尼拔",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000025,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 25,
+    "itemId": 1025,
+    "name": "穆桂英",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000027,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 27,
+    "itemId": 1027,
+    "name": "兰陵王",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000029,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 29,
+    "itemId": 1029,
+    "name": "白起",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000033,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 33,
+    "itemId": 1033,
+    "name": "诸葛亮",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000034,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 34,
+    "itemId": 1034,
+    "name": "屋大维",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000035,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 35,
+    "itemId": 1035,
+    "name": "韩信",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000101,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 101,
+    "itemId": 1101,
+    "name": "钟无艳",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000111,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 111,
+    "itemId": 1111,
+    "name": "狄仁杰",
+    "quality": 5
+   }
+  ],
+  "56": [
+   {
+    "rewardId": 2000052,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 52,
+    "itemId": 1052,
+    "name": "芈月",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000053,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 53,
+    "itemId": 1053,
+    "name": "张飞",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000059,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 59,
+    "itemId": 1059,
+    "name": "张良",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000081,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 81,
+    "itemId": 1081,
+    "name": "黄忠",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000083,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 83,
+    "itemId": 1083,
+    "name": "孙权",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000088,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 88,
+    "itemId": 1088,
+    "name": "荆轲",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000070,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 70,
+    "itemId": 1070,
+    "name": "SP关羽",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000084,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 84,
+    "itemId": 1084,
+    "name": "上官婉儿",
+    "quality": 5
+   }
+  ],
+  "57": [
+   {
+    "rewardId": 2000018,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 18,
+    "itemId": 1018,
+    "name": "曹操",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000048,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 48,
+    "itemId": 1048,
+    "name": "李广",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000054,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 54,
+    "itemId": 1054,
+    "name": "鬼谷子",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000058,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 58,
+    "itemId": 1058,
+    "name": "廉颇",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000068,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 68,
+    "itemId": 1068,
+    "name": "夏侯惇",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000082,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 82,
+    "itemId": 1082,
+    "name": "李靖",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000040,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 40,
+    "itemId": 1040,
+    "name": "孙尚香",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000086,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 86,
+    "itemId": 1086,
+    "name": "李牧",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000090,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 90,
+    "itemId": 1090,
+    "name": "勾践",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000096,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 96,
+    "itemId": 1096,
+    "name": "SP花木兰",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000097,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 97,
+    "itemId": 1097,
+    "name": "程咬金",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000007,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 7,
+    "itemId": 1007,
+    "name": "项楚",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000012,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 12,
+    "itemId": 1012,
+    "name": "萨拉丁",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000013,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 13,
+    "itemId": 1013,
+    "name": "列奥尼达",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000014,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 14,
+    "itemId": 1014,
+    "name": "孙武",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000023,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 23,
+    "itemId": 1023,
+    "name": "汉尼拔",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000025,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 25,
+    "itemId": 1025,
+    "name": "穆桂英",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000027,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 27,
+    "itemId": 1027,
+    "name": "兰陵王",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000029,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 29,
+    "itemId": 1029,
+    "name": "白起",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000033,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 33,
+    "itemId": 1033,
+    "name": "诸葛亮",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000034,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 34,
+    "itemId": 1034,
+    "name": "屋大维",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000035,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 35,
+    "itemId": 1035,
+    "name": "韩信",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000101,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 101,
+    "itemId": 1101,
+    "name": "钟无艳",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000100,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 100,
+    "itemId": 1100,
+    "name": "夫差",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000111,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 111,
+    "itemId": 1111,
+    "name": "狄仁杰",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000072,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 72,
+    "itemId": 1072,
+    "name": "王翦",
+    "quality": 5
+   }
+  ],
+  "64": [
+   {
+    "rewardId": 2000052,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 52,
+    "itemId": 1052,
+    "name": "芈月",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000053,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 53,
+    "itemId": 1053,
+    "name": "张飞",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000059,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 59,
+    "itemId": 1059,
+    "name": "张良",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000081,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 81,
+    "itemId": 1081,
+    "name": "黄忠",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000083,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 83,
+    "itemId": 1083,
+    "name": "孙权",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000088,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 88,
+    "itemId": 1088,
+    "name": "荆轲",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000070,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 70,
+    "itemId": 1070,
+    "name": "SP关羽",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000084,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 84,
+    "itemId": 1084,
+    "name": "上官婉儿",
+    "quality": 5
+   }
+  ],
+  "65": [
+   {
+    "rewardId": 2000018,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 18,
+    "itemId": 1018,
+    "name": "曹操",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000048,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 48,
+    "itemId": 1048,
+    "name": "李广",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000054,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 54,
+    "itemId": 1054,
+    "name": "鬼谷子",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000058,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 58,
+    "itemId": 1058,
+    "name": "廉颇",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000068,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 68,
+    "itemId": 1068,
+    "name": "夏侯惇",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000082,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 82,
+    "itemId": 1082,
+    "name": "李靖",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000040,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 40,
+    "itemId": 1040,
+    "name": "孙尚香",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000086,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 86,
+    "itemId": 1086,
+    "name": "李牧",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000090,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 90,
+    "itemId": 1090,
+    "name": "勾践",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000096,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 96,
+    "itemId": 1096,
+    "name": "SP花木兰",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000097,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 97,
+    "itemId": 1097,
+    "name": "程咬金",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000007,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 7,
+    "itemId": 1007,
+    "name": "项楚",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000012,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 12,
+    "itemId": 1012,
+    "name": "萨拉丁",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000013,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 13,
+    "itemId": 1013,
+    "name": "列奥尼达",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000014,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 14,
+    "itemId": 1014,
+    "name": "孙武",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000023,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 23,
+    "itemId": 1023,
+    "name": "汉尼拔",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000025,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 25,
+    "itemId": 1025,
+    "name": "穆桂英",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000027,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 27,
+    "itemId": 1027,
+    "name": "兰陵王",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000029,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 29,
+    "itemId": 1029,
+    "name": "白起",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000033,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 33,
+    "itemId": 1033,
+    "name": "诸葛亮",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000034,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 34,
+    "itemId": 1034,
+    "name": "屋大维",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000035,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 35,
+    "itemId": 1035,
+    "name": "韩信",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000101,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 101,
+    "itemId": 1101,
+    "name": "钟无艳",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000100,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 100,
+    "itemId": 1100,
+    "name": "夫差",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000111,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 111,
+    "itemId": 1111,
+    "name": "狄仁杰",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000072,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 72,
+    "itemId": 1072,
+    "name": "王翦",
+    "quality": 5
+   }
+  ],
+  "70": [
+   {
+    "rewardId": 2000052,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 52,
+    "itemId": 1052,
+    "name": "芈月",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000053,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 53,
+    "itemId": 1053,
+    "name": "张飞",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000059,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 59,
+    "itemId": 1059,
+    "name": "张良",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000081,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 81,
+    "itemId": 1081,
+    "name": "黄忠",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000083,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 83,
+    "itemId": 1083,
+    "name": "孙权",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000088,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 88,
+    "itemId": 1088,
+    "name": "荆轲",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000070,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 70,
+    "itemId": 1070,
+    "name": "SP关羽",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000084,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 84,
+    "itemId": 1084,
+    "name": "上官婉儿",
+    "quality": 5
+   }
+  ],
+  "71": [
+   {
+    "rewardId": 2000018,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 18,
+    "itemId": 1018,
+    "name": "曹操",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000048,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 48,
+    "itemId": 1048,
+    "name": "李广",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000054,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 54,
+    "itemId": 1054,
+    "name": "鬼谷子",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000058,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 58,
+    "itemId": 1058,
+    "name": "廉颇",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000068,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 68,
+    "itemId": 1068,
+    "name": "夏侯惇",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000082,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 82,
+    "itemId": 1082,
+    "name": "李靖",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000040,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 40,
+    "itemId": 1040,
+    "name": "孙尚香",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000086,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 86,
+    "itemId": 1086,
+    "name": "李牧",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000090,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 90,
+    "itemId": 1090,
+    "name": "勾践",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000096,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 96,
+    "itemId": 1096,
+    "name": "SP花木兰",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000097,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 97,
+    "itemId": 1097,
+    "name": "程咬金",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000007,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 7,
+    "itemId": 1007,
+    "name": "项楚",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000012,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 12,
+    "itemId": 1012,
+    "name": "萨拉丁",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000013,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 13,
+    "itemId": 1013,
+    "name": "列奥尼达",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000014,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 14,
+    "itemId": 1014,
+    "name": "孙武",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000023,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 23,
+    "itemId": 1023,
+    "name": "汉尼拔",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000025,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 25,
+    "itemId": 1025,
+    "name": "穆桂英",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000027,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 27,
+    "itemId": 1027,
+    "name": "兰陵王",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000029,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 29,
+    "itemId": 1029,
+    "name": "白起",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000033,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 33,
+    "itemId": 1033,
+    "name": "诸葛亮",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000034,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 34,
+    "itemId": 1034,
+    "name": "屋大维",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000035,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 35,
+    "itemId": 1035,
+    "name": "韩信",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000101,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 101,
+    "itemId": 1101,
+    "name": "钟无艳",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000100,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 100,
+    "itemId": 1100,
+    "name": "夫差",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000111,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 111,
+    "itemId": 1111,
+    "name": "狄仁杰",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000072,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 72,
+    "itemId": 1072,
+    "name": "王翦",
+    "quality": 5
+   }
+  ],
+  "80": [
+   {
+    "rewardId": 2000083,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 83,
+    "itemId": 1083,
+    "name": "孙权",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000084,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 84,
+    "itemId": 1084,
+    "name": "上官婉儿",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000089,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 89,
+    "itemId": 1089,
+    "name": "小乔",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000099,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 99,
+    "itemId": 1099,
+    "name": "张辽",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000109,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 109,
+    "itemId": 1109,
+    "name": "孙策",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000095,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 95,
+    "itemId": 1095,
+    "name": "大乔",
+    "quality": 5
+   }
+  ],
+  "81": [
+   {
+    "rewardId": 2000052,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 52,
+    "itemId": 1052,
+    "name": "芈月",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000053,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 53,
+    "itemId": 1053,
+    "name": "张飞",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000059,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 59,
+    "itemId": 1059,
+    "name": "张良",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000081,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 81,
+    "itemId": 1081,
+    "name": "黄忠",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000083,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 83,
+    "itemId": 1083,
+    "name": "孙权",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000088,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 88,
+    "itemId": 1088,
+    "name": "荆轲",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000070,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 70,
+    "itemId": 1070,
+    "name": "SP关羽",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000084,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 84,
+    "itemId": 1084,
+    "name": "上官婉儿",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000037,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 37,
+    "itemId": 1037,
+    "name": "吕布",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000067,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 67,
+    "itemId": 1067,
+    "name": "平阳昭公主",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000095,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 95,
+    "itemId": 1095,
+    "name": "大乔",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000089,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 89,
+    "itemId": 1089,
+    "name": "小乔",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000099,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 99,
+    "itemId": 1099,
+    "name": "张辽",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000109,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 109,
+    "itemId": 1109,
+    "name": "孙策",
+    "quality": 5
+   }
+  ],
+  "82": [
+   {
+    "rewardId": 2000018,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 18,
+    "itemId": 1018,
+    "name": "曹操",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000048,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 48,
+    "itemId": 1048,
+    "name": "李广",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000054,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 54,
+    "itemId": 1054,
+    "name": "鬼谷子",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000058,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 58,
+    "itemId": 1058,
+    "name": "廉颇",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000068,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 68,
+    "itemId": 1068,
+    "name": "夏侯惇",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000082,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 82,
+    "itemId": 1082,
+    "name": "李靖",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000040,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 40,
+    "itemId": 1040,
+    "name": "孙尚香",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000086,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 86,
+    "itemId": 1086,
+    "name": "李牧",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000090,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 90,
+    "itemId": 1090,
+    "name": "勾践",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000096,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 96,
+    "itemId": 1096,
+    "name": "SP花木兰",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000097,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 97,
+    "itemId": 1097,
+    "name": "程咬金",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000007,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 7,
+    "itemId": 1007,
+    "name": "项楚",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000012,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 12,
+    "itemId": 1012,
+    "name": "萨拉丁",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000013,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 13,
+    "itemId": 1013,
+    "name": "列奥尼达",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000014,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 14,
+    "itemId": 1014,
+    "name": "孙武",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000023,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 23,
+    "itemId": 1023,
+    "name": "汉尼拔",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000025,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 25,
+    "itemId": 1025,
+    "name": "穆桂英",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000027,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 27,
+    "itemId": 1027,
+    "name": "兰陵王",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000029,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 29,
+    "itemId": 1029,
+    "name": "白起",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000033,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 33,
+    "itemId": 1033,
+    "name": "诸葛亮",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000034,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 34,
+    "itemId": 1034,
+    "name": "屋大维",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000035,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 35,
+    "itemId": 1035,
+    "name": "韩信",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000101,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 101,
+    "itemId": 1101,
+    "name": "钟无艳",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000100,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 100,
+    "itemId": 1100,
+    "name": "夫差",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000111,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 111,
+    "itemId": 1111,
+    "name": "狄仁杰",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000072,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 72,
+    "itemId": 1072,
+    "name": "王翦",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000038,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 38,
+    "itemId": 1038,
+    "name": "貂蝉",
+    "quality": 5
+   }
+  ],
+  "86": [
+   {
+    "rewardId": 2000052,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 52,
+    "itemId": 1052,
+    "name": "芈月",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000053,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 53,
+    "itemId": 1053,
+    "name": "张飞",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000059,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 59,
+    "itemId": 1059,
+    "name": "张良",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000081,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 81,
+    "itemId": 1081,
+    "name": "黄忠",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000083,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 83,
+    "itemId": 1083,
+    "name": "孙权",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000088,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 88,
+    "itemId": 1088,
+    "name": "荆轲",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000070,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 70,
+    "itemId": 1070,
+    "name": "SP关羽",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000084,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 84,
+    "itemId": 1084,
+    "name": "上官婉儿",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000037,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 37,
+    "itemId": 1037,
+    "name": "吕布",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000067,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 67,
+    "itemId": 1067,
+    "name": "平阳昭公主",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000095,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 95,
+    "itemId": 1095,
+    "name": "大乔",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000089,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 89,
+    "itemId": 1089,
+    "name": "小乔",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000099,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 99,
+    "itemId": 1099,
+    "name": "张辽",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000109,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 109,
+    "itemId": 1109,
+    "name": "孙策",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000112,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 112,
+    "itemId": 1112,
+    "name": "SP吕布",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000154,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 154,
+    "itemId": 1154,
+    "name": "陆逊",
+    "quality": 5
+   }
+  ],
+  "87": [
+   {
+    "rewardId": 2000018,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 18,
+    "itemId": 1018,
+    "name": "曹操",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000048,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 48,
+    "itemId": 1048,
+    "name": "李广",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000054,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 54,
+    "itemId": 1054,
+    "name": "鬼谷子",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000058,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 58,
+    "itemId": 1058,
+    "name": "廉颇",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000068,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 68,
+    "itemId": 1068,
+    "name": "夏侯惇",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000082,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 82,
+    "itemId": 1082,
+    "name": "李靖",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000040,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 40,
+    "itemId": 1040,
+    "name": "孙尚香",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000086,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 86,
+    "itemId": 1086,
+    "name": "李牧",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000090,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 90,
+    "itemId": 1090,
+    "name": "勾践",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000096,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 96,
+    "itemId": 1096,
+    "name": "SP花木兰",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000097,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 97,
+    "itemId": 1097,
+    "name": "程咬金",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000007,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 7,
+    "itemId": 1007,
+    "name": "项楚",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000012,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 12,
+    "itemId": 1012,
+    "name": "萨拉丁",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000013,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 13,
+    "itemId": 1013,
+    "name": "列奥尼达",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000014,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 14,
+    "itemId": 1014,
+    "name": "孙武",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000023,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 23,
+    "itemId": 1023,
+    "name": "汉尼拔",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000025,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 25,
+    "itemId": 1025,
+    "name": "穆桂英",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000027,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 27,
+    "itemId": 1027,
+    "name": "兰陵王",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000029,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 29,
+    "itemId": 1029,
+    "name": "白起",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000033,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 33,
+    "itemId": 1033,
+    "name": "诸葛亮",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000034,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 34,
+    "itemId": 1034,
+    "name": "屋大维",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000035,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 35,
+    "itemId": 1035,
+    "name": "韩信",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000101,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 101,
+    "itemId": 1101,
+    "name": "钟无艳",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000100,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 100,
+    "itemId": 1100,
+    "name": "夫差",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000111,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 111,
+    "itemId": 1111,
+    "name": "狄仁杰",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000072,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 72,
+    "itemId": 1072,
+    "name": "王翦",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000038,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 38,
+    "itemId": 1038,
+    "name": "貂蝉",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000114,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 114,
+    "itemId": 1114,
+    "name": "卫子夫",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000120,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 120,
+    "itemId": 1120,
+    "name": "薛仁贵",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000129,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 129,
+    "itemId": 1129,
+    "name": "卓文君",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000156,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 156,
+    "itemId": 1156,
+    "name": "太平公主",
+    "quality": 5
+   }
+  ],
+  "88": [
+   {
+    "rewardId": 2000088,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 88,
+    "itemId": 1088,
+    "name": "荆轲",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000053,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 53,
+    "itemId": 1053,
+    "name": "张飞",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000081,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 81,
+    "itemId": 1081,
+    "name": "黄忠",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000070,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 70,
+    "itemId": 1070,
+    "name": "SP关羽",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000037,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 37,
+    "itemId": 1037,
+    "name": "吕布",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000059,
+    "typeId": 1,
+    "rareId": 3,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 59,
+    "itemId": 1059,
+    "name": "张良",
+    "quality": 5
+   }
+  ],
+  "89": [
+   {
+    "rewardId": 2000052,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 52,
+    "itemId": 1052,
+    "name": "芈月",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000053,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 53,
+    "itemId": 1053,
+    "name": "张飞",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000059,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 59,
+    "itemId": 1059,
+    "name": "张良",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000081,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 81,
+    "itemId": 1081,
+    "name": "黄忠",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000083,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 83,
+    "itemId": 1083,
+    "name": "孙权",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000088,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 88,
+    "itemId": 1088,
+    "name": "荆轲",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000070,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 70,
+    "itemId": 1070,
+    "name": "SP关羽",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000084,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 84,
+    "itemId": 1084,
+    "name": "上官婉儿",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000037,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 37,
+    "itemId": 1037,
+    "name": "吕布",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000067,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 67,
+    "itemId": 1067,
+    "name": "平阳昭公主",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000095,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 95,
+    "itemId": 1095,
+    "name": "大乔",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000089,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 89,
+    "itemId": 1089,
+    "name": "小乔",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000099,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 99,
+    "itemId": 1099,
+    "name": "张辽",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000109,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 109,
+    "itemId": 1109,
+    "name": "孙策",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000112,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 112,
+    "itemId": 1112,
+    "name": "SP吕布",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000154,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 154,
+    "itemId": 1154,
+    "name": "陆逊",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000186,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 186,
+    "itemId": 1186,
+    "name": "张角",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000183,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 183,
+    "itemId": 1183,
+    "name": "公孙昔",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000163,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 163,
+    "itemId": 1163,
+    "name": "奢香夫人",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000162,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 162,
+    "itemId": 1162,
+    "name": "卫青",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000155,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 155,
+    "itemId": 1155,
+    "name": "扁鹊",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000135,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 135,
+    "itemId": 1135,
+    "name": "甄姬",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000160,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 160,
+    "itemId": 1160,
+    "name": "姬发",
+    "quality": 5
+   }
+  ],
+  "90": [
+   {
+    "rewardId": 2000079,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 79,
+    "itemId": 1079,
+    "name": "嬴政",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000094,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 94,
+    "itemId": 1094,
+    "name": "刘彻",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000087,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 87,
+    "itemId": 1087,
+    "name": "刘备",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000108,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 108,
+    "itemId": 1108,
+    "name": "李世民",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000117,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 117,
+    "itemId": 1117,
+    "name": "刘邦",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000126,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 126,
+    "itemId": 1126,
+    "name": "Y3诸葛亮",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000153,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 153,
+    "itemId": 1153,
+    "name": "霍去病",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000065,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 65,
+    "itemId": 1065,
+    "name": "周瑜",
+    "quality": 5
+   }
+  ],
+  "91": [
+   {
+    "rewardId": 2000037,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 37,
+    "itemId": 1037,
+    "name": "吕布",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000039,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 39,
+    "itemId": 1039,
+    "name": "李白",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000052,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 52,
+    "itemId": 1052,
+    "name": "芈月",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000053,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 53,
+    "itemId": 1053,
+    "name": "张飞",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000059,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 59,
+    "itemId": 1059,
+    "name": "张良",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000067,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 67,
+    "itemId": 1067,
+    "name": "平阳昭公主",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000070,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 70,
+    "itemId": 1070,
+    "name": "SP关羽",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000081,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 81,
+    "itemId": 1081,
+    "name": "黄忠",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000083,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 83,
+    "itemId": 1083,
+    "name": "孙权",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000084,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 84,
+    "itemId": 1084,
+    "name": "上官婉儿",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000085,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 85,
+    "itemId": 1085,
+    "name": "SP孙武",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000088,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 88,
+    "itemId": 1088,
+    "name": "荆轲",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000089,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 89,
+    "itemId": 1089,
+    "name": "小乔",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000095,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 95,
+    "itemId": 1095,
+    "name": "大乔",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000099,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 99,
+    "itemId": 1099,
+    "name": "张辽",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000109,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 109,
+    "itemId": 1109,
+    "name": "孙策",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000112,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 112,
+    "itemId": 1112,
+    "name": "SP吕布",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000135,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 135,
+    "itemId": 1135,
+    "name": "甄姬",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000154,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 154,
+    "itemId": 1154,
+    "name": "陆逊",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000155,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 155,
+    "itemId": 1155,
+    "name": "扁鹊",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000162,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 162,
+    "itemId": 1162,
+    "name": "卫青",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000163,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 163,
+    "itemId": 1163,
+    "name": "奢香夫人",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000183,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 183,
+    "itemId": 1183,
+    "name": "公孙昔",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000160,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 160,
+    "itemId": 1160,
+    "name": "姬发",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000186,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 186,
+    "itemId": 1186,
+    "name": "张角",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000045,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 45,
+    "itemId": 1045,
+    "name": "马超",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000057,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 57,
+    "itemId": 1057,
+    "name": "SP赵云",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000188,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 188,
+    "itemId": 1188,
+    "name": "美人·虞姬",
+    "quality": 5
+   }
+  ],
+  "92": [
+   {
+    "rewardId": 2000018,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 18,
+    "itemId": 1018,
+    "name": "曹操",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000048,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 48,
+    "itemId": 1048,
+    "name": "李广",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000054,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 54,
+    "itemId": 1054,
+    "name": "鬼谷子",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000058,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 58,
+    "itemId": 1058,
+    "name": "廉颇",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000068,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 68,
+    "itemId": 1068,
+    "name": "夏侯惇",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000082,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 82,
+    "itemId": 1082,
+    "name": "李靖",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000040,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 40,
+    "itemId": 1040,
+    "name": "孙尚香",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000086,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 86,
+    "itemId": 1086,
+    "name": "李牧",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000090,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 90,
+    "itemId": 1090,
+    "name": "勾践",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000096,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 96,
+    "itemId": 1096,
+    "name": "SP花木兰",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000097,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 97,
+    "itemId": 1097,
+    "name": "程咬金",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000007,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 7,
+    "itemId": 1007,
+    "name": "项楚",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000012,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 12,
+    "itemId": 1012,
+    "name": "萨拉丁",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000013,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 13,
+    "itemId": 1013,
+    "name": "列奥尼达",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000014,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 14,
+    "itemId": 1014,
+    "name": "孙武",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000023,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 23,
+    "itemId": 1023,
+    "name": "汉尼拔",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000025,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 25,
+    "itemId": 1025,
+    "name": "穆桂英",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000027,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 27,
+    "itemId": 1027,
+    "name": "兰陵王",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000029,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 29,
+    "itemId": 1029,
+    "name": "白起",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000033,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 33,
+    "itemId": 1033,
+    "name": "诸葛亮",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000034,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 34,
+    "itemId": 1034,
+    "name": "屋大维",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000035,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 35,
+    "itemId": 1035,
+    "name": "韩信",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000101,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 101,
+    "itemId": 1101,
+    "name": "钟无艳",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000100,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 100,
+    "itemId": 1100,
+    "name": "夫差",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000111,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 111,
+    "itemId": 1111,
+    "name": "狄仁杰",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000072,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 72,
+    "itemId": 1072,
+    "name": "王翦",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000038,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 38,
+    "itemId": 1038,
+    "name": "貂蝉",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000114,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 114,
+    "itemId": 1114,
+    "name": "卫子夫",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000120,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 120,
+    "itemId": 1120,
+    "name": "薛仁贵",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000129,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 129,
+    "itemId": 1129,
+    "name": "卓文君",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000156,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 156,
+    "itemId": 1156,
+    "name": "太平公主",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000168,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 168,
+    "itemId": 1168,
+    "name": "太史慈",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000184,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 184,
+    "itemId": 1184,
+    "name": "谢道韫",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000189,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 189,
+    "itemId": 1189,
+    "name": "郑和",
+    "quality": 5
+   },
+   {
+    "rewardId": 2000303,
+    "typeId": 1,
+    "rareId": 2,
+    "needRedDot": 0,
+    "kind": "hero",
+    "targetId": 303,
+    "itemId": 1303,
+    "name": "马云禄",
+    "quality": 5
+   }
+  ]
+ },
+ "candidates": {
+  "2000058": {
+   "rewardId": 2000058,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 58,
+   "itemId": 1058,
+   "name": "廉颇",
+   "quality": 5
+  },
+  "2000040": {
+   "rewardId": 2000040,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 40,
+   "itemId": 1040,
+   "name": "孙尚香",
+   "quality": 5
+  },
+  "2000048": {
+   "rewardId": 2000048,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 48,
+   "itemId": 1048,
+   "name": "李广",
+   "quality": 5
+  },
+  "2000053": {
+   "rewardId": 2000053,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 53,
+   "itemId": 1053,
+   "name": "张飞",
+   "quality": 5
+  },
+  "2000052": {
+   "rewardId": 2000052,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 52,
+   "itemId": 1052,
+   "name": "芈月",
+   "quality": 5
+  },
+  "2000018": {
+   "rewardId": 2000018,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 18,
+   "itemId": 1018,
+   "name": "曹操",
+   "quality": 5
+  },
+  "2000054": {
+   "rewardId": 2000054,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 54,
+   "itemId": 1054,
+   "name": "鬼谷子",
+   "quality": 5
+  },
+  "2000068": {
+   "rewardId": 2000068,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 68,
+   "itemId": 1068,
+   "name": "夏侯惇",
+   "quality": 5
+  },
+  "2000082": {
+   "rewardId": 2000082,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 82,
+   "itemId": 1082,
+   "name": "李靖",
+   "quality": 5
+  },
+  "2000086": {
+   "rewardId": 2000086,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 86,
+   "itemId": 1086,
+   "name": "李牧",
+   "quality": 5
+  },
+  "2000090": {
+   "rewardId": 2000090,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 90,
+   "itemId": 1090,
+   "name": "勾践",
+   "quality": 5
+  },
+  "2000096": {
+   "rewardId": 2000096,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 96,
+   "itemId": 1096,
+   "name": "SP花木兰",
+   "quality": 5
+  },
+  "2000097": {
+   "rewardId": 2000097,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 97,
+   "itemId": 1097,
+   "name": "程咬金",
+   "quality": 5
+  },
+  "2000007": {
+   "rewardId": 2000007,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 7,
+   "itemId": 1007,
+   "name": "项楚",
+   "quality": 5
+  },
+  "2000012": {
+   "rewardId": 2000012,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 12,
+   "itemId": 1012,
+   "name": "萨拉丁",
+   "quality": 5
+  },
+  "2000013": {
+   "rewardId": 2000013,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 13,
+   "itemId": 1013,
+   "name": "列奥尼达",
+   "quality": 5
+  },
+  "2000014": {
+   "rewardId": 2000014,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 14,
+   "itemId": 1014,
+   "name": "孙武",
+   "quality": 5
+  },
+  "2000023": {
+   "rewardId": 2000023,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 23,
+   "itemId": 1023,
+   "name": "汉尼拔",
+   "quality": 5
+  },
+  "2000025": {
+   "rewardId": 2000025,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 25,
+   "itemId": 1025,
+   "name": "穆桂英",
+   "quality": 5
+  },
+  "2000027": {
+   "rewardId": 2000027,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 27,
+   "itemId": 1027,
+   "name": "兰陵王",
+   "quality": 5
+  },
+  "2000029": {
+   "rewardId": 2000029,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 29,
+   "itemId": 1029,
+   "name": "白起",
+   "quality": 5
+  },
+  "2000033": {
+   "rewardId": 2000033,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 33,
+   "itemId": 1033,
+   "name": "诸葛亮",
+   "quality": 5
+  },
+  "2000034": {
+   "rewardId": 2000034,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 34,
+   "itemId": 1034,
+   "name": "屋大维",
+   "quality": 5
+  },
+  "2000035": {
+   "rewardId": 2000035,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 35,
+   "itemId": 1035,
+   "name": "韩信",
+   "quality": 5
+  },
+  "2000059": {
+   "rewardId": 2000059,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 59,
+   "itemId": 1059,
+   "name": "张良",
+   "quality": 5
+  },
+  "2000081": {
+   "rewardId": 2000081,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 81,
+   "itemId": 1081,
+   "name": "黄忠",
+   "quality": 5
+  },
+  "2000083": {
+   "rewardId": 2000083,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 83,
+   "itemId": 1083,
+   "name": "孙权",
+   "quality": 5
+  },
+  "2000088": {
+   "rewardId": 2000088,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 88,
+   "itemId": 1088,
+   "name": "荆轲",
+   "quality": 5
+  },
+  "2000101": {
+   "rewardId": 2000101,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 101,
+   "itemId": 1101,
+   "name": "钟无艳",
+   "quality": 5
+  },
+  "2000100": {
+   "rewardId": 2000100,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 100,
+   "itemId": 1100,
+   "name": "夫差",
+   "quality": 5
+  },
+  "2000111": {
+   "rewardId": 2000111,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 111,
+   "itemId": 1111,
+   "name": "狄仁杰",
+   "quality": 5
+  },
+  "2020012": {
+   "rewardId": 2020012,
+   "typeId": 2,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "skill",
+   "targetId": 20012,
+   "itemId": 20012,
+   "name": "沉默誓言",
+   "quality": 5
+  },
+  "2020022": {
+   "rewardId": 2020022,
+   "typeId": 2,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "skill",
+   "targetId": 20022,
+   "itemId": 20022,
+   "name": "孤注一掷",
+   "quality": 5
+  },
+  "2020023": {
+   "rewardId": 2020023,
+   "typeId": 2,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "skill",
+   "targetId": 20023,
+   "itemId": 20023,
+   "name": "狂怒血脉",
+   "quality": 5
+  },
+  "2020029": {
+   "rewardId": 2020029,
+   "typeId": 2,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "skill",
+   "targetId": 20029,
+   "itemId": 20029,
+   "name": "胜利军规",
+   "quality": 5
+  },
+  "2020046": {
+   "rewardId": 2020046,
+   "typeId": 2,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "skill",
+   "targetId": 20046,
+   "itemId": 20046,
+   "name": "敏锐洞察",
+   "quality": 5
+  },
+  "2020064": {
+   "rewardId": 2020064,
+   "typeId": 2,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "skill",
+   "targetId": 20064,
+   "itemId": 20064,
+   "name": "胜利的代价",
+   "quality": 5
+  },
+  "2020073": {
+   "rewardId": 2020073,
+   "typeId": 2,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "skill",
+   "targetId": 20073,
+   "itemId": 20073,
+   "name": "侵蚀之焰",
+   "quality": 5
+  },
+  "2020079": {
+   "rewardId": 2020079,
+   "typeId": 2,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "skill",
+   "targetId": 20079,
+   "itemId": 20079,
+   "name": "波澜攻势",
+   "quality": 5
+  },
+  "2020201": {
+   "rewardId": 2020201,
+   "typeId": 2,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "skill",
+   "targetId": 20201,
+   "itemId": 20201,
+   "name": "伏虎定邦",
+   "quality": 5
+  },
+  "2000070": {
+   "rewardId": 2000070,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 70,
+   "itemId": 1070,
+   "name": "SP关羽",
+   "quality": 5
+  },
+  "2000084": {
+   "rewardId": 2000084,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 84,
+   "itemId": 1084,
+   "name": "上官婉儿",
+   "quality": 5
+  },
+  "2000072": {
+   "rewardId": 2000072,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 72,
+   "itemId": 1072,
+   "name": "王翦",
+   "quality": 5
+  },
+  "2000089": {
+   "rewardId": 2000089,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 89,
+   "itemId": 1089,
+   "name": "小乔",
+   "quality": 5
+  },
+  "2000099": {
+   "rewardId": 2000099,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 99,
+   "itemId": 1099,
+   "name": "张辽",
+   "quality": 5
+  },
+  "2000109": {
+   "rewardId": 2000109,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 109,
+   "itemId": 1109,
+   "name": "孙策",
+   "quality": 5
+  },
+  "2000095": {
+   "rewardId": 2000095,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 95,
+   "itemId": 1095,
+   "name": "大乔",
+   "quality": 5
+  },
+  "2000037": {
+   "rewardId": 2000037,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 37,
+   "itemId": 1037,
+   "name": "吕布",
+   "quality": 5
+  },
+  "2000067": {
+   "rewardId": 2000067,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 67,
+   "itemId": 1067,
+   "name": "平阳昭公主",
+   "quality": 5
+  },
+  "2000038": {
+   "rewardId": 2000038,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 38,
+   "itemId": 1038,
+   "name": "貂蝉",
+   "quality": 5
+  },
+  "2000112": {
+   "rewardId": 2000112,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 112,
+   "itemId": 1112,
+   "name": "SP吕布",
+   "quality": 5
+  },
+  "2000154": {
+   "rewardId": 2000154,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 154,
+   "itemId": 1154,
+   "name": "陆逊",
+   "quality": 5
+  },
+  "2000114": {
+   "rewardId": 2000114,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 114,
+   "itemId": 1114,
+   "name": "卫子夫",
+   "quality": 5
+  },
+  "2000120": {
+   "rewardId": 2000120,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 120,
+   "itemId": 1120,
+   "name": "薛仁贵",
+   "quality": 5
+  },
+  "2000129": {
+   "rewardId": 2000129,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 129,
+   "itemId": 1129,
+   "name": "卓文君",
+   "quality": 5
+  },
+  "2000156": {
+   "rewardId": 2000156,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 156,
+   "itemId": 1156,
+   "name": "太平公主",
+   "quality": 5
+  },
+  "2000186": {
+   "rewardId": 2000186,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 186,
+   "itemId": 1186,
+   "name": "张角",
+   "quality": 5
+  },
+  "2000183": {
+   "rewardId": 2000183,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 183,
+   "itemId": 1183,
+   "name": "公孙昔",
+   "quality": 5
+  },
+  "2000163": {
+   "rewardId": 2000163,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 163,
+   "itemId": 1163,
+   "name": "奢香夫人",
+   "quality": 5
+  },
+  "2000162": {
+   "rewardId": 2000162,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 162,
+   "itemId": 1162,
+   "name": "卫青",
+   "quality": 5
+  },
+  "2000155": {
+   "rewardId": 2000155,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 155,
+   "itemId": 1155,
+   "name": "扁鹊",
+   "quality": 5
+  },
+  "2000135": {
+   "rewardId": 2000135,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 135,
+   "itemId": 1135,
+   "name": "甄姬",
+   "quality": 5
+  },
+  "2000160": {
+   "rewardId": 2000160,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 160,
+   "itemId": 1160,
+   "name": "姬发",
+   "quality": 5
+  },
+  "2000079": {
+   "rewardId": 2000079,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 79,
+   "itemId": 1079,
+   "name": "嬴政",
+   "quality": 5
+  },
+  "2000094": {
+   "rewardId": 2000094,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 94,
+   "itemId": 1094,
+   "name": "刘彻",
+   "quality": 5
+  },
+  "2000087": {
+   "rewardId": 2000087,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 87,
+   "itemId": 1087,
+   "name": "刘备",
+   "quality": 5
+  },
+  "2000108": {
+   "rewardId": 2000108,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 108,
+   "itemId": 1108,
+   "name": "李世民",
+   "quality": 5
+  },
+  "2000117": {
+   "rewardId": 2000117,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 117,
+   "itemId": 1117,
+   "name": "刘邦",
+   "quality": 5
+  },
+  "2000126": {
+   "rewardId": 2000126,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 126,
+   "itemId": 1126,
+   "name": "Y3诸葛亮",
+   "quality": 5
+  },
+  "2000153": {
+   "rewardId": 2000153,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 153,
+   "itemId": 1153,
+   "name": "霍去病",
+   "quality": 5
+  },
+  "2000065": {
+   "rewardId": 2000065,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 65,
+   "itemId": 1065,
+   "name": "周瑜",
+   "quality": 5
+  },
+  "2000039": {
+   "rewardId": 2000039,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 39,
+   "itemId": 1039,
+   "name": "李白",
+   "quality": 5
+  },
+  "2000085": {
+   "rewardId": 2000085,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 85,
+   "itemId": 1085,
+   "name": "SP孙武",
+   "quality": 5
+  },
+  "2000045": {
+   "rewardId": 2000045,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 45,
+   "itemId": 1045,
+   "name": "马超",
+   "quality": 5
+  },
+  "2000057": {
+   "rewardId": 2000057,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 57,
+   "itemId": 1057,
+   "name": "SP赵云",
+   "quality": 5
+  },
+  "2000188": {
+   "rewardId": 2000188,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 188,
+   "itemId": 1188,
+   "name": "美人·虞姬",
+   "quality": 5
+  },
+  "2000168": {
+   "rewardId": 2000168,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 168,
+   "itemId": 1168,
+   "name": "太史慈",
+   "quality": 5
+  },
+  "2000184": {
+   "rewardId": 2000184,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 184,
+   "itemId": 1184,
+   "name": "谢道韫",
+   "quality": 5
+  },
+  "2000189": {
+   "rewardId": 2000189,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 189,
+   "itemId": 1189,
+   "name": "郑和",
+   "quality": 5
+  },
+  "2000303": {
+   "rewardId": 2000303,
+   "typeId": 1,
+   "rareId": 2,
+   "needRedDot": 0,
+   "kind": "hero",
+   "targetId": 303,
+   "itemId": 1303,
+   "name": "马云禄",
+   "quality": 5
+  }
+ },
+ "rewardPackages": {
+  "2300222": {
+   "items": [
+    [
+     30092,
+     1
+    ]
+   ],
+   "rewardType": 1,
+   "source": "RewardConfData_15.pbin"
+  },
+  "2300223": {
+   "items": [
+    [
+     30092,
+     3
+    ]
+   ],
+   "rewardType": 1,
+   "source": "RewardConfData_15.pbin"
+  },
+  "2300224": {
+   "items": [
+    [
+     30092,
+     5
+    ]
+   ],
+   "rewardType": 1,
+   "source": "RewardConfData_15.pbin"
+  },
+  "2300311": {
+   "items": [
+    [
+     7003,
+     100
+    ]
+   ],
+   "rewardType": 1,
+   "source": "RewardConfData_15.pbin"
+  },
+  "2300312": {
+   "items": [
+    [
+     7003,
+     100
+    ]
+   ],
+   "rewardType": 1,
+   "source": "RewardConfData_15.pbin"
+  },
+  "2300313": {
+   "items": [
+    [
+     7003,
+     200
+    ]
+   ],
+   "rewardType": 1,
+   "source": "RewardConfData_15.pbin"
+  },
+  "2300326": {
+   "items": [
+    [
+     7003,
+     100
+    ]
+   ],
+   "rewardType": 1,
+   "source": "RewardConfData_15.pbin"
+  },
+  "2300327": {
+   "items": [
+    [
+     7003,
+     100
+    ]
+   ],
+   "rewardType": 1,
+   "source": "RewardConfData_15.pbin"
+  },
+  "2300328": {
+   "items": [
+    [
+     7003,
+     100
+    ]
+   ],
+   "rewardType": 1,
+   "source": "RewardConfData_15.pbin"
+  },
+  "2500285": {
+   "items": [
+    [
+     42123,
+     1
+    ]
+   ],
+   "rewardType": 0,
+   "source": "RewardConfData_17.pbin"
+  }
+ }
+}
