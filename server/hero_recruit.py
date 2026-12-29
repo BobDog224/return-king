@@ -44,6 +44,25 @@ import proto
 BASE_POOLS: tuple[tuple[int, int], ...] = ((1, 1), (2, 2))  # (poolId, poolType)
 ROOKIE_POOL_ID = 3  # 启程之光 (HRPT_RookieRecruit)
 NEWBIE_POOL_ID = 4  # 英雄祈愿 (HRPT_NewbieActivity)
+
+# Round 133（官方保底计数对照）：官方 552 抓包 analysis/official_rootattr_big/552_004.json
+# heroRecruit.extroInfo(26) 共 320 条（每池一条），观测语义：
+#   beforeOrange/beforePurple = 当前已累计未出橙/紫的抽数（fresh=0）；
+#   nextOrange/nextPurple   = 距离下一次必得还差的抽数（fresh 橙=25、紫=5；before+next=保底阈值）；
+#   池 2（已抽 1 次未出橙）：beforeOrange=1, nextOrange=24, beforePurple=0, nextPurple=5；
+#   池 4 英雄祈愿（idx 50）：beforeOrange=0, nextOrange=50, beforePurple=2, nextPurple=3；
+#   池 600/15/16/19/202 等默认：before 0 / next 25 / 紫 5（抽到英雄后 before=0, next=25，如池 202）。
+# 官方客户端 Menu_HeroLotteryMain_UGUI L2369 区块：showTips == ShowNext / ZY 时把 nextPurple →
+# m_LabHintNum1、nextOrange → m_LabHintNum2（“再抽 N 次必得”提示）；当前可见池 600/700 用规则文本模式
+# （f39“每5次招募必得传奇英雄”），故这些计数字段对齐官方默认值，抽卡保底/概率仍为本服自建规则（如实标注）。
+ORANGE_PITY_DEFAULT = 25
+ORANGE_PITY_BY_POOL: dict[int, int] = {4: 50}
+PURPLE_PITY_DEFAULT = 5
+
+
+def _pity_cycle(pool_id: int) -> tuple[int, int]:
+    """(橙保底阈值, 紫保底阈值)：官方 552 抓包 extroInfo 观测值（默认 25/5；池 4 橙=50）。"""
+    return int(ORANGE_PITY_BY_POOL.get(int(pool_id), ORANGE_PITY_DEFAULT)), PURPLE_PITY_DEFAULT
 TIME_LIMIT_POOLS: tuple[int, ...] = (
     5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 19, 414, 512, 600,
 )
@@ -754,20 +773,27 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
         rec["freeRecruitCnt"] = int(rec.get("freeRecruitCnt", 1)) - 1
 
     # 保底/心愿计数（heroInfo.heroRecruit.extroInfo(26) + 1288 explicitInfo）：
-    # 每 10 抽保底橙卡；本次出的英雄卡数记入 gainedOrange，并重置保底计数。
+    # Round 133：before*=当前累计未出橙/紫抽数，next*=距下次必得还差抽数（官方 552 抓包语义）；
+    # 橙保底阈值默认 25（池 4=50）、紫保底 5；抽到英雄卡（orange_gained）重置计数。
+    # 注：实际抽卡保底（5 抽必得英雄 / 10 抽 featured）仍为自建规则，未与官方逐抽概率对照。
     prev = rec.get("extro") if isinstance(rec.get("extro"), dict) else {}
     since_orange = int(prev.get("sinceOrange", 0) or 0)
     since_purple = int(prev.get("sincePurple", 0) or 0)
     after_orange = 0 if orange_gained else since_orange + count
     after_purple = 0 if orange_gained else since_purple + count
+    _orange_pity, _purple_pity = _pity_cycle(pool_id)
+    _before_orange = after_orange % _orange_pity
+    _before_purple = after_purple % _purple_pity
+    _next_orange = _orange_pity - _before_orange if _before_orange else _orange_pity
+    _next_purple = _purple_pity - _before_purple if _before_purple else _purple_pity
     extro = {
         "poolId": int(pool_id),
         "gainedOrange": orange_gained,
         "recruitIndex": int(rec["totalRecruitCnt"]),
-        "beforeOrange": max(1, 10 - (since_orange % 10)),
-        "beforePurple": max(1, 10 - (since_purple % 10)),
-        "nextOrange": max(1, 10 - (after_orange % 10)),
-        "nextPurple": max(1, 10 - (after_purple % 10)),
+        "beforeOrange": _before_orange,
+        "beforePurple": _before_purple,
+        "nextOrange": _next_orange,
+        "nextPurple": _next_purple,
         "sinceOrange": after_orange,
         "sincePurple": after_purple,
         "closeTime": int(time.time()) + 86400 * 60,
@@ -869,8 +895,8 @@ def build_explicit_info(player: Any) -> bytes:
     pool_id = int(extro.get("poolId", DEFAULT_DISPLAY_POOL) or DEFAULT_DISPLAY_POOL)
     if pool_id not in DISPLAY_POOL_IDS:
         pool_id = DEFAULT_DISPLAY_POOL
-    count_orange = max(1, int(extro.get("nextOrange", 10) or 1))
-    count_purple = max(1, int(extro.get("nextPurple", 10) or 1))
+    count_orange = max(1, int(extro.get("nextOrange", ORANGE_PITY_DEFAULT) or ORANGE_PITY_DEFAULT))
+    count_purple = max(1, int(extro.get("nextPurple", PURPLE_PITY_DEFAULT) or PURPLE_PITY_DEFAULT))
     return proto.vint(1, pool_id) + proto.vint(2, count_orange) + proto.vint(3, count_purple)
 
 

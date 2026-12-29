@@ -1186,7 +1186,7 @@ class EconomyTests(unittest.TestCase):
                     proto.first_varint(explicit, 2),
                     proto.first_varint(explicit, 3),
                 ),
-                (600, 10, 10),  # 默认活动池 600（万里江山）
+                (600, 25, 5),  # 默认活动池 600（万里江山）；Round 133：官方 extroInfo 默认 nextOrange=25/nextPurple=5
             )
             self.assertEqual(f.get(4, []), [])  # 精锐招募/传奇现世隐藏
             # field5 是 singular SeasonCardInfo：只发 on_shelf=问鼎 201 一条
@@ -4395,6 +4395,87 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual(int(next(s for s in p2.skills if int(s["id"]) == 200049)["level"]), 6)
             self.assertEqual(int(next(s for s in p2.skills if int(s["id"]) == 200080)["level"]), 4)
             self.assertEqual(int(next(s for s in p2.skills if int(s["id"]) == 200034)["level"]), 2)
+
+    def test_recruit_pity_counters_official_alignment_round133(self):
+        """Round 133（D8/抽卡保底计数官方对照）：extroInfo(26) 的 before*/next* 对齐官方 552 抓包语义。
+
+        beforeOrange/beforePurple = 当前累计未出橙/紫抽数（fresh=0）；
+        nextOrange/nextPurple = 距下次必得还差抽数（fresh 橙=25、紫=5；池 4 英雄祈愿 橙=50）。
+        官方证据 analysis/official_rootattr_big/552_004.json：池 2 beforeOrange=1,nextOrange=24；
+        池 4 beforePurple=2,nextPurple=3,nextOrange=50；池 202 抽到英雄后 before=0,next=25。
+        """
+        import tempfile
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state,
+                make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)),
+            )
+            p = state.player
+            # 未抽卡：552 extroInfo 每池一条，before=0；next 橙=25（池 4=50）、紫=5
+            ua = proto.as_dict(player_data.build_user_attr(p))
+            hi = proto.as_dict(proto.first_bytes(ua, 25) or b"")
+            hr = proto.as_dict(proto.first_bytes(hi, 2) or b"")
+            ex = {proto.first_varint(proto.as_dict(x), 1): proto.as_dict(x) for x in hr.get(26, [])}
+            self.assertEqual(len(ex), 25)
+            for pid, o_pity in ((600, 25), (15, 25), (4, 50)):
+                e = ex[pid]
+                self.assertEqual(proto.first_varint(e, 4, 0), 0)  # beforeOrange
+                self.assertEqual(proto.first_varint(e, 5, 0), 0)  # beforePurple
+                self.assertEqual(proto.first_varint(e, 7, 0), o_pity)  # nextOrange
+                self.assertEqual(proto.first_varint(e, 8, 0), 5)  # nextPurple
+            # 1288 explicitInfo：默认池 600，nextOrange=25 / nextPurple=5
+            r = game_logic.handle_message(state, make_frame(1287, 2, b""))
+            f = proto.as_dict(next(x for x in r if x.msg_type == 1288).body)
+            explicit = proto.as_dict(proto.first_bytes(f, 3) or b"")
+            self.assertEqual(proto.first_varint(explicit, 1, 0), 600)
+            self.assertEqual(proto.first_varint(explicit, 2, 0), 25)
+            self.assertEqual(proto.first_varint(explicit, 3, 0), 5)
+            # 池 600 单抽（mock 为技能卡 20053，不出英雄）：before/next = 1/24、2/23；紫 1/4、2/3
+            p.items["39002"] = 20
+
+            def run(pull, seq):
+                if isinstance(p.hero_recruit, dict):
+                    p.hero_recruit["pityOrange"] = 0  # 关闭自建 5 抽保底注入，精确验证计数
+                b = (
+                    proto.vint(1, 600)
+                    + proto.vint(2, 1)
+                    + proto.vint(3, 2)
+                    + proto.vint(7, 0)
+                    + proto.vint(8, 1)
+                )
+                with mock.patch.object(hero_recruit, "_draw_one", return_value=pull):
+                    return game_logic.handle_message(state, make_frame(492, seq, b))
+
+            run([(20053, 1)], 3)
+            extro = p.hero_recruit["extro"]
+            self.assertEqual(extro["poolId"], 600)
+            self.assertEqual(extro["gainedOrange"], 0)
+            self.assertEqual((extro["beforeOrange"], extro["nextOrange"]), (1, 24))
+            self.assertEqual((extro["beforePurple"], extro["nextPurple"]), (1, 4))
+            run([(20053, 1)], 4)
+            extro = p.hero_recruit["extro"]
+            self.assertEqual((extro["beforeOrange"], extro["nextOrange"]), (2, 23))
+            self.assertEqual((extro["beforePurple"], extro["nextPurple"]), (2, 3))
+            # 抽到英雄卡 1001（英雄 1 未拥有）→ 重置：before 0；next 橙 25 / 紫 5；gainedOrange=1
+            run([(1001, 1)], 5)
+            extro = p.hero_recruit["extro"]
+            self.assertEqual(extro["gainedOrange"], 1)
+            self.assertEqual((extro["beforeOrange"], extro["nextOrange"]), (0, 25))
+            self.assertEqual((extro["beforePurple"], extro["nextPurple"]), (0, 5))
+            # 552 下发同一计数（池 600）：4=0,5=0,7=25,8=5
+            ua = proto.as_dict(player_data.build_user_attr(p))
+            hi = proto.as_dict(proto.first_bytes(ua, 25) or b"")
+            hr = proto.as_dict(proto.first_bytes(hi, 2) or b"")
+            ex = {proto.first_varint(proto.as_dict(x), 1): proto.as_dict(x) for x in hr.get(26, [])}
+            e600 = ex[600]
+            self.assertEqual(proto.first_varint(e600, 4, 0), 0)
+            self.assertEqual(proto.first_varint(e600, 5, 0), 0)
+            self.assertEqual(proto.first_varint(e600, 7, 0), 25)
+            self.assertEqual(proto.first_varint(e600, 8, 0), 5)
 
     def test_lord_setting_502_503_persists_and_user_attr_setting_info(self):
         """Round 107（E4b/D10）：502 LordSettingInfoSet → 503 echo + 552；设置写入

@@ -1,0 +1,5 @@
+2026-12-29 10:51:33,115 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 10:51:47,323 INFO cfdg.game: client #1 CSHeader type=492(cmd492) seq=22 err=0 body=17 38004001100120001804480008d8045000
+2026-12-29 10:51:47,326 INFO cfdg.logic: RecruitHero pool=600 x1 free=False spentSilver=0 spentGold=0 spentItem={'item_id': 39002, 'amount': 1} spentRes={'resource_id': 0, 'amount': 0} newHeroes=[] orange=0 pity=3 skillPoint+10 pulls=[[(20056, 1)]] autoStageUp=[] autoDecompose=[] autoCost={} decomposeNum=0 autoSkillPoint+0
+2026-12-29 10:51:47,329 INFO cfdg.game: client #1 sent ? S2C type=493 (42 bytes) note=recruit pool=600 x1 hex=001308ed03101628ad8dd8fdab3430808ed8fdab340a0f0a0608d89c01100110fc8dd8fdab34180a5001
+2026-12-29 10:52:27,047 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387

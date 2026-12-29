@@ -1750,3 +1750,14 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 测试：155→162 项 OK（+test_skill_level_cost_by_quality_1024_1025、test_hero_skill_merge 5 项、test_exchange_hero_equip_skill_location_5999）。测试种子后恢复干净存档（14 技能/sp 1350/200034 Lv1/第三槽空/无备用槽），10:43:02 重连。
 - 证据：analysis/r132_skill_cost_merge_5999_evidence.md、analysis/r132_skill_cost_server_log.txt、analysis/r132_skill_merge_describe_log.txt、analysis/r132_skill_merge_battle_log.txt、analysis/r132_5999_server_log.txt、analysis/r132_merge_battle_*.json、图 511–544、README §103、清单 §CS Round 132。
 - 文档一致性修正（R131 验收）：清单 E4d 主行/§CB 表、E4 总行、README §80 的 E4d 记录统一为“功能实机✅/官方对照⚠️（492 field9/10 → 493 field12）”，与 D10 一致；收尾全库 grep 校验。
+
+## 129. Round 133（2026-12-29）：抽卡线——官方 552 extroInfo 保底计数对照与对齐（D8/D6）
+
+- 官方 552 (`official_rootattr_big/552_004.json`) heroRecruit.extroInfo 320 条：默认 before 0/next 橙 25/紫 5；池 2 before=1/next=24；池 4 橙 50（before0/next50）、紫 2/3；池 202 抽到英雄后 before0/next25。语义：before=已累计未出橙/紫，next=距下次必得还差，before+next=阈值。
+- 官方 f39 规则文本：600“每5次招募必得传奇英雄”；15/16“开服持续5日；每5次招募必得传奇英雄”；19“50抽内必赠5选1特选英雄、总计50次”。
+- 客户端：Menu_HeroLotteryMain L2369 仅 showTips==ShowNext/ZY 时显示 nextPurple/nextOrange 为“再抽N次必得”；可见池 600/700 为规则文本模式 → 计数对齐为数据/协议层（UI 未实机）。
+- 服务端：hero_recruit `_pity_cycle`（橙 25/池4=50、紫 5）、extro before=since%P/next=P-before；player_data 552 默认 0/25/5、当前池按 since 重算归一；1288 explicit 默认 25/5。
+- 实机：10:51:47 池 600 单抽 20056（未出英雄）→ 552 池 600 beforeO 3/nextO 22、beforeP 3/nextP 2；池 4 nextO 50；池 201 旧档 9/8 归一 0/25。
+- 测试：162→163 项 OK（+test_recruit_pity_counters_official_alignment_round133；显式 default (600,10,10)→(600,25,5)）。
+- 边界：抽卡保底/概率规则仍自建（5 抽/10 抽/池 600 可出技能卡），与官方每5次必得传奇/每次必赠史诗或传奇/池 19 特选不一致；rareGroup 未下发；D8c 外链边界。
+- 证据：analysis/r133_pity_official_evidence.md、r133_official_extroinfo.json、r133_official_pool_rules.txt、r133_pity_live_log.txt、图 545/r2061、README §104、清单 §CS Round 133。

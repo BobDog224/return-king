@@ -3593,14 +3593,16 @@ def _recruit_extro_info(e: dict[str, Any], now: int) -> bytes:
     （此前缺失导致 "attempt to index a nil value (local 'extroInfo')"）；这里把
     最近一次招募的卡池、获得橙卡数、招募序号与保底剩余次数一并推给客户端。
     """
+    # Round 133：官方 552 抓包 (official_rootattr_big/552_004.json) 语义 —— before*=已累计未出橙/紫抽数
+    # （fresh=0），next*=距下次必得还差抽数（fresh 橙=25、紫=5；池 4 橙=50）。见 hero_recruit._pity_cycle。
     out = (
         proto.vint(1, int(e.get("poolId", 600) or 600))  # poolId
         + proto.vint(2, int(e.get("gainedOrange", 0) or 0))  # gainedOrange
         + proto.vint(3, int(e.get("recruitIndex", 0) or 0))  # recruitIndex
-        + proto.vint(4, int(e.get("beforeOrange", 10) or 0))  # beforeOrange
-        + proto.vint(5, int(e.get("beforePurple", 10) or 0))  # beforePurple
-        + proto.vint(7, int(e.get("nextOrange", 10) or 0))  # nextOrange
-        + proto.vint(8, int(e.get("nextPurple", 10) or 0))  # nextPurple
+        + proto.vint(4, int(e.get("beforeOrange", 0) or 0))  # beforeOrange
+        + proto.vint(5, int(e.get("beforePurple", 0) or 0))  # beforePurple
+        + proto.vint(7, int(e.get("nextOrange", 25) or 25))  # nextOrange
+        + proto.vint(8, int(e.get("nextPurple", 5) or 5))  # nextPurple
         + proto.vint(9, int(e.get("closeTime", now + 86400 * 60)))  # timeLimitPoolCloseTime
         + proto.vint(10, 0)  # associationId
         + proto.boolean(11, True)  # confirmatSet
@@ -3644,19 +3646,34 @@ def _hero_recruit_attr(p: Player) -> bytes:
         _extro_pool_ids = []
     if not _extro_pool_ids:
         _extro_pool_ids = [extro_pool_id]
+    def _pity_defaults(_pid: int) -> tuple[int, int]:
+        try:
+            return _hrx._pity_cycle(_pid)
+        except Exception:
+            return 25, 5
+
     for _epid in _extro_pool_ids:
+        _op, _pp = _pity_defaults(_epid)
         if _epid == extro_pool_id:
             _e = dict(extro)
             _e["poolId"] = _epid
+            # Round 133：before*/next* 由已累计 since* 与官方阈值派生（兼容旧档 10 进制遗留值，重登即归一）。
+            _so = int(_e.get("sinceOrange", 0) or 0)
+            _sp = int(_e.get("sincePurple", 0) or 0)
+            _bo, _bp = _so % _op, _sp % _pp
+            _e["beforeOrange"] = _bo
+            _e["nextOrange"] = (_op - _bo) if _bo else _op
+            _e["beforePurple"] = _bp
+            _e["nextPurple"] = (_pp - _bp) if _bp else _pp
         else:
             _e = {
                 "poolId": _epid,
                 "gainedOrange": 0,
                 "recruitIndex": int(extro.get("recruitIndex", 0) or 0),
-                "beforeOrange": int(extro.get("beforeOrange", 10) or 10),
-                "beforePurple": int(extro.get("beforePurple", 10) or 10),
-                "nextOrange": int(extro.get("nextOrange", 10) or 10),
-                "nextPurple": int(extro.get("nextPurple", 10) or 10),
+                "beforeOrange": 0,
+                "beforePurple": 0,
+                "nextOrange": _op,
+                "nextPurple": _pp,
                 "closeTime": int(extro.get("closeTime", now + 86400 * 60) or (now + 86400 * 60)),
                 "confirmatSet": True,
                 "isInheritSet": False,

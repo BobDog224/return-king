@@ -1,0 +1,489 @@
+{
+ "_source": "analysis/official_rootattr_big/552_004.json heroRecruit.extroInfo (official capture, 320 entries)",
+ "pools": {
+  "600": {
+   "poolId": 600,
+   "gainedOrange": 0,
+   "recruitIndex": 0,
+   "beforeOrange": 0,
+   "beforePurple": 0,
+   "nextOrange": 25,
+   "nextPurple": 5,
+   "timeLimitPoolCloseTime": 0,
+   "confirmatSet": 0,
+   "isInheritSet": 0,
+   "rareGroup_top": [
+    {
+     "rareId": 14,
+     "beforeSuper": 0,
+     "intoCount": 0,
+     "sycleCount": 4,
+     "triggerCnt": 0,
+     "lastReward": 0
+    },
+    {
+     "rareId": 15,
+     "beforeSuper": 0,
+     "intoCount": 0,
+     "sycleCount": 2,
+     "triggerCnt": 0,
+     "lastReward": 0
+    }
+   ]
+  },
+  "15": {
+   "poolId": 15,
+   "gainedOrange": 0,
+   "recruitIndex": 0,
+   "beforeOrange": 0,
+   "beforePurple": 0,
+   "nextOrange": 25,
+   "nextPurple": 5,
+   "timeLimitPoolCloseTime": 0,
+   "confirmatSet": 0,
+   "isInheritSet": 0,
+   "rareGroup_top": [
+    {
+     "rareId": 13,
+     "beforeSuper": 0,
+     "intoCount": 0,
+     "sycleCount": 20,
+     "triggerCnt": 0,
+     "lastReward": 0
+    },
+    {
+     "rareId": 14,
+     "beforeSuper": 0,
+     "intoCount": 0,
+     "sycleCount": 5,
+     "triggerCnt": 0,
+     "lastReward": 0
+    },
+    {
+     "rareId": 15,
+     "beforeSuper": 0,
+     "intoCount": 0,
+     "sycleCount": 15,
+     "triggerCnt": 0,
+     "lastReward": 0
+    }
+   ]
+  },
+  "16": {
+   "poolId": 16,
+   "gainedOrange": 0,
+   "recruitIndex": 0,
+   "beforeOrange": 0,
+   "beforePurple": 0,
+   "nextOrange": 25,
+   "nextPurple": 5,
+   "timeLimitPoolCloseTime": 0,
+   "confirmatSet": 0,
+   "isInheritSet": 0,
+   "rareGroup_top": [
+    {
+     "rareId": 13,
+     "beforeSuper": 0,
+     "intoCount": 0,
+     "sycleCount": 20,
+     "triggerCnt": 0,
+     "lastReward": 0
+    },
+    {
+     "rareId": 14,
+     "beforeSuper": 0,
+     "intoCount": 0,
+     "sycleCount": 5,
+     "triggerCnt": 0,
+     "lastReward": 0
+    },
+    {
+     "rareId": 15,
+     "beforeSuper": 0,
+     "intoCount": 0,
+     "sycleCount": 15,
+     "triggerCnt": 0,
+     "lastReward": 0
+    }
+   ]
+  },
+  "19": {
+   "poolId": 19,
+   "gainedOrange": 0,
+   "recruitIndex": 0,
+   "beforeOrange": 0,
+   "beforePurple": 0,
+   "nextOrange": 25,
+   "nextPurple": 5,
+   "timeLimitPoolCloseTime": 0,
+   "confirmatSet": 0,
+   "isInheritSet": 0,
+   "rareGroup_top": [
+    {
+     "rareId": 13,
+     "beforeSuper": 0,
+     "intoCount": 0,
+     "sycleCount": 30,
+     "triggerCnt": 0,
+     "lastReward": 0
+    },
+    {
+     "rareId": 14,
+     "beforeSuper": 0,
+     "intoCount": 0,
+     "sycleCount": 11,
+     "triggerCnt": 0,
+     "lastReward": 0
+    }
+   ]
+  },
+  "2": {
+   "poolId": 2,
+   "gainedOrange": 28,
+   "recruitIndex": 418,
+   "beforeOrange": 1,
+   "beforePurple": 0,
+   "nextOrange": 24,
+   "nextPurple": 5,
+   "timeLimitPoolCloseTime": 0,
+   "confirmatSet": 0,
+   "isInheritSet": 0,
+   "rareGroup_top": [
+    {
+     "rareId": 11,
+     "beforeSuper": 22,
+     "intoCount": 0,
+     "sycleCount": 2415,
+     "triggerCnt": 0,
+     "lastReward": 0
+    },
+    {
+     "rareId": 12,
+     "beforeSuper": 22,
+     "intoCount": 0,
+     "sycleCount": 815,
+     "triggerCnt": 0,
+     "lastReward": 0
+    },
+    {
+     "rareId": 13,
+     "beforeSuper": 196,
+     "intoCount": 1,
+     "sycleCount": 218,
+     "triggerCnt": 1,
+     "lastReward": 20000121
+    },
+    {
+     "rareId": 14,
+     "beforeSuper": 17,
+     "intoCount": 6,
+     "sycleCount": 80,
+     "triggerCnt": 4,
+     "lastReward": 20000301
+    },
+    {
+     "rareId": 15,
+     "beforeSuper": 49,
+     "intoCount": 12,
+     "sycleCount": 0,
+     "triggerCnt": 0,
+     "lastReward": 20000021
+    }
+   ]
+  },
+  "4": {
+   "poolId": 4,
+   "gainedOrange": 1,
+   "recruitIndex": 50,
+   "beforeOrange": 0,
+   "beforePurple": 2,
+   "nextOrange": 50,
+   "nextPurple": 3,
+   "timeLimitPoolCloseTime": 0,
+   "confirmatSet": 0,
+   "isInheritSet": 0,
+   "rareGroup_top": [
+    {
+     "rareId": 15,
+     "beforeSuper": 30,
+     "intoCount": 1,
+     "sycleCount": 0,
+     "triggerCnt": 0,
+     "lastReward": 20000061
+    }
+   ]
+  },
+  "5": {
+   "poolId": 5,
+   "gainedOrange": 0,
+   "recruitIndex": 0,
+   "beforeOrange": 0,
+   "beforePurple": 0,
+   "nextOrange": 25,
+   "nextPurple": 5,
+   "timeLimitPoolCloseTime": 0,
+   "confirmatSet": 0,
+   "isInheritSet": 0,
+   "rareGroup_top": [
+    {
+     "rareId": 13,
+     "beforeSuper": 0,
+     "intoCount": 0,
+     "sycleCount": 177,
+     "triggerCnt": 0,
+     "lastReward": 0
+    },
+    {
+     "rareId": 14,
+     "beforeSuper": 0,
+     "intoCount": 0,
+     "sycleCount": 76,
+     "triggerCnt": 0,
+     "lastReward": 0
+    },
+    {
+     "rareId": 22,
+     "beforeSuper": 0,
+     "intoCount": 0,
+     "sycleCount": 600,
+     "triggerCnt": 0,
+     "lastReward": 0
+    },
+    {
+     "rareId": 23,
+     "beforeSuper": 0,
+     "intoCount": 0,
+     "sycleCount": 147,
+     "triggerCnt": 0,
+     "lastReward": 0
+    }
+   ]
+  },
+  "6": {
+   "poolId": 6,
+   "gainedOrange": 0,
+   "recruitIndex": 0,
+   "beforeOrange": 0,
+   "beforePurple": 0,
+   "nextOrange": 25,
+   "nextPurple": 5,
+   "timeLimitPoolCloseTime": 0,
+   "confirmatSet": 0,
+   "isInheritSet": 0,
+   "rareGroup_top": [
+    {
+     "rareId": 13,
+     "beforeSuper": 0,
+     "intoCount": 0,
+     "sycleCount": 220,
+     "triggerCnt": 0,
+     "lastReward": 0
+    },
+    {
+     "rareId": 14,
+     "beforeSuper": 0,
+     "intoCount": 0,
+     "sycleCount": 80,
+     "triggerCnt": 0,
+     "lastReward": 0
+    },
+    {
+     "rareId": 22,
+     "beforeSuper": 0,
+     "intoCount": 0,
+     "sycleCount": 612,
+     "triggerCnt": 0,
+     "lastReward": 0
+    },
+    {
+     "rareId": 23,
+     "beforeSuper": 0,
+     "intoCount": 0,
+     "sycleCount": 155,
+     "triggerCnt": 0,
+     "lastReward": 0
+    }
+   ]
+  },
+  "7": {
+   "poolId": 7,
+   "gainedOrange": 0,
+   "recruitIndex": 0,
+   "beforeOrange": 0,
+   "beforePurple": 0,
+   "nextOrange": 25,
+   "nextPurple": 5,
+   "timeLimitPoolCloseTime": 0,
+   "confirmatSet": 0,
+   "isInheritSet": 0,
+   "rareGroup_top": [
+    {
+     "rareId": 13,
+     "beforeSuper": 0,
+     "intoCount": 0,
+     "sycleCount": 219,
+     "triggerCnt": 0,
+     "lastReward": 0
+    },
+    {
+     "rareId": 14,
+     "beforeSuper": 0,
+     "intoCount": 0,
+     "sycleCount": 80,
+     "triggerCnt": 0,
+     "lastReward": 0
+    },
+    {
+     "rareId": 22,
+     "beforeSuper": 0,
+     "intoCount": 0,
+     "sycleCount": 616,
+     "triggerCnt": 0,
+     "lastReward": 0
+    },
+    {
+     "rareId": 23,
+     "beforeSuper": 0,
+     "intoCount": 0,
+     "sycleCount": 154,
+     "triggerCnt": 0,
+     "lastReward": 0
+    }
+   ]
+  },
+  "9": {
+   "poolId": 9,
+   "gainedOrange": 0,
+   "recruitIndex": 0,
+   "beforeOrange": 0,
+   "beforePurple": 0,
+   "nextOrange": 25,
+   "nextPurple": 5,
+   "timeLimitPoolCloseTime": 0,
+   "confirmatSet": 0,
+   "isInheritSet": 0,
+   "rareGroup_top": [
+    {
+     "rareId": 13,
+     "beforeSuper": 0,
+     "intoCount": 0,
+     "sycleCount": 218,
+     "triggerCnt": 0,
+     "lastReward": 0
+    },
+    {
+     "rareId": 14,
+     "beforeSuper": 0,
+     "intoCount": 0,
+     "sycleCount": 80,
+     "triggerCnt": 0,
+     "lastReward": 0
+    },
+    {
+     "rareId": 22,
+     "beforeSuper": 0,
+     "intoCount": 0,
+     "sycleCount": 614,
+     "triggerCnt": 0,
+     "lastReward": 0
+    },
+    {
+     "rareId": 23,
+     "beforeSuper": 0,
+     "intoCount": 0,
+     "sycleCount": 154,
+     "triggerCnt": 0,
+     "lastReward": 0
+    }
+   ]
+  },
+  "17": {
+   "poolId": 17,
+   "gainedOrange": 1,
+   "recruitIndex": 10,
+   "beforeOrange": 0,
+   "beforePurple": 0,
+   "nextOrange": 25,
+   "nextPurple": 5,
+   "timeLimitPoolCloseTime": 0,
+   "confirmatSet": 0,
+   "isInheritSet": 0,
+   "rareGroup_top": [
+    {
+     "rareId": 13,
+     "beforeSuper": 10,
+     "intoCount": 0,
+     "sycleCount": 176,
+     "triggerCnt": 0,
+     "lastReward": 0
+    },
+    {
+     "rareId": 14,
+     "beforeSuper": 10,
+     "intoCount": 0,
+     "sycleCount": 80,
+     "triggerCnt": 0,
+     "lastReward": 0
+    },
+    {
+     "rareId": 15,
+     "beforeSuper": 0,
+     "intoCount": 1,
+     "sycleCount": 0,
+     "triggerCnt": 0,
+     "lastReward": 20000361
+    },
+    {
+     "rareId": 22,
+     "beforeSuper": 10,
+     "intoCount": 0,
+     "sycleCount": 618,
+     "triggerCnt": 0,
+     "lastReward": 0
+    },
+    {
+     "rareId": 23,
+     "beforeSuper": 10,
+     "intoCount": 0,
+     "sycleCount": 155,
+     "triggerCnt": 0,
+     "lastReward": 0
+    }
+   ]
+  },
+  "202": {
+   "poolId": 202,
+   "gainedOrange": 2,
+   "recruitIndex": 20,
+   "beforeOrange": 0,
+   "beforePurple": 0,
+   "nextOrange": 25,
+   "nextPurple": 5,
+   "timeLimitPoolCloseTime": 0,
+   "confirmatSet": 0,
+   "isInheritSet": 0,
+   "rareGroup_top": [
+    {
+     "rareId": 14,
+     "beforeSuper": 0,
+     "intoCount": 2,
+     "sycleCount": 0,
+     "triggerCnt": 0,
+     "lastReward": 20000411
+    }
+   ]
+  },
+  "1": {
+   "poolId": 1,
+   "gainedOrange": 0,
+   "recruitIndex": 139907,
+   "beforeOrange": 0,
+   "beforePurple": 0,
+   "nextOrange": 0,
+   "nextPurple": 0,
+   "timeLimitPoolCloseTime": 0,
+   "confirmatSet": 0,
+   "isInheritSet": 0
+  }
+ }
+}
