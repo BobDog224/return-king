@@ -21,6 +21,7 @@ if SERVER_DIR not in sys.path:
 import game_logic  # noqa: E402
 import game_protocol  # noqa: E402
 import equip_arms  # noqa: E402
+import equip_curve  # noqa: E402
 import equip_forge  # noqa: E402
 import gcloud  # noqa: E402
 import hero_recruit  # noqa: E402
@@ -9427,6 +9428,164 @@ class Round152ReplicaCalendarPoolTests(unittest.TestCase):
             self.assertIn(keep, ids)
         # 复刻池 6 个 id 全部在表内（复刻日历两档 3+3）
         self.assertTrue(all(pid in ids for pid in self.REPLICA))
+
+
+class Round176CurveTests(unittest.TestCase):
+    """Round 176（D16 雕纹 Curve 起步）：StartCurve 3649→3650 + 552 curveInfo(4)；CurvePoint 3653→3654。
+
+    实机：装备详情「雕纹」→ PopupBox_EquipageCarveExchange（消耗 熔火石100+乌金陨铁20/进入雕纹）→
+    实抓 `3649 body=2 0801`；响应顺序须 **[552, 3650]**（先 552 再 3650：客户端收到 3650 立即打开
+    Menu_EquipageCarve 读 arm.curveInfo.currentCurve.mapId，顺序反了 pointCfg nil）。
+    实抓 `3653 body=6 10efa4060801`（{1:1, 2:103023}）；3654 {1:success, 2:curveEnd}。
+    自建 ⚠️：地图随机 1..12、赠 13~20 刀（maxPenNum=20）、起点 state=0 入 pointState、激活节点
+    state=1 + effect（attId=q*10000+偏移、值取 ArmCurvePointAttrConfData 档位）、消耗=CostConfData
+    品质行+curveTimes 档；已知客户端激活节点属性渲染 Pan_EquipageCarveItem:78 attr nil（未闭环⚠️）。
+    """
+
+    @staticmethod
+    def _login(tmp):
+        store = player_data.PlayerStore(tmp)
+        state = game_logic.PeerState(store=store)
+        game_logic.handle_message(
+            state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+        )
+        return store, state, state.player
+
+    @staticmethod
+    def _arm_map(p):
+        ua = proto.as_dict(player_data.build_user_attr(p))
+        arms = proto.as_dict(proto.first_bytes(ua, 190))
+        out = {}
+        for raw in arms.get(1, []):
+            m = proto.as_dict(bytes(raw))
+            out[int(proto.first_varint(m, 1))] = m
+        return out
+
+    def _prep(self, p, items=None):
+        p.hero_arms = [{"uniqueId": 1, "confId": 200050, "equippedHeroId": 0}]
+        p.arms_next_uid = 2
+        p.items = dict(items or {"25034": 1300, "25035": 300, "25036": 50})
+
+    def _start(self, state, seq=36, body=None):
+        with mock.patch.object(equip_curve.random, "choice", return_value="11"), mock.patch.object(
+            equip_curve.random, "randint", return_value=15
+        ):
+            return game_logic.handle_message(
+                state, make_frame(3649, seq, bytes.fromhex("0801") if body is None else body)
+            )
+
+    def test_start_curve_map_and_curveinfo_round176(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            self._prep(p)
+            r = self._start(state)
+            # 顺序 [552, 3650]：先下发 curveInfo 再回 mapId
+            self.assertEqual([x.msg_type for x in r], [552, 3650], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[1].error_code), (0, 0))
+            b = proto.as_dict(r[1].body)
+            self.assertEqual([int(x) for x in b.get(2, [])], [11])  # mapId
+            ci = p.hero_arms[0]["curveInfo"]
+            self.assertEqual(ci["curveTimes"], 1)
+            cur = ci["currentCurve"]
+            self.assertEqual((cur["mapId"], cur["penNum"], cur["maxPenNum"]), (11, 15, 20))
+            self.assertEqual(
+                cur["pointState"], [{"pointId": 111011, "state": 0, "succAddition": 0, "effect": []}]
+            )
+            self.assertEqual(
+                ci["totalCurveCosts"],
+                [{"itemId": 25034, "num": 100}, {"itemId": 25035, "num": 20}],
+            )
+            # 扣 熔火石100 + 乌金陨铁20；青石刻刀不扣（虚拟 penNum）
+            self.assertEqual(
+                (int(p.items["25034"]), int(p.items["25035"]), int(p.items["25036"])), (1200, 280, 50)
+            )
+            # 552 heroArmsInfo(190) 的 curveInfo(4)：currentCurve.mapId=11/penNum=15/maxPenNum=20
+            am = self._arm_map(p)
+            ci_d = proto.as_dict(proto.first_bytes(am[1], 4))
+            self.assertEqual(int(proto.first_varint(ci_d, 2)), 1)  # curveTimes
+            cur_d = proto.as_dict(proto.first_bytes(ci_d, 5))
+            self.assertEqual(int(proto.first_varint(cur_d, 1)), 11)
+            self.assertEqual(int(proto.first_varint(cur_d, 5)), 15)
+            self.assertEqual(int(proto.first_varint(cur_d, 7)), 20)
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            self.assertEqual(saved["hero_arms"][0]["curveInfo"]["currentCurve"]["mapId"], 11)
+            self.assertEqual(int(saved["items"]["25034"]), 1200)
+            # 进行中再次 3649 → CURVE_IN_PROGRESS，不扣材料
+            r = game_logic.handle_message(state, make_frame(3649, 37, bytes.fromhex("0801")))
+            self.assertEqual([x.msg_type for x in r], [3650])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "CURVE_IN_PROGRESS"))
+            self.assertEqual(int(p.items["25034"]), 1200)
+        # 材料不足：不扣、不写 curveInfo
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            self._prep(p, {"25034": 99, "25035": 300})
+            r = self._start(state)
+            self.assertEqual([x.msg_type for x in r], [3650])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "ITEM_NOT_ENOUGH"))
+            self.assertNotIn("curveInfo", p.hero_arms[0])
+            self.assertEqual((int(p.items["25034"]), int(p.items["25035"])), (99, 300))
+
+    def test_curve_point_activate_and_rejections_round176(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            self._prep(p)
+            r = self._start(state)
+            self.assertEqual([x.msg_type for x in r], [552, 3650])
+            # 111021 pre=[111011]；实抓 3653 {1:1, 2:pointId}
+            r = game_logic.handle_message(
+                state, make_frame(3653, 37, proto.vint(1, 1) + proto.vint(2, 111021))
+            )
+            self.assertEqual([x.msg_type for x in r], [3654, 552], [x.note for x in r])
+            self.assertEqual(r[0].error_code, 0)
+            b = proto.as_dict(r[0].body)
+            self.assertEqual([int(x) for x in b.get(1, [])], [1])  # success
+            self.assertNotIn(2, b)  # 未到终点
+            cur = p.hero_arms[0]["curveInfo"]["currentCurve"]
+            self.assertEqual(cur["penNum"], 14)
+            self.assertEqual([s["pointId"] for s in cur["pointState"]], [111011, 111021])
+            act = cur["pointState"][1]
+            self.assertEqual((act["state"], act["succAddition"]), (1, 0))
+            self.assertEqual(len(act["effect"]), 1)
+            self.assertEqual(act["effect"][0]["attId"], 40201)  # q4 组1(4xxxx)+attrBits[3](武力防御)
+            self.assertGreater(act["effect"][0]["attVal"], 0)
+            tot = p.hero_arms[0]["curveInfo"]["totalEffect"]["attrs"]
+            self.assertEqual(tot, act["effect"])
+            self.assertEqual(int(p.items["25036"]), 50)  # 青石刻刀虚拟计数，不扣道具
+            # 552 下发: pointState 两条 + penNum=14 + totalEffect
+            am = self._arm_map(p)
+            ci_d = proto.as_dict(proto.first_bytes(am[1], 4))
+            cur_d = proto.as_dict(proto.first_bytes(ci_d, 5))
+            self.assertEqual(int(proto.first_varint(cur_d, 5)), 14)
+            self.assertEqual(len(cur_d.get(2, [])), 2)
+            tot_d = proto.as_dict(proto.first_bytes(ci_d, 3))
+            a_d = proto.as_dict(bytes(tot_d[2][0]))
+            self.assertEqual(int(proto.first_varint(a_d, 1)), 40201)
+            # 拒绝：未解锁节点(终点 111091)、已激活、未知节点、无刀
+            before = (copy.deepcopy(p.hero_arms), copy.deepcopy(p.items))
+            for pid, code in (
+                (111091, "POINT_LOCKED"),
+                (111021, "POINT_ALREADY_ACTIVE"),
+                (999999, "POINT_NOT_FOUND"),
+            ):
+                r = game_logic.handle_message(
+                    state, make_frame(3653, 38, proto.vint(1, 1) + proto.vint(2, pid))
+                )
+                self.assertEqual([x.msg_type for x in r], [3654], (pid, [x.note for x in r]))
+                self.assertEqual((r[0].error_code, r[0].note), (1, code), pid)
+            self.assertEqual((p.hero_arms, p.items), before)
+            p.hero_arms[0]["curveInfo"]["currentCurve"]["penNum"] = 0
+            r = game_logic.handle_message(
+                state, make_frame(3653, 41, proto.vint(1, 1) + proto.vint(2, 111031))
+            )
+            self.assertEqual([x.msg_type for x in r], [3654])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "NO_PEN"))
+            # 未开始雕纹的 arm：NO_CURVE
+            p.hero_arms.append({"uniqueId": 2, "confId": 200051, "equippedHeroId": 0})
+            r = game_logic.handle_message(
+                state, make_frame(3653, 42, proto.vint(1, 2) + proto.vint(2, 111021))
+            )
+            self.assertEqual([x.msg_type for x in r], [3654])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "NO_CURVE"))
 
 
 class Round175LeaderboardTests(unittest.TestCase):

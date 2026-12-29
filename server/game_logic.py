@@ -18,6 +18,7 @@ from typing import Any
 
 import game_protocol
 import equip_arms
+import equip_curve
 import equip_forge
 import hero_hunt
 import hero_recruit
@@ -3385,6 +3386,62 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
         return [
             Reply(3660, info["body"], note=f"reset-arms uid={info.get('arms_id')}"),
             Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf(reset arms)"),
+        ]
+
+    if t == 3649:  # StartCurve_C2S（雕纹开始）{1: armId} -> 3650 {2: mapId} + 552
+        # Round 176（D16 雕纹）：装备详情「雕纹」→ PopupBox_EquipageCarveExchange（当前雕纹次数/
+        # 消耗 熔火石100+乌金陨铁20/「进入雕纹」）→ 实抓 3649 `body=2 0801`（armId=1）→
+        # 3650 StartCurve_S2C {2: mapId} → Menu_EquipageCarve 读 arm.curveInfo.currentCurve.mapId
+        # 取 ArmCurveMapPointConfData 地图（缺 currentCurve 报 Menu_EquipageCarve.lua:306 nil）。
+        # 规则/边界见 server/equip_curve.py 头注释（自建：随机地图 1..12、赠 13~20 刀/上限 20、
+        # 消耗=ArmCurveCostConfData 按品质行+curveTimes 档）。
+        player = _ensure_player(state)
+        info = equip_curve.start_curve(player, proto.as_dict(body))
+        if not info.get("ok"):
+            log.info(
+                "StartCurve rejected armsId=%s: %s cost=%s",
+                info.get("arms_id"), info.get("error"), info.get("cost"),
+            )
+            return [Reply(3650, b"", note=str(info.get("error") or "start-curve-rejected"), error_code=1, error_msg=str(info.get("error") or ""))]
+        state.store.save(player)
+        log.info(
+            "StartCurve ok armsId=%s confId=%s quality=%s mapId=%s curveTimes=%s cost=%s pen=%s/%s startPoint=%s",
+            info.get("arms_id"), info.get("confId"), info.get("quality"), info.get("map_id"),
+            info.get("curve_times"), info.get("cost"), info.get("pen_num"), info.get("max_pen_num"),
+            info.get("start_point"),
+        )
+        # 先 552 再 3650：客户端收到 3650 立即打开 Menu_EquipageCarve，InitListCarveItem 直接读
+        # arm.curveInfo.currentCurve.mapId（顺序反了会 pointCfg nil；实机 22:19 验证）。
+        return [
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf(start curve)"),
+            Reply(3650, info["body"], note=f"start-curve u{info.get('arms_id')} map={info.get('map_id')}"),
+        ]
+
+    if t == 3653:  # CurvePoint_C2S {1: armId, 2: pointId} -> 3654 {1: success, 2: curveEnd} + 552
+        # Round 176（D16 雕纹）：雕纹地图点击节点 → 实抓 `3653`（armId, pointId）→ 3654
+        # {1: success bool, 2: curveEnd bool}；服务端校验前置节点（ArmCurveMapPointConfData pre）与
+        # penNum、扣 1 刀、写 currentCurve.pointState/effect、汇总 totalEffect → 3654 + 552。
+        player = _ensure_player(state)
+        info = equip_curve.curve_point(player, proto.as_dict(body))
+        if not info.get("ok"):
+            log.info(
+                "CurvePoint rejected armsId=%s pointId=%s: %s active=%s",
+                info.get("arms_id"), info.get("pointId"), info.get("error"), info.get("active"),
+            )
+            return [Reply(3654, proto.boolean(1, False), note=str(info.get("error") or "curve-point-rejected"), error_code=1, error_msg=str(info.get("error") or ""))]
+        state.store.save(player)
+        log.info(
+            "CurvePoint ok armsId=%s confId=%s mapId=%s pointId=%s pen=%s/%s curveEnd=%s active=%s totalAttrs=%s",
+            info.get("arms_id"), info.get("confId"), info.get("map_id"), info.get("point_id"),
+            info.get("pen_num"), info.get("max_pen_num"), info.get("curve_end"),
+            info.get("active"), info.get("total_attrs"),
+        )
+        out = proto.boolean(1, bool(info.get("success", True)))
+        if info.get("curve_end"):
+            out += proto.boolean(2, True)
+        return [
+            Reply(3654, out, note=f"curve-point u{info.get('arms_id')} p{info.get('point_id')} end={bool(info.get('curve_end'))}"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf(curve point)"),
         ]
 
     if t == 3655:  # InheritArm_C2S（拓印）{1: srcId, 2: targetId, 3: itemCore?} -> 3656(空) + 552

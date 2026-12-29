@@ -5547,6 +5547,82 @@ def build_user_attr(p: Player) -> bytes:
     return bytes(out)
 
 
+def _curve_effect_bytes(eff: Any) -> bytes:
+    """proto_CurveEffect {1: curveIdx, 2: repeated attrs{1: attId, 2: attVal double}}。"""
+    if not isinstance(eff, dict):
+        return b""
+    out = proto.vint(1, int(eff.get("curveIdx", 0) or 0))
+    for a in eff.get("attrs") or []:
+        if isinstance(a, dict):
+            aid = int(a.get("attId", 0) or 0)
+            if aid > 0:
+                out += proto.message(
+                    2, proto.vint(1, aid) + proto.double(2, float(a.get("attVal", 0.0) or 0.0))
+                )
+    return out
+
+
+def _curve_info_bytes(ci: Any) -> bytes:
+    """Round 176（D16 雕纹）：proto_HeroArms.curveInfo(4) proto_CurveInfo。
+
+    {1: effects CurveEffect, 2: curveTimes, 3: totalEffect CurveEffect,
+     4: totalCurveCosts CurveItemGroup{1:itemId,2:num}, 5: currentCurve proto_CurrentCurve
+     {1:mapId, 2:pointState CurvePathPoint{1:pointId,2:state,3:succAddition,4:effect CurveAttr{1:attId,2:attVal}},
+      4:effect CurveEffect, 5:penNum, 7:maxPenNum}, 6: pefectCurveInfo, 7: unlockedTimes}。
+    客户端 Menu_EquipageCarve 读 currentCurve.mapId/pointState/penNum/maxPenNum；PopupBox_EquipageCarveExchange
+    读 curveTimes/unlockedTimes；Menu_EquipageDetails 用 totalEffect 显示雕纹属性。
+    """
+    if not isinstance(ci, dict):
+        return b""
+    out = bytearray()
+    for eff in ci.get("effects") or []:
+        out += proto.message(1, _curve_effect_bytes(eff))
+    ct = int(ci.get("curveTimes", 0) or 0)
+    out += proto.vint(2, ct)
+    te = ci.get("totalEffect")
+    if not isinstance(te, dict):
+        te = {"curveIdx": 0, "attrs": []}
+    out += proto.message(3, _curve_effect_bytes(te))
+    for g in ci.get("totalCurveCosts") or []:
+        if isinstance(g, dict):
+            out += proto.message(
+                4,
+                proto.vint(1, int(g.get("itemId", 0) or 0)) + proto.vint(2, int(g.get("num", 0) or 0)),
+            )
+    # currentCurve 恒发（mapId=0 表示未在雕纹中）：Menu_EquipageCarve.OnUserAttrNtf:706 直接索引
+    # arm.curveInfo.currentCurve.mapId，缺失会 Lua nil 报错。
+    cur = ci.get("currentCurve") if isinstance(ci.get("currentCurve"), dict) else {}
+    m = proto.vint(1, int(cur.get("mapId", 0) or 0))
+    for s in cur.get("pointState") or []:
+        if not isinstance(s, dict):
+            continue
+        sm = proto.vint(1, int(s.get("pointId", 0) or 0)) + proto.vint(2, int(s.get("state", 0) or 0))
+        if s.get("succAddition"):
+            sm += proto.vint(3, int(s.get("succAddition", 0) or 0))
+        for a in s.get("effect") or []:
+            if isinstance(a, dict):
+                sm += proto.message(
+                    4,
+                    proto.vint(1, int(a.get("attId", 0) or 0))
+                    + proto.double(2, float(a.get("attVal", 0.0) or 0.0)),
+                )
+        m += proto.message(2, sm)
+    ce = cur.get("effect")
+    if isinstance(ce, dict) and ce.get("attrs"):
+        m += proto.message(4, _curve_effect_bytes(ce))
+    m += proto.vint(5, int(cur.get("penNum", 0) or 0))
+    m += proto.vint(7, int(cur.get("maxPenNum", 0) or 0))
+    out += proto.message(5, m)
+    for x in ci.get("pefectCurveInfo") or []:
+        try:
+            out += proto.vint(6, int(x))
+        except Exception:
+            pass
+    ut = int(ci.get("unlockedTimes", 0) or 0)
+    out += proto.vint(7, ut)
+    return bytes(out)
+
+
 def _hero_arms_info(p: Player) -> bytes:
     """proto_HeroArmsInfo（userAttr field 190）：装备背包（proto_HeroArms 列表）。
 
@@ -5582,6 +5658,9 @@ def _hero_arms_info(p: Player) -> bytes:
                         proto.vint(1, int(_g.get("attGroupId", 0) or 0))
                         + proto.vint(2, int(_g.get("attId", 0) or 0)),
                     )
+        # Round 176（D16 雕纹）：proto_HeroArms.curveInfo(4)（恒发；无雕纹数据时给 mapId=0 默认结构）
+        _ci = a.get("curveInfo")
+        entry += proto.message(4, _curve_info_bytes(_ci if isinstance(_ci, dict) else {}))
         _ri = a.get("refiningInfo")
         if isinstance(_ri, dict):
             _m = proto.vint(1, int(_ri.get("curNodeId", 0) or 0))

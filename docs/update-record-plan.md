@@ -2169,3 +2169,13 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 干净存档恢复，默认重启主城 r2819；证据 `analysis/r175_leaderboard_evidence.md`、`r175_leaderboard_live_log.txt`（76 行）、图 853–862；文档 清单 H7/§CS Round 175、README §146、本 §171。
 - 下一批：D16 雕纹 Curve / 符文石 → D15 判定源 → H7 其余榜 → D10 剩余。
 
+## 172. Round 176（2026-12-29）：D16 雕纹 Curve 起步【部分实机 ⚠️ 未闭环】——3649→552+3650 地图渲染；3653→3654 节点激活/青石刻刀（224 项测试）
+
+- 协议/配置：`3649 StartCurve {1:armId}` → `3650 {2:mapId}` + 552；`3653 CurvePoint {1:armId,2:pointId}` → `3654 {1:success,2:curveEnd}` + 552；552 恒发 `curveInfo(4)`（curveTimes/totalEffect/totalCurveCosts/currentCurve{mapId,pointState,effect,penNum,maxPenNum}/unlockedTimes）；`server/arms_curve.json`（r176_build_curve_config.py：20 地图/374 节点/20 属性/20 档位/4 消耗行/4 里程碑）；r176mem 转储（Frida 1GB 23s）得 Menu_EquipageCarve/Pan_EquipageCarveItem/PopupBox_EquipageCarveExchange 脚本。
+- 服务端：`equip_curve.py` +start_curve/curve_point/_point_effect；`player_data.py` +curveInfo 编码恒发；`game_logic.py` +3649（[552,3650] 顺序）/3653 分支与日志。
+- 单测：`Round176CurveTests` +2（StartCurve 字段/扣材料/552 解码/落盘/CURVE_IN_PROGRESS/ITEM_NOT_ENOUGH；CurvePoint 激活/pen/效果/totalEffect/552 解码/POINT_LOCKED/ALREADY_ACTIVE/NOT_FOUND/NO_PEN/NO_CURVE）→ **222→224 OK**。
+- 实机（22:12–22:33，注入装备/材料）：修复前 3649→generic-empty→currentCurve nil；实现后 StartCurve map 11/4/12/10/7/3（cost 25034:100+25035:20，pen 13/16/14/16/15）；r2826 map12 干净渲染 16/20；22:27:27 `3653 seq=30 body=6 108ec4060801`→`CurvePoint ok mapId=7 pointId=107022 pen=15/20 totalAttrs=[{40101:0.0014}]`→3654(23B)+552、r2830 点亮 100%/60%；22:29:36 `10efa4060801`同；state=2 不点亮已回退。
+- 未闭环 ⚠️：激活节点 `Pan_EquipageCarveItem.lua:78 attr nil`（SetStates/self.attr/pointCfg.rank 与 effect 结构未对齐）；节点属性展示/英雄属性/3651-3652 属性组/3698-3699 里程碑/curveEnd 奖励/次数冷却未做；自建：随机图1..12、13~20刀/上限20、必成功、attId/档位/品质→cost行；符文石/3607 未做。
+- 干净存档恢复，默认重启主城 r2836；证据 `analysis/r176_curve_evidence.md`、`r176_curve_live_log.txt`（42 行）、图 863–865；文档 清单 D16/§CS Round 176、README §147、本 §172。
+- 下一批：D16 雕纹收尾（SetStates 属性结构→节点属性/终点奖励/属性组/3698）→ 符文石 → D15 判定源 → H7 其余榜 → D10 剩余。
+
