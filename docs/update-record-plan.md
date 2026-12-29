@@ -1976,3 +1976,11 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 无代码/存档改动；测试保持 193 OK；证据 `analysis/r155_d10_d13_entry_probe_evidence.md`、`r155_probe_live_log.txt`（115 行）、`r155_probe_live_logcat.txt`（2 行）、图 702–706；文档 清单 D13/复刻日历/§CS Round 155、README §126、本 §151。
 - 下一批：D10 海报内容定位 → D15 剩余（839/觉醒、第二装配槽口径）→ D17 实机入口 → D16 仅线索明确时。
 
+## 152. Round 156（2026-12-29）：D15 第二装配槽口径——proto_HeroSkill.category(5) 补发 + 实机复核（仍不达成 ⚠️，194 项测试）
+
+- 代码：`player_data._hero_entry`/`_hero_info` 给 skill(7)/skill(13) 补发 `category(5)`（1 主将/2 固有/3 装配）；单测 Round156HeroSkillCategoryTests（193→194 OK）。
+- 实机（PopupBox_ItemGetWay 解锁技能槽位）：孙武初始=20级已达成/兵者诡道前往/天赋II前往（r2443）；注入天赋 I–IV → 天赋II 已达成、兵者诡道仍前往（r2444）；再补 200063 Lv10/阶10+category → 仍前往（r2446）；552 核对 200063 `{level:10,stage:10,category:2}` 正确下发 → 客户端判定源未明，第二装配槽未闭环 ⚠️；R147 注入对象本身正确。
+- 存档：注入 孙武 talents/200063 等；已恢复 `_save_before_r156_slot2.json` 并核对干净（15 英雄/22 道具/7003=150/coins15=1000013746/200063&200060 Lv1/无 talents）；客户端回主城 r2447。
+- 证据 `analysis/r156_slot2_category_evidence.md`、`r156_slot2_live_log.txt`（5 行）、图 707–710；文档 清单 D15/§CS Round 156、README §127、本 §152。
+- 下一批：D10 海报内容定位 → D15 第二装配槽判定源/839/觉醒 → D13 入口线索 → D17 实机入口 → D16 仅线索明确时。
+

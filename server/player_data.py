@@ -3450,13 +3450,28 @@ def _hero_entry(h: dict[str, Any], p: Player | None = None) -> bytes:
         )
     # hero-owned skills: proto_Hero.skill(7) repeated proto_HeroSkill
     sids = h.get("skills") or HERO_SKILLS.get(int(h.get("id", 0)), [])
+    _base_sids = [int(x) for x in HERO_SKILLS.get(int(h.get("id", 0)), [])]
     for sid in sids:
         level, stage = 1, 1
         if p is not None:
             sk = next((s for s in p.skills if int(s.get("id", 0)) == int(sid)), None)
             if sk is not None:
                 level, stage = int(sk.get("level", 1)), int(sk.get("stage", 1))
-        msg = proto.vint(1, int(sid)) + proto.vint(2, level) + proto.vint(3, stage)
+        # Round 156（D15 第二装配槽口径）：proto_HeroSkill.category(5)（HeroSkillCategory：
+        # 主将技=1 genera / 固有技能=2 inherent / 装配技能=3 equipSkill）。此前未发 category，
+        # 客户端「解锁技能槽位」的条件“固有技能等级达到10级”按 category 找固有技能 → 永远未达成。
+        if _base_sids and int(sid) == _base_sids[0]:
+            _cat = 1
+        elif len(_base_sids) > 1 and int(sid) == _base_sids[1]:
+            _cat = 2
+        else:
+            _cat = 3
+        msg = (
+            proto.vint(1, int(sid))
+            + proto.vint(2, level)
+            + proto.vint(3, stage)
+            + proto.vint(5, _cat)
+        )
         # Round 90：proto_HeroSkill.equipHero(6) repeated int32 —— 装备该技能的英雄 id 列表。
         # 客户端 HeroDataCtrl.GetSkillNetInfo/GetHeroSkillNetData 读 equipHero；缺省会导致
         # PopupBox_HeroSkillLevelUp 里 GetHeroSkillNetData 取不到技能（m_BtnR 升级按钮隐藏）。
@@ -3568,10 +3583,21 @@ def _hero_info(p: Player) -> bytes:
     # learned skills: proto_HeroInfo.skill(13) repeated proto_HeroSkill
     for sk in p.skills:
         sid = int(sk.get("id", 0))
+        # Round 156：heroInfo.skill(13) 也补 category(5)（1 主将/2 固有/3 装配）
+        _skcat = 3
+        for _h in p.heroes:
+            _b = [int(x) for x in HERO_SKILLS.get(int(_h.get("id", 0)), [])]
+            if _b and sid == _b[0]:
+                _skcat = 1
+                break
+            if len(_b) > 1 and sid == _b[1]:
+                _skcat = 2
+                break
         msg = (
             proto.vint(1, sid)
             + proto.vint(2, int(sk.get("level", 1)))
             + proto.vint(3, int(sk.get("stage", 1)))
+            + proto.vint(5, _skcat)
         )
         # Round 90：equipHero(6) repeated int32 —— 装备该技能的英雄 id 列表（见 _skill_equip_heroes）。
         for _ehid in _skill_equip_heroes(p, sid):

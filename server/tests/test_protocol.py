@@ -9194,6 +9194,52 @@ class Round152ReplicaCalendarPoolTests(unittest.TestCase):
         self.assertTrue(all(pid in ids for pid in self.REPLICA))
 
 
+class Round156HeroSkillCategoryTests(unittest.TestCase):
+    """Round 156（D15 第二装配槽口径）：proto_HeroSkill.category(5) 下发（HeroSkillCategory：1 主将/2 固有/3 装配）。
+
+    实机：客户端「解锁技能槽位」工具提示列出“英雄20级/固有技能达到10级/激活天赋II阶”三条件；
+    此前 552 skill(7)/skill(13) 未发 category(5)。R156 在 hero.skill(7) 与 heroInfo.skill(13) 补发
+    category（按 HERO_SKILLS[hero] 基技能顺序：index0=1 主将技、index1=2 固有技能、其余=3 装配技能）。
+    注：实机给孙武注入 天赋 I–IV + 兵者诡道(200063) Lv10/阶10 后工具提示仍显示“兵者诡道技能达到10级”
+    未达成 → 客户端该条件判定源仍未明，第二装配槽实机仍未闭环（如实 ⚠️）。
+    """
+
+    @staticmethod
+    def _login(tmp):
+        store = player_data.PlayerStore(tmp)
+        state = game_logic.PeerState(store=store)
+        game_logic.handle_message(
+            state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+        )
+        return store, state, state.player
+
+    def test_skill_category_emitted_round156(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            # 给孙武(14) 配第三技能 200034（额外装配槽）以验证 category=3
+            h14 = next(x for x in p.heroes if int(x["id"]) == 14)
+            h14["skills"] = [200016, 200063, 200034]
+            if not any(int(s["id"]) == 200034 for s in p.skills):
+                p.skills.append({"id": 200034, "level": 1, "stage": 1})
+            ua = proto.as_dict(player_data.build_user_attr(p))
+            hi = proto.as_dict(proto.first_bytes(ua, 25))
+            hd = [proto.as_dict(bytes(x)) for x in hi.get(1, [])]
+            e14 = next(x for x in hd if int(proto.first_varint(x, 1)) == 14)
+            cats = {}
+            for raw in e14.get(7, []):
+                m = proto.as_dict(bytes(raw))
+                cats[int(proto.first_varint(m, 1))] = int(proto.first_varint(m, 5, -1))
+            self.assertEqual(cats, {200016: 1, 200063: 2, 200034: 3}, cats)
+            # heroInfo.skill(13)：同样带 category
+            s13 = {}
+            for raw in hi.get(13, []):
+                m = proto.as_dict(bytes(raw))
+                sid = int(proto.first_varint(m, 1))
+                if sid in (200016, 200063, 200034):
+                    s13[sid] = int(proto.first_varint(m, 5, -1))
+            self.assertEqual(s13, {200016: 1, 200063: 2, 200034: 3}, s13)
+
+
 class Round154TalentCoreTests(unittest.TestCase):
     """Round 154（D15 后续）：天赋核心 841 镶嵌 / 843 吞噬升级（服务端实现+单测；UI 入口未定位 ⚠️）。
 
