@@ -1890,3 +1890,13 @@ python -m unittest discover -s server\tests -v
 - **测试/干净态**：仅勘查，无代码改动，**199 OK**；存档未改（15 英雄/22 道具/7003=150/coins15=1000013746）；证据 `analysis/r164_slot2_condition_flow_evidence.md`；文档 清单 D15/§CS Round 164、README §135、update-record §160。
 - **下一批**：R165 继续 D15 判定源（实现体→552→实机）；若 D15 仍受阻则按监督优先级转觉醒 5294+（schema 可补时）或 D10 复刻/抽卡剩余项；D16 仅入口明确且一轮可闭环时做 3618/3655，重置口径维持“主流程实机 ✅ / 成功弹窗返还明细 ⚠️”。
 
+## 136. Round 165（2026-12-29）：D15 第二装配槽判定源——`GetSkillLevelInMax` 实现体追查增量（仅勘查；199 项测试保持）
+
+- **增量结论**：
+  - `GetSkillLevelInMaxNewData`（指针分析）：全堆仅 1 处 proto 引用 = `HeroDataCtrl.lua:3535`（与 3534 同型转发包装）。
+  - `GetHeroSKillSlotId`（Title2 `slotId` 来源）：被 10 个 proto 引用（`HeroMgr:590`、`HeroDataCtrl:2836/2870/3005/3061/3166`、`BattleHeadUtil:55`、`OutsideUtilPresetTeam:1449/1489`、`LostRuinData:591`），**无任何定义 proto** → 与 `GetSkillLevelInMax` 同现象：应为**表格/混入**提供的 `mgr.hero.Data.*` 方法（或非当前 Lua 堆的提供者）。
+  - `HeroSkillUtil.lua` 299–319 / 327–344 经反汇编：是“**是否满级 + maxLevel**”辅助（`GetSkillNetInfo/GetSkillNetInfoByHeroData` → `qualityCfg.maxLevel`；`mgr.practice.data:GetPracticeHeroSkillLv(skillId)`）→ **非 `GetSkillLevelInMax` 本体**；`HeroSkillUtil` 其余 27 proto 亦无其定义（升星/升阶/消耗/重置冷却/返还比例等）。
+  - → `HeroMgr` Title2 `finish = GetSkillLevelInMax(slotId, heroId)`（R164）的**数据源仍未定位 ⚠️**（只有调用点 + `HeroDataCtrl:3534/3535` 转发包装 + 表项 key→wrapper closure）。
+- **测试/干净态**：仅勘查，无代码/单测/存档改动，**199 OK**；存档干净（15 英雄/22 道具/7003=150/coins15=1000013746）。证据 `analysis/r165_slot2_impl_followup_evidence.md`；文档 清单 D15/§CS Round 165、README §136、update-record §161。
+- **下一批（R166）**：D15 再试 1 轮（解析包装 upvalue 名称/表或运行时打点）→ 若仍不可得，按监督优先级转 **觉醒 5294+**（schema 可补时）或 **D10 复刻/抽卡剩余项**；D16 仅在入口明确且一轮可闭环时做 3618 分解/3655 拓印（重置成功弹窗返还明细仍 ⚠️，不称闭环）。
+

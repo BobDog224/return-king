@@ -2059,3 +2059,10 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 仅勘查无代码改动（199 OK）；证据 `analysis/r164_slot2_condition_flow_evidence.md`；文档 清单 D15/§CS Round 164、README §135、本 §160。
 - 下一批：R165 D15 判定源（upval0 表/实现→552→实机）→ 觉醒 5294+（schema 可补时）→ D10 复刻/抽卡；D16 仅入口明确一轮闭环时做 3618/3655。
 
+## 161. Round 165（2026-12-29）：D15 判定源追查增量——GetSkillLevelInMax/GetHeroSKillSlotId 无定义 proto（表格/混入）；HeroSkillUtil 299/327 为满级辅助（仅勘查；199 项测试保持）
+
+- 指针分析：GetSkillLevelInMaxNewData 仅被 HeroDataCtrl:3535 包装引用；GetHeroSKillSlotId 被 10 个 proto（5 个脚本）引用但无定义 proto → 应为表格/混入提供的 mgr.hero.Data.* 方法。
+- HeroSkillUtil:299–319/327–344 反汇编=“是否满级+maxLevel”辅助（GetSkillNetInfo/ByHeroData→qualityCfg.maxLevel/practice 等级），非 GetSkillLevelInMax 本体；实现体数据源仍未定位。
+- 仅勘查无代码改动（199 OK）；证据 `analysis/r165_slot2_impl_followup_evidence.md`；文档 清单 D15/§CS Round 165、README §136、本 §161。
+- 下一批：R166 D15 再试 1 轮（upvalue 表/运行时打点）→ 若不可得转 觉醒 5294+（schema 可补时）/D10 复刻抽卡；D16 仅入口明确一轮闭环时做 3618/3655。
+
