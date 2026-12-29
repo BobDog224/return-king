@@ -1,0 +1,8 @@
+2026-12-29 10:41:31,905 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 10:41:31,915 INFO cfdg.game: client #1 sent ? S2C type=552 (9125 bytes) note=RootAttrNtf
+2026-12-29 10:42:00,260 INFO cfdg.game: client #1 CSHeader type=5999(cmd5999) seq=33 err=0 body=4 080e1000
+2026-12-29 10:42:00,262 INFO cfdg.logic: ExchangeHeroEquipSkillLocation hero=14 teamType=0 -> equipped=[200080] backup=[200263]
+2026-12-29 10:42:00,265 INFO cfdg.game: client #1 sent ? S2C type=6000 (21 bytes) note=exchange-hero-equip-skill-location hex=001308f02e102128fca2b4fdab3430c8a3b4fdab34
+2026-12-29 10:42:00,266 INFO cfdg.game: client #1 sent ? S2C type=552 (9125 bytes) note=RootAttrNtf
+2026-12-29 10:42:26,262 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 10:42:26,272 INFO cfdg.game: client #1 sent ? S2C type=552 (9125 bytes) note=RootAttrNtf

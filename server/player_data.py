@@ -2447,14 +2447,16 @@ def equip_hero_skill(
     return True, ""
 
 
-def hero_skill_spent_points(level: int) -> int:
+def hero_skill_spent_points(level: int, quality: int = 4) -> int:
     """技能从 Lv1 升到 level 累计投入的技能点（用于一键拆卸返还）。
 
     Round 130（D17）：费用表见 HERO_SKILL_LEVEL_POINTS；Lv5 = 60+120+360+600 = 1140，
     与「一键拆卸」弹窗显示的“可返还技能点数：1140”一致（实机 r1952/r1953）。
+    Round 132：按品质分档（quality 默认 4★ 兼容旧调用）；客户端弹窗对 3★ 休整 Lv5
+    显示“可返还技能点数：950”= 50+100+300+500（实机 r2017），服务端返还同口径。
     """
     cur = max(1, int(level or 1))
-    return sum(hero_skill_level_cost(lv)[0] for lv in range(1, cur))
+    return sum(hero_skill_level_cost(lv, quality)[0] for lv in range(1, cur))
 
 
 def unequip_hero_skill(
@@ -2480,7 +2482,9 @@ def unequip_hero_skill(
             sk = next((s for s in p.skills if int(s.get("id", 0)) == int(sid)), None)
             if sk is None:
                 continue
-            refund += hero_skill_spent_points(int(sk.get("level", 1) or 1))
+            refund += hero_skill_spent_points(
+                int(sk.get("level", 1) or 1), hero_skill_quality(sid)
+            )
             sk["level"] = 1
         if refund > 0:
             p.skill_points = int(p.skill_points) + refund
@@ -2494,6 +2498,44 @@ def unequip_hero_skill(
     removed = [sid]
     hero["skills"] = base + [s for s in extras if s != sid]
     return True, "", removed, 0
+
+
+def hero_skill_slot_backup(h: dict[str, Any]) -> list[int]:
+    """备用技能槽（proto_Hero.heroSkillSlotBackup(75)，RPTT_Backup/休闲等备用配置）。"""
+    return [int(s) for s in (h.get("skill_slot_backup") or []) if int(s) > 0]
+
+
+def exchange_hero_equip_skill_location(
+    p: Player, hero_id: int, team_type: int = 0
+) -> tuple[bool, str, dict[str, Any]]:
+    """5999 ExchangeHeroEquipSkillLocation_C2S {1:heroId, 2:teamType} -> 6000（空）+ 552。
+
+    Round 132：技能页圆形箭头 m_BtnChange / OnClickSwitchBtn（PopupBox_HeroSkillLevelUp L782-798）
+    调 HeroNet:RequestExchangeHeroEquipSkillLocation(heroId, teamType)。客户端读 proto_Hero 的
+    heroSkillSlot(21) 与 heroSkillSlotBackup(75)（HeroSkillData.lua L1366 / HeroUtil.lua L1742 等
+    pairs(heroSkillSlotBackup) 与 heroSkillSlot 配对）。服务端语义（自建还原，实测见 r132 证据）：
+    交换该英雄当前额外装配槽技能（hero.skills 中非固有技能部分）与备用槽（hero.skill_slot_backup）。
+    固有技能（主将技/固有技）不参与交换；只保留已学习技能；teamType 仅记录（实机入口 teamType=0）。
+    """
+    hero = next((h for h in p.heroes if int(h.get("id", 0)) == int(hero_id)), None)
+    if hero is None:
+        return False, "HERO_NOT_FOUND", {}
+    base = [int(s) for s in HERO_SKILLS.get(int(hero_id), [])]
+    learned = learned_skill_ids(p)
+    skills = hero_equipped_skills(hero)
+    extras = [int(s) for s in skills if int(s) not in base and int(s) > 0]
+    backup = [int(s) for s in hero_skill_slot_backup(hero) if int(s) in learned]
+    # 交换：当前装配槽 ↔ 备用槽
+    hero["skill_slot_backup"] = extras
+    hero["skills"] = base + backup
+    info = {
+        "heroId": int(hero_id),
+        "teamType": int(team_type or 0),
+        "equipped": list(backup),
+        "backup": list(extras),
+        "base": list(base),
+    }
+    return True, "", info
 
 
 def hero_skill_equip_map(p: Player) -> dict[int, int]:
@@ -2783,31 +2825,46 @@ def hero_level_up(
     return True, "", info
 
 
-# Round 130（D12）：HeroLvUpSkill 1024 的真实「强化」费用 = 客户端技能页显示的技能点差额：
+# Round 132（D12 费用表按品质）：HeroLvUpSkill 1024 的真实「强化」费用 = 客户端技能页显示的技能点差额：
 # PopupBox_HeroSkillLevelUp 费用块（mem16 L257 instr 726-741）：
 #   GetHeroSkillQualityCfg(skillId).lvNeedSkillPoints[level+1] - lvNeedSkillPoints[level]
-# 实机读数（4★ 紫色技能 持久战 200034 / 巨石冲击 200002，曹操/孙武第三槽）：
-#   Lv1→2=60、2→3=120、3→4=360、4→5=600、5→6=840、6→7=1080、7→8=1320（之后按 +240 推 8→9=1560、9→10=1800）。
+# 官方 HeroSkillQualityConf.pbin 为 AOEPBIN(AES-GCM) 不可读（pbin_rows 读不了，analysis/decrypt_pbin.py
+# 明确不处理 AOEPBIN）→ 用真实客户端 UI 读数还原各品质费用：
+#   档位系数（L1→2 … L9→10）: 1, 2, 6, 10, 14, 18, 22, 26, 30
+#   品质基数: Q2=40、Q3=50、Q4=60、Q5=80（费用 = 基数 × 档位系数）
+# 实机读数（技能页「强化」按钮上方技能点）：
+#   Q4 持久战 200034（曹操）全 9 档：60/120/360/600/840/1080/1320/1560/1800
+#      （r1930/r1944 60、r1946 120、r1932 360、r1933 600、r1934 840、r1935 1080、r1936 1320、r1985 1560、r1989 1800、r1990 已满级）
+#   Q3 休整 200049（腓力四世）前 5 档：50/100/300/500/700（r1996/r1997/r1998/r1999/r2000）；余 4 档按 +200 推
+#   Q5 蛮勇侵袭 200080（孙武）前 4 档：80/160/480/800（r2005/r2006/r2007/r2016）；余 5 档按 +320 推
+#   Q2 激怒 200054（艳后）前 5 档：40/80/240/400/560（r2010/r2011/r2012/r2013/r2014）；余 4 档按 +160 推
 # 界面只显示「技能点」一种费用（无铜钱图标），故铜钱=0；旧的“10*level 技能点+5000*level 铜钱”自建规则作废。
-# 官方 HeroSkillQualityConf 为 AOEPBIN 不可读：以上 4★ 数值由实机 UI 读数还原（8→9/9→10 为规律外推），
-# 其它品质技能的费用未做 UI 实机对照（官方对照 ⚠️）。
+# 官方对照 ⚠️：Q2/Q5 后段与 Q3 后段为公式外推（未逐档实测）；Q2/Q3/Q4/Q5 之外的品质（若存在）未对照。
+HERO_SKILL_QUALITY_BASE_POINTS: dict[int, int] = {2: 40, 3: 50, 4: 60, 5: 80}
+HERO_SKILL_LEVEL_POINT_FACTORS: tuple[int, ...] = (1, 2, 6, 10, 14, 18, 22, 26, 30)
+# 向后兼容：Q4（4★）逐级费用表
 HERO_SKILL_LEVEL_POINTS: dict[int, int] = {
-    1: 60,
-    2: 120,
-    3: 360,
-    4: 600,
-    5: 840,
-    6: 1080,
-    7: 1320,
-    8: 1560,
-    9: 1800,
+    i + 1: 60 * f for i, f in enumerate(HERO_SKILL_LEVEL_POINT_FACTORS)
 }
 
 
-def hero_skill_level_cost(level: int) -> tuple[int, int]:
-    """技能等级 level→level+1 的（技能点, 铜钱）费用（Round 130 D12 按实机 UI 读数）。"""
+def hero_skill_quality(skill_id: int) -> int:
+    """技能品质（2/3/4/5）：取 hero_collect_data.SKILL_QUALITY（ItemConfData 信物 field17）。
+
+    未映射技能（当前仅 200033/200038，不在可学技能/卡池）按 4★ 兜底。
+    """
+    import hero_collect_data as _hcd
+
+    q = _hcd.SKILL_QUALITY.get(int(skill_id))
+    return int(q) if q else 4
+
+
+def hero_skill_level_cost(level: int, quality: int = 4) -> tuple[int, int]:
+    """技能等级 level→level+1 的（技能点, 铜钱）费用（Round 132 按品质 + 实机 UI 读数）。"""
     cur = max(1, int(level))
-    return int(HERO_SKILL_LEVEL_POINTS.get(cur, 1800)), 0
+    base = int(HERO_SKILL_QUALITY_BASE_POINTS.get(int(quality), 60))
+    idx = min(max(cur, 1), len(HERO_SKILL_LEVEL_POINT_FACTORS)) - 1
+    return base * int(HERO_SKILL_LEVEL_POINT_FACTORS[idx]), 0
 
 
 def level_up_hero_skill(
@@ -2840,7 +2897,8 @@ def level_up_hero_skill(
             cur = int(sk.get("level", 1) or 1)
             if cur >= HERO_SKILL_LEVEL_MAX:
                 continue
-            need_points, need_copper = hero_skill_level_cost(cur)
+            quality = hero_skill_quality(int(sk.get("id", 0)))
+            need_points, need_copper = hero_skill_level_cost(cur, quality)
             copper = float((p.resources.get(copper_key) or {}).get("stock", 0.0))
             if int(p.skill_points) < need_points or copper < need_copper:
                 continue
@@ -2855,6 +2913,7 @@ def level_up_hero_skill(
                     "to": cur + 1,
                     "points": need_points,
                     "copper": need_copper,
+                    "quality": quality,
                 }
             )
             progressed = True
@@ -3310,6 +3369,14 @@ def _hero_entry(h: dict[str, Any], p: Player | None = None) -> bytes:
     if not hextras:
         # repeated 字段在 552 中是合并追加；空时发 heroSkillSlot_is_cleared(2021)=true 清客户端旧缓存。
         out += proto.boolean(2021, True)
+    # Round 132（5999）：proto_Hero.heroSkillSlotBackup(75) repeated int32 + heroSkillSlotBackup_is_cleared(2075)。
+    # 备用技能槽（RPTT_Backup/休闲等备用配置）；技能页圆形箭头 ExchangeHeroEquipSkillLocation 交换
+    # “当前装配槽 heroSkillSlot” ↔ “备用槽 heroSkillSlotBackup”。
+    hbackup = [int(s) for s in (h.get("skill_slot_backup") or []) if int(s) > 0]
+    for _sid in hbackup[:HERO_EQUIP_SKILL_SLOTS]:
+        out += proto.vint(75, _sid)
+    if not hbackup:
+        out += proto.boolean(2075, True)
     # Round 110（D17）：英雄养成/技能升阶已消耗信物 → 英雄简介「培养消耗」与重置按钮可见条件。
     # proto_Hero: 26 costHeroSacredObject / 27 costSkillSacredObject / 28 costCommonSacredObject。
     # 注意：552 对 repeated 字段是合并追加，空列表不会清客户端缓存 → 为空时发 *_is_cleared(4026/4027/4028)=true，

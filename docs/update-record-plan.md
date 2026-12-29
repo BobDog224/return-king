@@ -1740,3 +1740,12 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 实机：20053 锐锋 1→2（已进阶 1阶▶2阶）；预置 stage3+背包信物 3→4（usedFromBag=1，已进阶 3阶▶4阶）；同开自动分解3星时 20049 进阶优先、再抽回落分解（-50 铜币/+20 技能点）。
 - 测试：新增 test_recruit_auto_stage_up_492_493；154→155 项 OK。测试种子后恢复干净存档（14 技能/sp 1350/200034 阶1）。
 - 证据：analysis/r131_d10_auto_stage_up_evidence.md、analysis/r131_auto_stage_up_server_log.txt、图 505–510、README §102、清单 §CS。
+
+## 128. Round 132（2026-12-29）：D12 技能费用按品质（Q2/Q3/Q4/Q5 实机读数）+ 技能效果按 `CombatHeroSkillConf_24_merge` 接入 + 5999 `ExchangeHeroEquipSkillLocation` 实机
+
+- D12：费用 = 基数(Q2=40/Q3=50/Q4=60/Q5=80) × 档位系数(1,2,6,10,14,18,22,26,30)；Q4 全 9 档实机 60…1800；Q3 实机 50/100/300/500/700、Q5 实机 80/160/480/800、Q2 实机 40/80/240/400/560（后段外推）；`HeroSkillQualityConf` AOEPBIN。修复前旧 Q4 表在 3★/5★ 扣费与 UI 不符，修复后实机：蛮勇侵袭 3→4 扣 480、休整 5→6 扣 700、激怒 5→6 扣 560（日志 quality=5/3/2，UI 一致），重连保持。
+- D17：返还改为按品质；3★ 休整 Lv6 弹窗 1650 → 1020 oneKey `refund=1650 skillPoints=5470`；自建 100% 返还/新手期与 80%/禁用未建模（仍未完成）。
+- 技能效果：`CombatHeroSkillConf_24_merge` 12 技能生成 `server/data/combat_hero_skill_merge.json`；`hero_skill_merge.py` 渲染描述（value=field2+field8+field3×L，%。实机 200256 27.75%▶30.00%/10级 48.00% 等 5 技能逐项一致）；`hero_skill_kits.py` 5 技能真实 `battle.Skill`（其余 7 个 data-only）；`sim_battle --merge-compare` 同种子 defender_win（28 回合/剩余 0）→ attacker_win（16 回合/691）→ attacker_win（13 回合/745）。
+- 5999：交换 `heroSkillSlot(21)` ↔ `heroSkillSlotBackup(75)`；实机孙武第三槽 顺德明辉→蛮勇侵袭（`080e1000` → equipped=[200080] backup=[200263]），6000+552，重连保持。
+- 测试：155→162 项 OK（+test_skill_level_cost_by_quality_1024_1025、test_hero_skill_merge 5 项、test_exchange_hero_equip_skill_location_5999）。测试种子后恢复干净存档（14 技能/sp 1350/200034 Lv1/第三槽空/无备用槽），10:43:02 重连。
+- 证据：analysis/r132_skill_cost_merge_5999_evidence.md、analysis/r132_skill_cost_server_log.txt、analysis/r132_skill_merge_describe_log.txt、analysis/r132_skill_merge_battle_log.txt、analysis/r132_5999_server_log.txt、analysis/r132_merge_battle_*.json、图 511–544、README §103、清单 §CS Round 132。

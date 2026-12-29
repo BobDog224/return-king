@@ -1737,6 +1737,27 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
         ]
 
+    if t == 5999:  # ExchangeHeroEquipSkillLocation_C2S: {1:heroId, 2:teamType}
+        # Round 132：技能页圆形箭头（m_BtnChange/OnClickSwitchBtn）→ 交换当前装配槽 ↔ 备用槽
+        # （heroSkillSlot(21) ↔ heroSkillSlotBackup(75)）；回 6000（空）+ 552。
+        fields = proto.as_dict(body)
+        hero_id = proto.first_varint(fields, 1, 0)
+        team_type = proto.first_varint(fields, 2, 0)
+        player = _ensure_player(state)
+        ok, err, info = player_data.exchange_hero_equip_skill_location(player, hero_id, team_type)
+        if not ok:
+            log.info("ExchangeHeroEquipSkillLocation rejected hero=%d teamType=%d: %s", hero_id, team_type, err)
+            return [Reply(6000, b"", note=err, error_code=1, error_msg=err)]
+        state.store.save(player)
+        log.info(
+            "ExchangeHeroEquipSkillLocation hero=%d teamType=%d -> equipped=%s backup=%s",
+            hero_id, team_type, info["equipped"], info["backup"],
+        )
+        return [
+            Reply(6000, b"", note="exchange-hero-equip-skill-location"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+        ]
+
     if t == 1842:  # BatchEquipHeroSkill_C2S: {1:equipUnit{heroId, skillSlot, skillId}}
         fields = proto.as_dict(body)
         player = _ensure_player(state)

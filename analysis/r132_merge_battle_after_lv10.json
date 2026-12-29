@@ -1,0 +1,403 @@
+{
+ "outcome": "attacker_win",
+ "rounds": 13,
+ "retreat_side": "",
+ "attacker": {
+  "side": "attacker",
+  "initial_troops": 1500,
+  "remaining_troops": 745,
+  "losses": 755,
+  "dead": 264,
+  "heavy_wounded": 246,
+  "light_wounded": 245,
+  "total_damage": 16000,
+  "total_kills": 1600,
+  "shield_absorbed": 0,
+  "healed": 0,
+  "hero_damage": {
+   "英雄29153": 16000
+  },
+  "pages": [
+   {
+    "enemy_army_id": "defender_guard1",
+    "enemy_name": "资源地守军·一队",
+    "damage": 9000,
+    "kills": 900,
+    "normal_hits": 3,
+    "normal_damage": 5512,
+    "skill_casts": {
+     "漠北扬威": 1,
+     "碎旌饮沙": 1
+    }
+   },
+   {
+    "enemy_army_id": "defender_guard2",
+    "enemy_name": "资源地守军·二队",
+    "damage": 7000,
+    "kills": 700,
+    "normal_hits": 2,
+    "normal_damage": 3316,
+    "skill_casts": {
+     "顺德明辉": 1,
+     "漠北扬威": 1
+    }
+   }
+  ]
+ },
+ "defender": {
+  "side": "defender",
+  "initial_troops": 1600,
+  "remaining_troops": 0,
+  "losses": 1600,
+  "dead": 560,
+  "heavy_wounded": 520,
+  "light_wounded": 520,
+  "total_damage": 7556,
+  "total_kills": 755,
+  "shield_absorbed": 0,
+  "healed": 0,
+  "hero_damage": {
+   "蛮族首领": 3797,
+   "守军百夫长": 3759
+  },
+  "pages": [
+   {
+    "enemy_army_id": "attacker_team1",
+    "enemy_name": "主力部队",
+    "damage": 7556,
+    "kills": 755,
+    "normal_hits": 8,
+    "normal_damage": 4719,
+    "skill_casts": {
+     "蛮族突击": 1,
+     "盾击": 2,
+     "重击": 1
+    }
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "t": 1,
+   "side": "attacker",
+   "hero": "英雄29153",
+   "kind": "skill",
+   "skill": "漠北扬威",
+   "damage": 2520,
+   "crit": false,
+   "targets": [
+    {
+     "army": "defender_guard1",
+     "damage": 2520,
+     "crit": false,
+     "shielded": 0,
+     "kills": 252
+    }
+   ],
+   "note": ""
+  },
+  {
+   "t": 1,
+   "side": "defender",
+   "hero": "蛮族首领",
+   "kind": "commander",
+   "skill": "蛮族突击",
+   "damage": 949,
+   "crit": false,
+   "targets": [
+    {
+     "army": "attacker_team1",
+     "damage": 949,
+     "crit": false,
+     "shielded": 0,
+     "kills": 95
+    }
+   ],
+   "note": ""
+  },
+  {
+   "t": 1,
+   "side": "attacker",
+   "hero": "英雄29153",
+   "kind": "normal",
+   "skill": "",
+   "damage": 1575,
+   "crit": false,
+   "targets": [
+    {
+     "army": "defender_guard1",
+     "damage": 1575,
+     "hits": 1
+    }
+   ],
+   "note": "hits=1"
+  },
+  {
+   "t": 1,
+   "side": "defender",
+   "hero": "蛮族首领、守军百夫长",
+   "kind": "normal",
+   "skill": "",
+   "damage": 1215,
+   "crit": false,
+   "targets": [
+    {
+     "army": "attacker_team1",
+     "damage": 1215,
+     "hits": 2
+    }
+   ],
+   "note": "hits=2"
+  },
+  {
+   "t": 4,
+   "side": "attacker",
+   "hero": "英雄29153",
+   "kind": "skill",
+   "skill": "碎旌饮沙",
+   "damage": 2685,
+   "crit": true,
+   "targets": [
+    {
+     "army": "defender_guard1",
+     "damage": 2685,
+     "crit": true,
+     "shielded": 0,
+     "kills": 268
+    }
+   ],
+   "note": ""
+  },
+  {
+   "t": 4,
+   "side": "defender",
+   "hero": "守军百夫长",
+   "kind": "skill",
+   "skill": "盾击",
+   "damage": 537,
+   "crit": false,
+   "targets": [
+    {
+     "army": "attacker_team1",
+     "damage": 537,
+     "crit": false,
+     "shielded": 0,
+     "kills": 54
+    }
+   ],
+   "note": ""
+  },
+  {
+   "t": 4,
+   "side": "attacker",
+   "hero": "英雄29153",
+   "kind": "normal",
+   "skill": "",
+   "damage": 1575,
+   "crit": false,
+   "targets": [
+    {
+     "army": "defender_guard1",
+     "damage": 1575,
+     "hits": 1
+    }
+   ],
+   "note": "hits=1"
+  },
+  {
+   "t": 4,
+   "side": "defender",
+   "hero": "蛮族首领、守军百夫长",
+   "kind": "normal",
+   "skill": "",
+   "damage": 1215,
+   "crit": false,
+   "targets": [
+    {
+     "army": "attacker_team1",
+     "damage": 1215,
+     "hits": 2
+    }
+   ],
+   "note": "hits=2"
+  },
+  {
+   "t": 7,
+   "side": "defender",
+   "hero": "蛮族首领",
+   "kind": "skill",
+   "skill": "重击",
+   "damage": 814,
+   "crit": false,
+   "targets": [
+    {
+     "army": "attacker_team1",
+     "damage": 814,
+     "crit": false,
+     "shielded": 0,
+     "kills": 81
+    }
+   ],
+   "note": ""
+  },
+  {
+   "t": 7,
+   "side": "attacker",
+   "hero": "英雄29153",
+   "kind": "normal",
+   "skill": "",
+   "damage": 2362,
+   "crit": true,
+   "targets": [
+    {
+     "army": "defender_guard1",
+     "damage": 2362,
+     "hits": 1
+    }
+   ],
+   "note": "hits=1"
+  },
+  {
+   "t": 7,
+   "side": "defender",
+   "hero": "蛮族首领、守军百夫长",
+   "kind": "normal",
+   "skill": "",
+   "damage": 1215,
+   "crit": false,
+   "targets": [
+    {
+     "army": "attacker_team1",
+     "damage": 1215,
+     "hits": 2
+    }
+   ],
+   "note": "hits=2"
+  },
+  {
+   "t": 10,
+   "side": "attacker",
+   "hero": "英雄29153",
+   "kind": "skill",
+   "skill": "顺德明辉",
+   "damage": 2387,
+   "crit": false,
+   "targets": [
+    {
+     "army": "defender_guard2",
+     "damage": 2387,
+     "crit": false,
+     "shielded": 0,
+     "kills": 239
+    }
+   ],
+   "note": ""
+  },
+  {
+   "t": 10,
+   "side": "attacker",
+   "hero": "英雄29153",
+   "kind": "skill",
+   "skill": "漠北扬威",
+   "damage": 2653,
+   "crit": false,
+   "targets": [
+    {
+     "army": "defender_guard2",
+     "damage": 2653,
+     "crit": false,
+     "shielded": 0,
+     "kills": 265
+    }
+   ],
+   "note": ""
+  },
+  {
+   "t": 10,
+   "side": "attacker",
+   "hero": "英雄29153",
+   "kind": "normal",
+   "skill": "",
+   "damage": 1658,
+   "crit": false,
+   "targets": [
+    {
+     "army": "defender_guard2",
+     "damage": 1658,
+     "hits": 1
+    }
+   ],
+   "note": "hits=1"
+  },
+  {
+   "t": 10,
+   "side": "defender",
+   "hero": "守军百夫长",
+   "kind": "normal",
+   "skill": "",
+   "damage": 537,
+   "crit": false,
+   "targets": [
+    {
+     "army": "attacker_team1",
+     "damage": 537,
+     "hits": 1
+    }
+   ],
+   "note": "hits=1"
+  },
+  {
+   "t": 13,
+   "side": "defender",
+   "hero": "守军百夫长",
+   "kind": "skill",
+   "skill": "盾击",
+   "damage": 537,
+   "crit": false,
+   "targets": [
+    {
+     "army": "attacker_team1",
+     "damage": 537,
+     "crit": false,
+     "shielded": 0,
+     "kills": 54
+    }
+   ],
+   "note": ""
+  },
+  {
+   "t": 13,
+   "side": "attacker",
+   "hero": "英雄29153",
+   "kind": "normal",
+   "skill": "",
+   "damage": 1658,
+   "crit": false,
+   "targets": [
+    {
+     "army": "defender_guard2",
+     "damage": 1658,
+     "hits": 1
+    }
+   ],
+   "note": "hits=1"
+  },
+  {
+   "t": 13,
+   "side": "defender",
+   "hero": "守军百夫长",
+   "kind": "normal",
+   "skill": "",
+   "damage": 537,
+   "crit": false,
+   "targets": [
+    {
+     "army": "attacker_team1",
+     "damage": 537,
+     "hits": 1
+    }
+   ],
+   "note": "hits=1"
+  }
+ ]
+}
