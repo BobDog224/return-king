@@ -2193,3 +2193,18 @@ python -m unittest discover -s server\tests -v
 - **证据/文档**：`analysis/r180_stone_evidence.md`、`r180_stone_live_log.txt`（37 行，23:54:31–00:27:33）、`r180_dump_mem2.py`/`r180_dump_mem3.py`、图 899–921；清单 D16/§CS Round 180、README §151、update-record §176。
 - **下一批**：D16 剩余收尾（3684 入口/自动分解触发、合成其余状态/批量/快速合成、词条联动、获取途径）→ 雕纹 3651/3652 → D15 判定源 → H7 其余榜 → D10 剩余。
 
+## 152. Round 181（2026-12-30）：D16 符文石收尾 2【批量合成 4 对→4 石 / 快速合成 / 合成界面上锁 实机 ✅；比较器词条限制、去镶嵌 ⚠️】——`PopupBox_EquipageCameoBatch` + `PopupBox_EquipageCameoSucc`（233→234 项测试）
+
+- **目标**：D16 合成界面其余功能实机：批量合成弹窗、快速合成、合成界面上锁、结果页去镶嵌。**结果：批量合成/快速合成/上锁 实机 ✅；去镶嵌仅回铁匠铺 ⚠️；批量比较器要求英雄+兵种词条（客户端限制）⚠️；234 测试通过**。
+- **实机（00:33–00:42，r2968–r2985；图 923–936；测试档 10 枚石）**：
+  - 批量合成：合成界面「批量合成」(990,144) → `PopupBox_EquipageCameoBatch`（r2974/r2975 列表 4 对：弈石·山+辉石·旭 / 辉石·炽+辉石·旭 / 辉石·曦+辉石·晖 / 六角×2；每对预览 英雄谋略 0.50~2.00、剑士武力攻击 0.50%~2.00%、2词条 0%/1词条 40%/0词条 60%；底部 (4/10)）→ 「合成」→ 确认「将使用8枚符文石合成4枚符文石，是否确认?」r2976 → 确定 → **`3680 seq=33 body=24 12041001080a120410050804120410030802120410080807`**（4 对）→ `ComposeStone ok consumed=[1,2,3,4,5,7,8,10] results=[(11,112021,show11,rank2,[propId4]),(12,112011,show5,rank1,[propId4]),(13,112011,show6,rank1,[propId2]),(14,112012,show8,rank1,[])] stones_left=6` → 552+3681(165B, new=[11,12,13,14]) → `PopupBox_EquipageCameoSucc`「合成成功」4 卡（r2977：弈石·山/辉石·旭/辉石·曦/辉石·炽 + 蒙尘）→ 确定 → 关闭后列表刷新 5 枚（r2979）。
+  - 快速合成：勾选「快速合成」（m_TogFast，r2981 ✔）→ 选 12+13 → `3680 seq=59 body=6 1204100d080c`（{1:12,2:13}）→ `ComposeStone ok consumed=[12,13] results=[(15,112011,show7,rank1,[英雄谋略0.25])]` → 结果页 r2982 直接呈现（辉石·晖/蒙尘/英雄谋略 0.25）。
+  - 上锁：合成列表选弈石·山（底部 上锁/一键添加/添加）→ 「上锁」→ **`3686 seq=73 body=4 080b1001`**（{1:11,2:true}；字段序不同于背包页 `10010803`）→ `ChangeStoneLockState ok stoneId=11 locked=True` → 3687+552；存档 locked=true（r2984/r2985）。
+  - 去镶嵌：结果页「去镶嵌」(1343,1000) → 仅关闭合成界面回铁匠铺（r2983），未跳装备列表/未自动镶嵌 ⚠️。
+- **客户端比较器限制 ⚠️（r181mem：`PopupBox_EquipageCameoBatch` 44 chunks，`SortMatchTypeFirst` chunk 452–495）**：比较器按每枚石构建 `heroA/heroB/troopA/troopB` 直接索引：缺兵种词条 → `:483 troopA nil`（r2921 前 r2971）；缺英雄词条 → `:481 heroB nil`（r2973/r2978）；列表空「无可合成的符文石」。实验：全部石加兵种词条后仍 `heroB`（第 4 枚原仅兵种）→ 全部石统一「英雄谋略+剑士武力攻击」→ 列表 4 对正常（r2974/r2975）→ 批量成功。我方 R180 自建合成规则按 `ArmsStoneEntriesComposeConfData` 权重可产出 0/1/2 词条（本轮产物 id11/12 仅兵种、id13 仅英雄、id14 无词条）→ 批量弹窗重渲染再报 `heroB` nil（r2978）；官方「词条类型/数量」语义未完全还原，待对照后决定是否强制结果至少 1 英雄 + 1 兵种。
+- **客户端预览/报错**：单合成预览 r2981 品质 ◆0%◆3%◆97%◆0%（与 (1,1) 权重吻合）但「属性名字 9.99~99.99 100%」、词条 10%/10%/10%；批量预览 r2974/r2975 词条 2/1/0 词条=0%/40%/60%（与配置 1000/8000/1000 不符）；`PopupBox_EquipageCameoSucc.lua:132`（ListBox_OnShow `for iterator` table expected got nil）报错但 4 卡正常显示；`RefreshRight` L561 仍偶发。无词条合成产物在列表/卡片显示空白属性行（r2979 第 5 枚、r2977 第 4 卡）。
+- **服务端/测试**：本轮无服务端代码改动（R180 `compose_stone` 已支持 repeated pairs/原子校验/`[552,3681]`，实机验证批量路径）；`server/tests/test_protocol.py` +`Round179StoneTests.test_batch_compose_round181`（实抓批量 body=24 解码 4 对、结果 11–14 与 tid/rank/showId/desc、剩余 [6,9,11,12,13,14] 与落盘；快速 `1204100d080c`→[(12,13)]；`3686 080b1001`→3687+552/locked；锁定后批量整体拒 STONE_LOCKED）→ **233→234 OK**；`analysis/r181_dump_mem.py`（pid 53406，基址 `0x44b8c000000`）转储 r181mem。
+- **边界 ⚠️**：官方合成语义未完全还原（类型限制/tid-showId/词条并集与 propVal 取大/desc=ComposeResult0 自建；仅 ComposeResult0「蒙尘」）；未做结果属性值按 rank 区间重随（预览 0.50~2.00 / 0.50%~2.00%）；批量弹窗「筛选」/「词条数量优先」/「详情>」/`PopupBox_EquipageCameoPlans` 未实机；3684 自动分解无 UI 入口；获取途径未做（注入）；词条→属性/战力/评分未验证。
+- **证据/文档**：`analysis/r181_stone_evidence.md`、`r181_stone_live_log.txt`（15 行，00:32:49–00:41:39）、`r181_dump_mem.py`、图 923–936；清单 D16/§CS Round 181、README §152、update-record §177。
+- **下一批**：D16 剩余（官方合成词条语义对照/结果词条规则、3684 入口、获取途径、词条联动）→ 雕纹 3651/3652 → D15 判定源 → H7 其余榜 → D10 剩余。
+

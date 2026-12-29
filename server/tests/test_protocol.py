@@ -11738,6 +11738,102 @@ class Round179StoneTests(unittest.TestCase):
             self.assertEqual([int(proto.first_varint(it, 1)) for it in items], [14, 15])
             self.assertEqual(sorted(s["id"] for s in p.stones), [1, 3, 4, 6, 9, 14, 15])
 
+    def test_batch_compose_round181(self):
+        """R181：批量合成 3680 一次多对（实抓 body=24，4 对）+ 快速合成单对 + 合成界面 3686 字段序变体。
+
+        实抓（r181mem 转储时客户端在 PopupBox_EquipageCameoBatch）：
+        - 批量：`3680 seq=33 body=24 12041001080a120410050804120410030802120410080807`
+          → pairs [(10,1),(4,5),(2,3),(7,8)] → consumed 8 枚 → 4 results；回 [552, 3681(165B, new=[11..14])]。
+        - 快速合成（m_FastFlag）：`3680 seq=59 body=6 1204100d080c` → pairs [(12,13)]。
+        - 合成界面「上锁」：`3686 seq=73 body=4 080b1001`（{1:stoneId=11, 2:state=true}，字段顺序与背包页
+          `10010803` 不同但 proto 语义一致）→ 3687+552。
+        客户端限制 ⚠️：批量合成比较器 SortMatchTypeFirst 要求每枚可合成石同时含英雄词条与兵种词条
+        （缺兵种 → `troopA` nil；缺英雄 → `heroB` nil），否则 Lua 报错列表为空；测试数据据此配置。
+        """
+
+        class _FakeRng:
+            def __init__(self, seq):
+                self.seq = list(seq)
+                self.i = 0
+
+            def choices(self, choices, weights=None, k=1):
+                idx = self.seq[self.i % len(self.seq)]
+                self.i += 1
+                return [choices[idx]]
+
+            def sample(self, order, k):
+                return list(order[:k])
+
+            def choice(self, seq):
+                return seq[0]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            spec = [
+                (112011, 5, 1, [{"propId": 2, "propVal": 0.25}, {"propId": 4, "propVal": 0.0025}]),
+                (112011, 6, 1, [{"propId": 2, "propVal": 0.25}, {"propId": 4, "propVal": 0.0025}]),
+                (112011, 7, 1, [{"propId": 2, "propVal": 0.25}, {"propId": 4, "propVal": 0.0025}]),
+                (112011, 8, 1, [{"propId": 2, "propVal": 0.25}, {"propId": 4, "propVal": 0.0025}]),
+                (112011, 5, 1, [{"propId": 2, "propVal": 0.5}, {"propId": 4, "propVal": 0.0025}]),
+                (112011, 6, 1, [{"propId": 2, "propVal": 0.5}, {"propId": 4, "propVal": 0.0025}]),
+                (112012, 17, 1, [{"propId": 2, "propVal": 0.25}, {"propId": 4, "propVal": 0.0025}]),
+                (112012, 18, 1, [{"propId": 2, "propVal": 0.25}, {"propId": 4, "propVal": 0.0025}]),
+                (112001, 3, 0, [{"propId": 3, "propVal": 0.25}]),
+                (112021, 9, 2, [{"propId": 2, "propVal": 0.25}, {"propId": 4, "propVal": 0.0025}]),
+            ]
+            for tid, show, rank, props in spec:
+                st = equip_stone.add_stone(p, tid, show_id=show, properties=props)
+                st["rank"] = rank
+            self.assertEqual([s["id"] for s in p.stones], list(range(1, 11)))
+
+            batch_body = bytes.fromhex("12041001080a120410050804120410030802120410080807")
+            # 解码实抓批量报文 → 4 对
+            items = [proto.as_dict(bytes(raw)) for raw in proto.as_dict(batch_body).get(2, [])]
+            self.assertEqual(
+                [(int(proto.first_varint(it, 1)), int(proto.first_varint(it, 2))) for it in items],
+                [(10, 1), (4, 5), (2, 3), (7, 8)],
+            )
+            # 实抓快速合成报文 → 单对 (12,13)
+            fast_body = bytes.fromhex("1204100d080c")
+            fast_items = [proto.as_dict(bytes(raw)) for raw in proto.as_dict(fast_body).get(2, [])]
+            self.assertEqual(
+                [(int(proto.first_varint(it, 1)), int(proto.first_varint(it, 2))) for it in fast_items],
+                [(12, 13)],
+            )
+
+            # FakeRng seq：每对调 2 次 choices（rank 权重、词条权重）——(10,1)取 rank 下标2（rank2）/1 词条；
+            # 其余三对 (1,1) 取 rank 下标1（rank1）/1 词条。
+            orig = equip_stone.random
+            equip_stone.random = _FakeRng([2, 1, 1, 1, 1, 1, 1, 1])
+            try:
+                reps = game_logic.handle_message(state, make_frame(3680, 33, batch_body))
+            finally:
+                equip_stone.random = orig
+            self.assertEqual([x.msg_type for x in reps], [552, 3681], [x.note for x in reps])
+            self.assertEqual(reps[1].error_code, 0)
+            res = [proto.as_dict(bytes(raw)) for raw in proto.as_dict(reps[1].body).get(3, [])]
+            self.assertEqual([int(proto.first_varint(it, 1)) for it in res], [11, 12, 13, 14])
+            self.assertEqual([proto.first_bytes(it, 2).decode("utf-8") for it in res], ["Equipment_Stone_ComposeResult0"] * 4)
+            left = sorted(s["id"] for s in p.stones)
+            self.assertEqual(left, [6, 9, 11, 12, 13, 14])
+            by_id = {s["id"]: s for s in p.stones}
+            self.assertEqual((by_id[11]["tid"], by_id[11]["rank"], by_id[11]["showId"]), (112021, 2, 9))
+            self.assertEqual((by_id[12]["tid"], by_id[12]["rank"], by_id[12]["showId"]), (112011, 1, 5))
+            self.assertEqual((by_id[13]["tid"], by_id[13]["rank"], by_id[13]["showId"]), (112011, 1, 5))
+            self.assertEqual((by_id[14]["tid"], by_id[14]["rank"], by_id[14]["showId"]), (112012, 1, 5))
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            self.assertEqual(sorted(s["id"] for s in saved["stones"]), [6, 9, 11, 12, 13, 14])
+
+            # 合成界面「上锁」字段序变体：080b1001 → {1:11, 2:true}
+            r = game_logic.handle_message(state, make_frame(3686, 73, bytes.fromhex("080b1001")))
+            self.assertEqual([x.msg_type for x in r], [3687, 552], [x.note for x in r])
+            self.assertEqual(r[0].error_code, 0)
+            self.assertTrue(equip_stone.stone_by_id(p, 11)["locked"])
+            # 锁定后不可再合成（整体拒绝不改档）
+            r = game_logic.handle_message(state, make_frame(3680, 74, fast_body.replace(bytes.fromhex("080c"), bytes.fromhex("080b"))))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "STONE_LOCKED"))
+            self.assertEqual(sorted(s["id"] for s in p.stones), [6, 9, 11, 12, 13, 14])
+
 
 if __name__ == "__main__":
     unittest.main()

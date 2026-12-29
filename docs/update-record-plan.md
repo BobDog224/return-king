@@ -2221,3 +2221,13 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 干净存档恢复（`_save_before_r173.json`）+ 默认重启 + 干净主城终图；证据 `analysis/r180_stone_evidence.md`、`r180_stone_live_log.txt`、图 899–921；文档 清单 D16/§CS Round 180、README §151、本 §176。
 - 下一批：D16 剩余收尾（3684 入口/自动分解触发、合成其余状态/批量/快速合成、词条联动、获取途径）→ 雕纹 3651/3652 → D15 判定源 → H7 其余榜 → D10 剩余。
 
+## 177. Round 181（2026-12-30）：D16 符文石收尾 2【批量合成 4 对→4 石 / 快速合成 / 合成界面上锁 实机 ✅；比较器词条限制、去镶嵌 ⚠️】——`PopupBox_EquipageCameoBatch` + `PopupBox_EquipageCameoSucc`（234 项测试）
+
+- 实机（00:33–00:42，r2968–r2985，图 923–936；10 枚测试石）：合成界面「批量合成」→ `PopupBox_EquipageCameoBatch`（筛选/属性优先/词条数量优先/4 对配对+预览/底部 (4/10)，r2974/r2975）→ 确认 r2976「将使用8枚符文石合成4枚符文石」→ `3680 seq=33 body=24 12041001080a120410050804120410030802120410080807`（4 对 `[(10,1),(4,5),(2,3),(7,8)]`）→ `ComposeStone ok consumed=[1,2,3,4,5,7,8,10] results=[(11,112021,show11,rank2,[propId4]),(12,112011,show5,rank1,[propId4]),(13,112011,show6,rank1,[propId2]),(14,112012,show8,rank1,[])] stones_left=6` → 552+3681(165B) → 「合成成功」4 卡 r2977 → 列表刷新 r2979；快速合成（m_TogFast r2981✔）`3680 seq=59 body=6 1204100d080c` → 新石 15（辉石·晖/英雄谋略 0.25）→ 结果页 r2982；合成界面「上锁」`3686 seq=73 body=4 080b1001` → locked=True（r2984/r2985）；「去镶嵌」仅回铁匠铺 r2983 ⚠️。
+- 客户端限制 ⚠️：`PopupBox_EquipageCameoBatch` 比较器 `SortMatchTypeFirst`（r181mem chunk 452–495）要求每枚可合成石同时含英雄+兵种词条（缺兵种 `:483 troopA nil` r2971；缺英雄 `:481 heroB nil` r2973/r2978），否则列表空；统一「英雄谋略+剑士武力攻击」后 4 对正常并批量成功。我方 R180 自建合成规则可能产出 0/1 词条石（本轮 id11/12 仅兵种、id13 仅英雄、id14 无词条）→ 批量弹窗重渲染再报 `heroB` nil（r2978）；官方词条类型/数量语义待对照。预览：批量 2/1/0 词条=0%/40%/60%、属性范围 0.50~2.00 / 0.50%~2.00%（与 (1,1) 配置 1000/8000/1000 不符，客户端）；`PopupBox_EquipageCameoSucc:132` Lua 报错不影响展示。
+- 客户端脚本：`analysis/r181_dump_mem.py`（pid 53406，arena 基址 `0x44b8c000000`，1024MB）→ `PopupBox_EquipageCameoBatch` 44 chunks（_UpdatePanel 201–235、比较器 452–495、RefreshList 334–393、OnClickBatch 569–600、确认/奖励 553–610）、`Menu_EquipageCameoSynthesis` 74 chunks（OnClickBtnGoEquip/OnClickTogFast/OnClickTogLockCameo）。
+- 服务端/测试：无服务端代码改动（R180 `compose_stone` 已支持 repeated pairs）；`test_protocol.py` +`test_batch_compose_round181`（实抓批量/快速报文解码、4 对结果/落盘、3686 字段序变体、锁定后批量 STONE_LOCKED）→ **233→234 OK**。
+- 未闭环 ⚠️：官方合成语义（类型限制/tid-showId/词条并集与取值/desc 状态/属性值重随）；批量弹窗筛选/词条数量优先/详情/Plans 未实机；3684 自动分解无 UI 入口；获取途径未做（注入）；词条→属性/战力/评分未验证。
+- 干净存档恢复 + 默认重启 + 干净主城终图；证据 `analysis/r181_stone_evidence.md`、`r181_stone_live_log.txt`（15 行）、图 923–936；文档 清单 D16/§CS Round 181、README §152、本 §177。
+- 下一批：D16 剩余（合成词条语义/规则、3684 入口、获取途径、词条联动）→ 雕纹 3651/3652 → D15 判定源 → H7 其余榜 → D10 剩余。
+
