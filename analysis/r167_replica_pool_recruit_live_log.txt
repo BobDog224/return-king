@@ -1,0 +1,10 @@
+2026-12-29 18:53:44,613 INFO cfdg.game: client #1 CSHeader type=1287(cmd1287) seq=198 err=0 body=0 
+2026-12-29 18:53:44,614 INFO cfdg.game: client #1 sent ? S2C type=682 (570 bytes) note=MilestoneNtf(recruit refresh)
+2026-12-29 18:53:44,615 INFO cfdg.game: client #1 sent ? S2C type=1288 (984 bytes) note=time-limit-recruit-pools
+2026-12-29 18:55:26,300 INFO cfdg.game: client #1 CSHeader type=492(cmd492) seq=221 err=0 body=17 4800180438005000400110010880042000
+2026-12-29 18:55:26,302 INFO cfdg.logic: RecruitHero pool=512 x1 free=False spentSilver=198 spentGold=0 spentItem={'item_id': 0, 'amount': 0} spentRes={'resource_id': 0, 'amount': 0} newHeroes=[] orange=0 pity=1 skillPoint+10 pull
+2026-12-29 18:55:26,309 INFO cfdg.game: client #1 sent ? S2C type=493 (43 bytes) note=recruit pool=512 x1 hex=001408ed0310dd0128f3a3c38bac3430e4a4c38bac340a0f0a0608d59c01100110dca4c38bac34180a5001
+2026-12-29 18:56:57,286 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 18:56:57,300 INFO cfdg.game: client #1 sent ? S2C type=682 (570 bytes) note=MilestoneNtf(id=14, timeline=16, state=1, heroInitLevel=44)
+2026-12-29 18:58:22,279 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 18:58:22,293 INFO cfdg.game: client #1 sent ? S2C type=682 (570 bytes) note=MilestoneNtf(id=14, timeline=16, state=1, heroInitLevel=44)

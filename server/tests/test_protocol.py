@@ -9404,6 +9404,54 @@ class Round152ReplicaCalendarPoolTests(unittest.TestCase):
         self.assertTrue(all(pid in ids for pid in self.REPLICA))
 
 
+class Round167ReplicaPoolRecruitTests(unittest.TestCase):
+    """Round 167（D10 复刻池抽卡实机）：复刻池 512「决胜千里」在招募页限时池可直接抽卡。
+
+    实抓（18:55:26）：492 body `4800180438005000400110010880042000`
+    = {1: poolId=512, 2: recruitType=1, 3: poolType=4, 7: 0, 8: payMode=1, 9: 0, 10: 0}
+    → 493（43B）+ 552；扣帝国币（coins['15']）198、技能点 +10、poolTotal['512']=1、totalRecruitCnt +1。
+    说明：R155 结论仅指复刻日历弹窗内无选池/复刻抽卡入口；复刻池作为限时池列于招募页（左侧列表可见
+    「决胜千里」等）可直接抽取 → R167 实机闭环并重登保持（保底 10→9）。
+    """
+
+    def test_replica_pool_512_captured_body_round167(self):
+        body = bytes.fromhex("4800180438005000400110010880042000")
+        fields = proto.as_dict(body)
+        self.assertEqual(int(proto.first_varint(fields, 1)), 512)
+        self.assertEqual(int(proto.first_varint(fields, 2)), 1)
+        self.assertEqual(int(proto.first_varint(fields, 3)), 4)
+        self.assertEqual(int(proto.first_varint(fields, 8)), 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            p = state.player
+            before15 = int(p.coins.get("15", 0) or 0)
+            before_sp = int(p.skill_points or 0)
+            before_total = int((p.hero_recruit or {}).get("totalRecruitCnt", 0) or 0)
+            r = game_logic.handle_message(state, make_frame(492, 221, body))
+            self.assertEqual([x.msg_type for x in r], [493, 552])
+            self.assertEqual(r[0].error_code, 0)
+            self.assertTrue(r[0].body)
+            self.assertEqual(int(p.coins.get("15", 0) or 0), before15 - 198)
+            self.assertEqual(int(p.skill_points or 0), before_sp + 10)
+            hr = p.hero_recruit or {}
+            self.assertEqual(int((hr.get("poolTotal") or {}).get("512", 0) or 0), 1)
+            self.assertEqual(int(hr.get("totalRecruitCnt", 0) or 0), before_total + 1)
+            # 存档落盘核对（直接读 players/player-<uid>.json；store.reload 的缓存行为不在此断言）
+            import json as _json
+
+            saved_path = os.path.join(tmp, "players", f"player-{int(p.uid)}.json")
+            with open(saved_path, encoding="utf-8") as fh:
+                saved = _json.load(fh)
+            self.assertEqual(int(saved["coins"].get("15", 0) or 0), before15 - 198)
+            self.assertEqual(
+                int(((saved.get("hero_recruit") or {}).get("poolTotal") or {}).get("512", 0) or 0), 1
+            )
+
+
 class Round156HeroSkillCategoryTests(unittest.TestCase):
     """Round 156（D15 第二装配槽口径）：proto_HeroSkill.category(5) 下发（HeroSkillCategory：1 主将/2 固有/3 装配）。
 
