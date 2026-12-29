@@ -1786,7 +1786,7 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 修正：f39 池 19“服务器开启后30天内”→ POOL_DURATION_HOURS[19] 168→720h；15/16=120h 已一致；600=168h 自建、201–203=720h 自建（⚠️）。
 - 实机：11:01:24 重启重连，退出旧缓存招募页重进（11:02:00 1287→1288 315B，19 durationTime=720）→ 新人特选页显示「29天22小时 后结束」（前 r2059 为 6天22小时）+ 官方规则文案（50次内必得/剩余 50/50/招募5次 800 -20%/10次必赠史诗或传奇/50次必赠特选传奇英雄）；图 549/r2069；未抽卡未改档。
 - 测试：1288 用例增 pools[19].durationTime==720 断言；165 项 OK。
-- 边界：抽卡保底/概率仍自建（每5次必得传奇/池19 50抽特选/每次必赠史诗或传奇未重做）；600/201–203 时长自建；官方开放/结束时间字段未定位；D6/D7 仍 ⚠️。
+- 边界：抽卡保底/概率当时仍自建（R138 池19 50抽特选、R139 每5次必得传奇、R140 规则表+池19每10抽史诗/传奇均已实现；见 §134–§136）；600/201–203 时长自建；官方开放/结束时间字段未定位；D6/D7 仍 ⚠️。
 - 证据：analysis/r136_d6d7_pool_audit_evidence.md、analysis/r136_pool_config_audit.txt、图 549/r2069、README §107、清单 §CS Round 136。
 
 ## 133. Round 137（2026-12-29）：extro/pity 按 poolId 分池持久化 + 实机验收
@@ -1804,12 +1804,22 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 单测 test_pool19_newbie_special_guarantee_round138（total48 五连→2 抽+孙尚香 1040；再抽 RECRUIT_LIMIT；total49 单抽且孙/项已拥有→李广 1048）；166→167 项 OK。
 - 实机：注入 total=48 → 新人特选「招募5次」→ 金币确认 → 11:10:17 日志 `RecruitHero pool=19 x2 … newHeroes=[40] orange=1 pulls=[[(20057,1)],[(1040,1)]] limitStop=True specialHero=40` → 结果页 2 张含孙尚香（新 5★，图 552/r2078）；存档 extroByPool.19 total50/specialGranted true/gained1；金币 −396；552 池 19 gained1/idx50/before0/next25 → 11:11:11 再抽 RECRUIT_LIMIT（图 553/r2079），存档不变 → 11:11:46 重登保持 → 恢复干净存档 11:11:59。
 - 证据：analysis/r138_pool19_special_evidence.md、r138_pool19_live_log.txt（9 行）、图 552–553、README §109、清单 §CS Round 138。
-- 边界：第 50 抽触发；候选/未拥有优先自建；每5次必得传奇（600/15/16）与 10次必赠史诗或传奇未重做。
+- 边界：第 50 抽触发；候选/未拥有优先自建；每5次必得传奇（600/15/16）与 10次必赠史诗或传奇当时未重做（R139/R140 已实现，见 §135/§136）。
 
 ## 135. Round 139（2026-12-29）：官方 f39「每5次招募必得传奇英雄」（池 600/15/16）实现 + 实机
 
 - FIVE_PITY_LEGEND_POOLS=(600,15,16)；recruit_hero 按池 pity 逐抽，每满 5 抽强制 _ensure_card(featured, allowed)→5★ 英雄卡（未拥有优先/已有→信物）；不受本批已出英雄影响、抽到重置；其余池旧规则；10 连 featured 保留。
 - 单测 test_five_pity_legend_round139（5 连第1抽已出英雄仍第5抽传奇；单抽 4→第5传奇并重置/第6不强制；10 连第5/10各传奇）；167→168 项 OK。
 - 实机：注入池 600 pityOrange=4 → 万里江山页（r2083 规则文本与 2/22 提示）→ 11:16:02 单抽 → 日志 newHeroes=[8] orange=1 pity=0 pulls=[[(1008,1)]] → 结果页新英雄 8（554/r2085）；存档 extroByPool.600 total5/pity0；552 gained1/idx5/before0/next25；11:16:39 重登保持；恢复干净存档 11:17:00。
-- 边界：池 pity 逐抽近似；10 连额外自建 featured 保底；池19十连 featured 12；每次/10次必赠史诗或传奇未逐抽限制。
+- 边界：池 pity 逐抽近似；10 连额外自建 featured 保底；池19十连当时为 featured 12（R140 已改为每10抽史诗/传奇，见 §136）；每次/10次必赠史诗或传奇未逐抽限制。
 - 证据：analysis/r139_five_pity_legend_evidence.md、r139_pool600_live_log.txt、图 554–555、README §110、清单 §CS Round 139。
+
+## 136. Round 140（2026-12-29）：逐池 f39 规则表 + 池 19「10 次必赠史诗或传奇」实机阈值−1
+
+- 规则表：server/hero_recruit_rules.json（f39 + 客户端展示逐池抽取）——600/15/16 每5次传奇、19 每10抽史诗/传奇 + 50抽特选 + 上限50 + 720h；服务端 POOL_RULES 派生 FIVE_PITY_LEGEND_POOLS=(15,16,600)、TEN_PITY_EPIC_POOLS=(19,)、RULE_POOL_IDS、NEWBIE_SPECIAL_* 与 POOL_DURATION_HOURS。
+- 实现：规则表池只按 f39 执行；池 19 移除通用 5 抽保底与 10 连 featured 12，改为累计每满 10 抽强制 _ensure_card(featured, allowed)→史诗/传奇英雄卡（未拥有优先/已有→信物）；第 50 抽特选后置覆盖；ten_epic 入 info 与 492 日志 tenEpic/fiveLegend。
+- 单测 test_round140_pool_rules_and_thresholds：规则表断言；19 十连第 1 抽技能 20053/第 10 抽 1012（ten_epic=[9]）；19 累计9→五连第 1 抽 1012、第 5 抽技能、total14/since0/pity0、再抽 15→since1/pity1；15 pity4→27/1027、16 pity4→1/1001、pity0/total5、552 分池；更新全池测试；168→169 项 OK。
+- 实机：注入池 19 {total9,since2,pity2,gained0,specialGranted false}（保留 201）→ 11:21:40 登录 552 池 19 2/23、2/3、idx9 → 新人特选页（图 556/r2089）→ 招募5次 → 确认 800 → 11:22:41 日志 `RecruitHero pool=19 x5 … spentGold=800 newHeroes=[12] orange=1 pity=0 skillPoint+50 pulls=[[(1012,1)],[(20004,1)],[(20020,1)],[(20057,1)],[(20024,1)]] … limitStop=False specialHero=0 … tenEpic=[0] fiveLegend=[]` → 493(109B) → 552(9283B) → 结果页 5 张（萨拉丁 5★ 新 + 进裂/连击/谋略训练/怒不可遏，图 557/r2093）、技能点 +50、金币 1000000019→999999219；存档 extroByPool.19={gained1,total14,since0,sinceP0,pity0,specialGranted false}、英雄 15→16；552 池 19 0/25、0/5、gained1、idx14（池201 2/23、池600 fresh）；11:23:53 重登保持；11:24:22 恢复干净档。
+- 扣费：满 5 抽实扣 800（无 396 差异）；396 仅 R138 total=48 截断为 2 抽场景；重登金币 999999999 为沙盒补足。
+- 证据：analysis/r140_pool_rules_and_ten_pity_evidence.md、r140_pool19_ten_pity_live_log.txt（10 行）、r140_552_login_pre_hex.txt、r140_552_after_pull_hex.txt、图 556–557、README §111、清单 §CS Round 140。
+- 边界：15/16 仅单测；5/10 抽重置细则自建；池 19 页面仅五连（第 10 抽落第 1 张）；规则表池不叠加通用 5 抽（600/15/16 保留 10 连 featured）；其它池仍通用自建；每次必赠史诗或传奇未逐抽限制。

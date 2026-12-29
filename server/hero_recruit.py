@@ -30,6 +30,7 @@ with a real TotalPool group (1/2/3/5/6/7/17/18) keep the generic sandbox below.
 """
 from __future__ import annotations
 
+import json
 import random
 import time
 from pathlib import Path
@@ -39,6 +40,17 @@ import hero_collect_data
 import hero_data
 import player_data
 import proto
+
+# ---- Round 140：逐池 f39 规则表（服务端权威配置）----------------------------
+# 官方 HeroRecruitGeneralPool_replace.pbin f39 规则文本 + 客户端招募页展示逐池抽取，存于
+# server/hero_recruit_rules.json；下列保底/上限/时长常量均由该表派生（表缺失时回退旧默认）。
+_RULES_FILE = Path(__file__).resolve().parent / "hero_recruit_rules.json"
+try:
+    POOL_RULES: dict[str, dict[str, Any]] = dict(
+        json.loads(_RULES_FILE.read_text(encoding="utf-8")).get("pools", {})
+    )
+except Exception:  # 规则表缺失/损坏时保持旧行为
+    POOL_RULES = {}
 
 # ---- readable pool config (HeroRecruitGeneralPool) -------------------------
 BASE_POOLS: tuple[tuple[int, int], ...] = ((1, 1), (2, 2))  # (poolId, poolType)
@@ -261,12 +273,26 @@ MAX_RECRUIT_COUNT = 30
 # Round 138（池 19「新人特选」官方 f39 规则）：奖池“在50抽内，必赠以下特选英雄中的一个：孙尚香、李广、
 # 廉颇、项楚、汉尼拔”“总计可抽取50次，抽取50次后卡池将自动隐藏”。服务端以池独立累计 totalRecruitCnt 计：
 # 第 50 抽必赠 5 选 1 特选英雄卡（未拥有优先→新英雄；已有→信物），达到 50 抽后拒绝再抽（RECRUIT_LIMIT）。
-NEWBIE_SPECIAL_POOL_ID = 19
-NEWBIE_SPECIAL_MAX_PULLS = 50
-NEWBIE_SPECIAL_HERO_IDS: tuple[int, ...] = (40, 48, 58, 7, 23)  # 孙尚香/李广/廉颇/项楚/汉尼拔
 # Round 139（官方 f39“每5次招募必得传奇英雄”）：池 600 万里江山、15/16 潜龙出渊。服务端按池 pityOrange 逐抽计数，
 # 每满 5 抽必得 5★（传奇）英雄卡（未拥有优先；全部已拥有→信物）；不受本批是否已出其它英雄影响，抽到后计数重置。
-FIVE_PITY_LEGEND_POOLS: tuple[int, ...] = (600, 15, 16)
+# Round 140：以上保底改为由规则表派生；并新增池 19「10次必赠史诗或传奇」的每 10 抽保底池集合。
+NEWBIE_SPECIAL_POOL_ID = next(
+    (int(_pk) for _pk, _pv in POOL_RULES.items() if _pv.get("fifty_pity_special")), 19
+)
+NEWBIE_SPECIAL_MAX_PULLS = int(
+    POOL_RULES.get(str(NEWBIE_SPECIAL_POOL_ID), {}).get("max_pulls", 50) or 50
+)
+NEWBIE_SPECIAL_HERO_IDS: tuple[int, ...] = tuple(
+    int(x) for x in POOL_RULES.get(str(NEWBIE_SPECIAL_POOL_ID), {}).get("special_hero_ids", ())
+) or (40, 48, 58, 7, 23)  # 孙尚香/李广/廉颇/项楚/汉尼拔
+FIVE_PITY_LEGEND_POOLS: tuple[int, ...] = tuple(
+    sorted(int(_pk) for _pk, _pv in POOL_RULES.items() if _pv.get("five_pity_legend"))
+) or (600, 15, 16)
+TEN_PITY_EPIC_POOLS: tuple[int, ...] = tuple(
+    sorted(int(_pk) for _pk, _pv in POOL_RULES.items() if _pv.get("ten_pity_epic_or_legend"))
+)
+# 规则表已列出的池（600/15/16/19）：只按其官方 f39 规则执行，不再叠加通用 5 抽/10 连自建保底。
+RULE_POOL_IDS: tuple[int, ...] = tuple(sorted(int(_pk) for _pk in POOL_RULES))
 
 
 def _featured_hero(pool_id: int) -> int:
@@ -835,11 +861,28 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
                 )
                 _five_legend.append(_gi)
                 _pity_run = 0
+    elif int(pool_id) in RULE_POOL_IDS:
+        # Round 140：规则表已列出的池（如池 19）只按其 f39 规则执行（10 抽史诗/传奇 + 第 50 抽特选），
+        # 不再叠加通用 5 抽保底，避免“5 抽必得英雄”把官方 10 抽保底提前消耗掉。
+        pass
     elif not has_new_hero() and (pity_before + count) >= 5:
         pulls[-1] = _ensure_card(
             p, _featured_hero(pool_id), allowed=_pool_hero_ids(pool_id)
         )
-    if count >= 10:
+    # Round 140：逐池规则表——池 19（官方 UI“10次必赠史诗或传奇”）：按池累计每满 10 抽必得史诗/传奇英雄卡
+    # （池内英雄均为 5★ 传奇；未拥有优先，全部已拥有→featured 信物）；替代旧“10 连必得 featured”通用保底，
+    # 修复池 19 十连必给 featured 英雄 12 的自建缺陷。第 50 抽特选强制在其后覆盖末抽（不重复发放）。
+    _ten_epic: list[int] = []
+    if int(pool_id) in TEN_PITY_EPIC_POOLS:
+        _ten_run = int(_pity_state.get("totalRecruitCnt", 0) or 0)
+        for _ti in range(count):
+            _ten_run += 1
+            if _ten_run % 10 == 0:
+                pulls[_ti] = _ensure_card(
+                    p, _featured_hero(pool_id), allowed=_pool_hero_ids(pool_id)
+                )
+                _ten_epic.append(_ti)
+    elif count >= 10:
         featured = _featured_hero(pool_id)
         featured_card = 1000 + featured
         if not any(featured_card in [iid for iid, _n in pull] for pull in pulls):
@@ -1055,6 +1098,7 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
         "special_hero": int(_newbie_special_hero),
         "limit_stopped": bool(_newbie_cap_stopped),
         "five_legend": _five_legend,
+        "ten_epic": _ten_epic,
     }
 
 
@@ -1069,6 +1113,13 @@ POOL_DURATION_HOURS: dict[int, int] = {
     15: 120, 16: 120, 600: 168, 19: 720,
     201: 720, 202: 720, 203: 720,  # 赛季卡包（问鼎/割据/群雄）
 }
+# Round 140：逐池时长以规则表为准（pool id -> duration_hours；19=720、15/16=120、600=168 与上表一致）。
+for _pid, _rule in POOL_RULES.items():
+    try:
+        if int(_rule.get("duration_hours") or 0) > 0:
+            POOL_DURATION_HOURS[int(_pid)] = int(_rule["duration_hours"])
+    except Exception:
+        pass
 DEFAULT_DURATION_HOURS = 720  # 30 天
 
 
