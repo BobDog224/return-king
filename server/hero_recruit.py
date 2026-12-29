@@ -838,8 +838,9 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
     # 橙保底阈值默认 25（池 4=50）、紫保底 5；抽到英雄卡（orange_gained）重置计数。
     # 注：实际抽卡保底（5 抽必得英雄 / 10 抽 featured）仍为自建规则，未与官方逐抽概率对照。
     prev = rec.get("extro") if isinstance(rec.get("extro"), dict) else {}
-    since_orange = int(prev.get("sinceOrange", 0) or 0)
-    since_purple = int(prev.get("sincePurple", 0) or 0)
+    # Round 135：兼容旧档（无 since* 时由旧 10 进制 before/next 反推累计，见 player_data.extro_since）
+    since_orange = player_data.extro_since(prev, "Orange")
+    since_purple = player_data.extro_since(prev, "Purple")
     after_orange = 0 if orange_gained else since_orange + count
     after_purple = 0 if orange_gained else since_purple + count
     _orange_pity, _purple_pity = _pity_cycle(pool_id)

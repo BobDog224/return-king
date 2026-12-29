@@ -4571,6 +4571,100 @@ class EconomyTests(unittest.TestCase):
             saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
             self.assertEqual(int(saved.get("hero_recruit", {}).get("totalRecruitCnt", 0)), 9)
 
+    def test_extro_old_save_normalization_round135(self):
+        """Round 135（R133 证据矛盾核查）：旧 extro 归一 + since 派生验收。
+
+        背景：R133 实机抽前 552 在池 600 显示 0/25，而抽后 3/22、日志 pity=3。核查：
+        备份存档 extro={poolId:201, sinceOrange:2, sincePurple:2, beforeOrange:9, nextOrange:8(旧10进制),
+        since* 缺省/旧值}，pityOrange=2。抽前 552 对当前池 201 仍发旧字段 9/8（R133 补丁前缺陷），
+        池 600 为非当前池默认 0/25；抽 1 次池 600 用共享 sinceOrange=2 → 抽后 3/22；日志 pity=3 是
+        pityOrange 2+1。现验证：注入 sinceOrange=2 后登录 552 派生 before=2/next=23；旧档无 since*
+        时由旧 before/next(=9/8) 反推 since=2 同样归一；单抽 1 次后 3/22。
+        """
+        import json
+        import tempfile
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state,
+                make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)),
+            )
+            p = state.player
+
+            def extro_map() -> dict:
+                ua = proto.as_dict(player_data.build_user_attr(p))
+                hi = proto.as_dict(proto.first_bytes(ua, 25) or b"")
+                hr = proto.as_dict(proto.first_bytes(hi, 2) or b"")
+                return {proto.first_varint(proto.as_dict(x), 1): proto.as_dict(x) for x in hr.get(26, [])}
+
+            def fields(e: dict) -> tuple:
+                return (
+                    proto.first_varint(e, 4, 0),  # beforeOrange
+                    proto.first_varint(e, 7, 0),  # nextOrange
+                    proto.first_varint(e, 5, 0),  # beforePurple
+                    proto.first_varint(e, 8, 0),  # nextPurple
+                )
+
+            # --- 情况 A：新档 sinceOrange=2/sincePurple=2，旧 before/next 残留 9/8 应被 since 派生覆盖 ---
+            p.hero_recruit = dict(p.hero_recruit or {})
+            p.hero_recruit["extro"] = {
+                "poolId": 600,
+                "gainedOrange": 0,
+                "recruitIndex": 42,
+                "beforeOrange": 9,
+                "beforePurple": 9,
+                "nextOrange": 8,
+                "nextPurple": 8,
+                "sinceOrange": 2,
+                "sincePurple": 2,
+                "confirmatSet": True,
+                "isInheritSet": False,
+            }
+            p.hero_recruit["pityOrange"] = 2
+            ex = extro_map()
+            self.assertEqual(fields(ex[600]), (2, 23, 2, 3))  # before=2/next=23、紫 2/3
+            self.assertEqual(fields(ex[201]), (0, 25, 0, 5))  # 非当前池默认
+            # --- 情况 B：旧档 extro 无 since*（只有旧 10 进制 before/next=9/8）→ 反推 since=2 归一 ---
+            p.hero_recruit["extro"] = {
+                "poolId": 600,
+                "gainedOrange": 0,
+                "recruitIndex": 42,
+                "beforeOrange": 9,
+                "beforePurple": 9,
+                "nextOrange": 8,
+                "nextPurple": 8,
+                "confirmatSet": True,
+                "isInheritSet": False,
+            }
+            ex = extro_map()
+            self.assertEqual(fields(ex[600]), (2, 23, 2, 3))
+            # --- 单抽 1 次池 600（mock 技能卡 20053，不出英雄）：since 2→3，552 显示 3/22、紫 3/2 ---
+            body = (
+                proto.vint(1, 600)
+                + proto.vint(2, 1)
+                + proto.vint(3, 2)
+                + proto.vint(7, 0)
+                + proto.vint(8, 1)
+            )
+            with mock.patch.object(hero_recruit, "_draw_one", return_value=[(20053, 1)]):
+                r = game_logic.handle_message(state, make_frame(492, 2, body))
+            self.assertEqual([x.msg_type for x in r], [493, 552], [x.note for x in r])
+            extro = p.hero_recruit["extro"]
+            self.assertEqual(extro["gainedOrange"], 0)
+            self.assertEqual((extro["sinceOrange"], extro["sincePurple"]), (3, 3))
+            self.assertEqual((extro["beforeOrange"], extro["nextOrange"]), (3, 22))
+            self.assertEqual((extro["beforePurple"], extro["nextPurple"]), (3, 2))
+            ex = extro_map()
+            self.assertEqual(fields(ex[600]), (3, 22, 3, 2))  # 登录/552 同值
+            # --- 存档保持 ---
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            self.assertEqual(int(saved["hero_recruit"]["extro"]["sinceOrange"]), 3)
+            self.assertEqual(int(saved["hero_recruit"]["extro"]["beforeOrange"]), 3)
+            self.assertEqual(int(saved["hero_recruit"]["extro"]["nextOrange"]), 22)
+
     def test_lord_setting_502_503_persists_and_user_attr_setting_info(self):
         """Round 107（E4b/D10）：502 LordSettingInfoSet → 503 echo + 552；设置写入
         userAttr.settingInfo(45)，重登/重载保持。

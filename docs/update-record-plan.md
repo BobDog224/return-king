@@ -1760,6 +1760,7 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 实机：10:51:47 池 600 单抽 20056（未出英雄）→ 552 池 600 beforeO 3/nextO 22、beforeP 3/nextP 2；池 4 nextO 50；池 201 旧档 9/8 归一 0/25。
 - 测试：162→163 项 OK（+test_recruit_pity_counters_official_alignment_round133；显式 default (600,10,10)→(600,25,5)）。
 - 边界：抽卡保底/概率规则仍自建（5 抽/10 抽/池 600 可出技能卡），与官方每5次必得传奇/每次必赠史诗或传奇/池 19 特选不一致；rareGroup 未下发；D8c 外链边界。
+- R135 更正：R133 抽前 552 池 600 0/25 为非当前池默认（当前池 201 since=2/旧字段 9/8）；pity=3 是 pityOrange 2+1；详见 §131。
 - 证据：analysis/r133_pity_official_evidence.md、r133_official_extroinfo.json、r133_official_pool_rules.txt、r133_pity_live_log.txt、图 545/r2061、README §104、清单 §CS Round 133。
 
 ## 130. Round 134（2026-12-29）：D10 连续招募协议——`continueRecruitNum` 货币/道具不足自动停止（协议+单测；未实机）
@@ -1770,3 +1771,11 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 实机：仅重启重连（10:55:39 Login_C2S，干净存档）；连续招募未实机（入口不可见、弹窗脚本未加载）。
 - 边界：弹窗字段/停止提示/剩余次数未抓包；493 无专门停止字段（以 pulls 条数=实际次数）；MAX_RECRUIT_COUNT=30、5连+单抽价自建；普通单抽/五连余额不足仍 min(cost,bal) 未改。
 - 证据：analysis/r134_continue_recruit_evidence.md、图 546/r2059、README §105、清单 §CS Round 134。
+
+## 131. Round 135（2026-12-29）：R133 保底计数证据矛盾核查 + 旧档 extro 归一（extro_since）+ 验收式实机
+
+- 核查：R133 备份存档 extro={poolId:201, sinceOrange:2, sincePurple:2, beforeOrange:9, nextOrange:8, ...}、pityOrange=2。抽前 552 池 600 0/25 为非当前池默认；当前池 201 发旧字段 9/8（补丁前未按 since 派生，缺陷）；抽池 600 用共享 since=2→3 得 3/22；日志 pity=3 是 pityOrange 2+1。三数据点相容（B 类+记录表述错误）。
+- 修复：player_data.extro_since（旧档无 since* 由旧 next*/before* 反推 (10-next)%10）；_hero_recruit_attr 当前池与 recruit_hero 计数改用；单测 test_extro_old_save_normalization_round135（A/B/单抽），164→165 项 OK。
+- 验收式实机：注入 poolId=600,since=2,sinceP=2,pityOrange=2（保留旧 9/8）→ 10:57:59 登录 552 池 600 2/23、2/3（原始 hex analysis/r135_552_login_pre_hex.txt）→ 10:58:15 单抽 20052（orange=0,pity=3）→ 抽后 552 3/22、3/2，存档 since=3/pityOrange=3（r135_552_after_pull_hex.txt）→ 恢复干净存档 10:58:44 重连。
+- 文档更正：r133 证据 §5、清单 §CS Round 133/D8/§CS Round 135、README §104/§106、update-record §129/§131；图 547–548；日志 analysis/r135_extro_live_log.txt。
+- 边界：共享单条 extro（非每池独立）、旧档反推以旧 10 进制公式为前提、抽卡保底/概率仍自建。

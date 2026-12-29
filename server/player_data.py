@@ -3586,6 +3586,31 @@ def claim_hero_atlas_reward(p: Player, task_id: int) -> tuple[bool, str, dict[st
     }
 
 
+def extro_since(e: dict[str, Any] | None, kind: str = "Orange") -> int:
+    """Round 135：取当前累计未出橙/紫抽数（since*），兼容旧档。
+
+    新版 extro 直接有 `sinceOrange/sincePurple`；R133 之前旧档只存 10 进制
+    `before*/next*`（旧公式 before=max(1,10-since%10)、next=max(1,10-after%10)），
+    此时由 `next*`（抽后累计）反推：since = (10 - next) % 10；无 next 时用 before 反推。
+    """
+    if not isinstance(e, dict):
+        return 0
+    key = f"since{kind}"
+    if e.get(key) is not None:
+        try:
+            return int(e.get(key) or 0)
+        except Exception:
+            return 0
+    for src in (f"next{kind}", f"before{kind}"):
+        v = e.get(src)
+        if v is not None:
+            try:
+                return (10 - int(v)) % 10
+            except Exception:
+                pass
+    return 0
+
+
 def _recruit_extro_info(e: dict[str, Any], now: int) -> bytes:
     """proto_RecruitExtroInfo (heroRecruit.extroInfo(26)): 保底/心愿计数.
 
@@ -3658,8 +3683,8 @@ def _hero_recruit_attr(p: Player) -> bytes:
             _e = dict(extro)
             _e["poolId"] = _epid
             # Round 133：before*/next* 由已累计 since* 与官方阈值派生（兼容旧档 10 进制遗留值，重登即归一）。
-            _so = int(_e.get("sinceOrange", 0) or 0)
-            _sp = int(_e.get("sincePurple", 0) or 0)
+            _so = extro_since(extro, "Orange")
+            _sp = extro_since(extro, "Purple")
             _bo, _bp = _so % _op, _sp % _pp
             _e["beforeOrange"] = _bo
             _e["nextOrange"] = (_op - _bo) if _bo else _op

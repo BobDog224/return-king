@@ -39,9 +39,9 @@
 
 ## 5. 实机（10:51:33 重启重连；10:51:47 池 600 单抽；测试后恢复干净存档）
 - 重启重连：`Login_C2S`（10:51:33）。
-- 抽前 552 extroInfo（25 条）：池 600 `beforeO 0 / nextO 25 / beforeP 0 / nextP 5`；池 15/16/2/202/203/700 同默认；**池 4 `beforeO 0 / nextO 50 / beforeP 0 / nextP 5`**；池 201 旧档遗留（旧 10 进制 `beforeO 9/nextO 8`）。
+- 抽前 552 extroInfo（25 条）：池 600 `beforeO 0 / nextO 25 / beforeP 0 / nextP 5`（**R135 更正：池 600 为非当前池，显示的是官方默认值；存档 extro.poolId=201、sinceOrange=2/sincePurple=2 挂在该共享记录上**）；池 15/16/2/202/203/700 同默认；**池 4 `beforeO 0 / nextO 50 / beforeP 0 / nextP 5`**；当前池 201 仍发旧字段 `beforeO 9/nextO 8`（旧 10 进制储存值，系当时“未按 since 派生”的缺陷，R133 补丁后已归一为 2/23）。
 - 实机单抽：`type=492 body=17 38004001100120001804480008d8045000`（pool 600, recruitType 1）→ 日志 `RecruitHero pool=600 x1 … newHeroes=[] orange=0 pity=3 … pulls=[[(20056, 1)]]`（谋略训练技能卡，未出英雄）→ `type=493` 42B（图 545/r2061）。
-- 抽后 552 extroInfo：**池 600 `beforeOrange=3, nextOrange=22`（3+22=25）、`beforePurple=3, nextPurple=2`（3+2=5）**，`gainedOrange=0, recruitIndex=43`；池 4 仍 `nextOrange=50`；池 201 已归一为 `0/25、0/5`（新代码按 since 重算）。
+- 抽后 552 extroInfo：**池 600 `beforeOrange=3, nextOrange=22`（3+22=25）、`beforePurple=3, nextPurple=2`（3+2=5）**，`gainedOrange=0, recruitIndex=43`；池 4 仍 `nextOrange=50`；池 201 已归一为 `0/25、0/5`（新代码按 since 重算）。**R135 核查结论**：`pity=3` 是 `pityOrange` 2+1=3（5 抽保底计数），与 `sinceOrange` 2+1=3 数值相同含义不同；抽前 `sinceOrange=2` 属当前池 201，池 600 显示默认 0/25 不是“600 的累计”；三数据点相容。旧档无 `since*` 的反推归一与验收式实机见 `analysis/r135_extro_derivation_evidence.md`（注入 since=2 → 登录 552 池 600 2/23 → 单抽后 3/22，日志一致）。
 - 恢复：`analysis/_save_before_r133_pity.json` → 存档（14 技能/sp 1350/39002 9999），重启（10:52:27 `Login_C2S`）重连。
 
 ## 6. 边界与下一批
