@@ -219,3 +219,97 @@ def reset_arm(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
         "itemRet": ret_general,
         "itemRetRefining": ret_refining,
     }
+
+
+# ---------------------------------------------------------------------------
+# Round 170（D16）：装备碎片分解 DecomposeArms（3618 → 3619）
+# ---------------------------------------------------------------------------
+#: 装备碎片 itemId → 品质（ItemConfData type=196 `IT_HeroArmsCore`，61 项 q3/q4/q5；
+#: f5=对应装备 confId 200xxx；名称“<装备名>碎片”，描述“重复获取装备<X>时，将转化为<X>碎片，
+#: 可用于装备精炼”）。背包「装备碎片」页签 = 这些 itemId 的普通道具（p.items）。
+FRAGMENT_QUALITY: dict[int, int] = {
+    211000: 3, 211001: 3, 211002: 3, 211003: 3, 211004: 4, 211005: 4,
+    211006: 4, 211007: 4, 211008: 4, 211009: 4, 211010: 4, 211011: 4,
+    211012: 4, 211013: 4, 211014: 4, 211015: 4, 211016: 5, 211017: 5,
+    211018: 5, 211019: 5, 211020: 5, 211021: 5, 211022: 5, 211050: 5,
+    211051: 5, 211052: 5, 211053: 5, 211054: 5, 211055: 5, 211056: 5,
+    211057: 5, 211058: 5, 211059: 5, 211060: 5, 211061: 5, 211062: 5,
+    211063: 5, 211064: 5, 211065: 5, 211066: 5, 211067: 5, 211068: 5,
+    211073: 5, 211074: 5, 211075: 5, 211076: 5, 211077: 5, 211078: 5,
+    211079: 5, 211080: 5, 211081: 5, 211082: 5, 211083: 5, 211084: 5,
+    211085: 5, 211086: 5, 211087: 5, 211969: 5, 211970: 5, 211971: 5,
+    211972: 5,
+}
+#: 分解装备碎片返还（TextClient `Equip_CoreItem_DecomposeRule`：
+#: 稀有(蓝/q3)装备碎片→1 熔火石；史诗(紫/q4)→2 熔火石；传说/专属传说(q5)→20 熔火石+20 乌金陨铁）。
+#: 熔火石=25034、乌金陨铁=25035（ItemConfData type=83）。
+FRAGMENT_DECOMPOSE_REWARD: dict[int, dict[int, int]] = {
+    3: {25034: 1},
+    4: {25034: 2},
+    5: {25034: 20, 25035: 20},
+}
+FRAGMENT_DECOMPOSE_RULE_KEY = "Equip_CoreItem_DecomposeRule"
+
+
+def decompose_arms(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
+    """处理 3618 DecomposeArms_C2S → 3619 DecomposeArms_S2C。
+
+    实抓（R170，19:46:33 装备碎片分解弹窗→分解）：`body=10 0a080a06100308b8f00c`
+      = `{1: coreItem ItemArray{items:[{1:itemId=211000(竹节弓碎片), 2:itemNum=3}]}}`
+    客户端：背包→装备碎片页签→「分解」→ `PopupBox_EquipageRefineResolve`（左侧装备碎片背包，
+    按品质筛选/全部放入 → 待分解 → 预计获得材料）→「分解」→ 3618；
+    服务端按 `Equip_CoreItem_DecomposeRule` 扣除碎片并返还熔火石/乌金陨铁入包 → 3619
+    `{1: itemRet ItemArray}`（返还道具）+ 552（道具变化）。
+
+    自建/边界 ⚠️：不校验道具锁定状态（本服无锁定模型）；不处理命定/专属额外规则（按品质同表）；
+    `itemRet` 不含 time 字段（与 `_item_array` 同 reset 口径）。
+    """
+    raw = proto.first_bytes(fields, 1)
+    if not raw:
+        return _fail("EMPTY_CORE_ITEM")
+    inner = proto.as_dict(raw)
+    requested: dict[int, int] = {}
+    for entry in inner.get(1, []):
+        try:
+            d = proto.as_dict(entry)
+        except Exception:
+            return _fail("BAD_CORE_ITEM")
+        iid = int(proto.first_varint(d, 1, 0) or 0)
+        num = int(proto.first_varint(d, 2, 0) or 0)
+        if iid <= 0 or num <= 0:
+            return _fail("BAD_CORE_ITEM")
+        requested[iid] = requested.get(iid, 0) + num
+    if not requested:
+        return _fail("EMPTY_CORE_ITEM")
+    items = getattr(p, "items", None)
+    if not isinstance(items, dict):
+        return _fail("NO_ITEM_BAG")
+    # 全部校验通过后再扣减（避免部分生效）
+    for iid, num in requested.items():
+        if iid not in FRAGMENT_QUALITY:
+            return _fail("NOT_FRAGMENT", item_id=iid)
+        have = int(items.get(str(iid), 0) or 0)
+        if have < num:
+            return _fail("ITEM_NOT_ENOUGH", item_id=iid, need=num, have=have)
+    ret: dict[int, int] = {}
+    for iid, num in requested.items():
+        reward = FRAGMENT_DECOMPOSE_REWARD.get(FRAGMENT_QUALITY[int(iid)], {})
+        for rid, rn in reward.items():
+            ret[int(rid)] = ret.get(int(rid), 0) + int(rn) * int(num)
+    for iid, num in requested.items():
+        left = int(items.get(str(iid), 0) or 0) - num
+        if left > 0:
+            items[str(iid)] = left
+        else:
+            items.pop(str(iid), None)
+    for rid, rn in ret.items():
+        if rn > 0:
+            items[str(rid)] = int(items.get(str(rid), 0) or 0) + rn
+    body = proto.message(1, _item_array(ret))
+    return {
+        "ok": True,
+        "error": "",
+        "body": body,
+        "consume": requested,
+        "ret": ret,
+    }

@@ -3249,6 +3249,24 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             Reply(s2c, b"", note=tag),
         ]
 
+    if t == 3618:  # DecomposeArms_C2S {1: coreItem ItemArray} -> 3619 {1: itemRet ItemArray}
+        # Round 170（D16）：背包装备碎片页签→「分解」→ PopupBox_EquipageRefineResolve →
+        # 全部放入/分解 → 实抓 3618 body `0a080a06100308b8f00c`
+        # = {1: coreItem ItemArray{items:[{itemId:211000(竹节弓碎片), itemNum:3}]}}。
+        # 规则（TextClient Equip_CoreItem_DecomposeRule）：q3→1 熔火石、q4→2 熔火石、
+        # q5→20 熔火石+20 乌金陨铁；扣除碎片入包材料 → 3619 itemRet + 552。
+        player = _ensure_player(state)
+        info = equip_arms.decompose_arms(player, proto.as_dict(body))
+        if not info.get("ok"):
+            log.info("DecomposeArms rejected: %s consume=%s", info.get("error"), info.get("consume"))
+            return [Reply(3619, b"", note=str(info.get("error") or "decompose-rejected"), error_code=1, error_msg=str(info.get("error") or ""))]
+        state.store.save(player)
+        log.info("DecomposeArms ok consume=%s ret=%s", info.get("consume"), info.get("ret"))
+        return [
+            Reply(3619, info["body"], note=f"decompose-arms consume={info.get('consume')} ret={info.get('ret')}"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf(decompose arms)"),
+        ]
+
     if t == 3620:  # EquipArms_C2S -> 3621（空 ack；552 同步 heroArmsInfo + hero 装备字段）
         # Round 159（D16）：英雄页装备槽（「尚无天赋」横幅右侧剑形 +，30 级解锁）→ Menu_Equipage
         # （英雄上下文）→「装配」→ 实抓 3620 `10020812` = {1: heroId=18 曹操, 2: uniqueId=2 百里剑}。

@@ -1973,3 +1973,26 @@ python -m unittest discover -s server\tests -v
 - **证据/文档**：`analysis/r169_continuous_recruit_evidence.md`、`r169_continuous_recruit_live_log.txt`（19 行）、`r169_continuous_recruit_live_logcat.txt`（11 行）、`r169_dump_mem.py`、图 768–781；清单 D10/E4/§CS Round 169、README §140、update-record §165。
 - **下一批**：D16 仅入口明确且一轮可闭环时做 **3618 分解**或 **3655 拓印**（R169 文案线索：装备碎片可分解为熔火石/乌金陨铁，装备碎片来自锻造/转换）→ D10 复刻池 5 连/10 连抽查 → D15 判定源（如需运行时打点再续）。
 
+## 141. Round 170（2026-12-29）：D16 装备碎片分解实机闭环——背包「装备碎片」→ 分解弹窗 → 3618 → 3619（熔火石/乌金陨铁）+552（207→210 项测试）
+
+- **目标**：D16 装备碎片分解（`3618 DecomposeArms_C2S {1: coreItem ItemArray}` → `3619 {1: itemRet ItemArray}`）此前仅协议/schema（R151），未定位入口与对象、未实现。
+- **对象与入口定位**：
+  - 装备碎片 = ItemConfData **type=196 (`IT_HeroArmsCore`)** 的普通道具（`p.items`），itemId **211000–211972**（61 项；f5=装备 confId 200xxx；名称“<装备名>碎片”；q3 稀有/q4 史诗/q5 传说；描述“重复获取装备<X>时，将转化为<X>碎片，可用于装备精炼”）。
+  - 背包 `Menu_Package` 左侧页签含 **「装备碎片 n/1000」**（r2643/r2644）；有碎片时右下出现 **「分解」**（r2645）→ `PopupBox_EquipageRefineResolve`（装备碎片分解，r2646）：品质筛选（全部/命定/专属/传说/史诗/稀有）、装备碎片背包、待分解、获得材料（熔火石/乌金陨铁）、全部放入/全部取消/分解。
+- **规则（TextClient `Equip_CoreItem_DecomposeRule`）**：稀有(q3)→**1 熔火石**；史诗(q4)→**2 熔火石**；传说/专属传说(q5)→**20 熔火石 + 20 乌金陨铁**（熔火石 25034、乌金陨铁 25035）。
+- **服务端改动**：
+  - `server/equip_arms.py`：新增 `FRAGMENT_QUALITY`（61 项 itemId→品质）、`FRAGMENT_DECOMPOSE_REWARD`、`decompose_arms()`（解析 `{1: coreItem ItemArray}` → 校验 NOT_FRAGMENT/ITEM_NOT_ENOUGH/EMPTY_CORE_ITEM → 扣碎片、入包材料 → 3619 body `{1: itemRet ItemArray}`；校验通过后才扣减）。
+  - `server/game_logic.py`：新增 3618 分支 → 失败 3619 errorCode=1；成功 `store.save` + `Reply(3619)` + `RootAttrNtf(552)`；日志 `DecomposeArms ok consume={…} ret={…}`。
+- **实机（19:43–19:56，图 782–796）**：
+  - 注入测试碎片 `211000×3`（竹节弓碎片 q3）、`211004×2`（洞幽羽扇碎片 q4）、`211050×2`（百里剑碎片 q5）→ 背包「装备碎片 7/1000」显示金/紫/蓝三卡（r2645）。
+  - 首次点分解（未实现时）实抓 **`3618 seq=28 body=10 0a080a06100308b8f00c`** = `{1: coreItem ItemArray{items:[{itemId:211000,itemNum:3}]}}`（服务端当时回 generic-empty 3619）。
+  - 实现后：稀有筛选→全部放入 待分解竹节弓×3、预计 **熔火石 3/乌金陨铁 0**（r2647）→ 19:48:26 分解 → `DecomposeArms ok consume={211000:3} ret={25034:3}` → 3619(31B)+552；HUD 熔火石 **3**（r2650）；关开背包装备碎片 **4/1000**（r2651）。
+  - 筛选「全部装备碎片」（r2653）→全部放入：百里剑×2+洞幽羽扇×2 待分解、预计 **44 / 40**（r2655）→ 19:52:12 分解 → 实抓 **`3618 seq=66 body=18 0a100a06100208eaf00c0a06100208bcf00c`** → `DecomposeArms ok consume={211050:2, 211004:2} ret={25034:44, 25035:40}` → 3619(39B)+552；HUD **熔火石 47 / 乌金陨铁 40**（r2656）；背包装备碎片 **0/1000**（r2657）；稀有筛选为空显示 `DecomposeTips`“装备碎片不足以分解，锻造获得更多装备碎片”+「前往锻造」（r2652）。
+  - 存档：碎片键全部移除，`25034=47`、`25035=40`（注入 7 碎片 → 累计 47 熔火石 + 40 乌金陨铁）。
+  - **重登保持**：重启重连（19:53:31 Login）→ 背包「全部」可见 **熔火石 ×47、乌金陨铁 ×40**（r2660）。
+- **单测**：新增 `Round170DecomposeArmsTests` 3 项（实抓 3618 body 解析+3 稀有→3 熔火石+落盘 JSON；三品质全量→47/40；错误请求 ITEM_NOT_ENOUGH/NOT_FRAGMENT/EMPTY_CORE_ITEM 拒绝且不改存档）→ **207→210 OK**。
+- **边界 ⚠️**：① 碎片为**存档注入**（真实 itemId）；碎片来源链“重复获取装备→转化为碎片（`EquipTransformDone`）/锻造获得更多装备碎片”及 `heroArmsInfo.coreTotalCnt`、满仓 1000 提示/「前往分解」跳转未实现/未实机（当前锻造仍每次生成新 uniqueId 实例）；② 3618 不校验锁定（本服无锁定模型）；命定/专属碎片按品质同表（`_Fate` 档未单独实机）；`itemRet` 未附 time（与 R161 reset 口径一致，客户端正常）；③ 弹窗左侧列表同会话不即时刷新（关开正确；HUD/背包即时）；④ 未实机 全部取消/逐项点选/满仓/说明弹窗。
+- **干净态**：备份 `_save_before_r170.json`；恢复后默认重启（19:56:28 Login）→ 主城（r2661）；核对：**15 英雄 / 22 道具 / 7003=150 / coins15=1000013746 / coins1=1000000019 / skill_points=1350 / poolTotal 同 R168 / totalRecruitCnt=42 / hero_arms=[] / 无 talents；无 211000/211004/211050/25034/25035**；服务端运行中（默认模式）。
+- **证据/文档**：`analysis/r170_decompose_arms_evidence.md`、`r170_decompose_arms_live_log.txt`（16 行）、`r170_scan_coreitem_scripts.py`、图 782–796；清单 D16/§CS Round 170、README §141、update-record §166。
+- **下一批**：D16 装备碎片来源（重复装备→碎片转化/锻造重复处理）或 **3655 拓印**（`PopupBox_EquipageChange` 已加载）→ D10 复刻池 5 连/10 连 → D15 判定源（如需运行时打点）。
+

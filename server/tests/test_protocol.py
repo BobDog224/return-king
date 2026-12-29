@@ -9404,6 +9404,100 @@ class Round152ReplicaCalendarPoolTests(unittest.TestCase):
         self.assertTrue(all(pid in ids for pid in self.REPLICA))
 
 
+class Round170DecomposeArmsTests(unittest.TestCase):
+    """Round 170（D16 装备碎片分解实机）：背包→装备碎片页签→「分解」→ PopupBox_EquipageRefineResolve → 3618。
+
+    实抓 3618（19:46:33）`body=10 0a080a06100308b8f00c`
+      = {1: coreItem ItemArray{items:[{1:itemId=211000(竹节弓碎片 q3), 2:itemNum=3}]}}
+    规则（Equip_CoreItem_DecomposeRule）：q3 稀有→1 熔火石；q4 史诗→2 熔火石；
+    q5 传说→20 熔火石+20 乌金陨铁。服务端 → 3619 {1: itemRet ItemArray} + 552，扣碎片入包材料。
+    """
+
+    @staticmethod
+    def _login(tmp):
+        store = player_data.PlayerStore(tmp)
+        state = game_logic.PeerState(store=store)
+        game_logic.handle_message(
+            state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+        )
+        return store, state, state.player
+
+    @staticmethod
+    def _body(items: dict[int, int]) -> bytes:
+        inner = b"".join(
+            proto.message(1, proto.vint(1, iid) + proto.vint(2, num)) for iid, num in items.items()
+        )
+        return proto.message(1, inner)
+
+    def test_decompose_captured_body_round170(self):
+        body = bytes.fromhex("0a080a06100308b8f00c")
+        parsed = proto.as_dict(body)
+        arr = proto.as_dict(proto.first_bytes(parsed, 1))
+        entries = [proto.as_dict(x) for x in arr.get(1, [])]
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(int(proto.first_varint(entries[0], 1)), 211000)  # 竹节弓碎片
+        self.assertEqual(int(proto.first_varint(entries[0], 2)), 3)
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            p.items["211000"] = 3
+            replies = game_logic.handle_message(state, make_frame(3618, 28, body))
+            self.assertEqual([r.msg_type for r in replies], [3619, 552], [r.note for r in replies])
+            self.assertEqual(replies[0].error_code, 0)
+            r = proto.as_dict(replies[0].body)
+            ret_arr = proto.as_dict(proto.first_bytes(r, 1))
+            ret = {
+                int(proto.first_varint(proto.as_dict(x), 1)): int(proto.first_varint(proto.as_dict(x), 2))
+                for x in ret_arr.get(1, [])
+            }
+            self.assertEqual(ret, {25034: 3})  # 3 个稀有碎片 → 3 熔火石
+            self.assertNotIn("211000", p.items)
+            self.assertEqual(int(p.items.get("25034", 0) or 0), 3)
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            self.assertEqual(int(saved["items"].get("25034", 0) or 0), 3)
+            self.assertNotIn("211000", saved["items"])
+
+    def test_decompose_all_qualities_round170(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _, state, p = self._login(tmp)
+            p.items["211000"] = 3   # 竹节弓碎片 q3
+            p.items["211004"] = 2   # 洞幽羽扇碎片 q4
+            p.items["211050"] = 2   # 百里剑碎片 q5
+            body = self._body({211000: 3, 211004: 2, 211050: 2})
+            replies = game_logic.handle_message(state, make_frame(3618, 30, body))
+            self.assertEqual([r.msg_type for r in replies], [3619, 552], [r.note for r in replies])
+            self.assertEqual(replies[0].error_code, 0)
+            r = proto.as_dict(replies[0].body)
+            ret_arr = proto.as_dict(proto.first_bytes(r, 1))
+            ret = {
+                int(proto.first_varint(proto.as_dict(x), 1)): int(proto.first_varint(proto.as_dict(x), 2))
+                for x in ret_arr.get(1, [])
+            }
+            self.assertEqual(ret, {25034: 3 + 4 + 40, 25035: 40})  # 47 熔火石 + 40 乌金陨铁
+            for fid in ("211000", "211004", "211050"):
+                self.assertNotIn(fid, p.items)
+            self.assertEqual(int(p.items.get("25034", 0) or 0), 47)
+            self.assertEqual(int(p.items.get("25035", 0) or 0), 40)
+
+    def test_decompose_rejects_bad_requests_round170(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _, state, p = self._login(tmp)
+            p.items["211000"] = 1
+            before_25034 = int(p.items.get("25034", 0) or 0)
+            # 数量不足 → 拒绝且不扣不发
+            r = game_logic.handle_message(state, make_frame(3618, 40, self._body({211000: 2})))
+            self.assertEqual([x.msg_type for x in r], [3619])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "ITEM_NOT_ENOUGH"))
+            self.assertEqual(int(p.items.get("211000", 0) or 0), 1)
+            self.assertEqual(int(p.items.get("25034", 0) or 0), before_25034)
+            # 非装备碎片（熔火石本身）→ NOT_FRAGMENT
+            r = game_logic.handle_message(state, make_frame(3618, 41, self._body({25034: 1})))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "NOT_FRAGMENT"))
+            # 空 coreItem → EMPTY_CORE_ITEM
+            r = game_logic.handle_message(state, make_frame(3618, 42, b""))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "EMPTY_CORE_ITEM"))
+            self.assertEqual(int(p.items.get("211000", 0) or 0), 1)
+
+
 class Round169ContinuousRecruitTests(unittest.TestCase):
     """Round 169（D10 连续招募实机）：精锐招募（池 1, HRPT_Base）「连续招募」弹窗 → 492。
 

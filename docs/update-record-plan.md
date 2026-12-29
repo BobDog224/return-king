@@ -2107,3 +2107,14 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 证据：analysis/r169_continuous_recruit_evidence.md、r169_continuous_recruit_live_log*.txt、r169_dump_mem.py、图 768–781；文档 清单 D10/E4/§CS Round 169、README §140、本 §165。
 - 下一批：D16 3618 分解/3655 拓印（碎片/转换入口线索）→ D10 复刻池 5 连/10 连 → D15 判定源。
 
+## 166. Round 170（2026-12-29）：D16 装备碎片分解实机闭环——3618→3619+552（210 项测试）
+
+- 装备碎片=ItemConfData type=196 IT_HeroArmsCore（211000–211972，61 项，q3/q4/q5，f5=装备 confId）；背包 Menu_Package 左侧「装备碎片 n/1000」→有碎片时「分解」→PopupBox_EquipageRefineResolve（品质筛选/全部放入/预计材料/分解）。
+- 规则 Equip_CoreItem_DecomposeRule：q3→1 熔火石；q4→2 熔火石；q5→20 熔火石+20 乌金陨铁（25034/25035）。
+- 服务端：equip_arms.py +FRAGMENT_QUALITY/FRAGMENT_DECOMPOSE_REWARD/decompose_arms；game_logic 3618→3619+552；校验 NOT_FRAGMENT/ITEM_NOT_ENOUGH/EMPTY_CORE_ITEM。
+- 实机 19:43–19:56（图 782–796）：注入碎片 211000×3/211004×2/211050×2 → 背包 7/1000；首次实抓 `3618 seq=28 body=0a080a06100308b8f00c`（当时 generic-empty 3619）；实现后 `seq=24` 同 body → `DecomposeArms ok consume={211000:3} ret={25034:3}` → 3619(31B)+552，HUD 熔火石 3，背包装备碎片 4/1000；第二次 `seq=66 body=0a100a06100208eaf00c0a06100208bcf00c` → `consume={211050:2,211004:2} ret={25034:44,25035:40}` → 3619(39B)+552，HUD 47/40，装备碎片 0/1000；重连后背包「全部」见 熔火石×47/乌金陨铁×40（r2660）。
+- 单测 Round170DecomposeArmsTests +3（207→210 OK）。干净存档恢复（15 英雄/22 道具/无碎片与 25034/25035），默认重启回主城 r2661。
+- 边界：碎片为注入（重复装备→碎片转化/锻造产碎片/coreTotalCnt/满仓提示未做）；不校验锁定；命定/专属特殊档未实机；弹窗左侧同会话刷新延迟。
+- 证据：analysis/r170_decompose_arms_evidence.md、r170_decompose_arms_live_log.txt（16 行）、图 782–796；文档 清单 D16/§CS Round 170、README §141、本 §166。
+- 下一批：D16 碎片来源/3655 拓印 → D10 复刻池 5/10 连 → D15 判定源。
+
