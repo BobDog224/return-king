@@ -1,0 +1,19 @@
+﻿2026-12-29 21:37:39,217 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 21:39:27,957 INFO cfdg.game: client #1 CSHeader type=3655(cmd3655) seq=39 err=0 body=4 08011006
+2026-12-29 21:39:27,958 INFO cfdg.game: client #1 sent ? S2C type=3656 (21 bytes) note=generic-empty hex=001308c81c10272894fc9b90ac3430d6fc9b90ac34
+2026-12-29 21:40:59,850 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 21:42:30,604 INFO cfdg.game: client #1 CSHeader type=3655(cmd3655) seq=37 err=0 body=4 08011006
+2026-12-29 21:42:30,607 INFO cfdg.logic: InheritArm ok src=1(百里剑) target=6(丈八蛇矛辟岳) cost={25034: 1200, 25035: 240} copied=['refiningInfo'] autoReset={} itemCore=None
+2026-12-29 21:42:30,614 INFO cfdg.game: client #1 sent ? S2C type=3656 (21 bytes) note=inherit-arms s1-t6 hex=001308c81c1025288c8fa790ac3430d58fa790ac34
+2026-12-29 21:45:00,590 INFO cfdg.game: client #1 CSHeader type=3674(cmd3674) seq=68 err=0 body=10 08061206100108f0f00c
+2026-12-29 21:45:00,595 INFO cfdg.logic: Refining ok armsId=6(丈八蛇矛辟岳) confId=200056 node=102(寻常二) costType=2 costNum=1 consume={211056: 1} left={211056: 9} curNode=102 full=False
+2026-12-29 21:45:00,601 INFO cfdg.game: client #1 sent ? S2C type=3675 (21 bytes) note=refining-u6-n102 hex=001308db1c104428e8a2b090ac3430b9a3b090ac34
+2026-12-29 21:45:33,627 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 21:46:24,424 INFO cfdg.game: client #1 CSHeader type=3659(cmd3659) seq=28 err=0 body=2 0806
+2026-12-29 21:46:24,427 INFO cfdg.logic: ResetArms ok armsId=6 confId=200056 itemRet={} itemRetRefining={211050: 1, 211056: 1}
+2026-12-29 21:46:24,434 INFO cfdg.game: client #1 sent ? S2C type=3660 (39 bytes) note=reset-arms uid=6 hex=001308cc1c101c28e1b1b590ac3430b1b2b590ac3412100a0608eaf00c10010a0608f0f00c1001
+2026-12-29 21:47:03,092 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 21:48:42,740 INFO cfdg.game: client #1 CSHeader type=3655(cmd3655) seq=37 err=0 body=4 08011003
+2026-12-29 21:48:42,742 INFO cfdg.logic: InheritArm ok src=1(百里剑) target=3(凌天凤冠) cost={25034: 1200, 25035: 240} copied=['refiningInfo'] autoReset={'itemRet': {}, 'itemRetRefining': {211052: 1}, 'cleared': ['refiningInfo']} itemCore=None
+2026-12-29 21:48:42,749 INFO cfdg.game: client #1 sent ? S2C type=3656 (21 bytes) note=inherit-arms s1-t3 hex=001308c81c102528aaeabd90ac3430fceabd90ac34
+2026-12-29 21:49:11,428 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387

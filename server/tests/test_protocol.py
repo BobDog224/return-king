@@ -9429,6 +9429,165 @@ class Round152ReplicaCalendarPoolTests(unittest.TestCase):
         self.assertTrue(all(pid in ids for pid in self.REPLICA))
 
 
+class Round174InheritArmTests(unittest.TestCase):
+    """Round 174（D16 拓印 InheritArm）：3655 → 3656 + 552。
+
+    实抓（21:39:27 装备详情「拓印」→ 当前百里剑(已精炼寻常一) → 选择同品质目标丈八蛇矛辟岳 →
+    确认「拓印」）：`body=4 08011006` = {1: srcId=1(百里剑), 2: targetId=6(丈八蛇矛辟岳)}；
+    客户端不传 itemCore(3)；3656 空 ack + 552。
+    规则：同品质（HeroArmsConf f2 相等）；源必须已培养；消耗=目标 conf inheritCost（f7：
+    q1 熔火石300 / q2 600 / q3–q5 熔火石1200+乌金陨铁240）；目标已培养先自动重置并返还；
+    源 refiningInfo/curveInfo/attrGroup/stoneInfo 100% 迁移到目标并清空源。
+    """
+
+    @staticmethod
+    def _login(tmp):
+        store = player_data.PlayerStore(tmp)
+        state = game_logic.PeerState(store=store)
+        game_logic.handle_message(
+            state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+        )
+        return store, state, state.player
+
+    @staticmethod
+    def _arm_map(p):
+        ua = proto.as_dict(player_data.build_user_attr(p))
+        arms = proto.as_dict(proto.first_bytes(ua, 190))
+        out = {}
+        for raw in arms.get(1, []):
+            m = proto.as_dict(bytes(raw))
+            out[int(proto.first_varint(m, 1))] = m
+        return out
+
+    @staticmethod
+    def _ri(cur, unlocked, using):
+        return {
+            "curNodeId": cur,
+            "unlockedNodeId": list(unlocked),
+            "usingCoreInfo": [
+                {"nodeId": nid, "coreItemInfo": [{"itemId": i, "num": c} for i, c in items]}
+                for nid, items in using
+            ],
+            "isFullRefining": False,
+        }
+
+    def _inherit(self, state, src, tgt, seq=10):
+        body = proto.vint(1, int(src)) + proto.vint(2, int(tgt))
+        return game_logic.handle_message(state, make_frame(3655, seq, body))
+
+    def test_inherit_moves_refining_and_cost_round174(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            p.hero_arms = [
+                {"uniqueId": 1, "confId": 200050, "equippedHeroId": 0},  # 源：百里剑 q4 已精炼
+                {"uniqueId": 6, "confId": 200056, "equippedHeroId": 0},  # 目标：丈八蛇矛辟岳 q4
+            ]
+            p.arms_next_uid = 7
+            src_ri = self._ri(101, [101], [(101, [(211050, 1)])])
+            p.hero_arms[0]["refiningInfo"] = copy.deepcopy(src_ri)
+            p.items = {"25034": 1300, "25035": 300, "211056": 10, "211050": 5}
+            # 实抓 body 原样：08011006 = {1:1, 2:6}
+            r = game_logic.handle_message(state, make_frame(3655, 39, bytes.fromhex("08011006")))
+            self.assertEqual([x.msg_type for x in r], [3656, 552], [x.note for x in r])
+            self.assertEqual(r[0].error_code, 0)
+            self.assertEqual(r[0].body, b"")
+            # 目标获得 100% 培养；源清空
+            self.assertEqual(p.hero_arms[1].get("refiningInfo"), src_ri)
+            self.assertNotIn("refiningInfo", p.hero_arms[0])
+            # 消耗=目标 conf inheritCost（f7：熔火石 1200 + 乌金陨铁 240）
+            self.assertEqual((int(p.items["25034"]), int(p.items["25035"])), (100, 60))
+            self.assertEqual(int(p.items["211056"]), 10)
+            # 552：uid6 带 refiningInfo(7)；uid1 不再带
+            am = self._arm_map(p)
+            ri6 = proto.as_dict(proto.first_bytes(am[6], 7))
+            self.assertEqual(int(proto.first_varint(ri6, 1)), 101)
+            self.assertEqual([int(x) for x in ri6.get(2, [])], [101])
+            self.assertNotIn(7, am[1])
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            self.assertEqual(saved["hero_arms"][1]["refiningInfo"]["curNodeId"], 101)
+            self.assertNotIn("refiningInfo", saved["hero_arms"][0])
+            # 目标可继续用自己的碎片精炼（102 寻常二，同品阶）：211056×1 → cur 102
+            body = proto.vint(1, 6) + proto.message(2, proto.vint(1, 211056) + proto.vint(2, 1))
+            r = game_logic.handle_message(state, make_frame(3674, 40, body))
+            self.assertEqual([x.msg_type for x in r], [3675, 552], [x.note for x in r])
+            self.assertEqual(r[0].error_code, 0)
+            ri = p.hero_arms[1]["refiningInfo"]
+            self.assertEqual(ri["curNodeId"], 102)
+            self.assertEqual(ri["unlockedNodeId"], [101, 102])
+            self.assertEqual(len(ri["usingCoreInfo"]), 2)
+            self.assertEqual(ri["usingCoreInfo"][-1]["coreItemInfo"], [{"itemId": 211056, "num": 1}])
+            self.assertEqual(int(p.items["211056"]), 9)
+            # 重置目标：返还源的 211050×1 + 目标的 211056×1
+            r = game_logic.handle_message(state, make_frame(3659, 41, proto.vint(1, 6)))
+            self.assertEqual([x.msg_type for x in r], [3660, 552], [x.note for x in r])
+            ref = proto.as_dict(proto.first_bytes(proto.as_dict(r[0].body), 2))
+            ret = {}
+            for raw in ref.get(1, []):
+                m = proto.as_dict(bytes(raw))
+                ret[int(proto.first_varint(m, 1))] = int(proto.first_varint(m, 2))
+            self.assertEqual(ret, {211050: 1, 211056: 1})
+            self.assertEqual((int(p.items["211050"]), int(p.items["211056"])), (6, 10))
+            self.assertNotIn("refiningInfo", p.hero_arms[1])
+
+    def test_inherit_auto_reset_target_and_rejections_round174(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            p.hero_arms = [
+                {"uniqueId": 1, "confId": 200050, "equippedHeroId": 0},  # src q4 已精炼 102
+                {"uniqueId": 6, "confId": 200056, "equippedHeroId": 0},  # target q4 已精炼 101
+                {"uniqueId": 3, "confId": 200052, "equippedHeroId": 0},  # 干净 q4
+                {"uniqueId": 7, "confId": 200000, "equippedHeroId": 0},  # q1 稀有
+                {"uniqueId": 8, "confId": 200016, "equippedHeroId": 0},  # q3 传说
+                {"uniqueId": 9, "confId": 200054, "equippedHeroId": 0},  # q5 命定
+            ]
+            p.arms_next_uid = 10
+            src_ri = self._ri(102, [101, 102], [(101, [(211050, 1)]), (102, [(211051, 1)])])
+            tgt_ri = self._ri(101, [101], [(101, [(211056, 1)])])
+            p.hero_arms[0]["refiningInfo"] = copy.deepcopy(src_ri)
+            p.hero_arms[1]["refiningInfo"] = copy.deepcopy(tgt_ri)
+            p.items = {"25034": 1200, "25035": 240, "211050": 9, "211051": 10, "211056": 9}
+            # 拒绝：同品质校验（q4→q1/q3/q5）、源未培养、同 arm、未知装备、材料不足 —— 均不改档
+            snapshot = (copy.deepcopy(p.items), copy.deepcopy(p.hero_arms))
+            cases = (
+                (1, 7, "QUALITY_MISMATCH"),
+                (1, 8, "QUALITY_MISMATCH"),
+                (1, 9, "QUALITY_MISMATCH"),
+                (3, 6, "SRC_NOT_CULTIVATED"),
+                (1, 1, "SAME_ARM"),
+                (99, 6, "ARM_NOT_FOUND"),
+                (1, 99, "TARGET_NOT_FOUND"),
+            )
+            for src, tgt, code in cases:
+                r = self._inherit(state, src, tgt, seq=50)
+                self.assertEqual([x.msg_type for x in r], [3656], (code, [x.note for x in r]))
+                self.assertEqual(r[0].error_code, 1, code)
+                self.assertEqual(r[0].note, code, code)
+                self.assertEqual(r[0].body, b"")
+            self.assertEqual((p.items, p.hero_arms), snapshot)
+            # 材料不足（熔火石 1199 < 1200）→ ITEM_NOT_ENOUGH，不扣、不迁移、不自动重置
+            p.items["25034"] = 1199
+            snapshot = (copy.deepcopy(p.items), copy.deepcopy(p.hero_arms))
+            r = self._inherit(state, 1, 6, seq=51)
+            self.assertEqual([x.msg_type for x in r], [3656])
+            self.assertEqual(r[0].note, "ITEM_NOT_ENOUGH")
+            self.assertEqual((p.items, p.hero_arms), snapshot)
+            p.items["25034"] = 1200
+            # 成功：目标已培养 → 自动重置（返还 211056×1）→ 再迁移源进度（102/211050+211051）
+            r = self._inherit(state, 1, 6, seq=52)
+            self.assertEqual([x.msg_type for x in r], [3656, 552], [x.note for x in r])
+            self.assertEqual(r[0].error_code, 0)
+            self.assertEqual(p.hero_arms[1].get("refiningInfo"), src_ri)
+            self.assertNotIn("refiningInfo", p.hero_arms[0])
+            # 消耗 1200/240；目标原消耗 211056×1 返还 → 9+1=10
+            self.assertEqual((int(p.items.get("25034", 0)), int(p.items.get("25035", 0))), (0, 0))
+            self.assertEqual(int(p.items["211056"]), 10)
+            self.assertEqual((int(p.items["211050"]), int(p.items["211051"])), (9, 10))
+            info = equip_arms.inherit_arm(
+                p, {1: [1], 2: [6]}
+            )
+            self.assertEqual(info["error"], "SRC_NOT_CULTIVATED")
+
+
 class Round173RefiningTests(unittest.TestCase):
     """Round 173（D16 精炼 Refining）：3674 → 3675 + 552。
 

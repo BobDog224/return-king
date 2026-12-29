@@ -3320,6 +3320,32 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf(reset arms)"),
         ]
 
+    if t == 3655:  # InheritArm_C2S（拓印）{1: srcId, 2: targetId, 3: itemCore?} -> 3656(空) + 552
+        # Round 174（D16）：装备详情左下「拓印」→ PopupBox_EquipageChange（当前装备/目标装备/
+        # 选择同品质装备/消耗材料 熔火石1200 乌金陨铁240）→ 确认弹窗 → 实抓
+        # `body=4 08011006` = {1: srcId=1(百里剑), 2: targetId=6(丈八蛇矛辟岳)}，客户端不传 itemCore。
+        # 规则见 server/equip_arms.py::inherit_arm（同品质、源已培养、消耗=目标 conf inheritCost
+        # HeroArmsConf f7、目标已培养先自动重置返还、养成 100% 迁移并清空源）→ 3656 空 ack + 552。
+        player = _ensure_player(state)
+        info = equip_arms.inherit_arm(player, proto.as_dict(body))
+        if not info.get("ok"):
+            log.info(
+                "InheritArm rejected src=%s target=%s: %s (cost=%s)",
+                info.get("arms_id"), info.get("target_id"), info.get("error"), info.get("cost"),
+            )
+            return [Reply(3656, b"", note=str(info.get("error") or "inherit-rejected"), error_code=1, error_msg=str(info.get("error") or ""))]
+        state.store.save(player)
+        log.info(
+            "InheritArm ok src=%s(%s) target=%s(%s) cost=%s copied=%s autoReset=%s itemCore=%s",
+            info.get("arms_id"), info.get("src_name", ""),
+            info.get("target_id"), info.get("tgt_name", ""),
+            info.get("cost"), info.get("copied"), info.get("auto_reset"), info.get("item_core"),
+        )
+        return [
+            Reply(3656, b"", note=f"inherit-arms s{info.get('arms_id')}-t{info.get('target_id')}"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf(inherit arms)"),
+        ]
+
     if t == 3674:  # Refining_C2S {1: armsId, 2: repeated ItemInfo coreItem} -> 3675(空) + 552
         # Round 173（D16）：装备详情「精炼」→ Menu_EquipageRefine 节点图 → 点节点 →「精炼」→
         # PopupBox_EquipageRefineWeapon（装备碎片背包/精炼消耗/一键放入）→ 选择碎片 →

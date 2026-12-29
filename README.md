@@ -2067,3 +2067,25 @@ python -m unittest discover -s server\tests -v
 - **证据/文档**：`analysis/r173_refining_evidence.md`、`r173_refining_live_log.txt`（31 行）、`r173_build_refining_config.py`、图 816–835；清单 D16/§CS Round 173、README §144、update-record §169。
 - **下一批**：D16 3655 拓印 或 3607 ForgeArms（入口明确且一轮可闭环时）→ D15 判定源（如需运行时打点）→ D10 剩余（连续招募常态入口待用户决策；10 连无入口）。
 
+## 145. Round 174（2026-12-29）：D16 装备拓印 InheritArm 实机——3655 → 3656+552，同品质 100% 迁移、自动重置、目标继续精炼、重置返还源+目标碎片（218→220 项测试）
+
+- **目标**：装备详情左下「拓印」→ `PopupBox_EquipageChange`，把源装备全部养成进度 100% 拓印给同品质目标装备（`EquipShift`/`InheritArm`）；本轮实现并实机验收真实服务端效果（修复前 generic-empty 3656 下客户端仍播“拓印成功”但无任何变化 r2770）。
+- **协议/配置**：`InheritArm_C2S {1:srcId, 2:targetId, 3:itemCore ItemInfo 可选}` → `InheritArm_S2C` 空 ack（3656）+ 552；实抓 `body=4 08011006`（src=1 百里剑→target=6 丈八蛇矛辟岳）、`body=4 08011003`（src=1→target=3 凌天凤冠），**客户端不传 itemCore**。`HeroArmsConf` f7=`inheritCost`（客户端按**目标** conf 读取；实机弹窗“消耗材料 熔火石 1200 乌金陨铁 240”）：q1→熔火石300、q2→600、q3–q5→熔火石1200+乌金陨铁240；同品质=HeroArmsConf f2 相等（1 稀有/2 史诗/3 传说/4 专属传说/5 命定）；HeroArmsMiscConf f62–f65：源需已培养、未穿戴或穿戴英雄在城非驻防、目标已培养则拓印前自动重置并进入冷却、拓印后进入 12h 冷却（每赛季前 2 次无冷却，f5=43200、f66/f67=2）。
+- **服务端改动**：
+  - `server/arms_inherit.json`：`analysis/r174_build_inherit_config.py` 由 HeroArmsConf.pbin 生成（61 武器：confId/name/quality(f2)/refineGroup(f22)/inheritCost(f7)）。
+  - `server/equip_arms.py`：新增 `load_inherit_config()`、`_arm_growth_keys()`、`inherit_arm(p, fields)`：校验 ARM_NOT_FOUND/TARGET_NOT_FOUND/SAME_ARM/NO_INHERIT_CONFIG/QUALITY_MISMATCH/SRC_NOT_CULTIVATED/SRC_HERO_BUSY/ITEM_NOT_ENOUGH；先全量校验后扣减；目标已培养先 `reset_arm()` 自动重置并返还；扣目标 conf `inheritCost`；源 `refiningInfo/curveInfo/attrGroup/stoneInfo` 深拷贝到目标并清空源；容忍 `itemCore(3)`。
+  - `server/game_logic.py`：`if t == 3655:` → 失败仅 3656 errorCode=1 不改档；成功 `store.save` → 日志 `InheritArm ok src=…(名称) target=…(名称) cost=… copied=… autoReset=… itemCore=…` → `[3656 空, 552 RootAttrNtf]`。
+- **实机（21:37–21:49，图 836–852；测试前置注入 6 装备+6 类碎片各 10、材料 25034=1300/25035=300、重置前 attrGroup）**：
+  - 弹窗（r2767/2774）：当前装备=百里剑（预览后寻常）、目标装备=同品质列表（默认丈八蛇矛辟岳，预览寻常一）；消耗材料 0/0 时红 1200/240（r2767）；材料注入后 HUD 1300/300、消耗变绿（r2774）；点「拓印」→ 确认弹窗（r2768，“100% 拓印…目标已培养将自动重置…本次拓印无冷却时间”）。
+  - **修复前**：21:39:27 `3655 seq=39 body=4 08011006` → generic-empty 3656 → 客户端“拓印成功”（r2770）但无效果。
+  - **真实拓印**：21:42:30 `3655 seq=37 body=4 08011006` → `InheritArm ok src=1(百里剑) target=6(丈八蛇矛辟岳) cost={25034: 1200, 25035: 240} copied=['refiningInfo'] autoReset={} itemCore=None` → 3656(21B) note=inherit-arms s1-t6 + 552；存档 arm1 refiningInfo 清空、arm6 `{curNodeId:101, unlockedNodeId:[101], usingCoreInfo:[{nodeId:101, coreItemInfo:[{itemId:211050,num:1}]}], isFullRefining:false}`；25034 1300→100、25035 300→60；碎片未变。源详情“寻常”（r2778）；目标详情“寻常一”（r2782；成功面板 r2776 阶段文案缓存滞后显示“寻常”，重开正确）。
+  - **目标继续用自己的碎片精炼**：目标详情→精炼→弹窗“寻常二 英雄全属性增加2 / 消耗传说、专属或命定装备碎片 0/1”（r2784）→ 选丈八蛇矛碎片 211056×1（1/1，r2785）→ 21:45:00 `3674 seq=68 body=10 08061206100108f0f00c` → `Refining ok armsId=6(丈八蛇矛辟岳) confId=200056 node=102(寻常二) costType=2 costNum=1 consume={211056:1} left={211056:9} curNode=102` → 3675+552 → 成功“寻常二 +2”（r2786）；usingCoreInfo=[{101:211050×1},{102:211056×1}]。
+  - **目标重置返还**：重置页培养消耗自动列出 **丈八蛇矛辟岳×1 + 百里剑×1**（r2787，HUD 100/60）→ 确认（r2788）→ 21:46:24 `3659 seq=28 body=2 0806` → `ResetArms ok armsId=6 confId=200056 itemRet={} itemRetRefining={211050:1, 211056:1}` → 3660(39B)+552；碎片 211050→11、211056→10、材料保持 100/60；重置成功 r2789（底部“寻常二”）。
+  - **目标已培养→自动重置**：注入 arm3 凌天凤冠（200052）已精炼寻常一（211052×1）+材料 1300/300 → 21:48:42 `3655 seq=37 body=4 08011003` → `InheritArm ok src=1(百里剑) target=3(凌天凤冠) cost=… copied=['refiningInfo'] autoReset={'itemRet':{}, 'itemRetRefining':{211052:1}, 'cleared':['refiningInfo']} itemCore=None` → 3656 note=inherit-arms s1-t3 + 552；arm1 清空、arm3 得 cur101/usingCoreInfo 211050×1、211052 10→11、材料 1300→100/300→60；成功界面“拓印成功 凌天凤冠 寻常一”（r2794）。
+  - **源未培养**：以未培养太阿剑为源打开弹窗 → 提示“该装备没有进行任何培养，无法进行拓印”、拓印按钮置灰（r2790，未发请求）。
+- **单测**：新增 `Round174InheritArmTests` 2 项：① 实抓 body `08011006` 原样→3656+552、源清空/目标获得 refiningInfo/材料扣 1200+240/552 refiningInfo(7) 解码/落盘、目标用 211056 继续精炼 102、3659 重置返还 {211050:1,211056:1}；② 目标已培养自动重置返还 211052、品质不匹配（q4→q1/q3/q5）、源未培养、同 arm、未知装备/目标、材料不足（1199）均拒绝且不改档 → **218→220 OK**。
+- **边界 ⚠️**：① 装备/碎片/既有精炼进度/拓印材料 25034/25035 与重置前 attrGroup 为测试前置注入（R173 精炼、R170/R172 分解已实机可达，但未同会话串联）；② 拓印 12h 冷却、每赛季前 2 次无冷却、`seasonInheritCount` 未持久化/未校验（自建不校验冷却，实机走“本次拓印无冷却时间”分支）；③ 雕纹“等比转化”与符文石“卸下并镶嵌到目标”未实现（`curveInfo/attrGroup/stoneInfo` 原样深拷贝；实机仅精炼）；④ 目标自动重置未使“重置功能进入冷却”（重置冷却/次数未实现）；⑤ 源穿戴英雄驻军/战斗限制为自建近似（穿戴英雄存在且不在 pending 打野行军中放行；实机源均未穿戴）；⑥ 实机仅 q4 目标（1200+240）；q1/q2 成本与 q5→q5 成功未实机；⑦ 3607 ForgeArms、3649–3654 Curve、符文石、图鉴/说明未做；ResetSucc.lua:161 config nil 返还明细 ⚠️ 与 ResetRight 无 attrGroup nil 为 R161 遗留。
+- **干净态**：恢复 `_save_before_r173.json` → 默认重启（21:49:12 重连）→ 主城 r2795；核对 15 英雄/22 道具/7003=150/coins15=1000013746/coins1=1000000019/sp=1350/poolTotal 同前/total=42/hero_arms=[]/无 talents/无 211xxx、25031/25032/25034/25035。
+- **证据/文档**：`analysis/r174_inherit_arm_evidence.md`、`r174_inherit_arm_live_log.txt`（19 行）、`r174_build_inherit_config.py`、图 836–852；清单 D16/§CS Round 174、README §145、update-record §170。
+- **下一批**：D16 3607 ForgeArms 或 3649–3654 雕纹 Curve / 符文石（入口明确且一轮可闭环时）→ D15 判定源（如需运行时打点）→ D10 剩余（连续招募常态入口待用户决策；10 连无入口）。
+

@@ -1,0 +1,914 @@
+{
+ "200000": {
+  "confId": 200000,
+  "name": "竹节弓",
+  "quality": 1,
+  "refineGroup": 211000,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 300
+   }
+  ]
+ },
+ "200001": {
+  "confId": 200001,
+  "name": "乌金枪",
+  "quality": 1,
+  "refineGroup": 211001,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 300
+   }
+  ]
+ },
+ "200002": {
+  "confId": 200002,
+  "name": "精铁剑",
+  "quality": 1,
+  "refineGroup": 211002,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 300
+   }
+  ]
+ },
+ "200003": {
+  "confId": 200003,
+  "name": "破甲刀",
+  "quality": 1,
+  "refineGroup": 211003,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 300
+   }
+  ]
+ },
+ "200004": {
+  "confId": 200004,
+  "name": "洞幽羽扇",
+  "quality": 2,
+  "refineGroup": 211004,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 600
+   }
+  ]
+ },
+ "200005": {
+  "confId": 200005,
+  "name": "惊隼弓",
+  "quality": 2,
+  "refineGroup": 211005,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 600
+   }
+  ]
+ },
+ "200006": {
+  "confId": 200006,
+  "name": "破云杖",
+  "quality": 2,
+  "refineGroup": 211006,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 600
+   }
+  ]
+ },
+ "200007": {
+  "confId": 200007,
+  "name": "猎风弓",
+  "quality": 2,
+  "refineGroup": 211007,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 600
+   }
+  ]
+ },
+ "200008": {
+  "confId": 200008,
+  "name": "焚天刀",
+  "quality": 2,
+  "refineGroup": 211008,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 600
+   }
+  ]
+ },
+ "200009": {
+  "confId": 200009,
+  "name": "玄铁盾",
+  "quality": 2,
+  "refineGroup": 211009,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 600
+   }
+  ]
+ },
+ "200010": {
+  "confId": 200010,
+  "name": "止戈枪",
+  "quality": 2,
+  "refineGroup": 211010,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 600
+   }
+  ]
+ },
+ "200011": {
+  "confId": 200011,
+  "name": "山雨杖",
+  "quality": 2,
+  "refineGroup": 211011,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 600
+   }
+  ]
+ },
+ "200012": {
+  "confId": 200012,
+  "name": "八阵残卷",
+  "quality": 2,
+  "refineGroup": 211012,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 600
+   }
+  ]
+ },
+ "200013": {
+  "confId": 200013,
+  "name": "霸云剑",
+  "quality": 2,
+  "refineGroup": 211013,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 600
+   }
+  ]
+ },
+ "200014": {
+  "confId": 200014,
+  "name": "紫霜剑",
+  "quality": 2,
+  "refineGroup": 211014,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 600
+   }
+  ]
+ },
+ "200015": {
+  "confId": 200015,
+  "name": "断玉长刀",
+  "quality": 2,
+  "refineGroup": 211015,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 600
+   }
+  ]
+ },
+ "200016": {
+  "confId": 200016,
+  "name": "九域司南",
+  "quality": 3,
+  "refineGroup": 211016,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200017": {
+  "confId": 200017,
+  "name": "凌日炽枪",
+  "quality": 3,
+  "refineGroup": 211017,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200018": {
+  "confId": 200018,
+  "name": "风霆号令",
+  "quality": 3,
+  "refineGroup": 211018,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200019": {
+  "confId": 200019,
+  "name": "流火宵练剑",
+  "quality": 3,
+  "refineGroup": 211019,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200020": {
+  "confId": 200020,
+  "name": "天外拂尘",
+  "quality": 3,
+  "refineGroup": 211020,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200021": {
+  "confId": 200021,
+  "name": "葬月弓",
+  "quality": 3,
+  "refineGroup": 211021,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200022": {
+  "confId": 200022,
+  "name": "护山盾",
+  "quality": 3,
+  "refineGroup": 211022,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200050": {
+  "confId": 200050,
+  "name": "百里剑",
+  "quality": 4,
+  "refineGroup": 211050,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200051": {
+  "confId": 200051,
+  "name": "太阿剑",
+  "quality": 4,
+  "refineGroup": 211051,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200052": {
+  "confId": 200052,
+  "name": "凌天凤冠",
+  "quality": 4,
+  "refineGroup": 211052,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200053": {
+  "confId": 200053,
+  "name": "六韬讲义",
+  "quality": 4,
+  "refineGroup": 211053,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200055": {
+  "confId": 200055,
+  "name": "徐氏残虹",
+  "quality": 4,
+  "refineGroup": 211055,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200056": {
+  "confId": 200056,
+  "name": "丈八蛇矛辟岳",
+  "quality": 4,
+  "refineGroup": 211056,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200054": {
+  "confId": 200054,
+  "name": "点梅毫",
+  "quality": 5,
+  "refineGroup": 211054,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200057": {
+  "confId": 200057,
+  "name": "饕烈方天画戟",
+  "quality": 4,
+  "refineGroup": 211057,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200058": {
+  "confId": 200058,
+  "name": "紫极剑",
+  "quality": 4,
+  "refineGroup": 211058,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200060": {
+  "confId": 200060,
+  "name": "霄影湖光钏",
+  "quality": 4,
+  "refineGroup": 211060,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200061": {
+  "confId": 200061,
+  "name": "逐浪弓",
+  "quality": 5,
+  "refineGroup": 211061,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200062": {
+  "confId": 200062,
+  "name": "八服剑",
+  "quality": 4,
+  "refineGroup": 211062,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200063": {
+  "confId": 200063,
+  "name": "朔月剑",
+  "quality": 5,
+  "refineGroup": 211063,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200064": {
+  "confId": 200064,
+  "name": "赤霄剑",
+  "quality": 4,
+  "refineGroup": 211064,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200065": {
+  "confId": 200065,
+  "name": "乘苍双股剑",
+  "quality": 4,
+  "refineGroup": 211065,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200066": {
+  "confId": 200066,
+  "name": "紫霞飞羽扇",
+  "quality": 4,
+  "refineGroup": 211066,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200067": {
+  "confId": 200067,
+  "name": "扶汉观星扇",
+  "quality": 4,
+  "refineGroup": 211067,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200068": {
+  "confId": 200068,
+  "name": "绿沉松明剑",
+  "quality": 4,
+  "refineGroup": 211068,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200069": {
+  "confId": 200069,
+  "name": "蔽月洛水图",
+  "quality": 4,
+  "refineGroup": 211969,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200070": {
+  "confId": 200070,
+  "name": "红梅逐火扇",
+  "quality": 4,
+  "refineGroup": 211970,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200071": {
+  "confId": 200071,
+  "name": "丈八平蛮枪",
+  "quality": 4,
+  "refineGroup": 211971,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200072": {
+  "confId": 200072,
+  "name": "炽煌刀",
+  "quality": 4,
+  "refineGroup": 211972,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200059": {
+  "confId": 200059,
+  "name": "九离扇",
+  "quality": 4,
+  "refineGroup": 211059,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200073": {
+  "confId": 200073,
+  "name": "​​游方济世杖 ",
+  "quality": 4,
+  "refineGroup": 211073,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200074": {
+  "confId": 200074,
+  "name": "霆霓项链",
+  "quality": 4,
+  "refineGroup": 211074,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200075": {
+  "confId": 200075,
+  "name": "朔风刀",
+  "quality": 4,
+  "refineGroup": 211075,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200076": {
+  "confId": 200076,
+  "name": "桐风烬",
+  "quality": 4,
+  "refineGroup": 211076,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200077": {
+  "confId": 200077,
+  "name": "昭明錾金刀",
+  "quality": 4,
+  "refineGroup": 211077,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200078": {
+  "confId": 200078,
+  "name": "八宝陀龙戟",
+  "quality": 4,
+  "refineGroup": 211078,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200079": {
+  "confId": 200079,
+  "name": "惊鸿·照影",
+  "quality": 4,
+  "refineGroup": 211079,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200080": {
+  "confId": 200080,
+  "name": "天问",
+  "quality": 4,
+  "refineGroup": 211080,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200081": {
+  "confId": 200081,
+  "name": "龙舌弓",
+  "quality": 4,
+  "refineGroup": 211081,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200082": {
+  "confId": 200082,
+  "name": "黄天剑",
+  "quality": 4,
+  "refineGroup": 211082,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200083": {
+  "confId": 200083,
+  "name": "美人剑",
+  "quality": 4,
+  "refineGroup": 211083,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200084": {
+  "confId": 200084,
+  "name": "沁芳凝香球",
+  "quality": 4,
+  "refineGroup": 211084,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200085": {
+  "confId": 200085,
+  "name": "览江策",
+  "quality": 4,
+  "refineGroup": 211085,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200086": {
+  "confId": 200086,
+  "name": "明光鞓带",
+  "quality": 4,
+  "refineGroup": 211086,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ },
+ "200087": {
+  "confId": 200087,
+  "name": "飞鸾金环",
+  "quality": 4,
+  "refineGroup": 211087,
+  "inheritCost": [
+   {
+    "itemId": 25034,
+    "num": 1200
+   },
+   {
+    "itemId": 25035,
+    "num": 240
+   }
+  ]
+ }
+}

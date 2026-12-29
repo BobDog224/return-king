@@ -508,3 +508,189 @@ def refining(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
         "cur_node": node_id,
         "is_full": bool(is_full),
     }
+
+
+# ---------------------------------------------------------------------------
+# Round 174（D16）：装备拓印 InheritArm（3655 → 3656 + 552）
+# ---------------------------------------------------------------------------
+#: 拓印配置（server/arms_inherit.json，由 analysis/r174_build_inherit_config.py 从
+#: HeroArmsConf.pbin 生成）：{confId: {name, quality(f2), refineGroup(f22), inheritCost(f7)}}。
+#: 实机 PopupBox_EquipageChange：当前装备=源、目标装备=被选中的同品质装备；消耗材料显示
+#: “熔火石 1200 / 乌金陨铁 240”（目标 200056 丈八蛇矛辟岳 f7）；确认弹窗文案：
+#: “装备拓印后会将选中装备所有养成进度100%拓印至目标装备上。若目标装备已进行过培养，将在拓印前
+#: 自动进行重置并使重置功能进入冷却。已进行的雕纹将等比的转化为目标装备的属性类型。本次拓印
+#: 无冷却时间。（每赛季前2次拓印无冷却时间）”。
+_INHERIT_CONFIG: dict[str, Any] | None = None
+INHERIT_BUSY_HERO_ERROR = "SRC_HERO_BUSY"
+
+
+def load_inherit_config() -> dict[str, Any]:
+    global _INHERIT_CONFIG
+    if _INHERIT_CONFIG is None:
+        import json
+        import os
+
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "arms_inherit.json")
+        with open(path, encoding="utf-8") as f:
+            _INHERIT_CONFIG = json.load(f)
+    return _INHERIT_CONFIG
+
+
+def _arm_growth_keys(a: dict[str, Any]) -> list[str]:
+    """返回 arm 上实际带有“培养”数据的字段（refiningInfo/curveInfo/attrGroup/stoneInfo）。"""
+    out: list[str] = []
+    ri = a.get("refiningInfo")
+    if isinstance(ri, dict) and (
+        int(ri.get("curNodeId", 0) or 0) > 0 or ri.get("unlockedNodeId") or ri.get("usingCoreInfo")
+    ):
+        out.append("refiningInfo")
+    ci = a.get("curveInfo")
+    if isinstance(ci, dict) and (ci.get("totalEffect") or ci.get("totalCurveCosts")):
+        out.append("curveInfo")
+    ag = a.get("attrGroup")
+    if isinstance(ag, list) and any(isinstance(x, dict) for x in ag):
+        out.append("attrGroup")
+    si = a.get("stoneInfo")
+    if isinstance(si, dict) and (si.get("mountStones") or si.get("stones")):
+        out.append("stoneInfo")
+    return out
+
+
+def inherit_arm(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
+    """处理 3655 InheritArm_C2S（拓印）→ 3656（空 ack）+ 552。
+
+    实抓（R174，21:39:27 装备详情「拓印」→ 当前百里剑(已精炼寻常一) → 选择丈八蛇矛辟岳 →
+    确认「拓印」）：`body=4 08011006` = `{1: srcId=1(源装备 uniqueId), 2: targetId=6(目标装备 uniqueId)}`。
+    服务端规则（官方文本 HeroArmsMiscConf f62–f65 + 实机弹窗；自建处标 ⚠️）：
+      - 源/目标均须存在且不同；**同品质**（HeroArmsConf f2 相等；命定 q5 只能与 q5、专属 q4 与 q4）；
+      - 源必须已培养（`EquipShift_NotGrow`“该装备没有进行任何培养，无法进行拓印”）；
+      - 源穿戴中的英雄若正在行军/驻防则不可拓印（`EquipShift_NotShiftByArmy`）——本服无驻防战斗
+        状态模型，自建为“穿戴英雄存在且不在 pending 打野行军中即放行”⚠️；
+      - 消耗 = **目标装备** conf 的 `inheritCost`（HeroArmsConf f7；客户端 PopupBox 按目标 conf
+        读取；q1→熔火石300、q2→600、q3–q5→熔火石1200+乌金陨铁240），库存不足 ITEM_NOT_ENOUGH；
+      - 目标若已培养：先自动重置（同 `reset_arm`：清空培养字段并把已消耗碎片/雕纹材料返还入包）；
+      - 养成 100% 迁移：源 `refiningInfo/curveInfo/attrGroup/stoneInfo` 深拷贝到目标，源清空——
+        精炼 `usingCoreInfo` 随目标带走（之后重置目标返还源当初消耗的碎片）；雕纹“等比转化”未实现，
+        若源有雕纹数据则原样迁移 ⚠️；符文石“卸下并镶嵌到目标”按 stoneInfo 原样迁移 ⚠️；
+      - 冷却 12h / 每赛季前 2 次无冷却（HeroArmsMiscConf f5=43200、f66/f67=2）与 `seasonInheritCount`
+        未持久化：自建为不校验冷却（视为免费次数内）⚠️；
+      - `itemCore(3)` 客户端实抓未传；若传则仅记录，不再额外扣费。
+    """
+    src_id = int(proto.first_varint(fields, 1, 0) or 0)
+    tgt_id = int(proto.first_varint(fields, 2, 0) or 0)
+    src = _arm_by_uid(p, src_id)
+    tgt = _arm_by_uid(p, tgt_id)
+    if src is None:
+        return _fail("ARM_NOT_FOUND", arms_id=src_id)
+    if tgt is None:
+        return _fail("TARGET_NOT_FOUND", target_id=tgt_id)
+    if src is tgt or src_id == tgt_id:
+        return _fail("SAME_ARM", arms_id=src_id)
+    cfg = load_inherit_config()
+    cs = cfg.get(str(int(src.get("confId", 0) or 0)))
+    ct = cfg.get(str(int(tgt.get("confId", 0) or 0)))
+    if not isinstance(cs, dict) or not isinstance(ct, dict):
+        return _fail(
+            "NO_INHERIT_CONFIG",
+            arms_id=src_id, target_id=tgt_id,
+            src_conf=int(src.get("confId", 0) or 0), tgt_conf=int(tgt.get("confId", 0) or 0),
+        )
+    sq = int(cs.get("quality", 0) or 0)
+    tq = int(ct.get("quality", 0) or 0)
+    if sq != tq:
+        return _fail(
+            "QUALITY_MISMATCH", arms_id=src_id, target_id=tgt_id,
+            src_quality=sq, target_quality=tq,
+        )
+    src_growth = _arm_growth_keys(src)
+    if not src_growth:
+        return _fail("SRC_NOT_CULTIVATED", arms_id=src_id, target_id=tgt_id)
+    # 源穿戴中的英雄若在行军中则拒绝（自建近似 ⚠️）
+    eq_hero = int(src.get("equippedHeroId", 0) or 0)
+    if eq_hero > 0:
+        hero = _hero_by_id(p, eq_hero)
+        if hero is None:
+            return _fail(INHERIT_BUSY_HERO_ERROR, arms_id=src_id, target_id=tgt_id, hero_id=eq_hero)
+        try:
+            import hero_hunt
+
+            st = hero_hunt.default_store().get(int(getattr(p, "uid", 0) or 0))
+            for m in hero_hunt.pending_marches(st):
+                if eq_hero in [int(h) for h in (m.get("heroIds") or [])]:
+                    return _fail(
+                        INHERIT_BUSY_HERO_ERROR, arms_id=src_id, target_id=tgt_id,
+                        hero_id=eq_hero, marchId=m.get("marchId"),
+                    )
+        except Exception:
+            pass
+    cost: dict[int, int] = {}
+    for it in ct.get("inheritCost") or []:
+        if isinstance(it, dict):
+            iid = int(it.get("itemId", 0) or 0)
+            num = int(it.get("num", 0) or 0)
+            if iid > 0 and num > 0:
+                cost[iid] = cost.get(iid, 0) + num
+    items = getattr(p, "items", None)
+    if cost and not isinstance(items, dict):
+        return _fail("NO_ITEM_BAG")
+    for iid, num in cost.items():
+        have = int((items or {}).get(str(iid), 0) or 0)
+        if have < num:
+            return _fail("ITEM_NOT_ENOUGH", item_id=iid, need=num, have=have, cost=cost)
+    # 目标已培养 → 先自动重置并返还（复用 reset_arm；返回明细供日志/证据）
+    tgt_before = _arm_growth_keys(tgt)
+    auto_reset: dict[str, Any] = {}
+    if tgt_before:
+        r = reset_arm(p, {1: [tgt_id]})
+        if not r.get("ok"):
+            return _fail("TARGET_AUTO_RESET_FAILED", target_id=tgt_id, reset=r.get("error"))
+        auto_reset = {
+            "itemRet": r.get("itemRet") or {},
+            "itemRetRefining": r.get("itemRetRefining") or {},
+            "cleared": tgt_before,
+        }
+    # 扣拓印材料
+    for iid, num in cost.items():
+        if isinstance(items, dict):
+            left = int(items.get(str(iid), 0) or 0) - num
+            if left > 0:
+                items[str(iid)] = left
+            else:
+                items.pop(str(iid), None)
+    # 迁移养成：源 → 目标，并清空源
+    import copy
+
+    copied: list[str] = []
+    for key in ("refiningInfo", "curveInfo", "attrGroup", "stoneInfo"):
+        if key in src:
+            tgt[key] = copy.deepcopy(src[key])
+            del src[key]
+            copied.append(key)
+        else:
+            tgt.pop(key, None)
+    item_core: dict[str, int] | None = None
+    raw_core = proto.first_bytes(fields, 3)
+    if raw_core:
+        try:
+            d = proto.as_dict(raw_core)
+            item_core = {
+                "itemId": int(proto.first_varint(d, 1, 0) or 0),
+                "num": int(proto.first_varint(d, 2, 0) or 0),
+            }
+        except Exception:
+            item_core = None
+    return {
+        "ok": True,
+        "error": "",
+        "body": b"",
+        "arms_id": src_id,
+        "target_id": tgt_id,
+        "src_confId": int(src.get("confId", 0) or 0),
+        "tgt_confId": int(tgt.get("confId", 0) or 0),
+        "src_name": str(cs.get("name", "") or ""),
+        "tgt_name": str(ct.get("name", "") or ""),
+        "cost": cost,
+        "copied": copied,
+        "auto_reset": auto_reset,
+        "item_core": item_core,
+    }

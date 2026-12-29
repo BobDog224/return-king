@@ -2148,3 +2148,13 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 干净存档恢复（15 英雄/22 道具/无材料碎片熔火石），默认重启主城 r2760/r2765；证据 `analysis/r173_refining_evidence.md`、`r173_refining_live_log.txt`（31 行）、图 816–835；文档 清单 D16/§CS Round 173、README §144、本 §169。
 - 下一批：D16 3655 拓印 或 3607 ForgeArms → D15 判定源 → D10 剩余。
 
+## 170. Round 174（2026-12-29）：D16 装备拓印 InheritArm 实机——3655→3656+552、同品质迁移、自动重置、目标继续精炼、重置返还（220 项测试）
+
+- 协议/配置：`3655 InheritArm_C2S {1:srcId, 2:targetId, 3:itemCore?}` → `3656` 空 + 552；实抓 `08011006`（1→6）、`08011003`（1→3），itemCore 未传；HeroArmsConf f7 inheritCost（目标 conf：q1 300/q2 600/q3–5 1200+240）、f2 同品质；HeroArmsMiscConf f62–65 规则（源已培养、同品质、目标已培养先自动重置、12h CD/赛季前 2 次无冷却）。
+- 服务端：`equip_arms.py` +`load_inherit_config()/_arm_growth_keys()/inherit_arm()`（错误码 8 种；目标已培养先 reset_arm 返还；扣目标 inheritCost；养成字段深拷贝到目标并清空源）；`server/arms_inherit.json`（`analysis/r174_build_inherit_config.py`）；`game_logic.py` +3655 分支（日志/3656/552）。
+- 单测：`Round174InheritArmTests` +2（实抓 body 原样→迁移/材料/552 解码/落盘/目标继续精炼/重置返还；自动重置+品质/未培养/同 arm/未知/料不足拒绝）→ **218→220 OK**。
+- 实机（21:39–21:48，注入 6 装备+6×10 碎片、材料 1300/300、重置前 attrGroup）：21:39 修复前 generic-empty 仍本地“拓印成功”（r2770）；21:42:30 `3655 seq=37 08011006` → `InheritArm ok src=1(百里剑) target=6(丈八蛇矛辟岳) cost={25034:1200,25035:240} copied=['refiningInfo'] autoReset={}` → 3656(21B)+552；源清空、目标 cur101/usingCoreInfo 211050×1；材料 1300→100/300→60；源详情“寻常”（r2778）、目标“寻常一”（r2782）；目标继续精炼 `3674 seq=68 08061206100108f0f00c` → 寻常二 +2、usingCoreInfo [211050×1, 211056×1]（r2786）；目标重置页 丈八蛇矛×1+百里剑×1（r2787）→ `3659 seq=28 0806` → `ResetArms ok itemRetRefining={211050:1,211056:1}`（r2789）；21:48:42 `3655 seq=37 08011003`（→凌天凤冠 已培养）→ `autoReset={'itemRetRefining':{211052:1},'cleared':['refiningInfo']}`、目标得源进度、211052 10→11（r2794）；未培养太阿剑源按钮灰+提示（r2790）。
+- 边界：注入前置；冷却/赛季次数未实现（自建不校验）；雕纹等比转化/符文石卸下镶嵌未实现（原样拷贝）；自动重置未置重置冷却；源穿戴驻防/战斗为自建近似；实机仅 q4 目标；3607 ForgeArms/Curve/符文石未做；ResetSucc config nil 遗留。
+- 干净存档恢复（15 英雄/22 道具/无材料碎片熔火石），默认重启主城 r2795；证据 `analysis/r174_inherit_arm_evidence.md`、`r174_inherit_arm_live_log.txt`（19 行）、图 836–852；文档 清单 D16/§CS Round 174、README §145、本 §170。
+- 下一批：D16 3607 ForgeArms 或 3649–3654 雕纹 Curve / 符文石 → D15 判定源 → D10 剩余。
+
