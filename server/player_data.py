@@ -3890,6 +3890,26 @@ def _hero_recruit_attr(p: Player) -> bytes:
             out += proto.packed_varints(43, [int(x) for x in _wset])
     except Exception:  # pragma: no cover - 防御性
         pass
+    # Round 148（D16）：武器/装备锻造 552 字段（proto_HeroRecruit）：
+    #   rookieWeaponPoolInfo(44) repeated proto_RookieWeaponPoolInfo{1:poolId, 3:recruitCnt,
+    #     4:rewardIdSet}；totalWeaponRecruitCnt(45)；weaponRecruitGiftCount(48)。
+    # 实机：铁匠铺「装备锻造」Menu_EquipageMakeLottery 在开页瞬间读奖池，缺该数据时打印
+    # “[mmmyyliu] 拉取奖池 服务器下发数据为空”并自动关闭；仅补 1288 field1/9/10 仍不足 → 需 552 field44。
+    try:
+        wr = r.get("weaponRecruit") if isinstance(r.get("weaponRecruit"), dict) else {}
+        total_w = 0
+        for _wpid in range(10001, 10020):
+            _ws = wr.get(str(_wpid)) if isinstance(wr.get(str(_wpid)), dict) else {}
+            _cnt = int(_ws.get("recruitCnt", 0) or 0)
+            total_w += _cnt
+            _wmsg = proto.vint(1, _wpid) + proto.vint(3, _cnt)
+            for _rid in (_ws.get("rewardIdSet") or []):
+                _wmsg += proto.vint(4, int(_rid))
+            out += proto.message(44, _wmsg)
+        out += proto.vint(45, int(r.get("totalWeaponRecruitCnt", total_w) or total_w))
+        out += proto.vint(48, int(r.get("weaponRecruitGiftCount", 0) or 0))
+    except Exception:  # pragma: no cover - 防御性
+        pass
     return out
 
 

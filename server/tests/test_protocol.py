@@ -8714,5 +8714,93 @@ class Round147HeroTalentTests(unittest.TestCase):
             self.assertEqual((r[0].error_code, r[0].note), (1, "TALENT_PREREQ_NOT_MET"))
 
 
+class Round148WeaponEquipPoolTests(unittest.TestCase):
+    """Round 148（D16 勘查/基础）：武器/装备锻造奖池数据链路。
+
+    实机定位：铁匠铺「装备锻造」Menu_EquipageMakeLottery 开页前发 1287 拉取奖池；缺武器池数据时
+    报“拉取奖池 服务器下发数据为空”并自关。官方 65535 HeroRecruitGeneralPool 含 10001–10019
+    （type20 常驻锻造 / type21 限时锻造），但 1379 热更表原 119 行缺这些行。本类验证：
+    - hotfix 表已并入 10001–10019（138 行；119 原行 + 19 武器行；26 心愿池/row500 仍在）；
+    - 1288 field 9（常驻：10001/10002 isNeverEnd=1）与 field 10（限时：10003–10019）；
+    - 1288 field 1 仍为原 46 条英雄池（未混入武器池）；
+    - 552 heroRecruit.rookieWeaponPoolInfo(44) 19 条 + totalWeaponRecruitCnt(45) + weaponRecruitGiftCount(48)，
+      并随 hero_recruit.weaponRecruit 状态更新。
+    """
+
+    @staticmethod
+    def _login(tmp):
+        store = player_data.PlayerStore(tmp)
+        state = game_logic.PeerState(store=store)
+        game_logic.handle_message(
+            state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+        )
+        return store, state, state.player
+
+    def test_equip_pool_hotfix_and_1288_552_fields_round148(self):
+        import sys as _sys
+
+        _sys.path.insert(0, os.path.join(os.path.dirname(SERVER_DIR), "analysis"))
+        import pbin_rows as _R
+
+        hot = os.path.join(SERVER_DIR, "hotfix", "HeroRecruitGeneralPool_replace.pbin")
+        _, rows = _R.load(hot)
+        ids = {int(r.get(1, 0) or 0): r for r in rows}
+        self.assertEqual(len(rows), 138)
+        self.assertEqual([i for i in sorted(ids) if 10001 <= i <= 10019], list(range(10001, 10020)))
+        self.assertEqual({int(ids[i].get(2, 0) or 0) for i in range(10001, 10020)}, {20, 21})
+        # 原 119 行（26 心愿池 + row500 英杰池 + 原英雄池）仍全部保留
+        self.assertIn(500, ids)
+        self.assertEqual(int(ids[500].get(2, 0) or 0), 8)
+        for wpid in (351, 361, 367, 373, 385, 539, 376, 330):
+            self.assertIn(wpid, ids)
+        self.assertEqual(ids[10001].get(12), "善工利器".encode("utf-8") if isinstance(ids[10001].get(12), bytes) else ids[10001].get(12))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            now = 1798600000
+            # 1288：field1 仍为 46 条英雄池；field9 = 10001/10002；field10 = 10003–10019
+            m = proto.as_dict(hero_recruit.build_time_limit_pool_s2c(now=now, player=p))
+            f1_ids = [int(proto.first_varint(proto.as_dict(bytes(x)), 1, 0) or 0) for x in m.get(1, [])]
+            self.assertEqual(len(f1_ids), 46, [x for x in f1_ids if x >= 10000])
+            self.assertFalse([x for x in f1_ids if 10001 <= x <= 10019])
+            f9 = [proto.as_dict(bytes(x)) for x in m.get(9, [])]
+            self.assertEqual([int(proto.first_varint(x, 1, 0) or 0) for x in f9], [10001, 10002])
+            self.assertTrue(all(int(proto.first_varint(x, 5, 0) or 0) == 1 for x in f9))
+            f10 = [proto.as_dict(bytes(x)) for x in m.get(10, [])]
+            self.assertEqual([int(proto.first_varint(x, 1, 0) or 0) for x in f10], list(range(10003, 10020)))
+            self.assertTrue(all(int(proto.first_varint(x, 3, 0) or 0) == now * 1000 for x in f10))
+            self.assertTrue(all(int(proto.first_varint(x, 4, 0) or 0) == 30 * 24 * 3600 for x in f10))
+            self.assertTrue(all(int(proto.first_varint(x, 5, 0) or 0) == 0 for x in f10))
+
+            # 552 heroRecruit(2)：field44 19 条、field45/48 存在
+            ua = proto.as_dict(player_data.build_user_attr(p))
+            hinfo = proto.as_dict(proto.first_bytes(ua, 25))
+            hr = proto.as_dict(proto.first_bytes(hinfo, 2))
+            f44 = [proto.as_dict(bytes(x)) for x in hr.get(44, [])]
+            self.assertEqual([int(proto.first_varint(x, 1, 0) or 0) for x in f44], list(range(10001, 10020)))
+            self.assertTrue(all(int(proto.first_varint(x, 3, 0) or 0) == 0 for x in f44))
+            self.assertEqual(int(proto.first_varint(hr, 45, -1) or 0), 0)
+            self.assertEqual(int(proto.first_varint(hr, 48, -1) or 0), 0)
+            # 状态联动：写入 weaponRecruit 后 552 反映 recruitCnt/rewardIdSet/total
+            p.hero_recruit["weaponRecruit"] = {
+                "10001": {"recruitCnt": 5, "rewardIdSet": [200000, 200002]},
+                "10003": {"recruitCnt": 2, "rewardIdSet": []},
+            }
+            ua2 = proto.as_dict(player_data.build_user_attr(p))
+            hr2 = proto.as_dict(proto.first_bytes(proto.as_dict(proto.first_bytes(ua2, 25)), 2))
+            f44b = [proto.as_dict(bytes(x)) for x in hr2.get(44, [])]
+            first = f44b[0]
+            self.assertEqual(int(proto.first_varint(first, 1, 0) or 0), 10001)
+            self.assertEqual(int(proto.first_varint(first, 3, 0) or 0), 5)
+            self.assertEqual([int(x) for x in first.get(4, [])], [200000, 200002])
+            third = f44b[2]
+            self.assertEqual((int(proto.first_varint(third, 1, 0) or 0), int(proto.first_varint(third, 3, 0) or 0)), (10003, 2))
+            self.assertEqual(int(proto.first_varint(hr2, 45, 0) or 0), 7)
+            self.assertEqual(int(proto.first_varint(hr2, 48, -1) or 0), 0)
+            # 1287→1288 回复仍是 1287 的 1288（含 field9/10）
+            r = game_logic.handle_message(state, make_frame(1287, 2, b""))
+            self.assertIn(1288, [x.msg_type for x in r])
+
+
 if __name__ == "__main__":
     unittest.main()

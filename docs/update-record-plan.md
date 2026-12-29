@@ -1894,8 +1894,18 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 服务端：`hero_talent.py`/`hero_talent.json`/`talent_tokens.json`（官方 type77/78→161 信物）/`talent_traits.json`（官方 25 trait）；game_logic 1213/837；player_data talent(18)+属性（III 谋略+20、VII 谋略/守备+13）与 equip_skill_slots（槽2 三条件）；147 新测试 2 项 → 179 OK。
 - 实机（13:29–13:42；图 629–662；日志 315 行）：腓力四世 I–IV（谋略 252.90→272.90；已装配 200065；1018 slot=0）；曹操 I–VIII 全部激活（守备 313.50→326.50、谋略 256.50→289.50、战力 9975→10435、树全金「已激活」）；重登保持（552 10994B）；信物扣减 23001 60→0/19201 30→26/23002 12→4；恢复干净档。
 - 技能槽位：`PopupBox_ItemGetWay`「解锁技能槽位」三条件（等级20/固有技能Lv10/天赋II）实机；天赋 II 已达成；注入固有 Lv10 后客户端仍显示未达成 → 第二装配槽实机未闭环，仅单测。
-- D16 勘查（未实现）：HeroWeapon 等 13 表可读、协议 20+ 已列；英雄页双剑=兵种专精 tooltip，未找到武器/装备入口。
+- D16 勘查（未实现）：HeroWeapon 等 13 表可读、协议 20+ 已列；英雄页双剑=兵种专精 tooltip，未找到武器/装备入口。（历史记录；R148：铁匠铺入口/资源已通、D16 仍待实现，见 §144）
 - 边界：官方对照 ⚠️；描述随英雄不同（腓力 V 覆盖）；天赋效果仅 III/VII 面板生效；天赋核心/重置/觉醒未做；注入态已恢复（`_save_before_r147_talent.json`）。
 - 证据/文档：`analysis/r147_hero_talent_evidence.md`、`r147_hero_talent_live_log.txt`、`_save_after_r147_talent_live.json`、图 629–662；清单 D15/D16/§CS Round 147、README §118、本 §143。
 - 下一批：D16 武器/装备（先定位入口；2628/2630 + 552 字段或 2964–2971）→ 奖池推荐/复刻日历 → D13 1031/244/490 入口 → D17 剩余。
+
+## 144. Round 148（2026-12-29）：D16 装备/锻造——铁匠铺入口/资源补齐（3D 场景实机）+ 表/协议勘查 + 1288/552/热更表武器池（装备锻造 UI 未闭环，180 项测试）
+
+- 入口：主城展开菜单「铁匠铺」→ `Menu_EquipageIronShop`（建筑 239；官方文本“铁匠铺锻造装备/30级装配一件”）。
+- 资源（I4）：补推 Puffer-4（267 文件 151MB；blacksmith_shop 170 文件）、puffer0 characters/a/object（60 文件）、puffer1 characters/a/soldier（403 文件）+ ui/atlas/{module,puffer}（1429 文件）→ chown/chmod + 重建 DynamicResIndexCache + 冷启动 → 铁匠铺 3D 场景/装备锻造入口渲染（图 665/r2316）。平铺风险：`adb push dir remote/` 会平铺，已 mv 归位；后续先 mkdir 再 push dir/.。
+- 勘查：HeroArmsConf 61 行/ArmsRefiningConfig 59 行/HeroWeapon* 13 张/WeaponRecruit* 可读；GeneralLottery*/Lottery* AOEPBIN；装备锻造池 10001–10019（type20/21）；协议 1288 field9/10、552 heroRecruit 44/45/48、heroArmsInfo(190)、heroWeaponInfo(152)、2628/2630/2545/2595/2603/2605/2662–2669、2964–2971、492 武器扩展 11–16。
+- 服务端：hotfix HeroRecruitGeneralPool 119→138 行（并入 10001–10019 原始行；备份 .r147.bak；1379 79228B 实机）；1288 field9/10；552 field44/45/48（weaponRecruit 状态）；field1 保持 46（试加后回退）；180 测试 OK（Round148WeaponEquipPoolTests）。
+- 未闭环：Menu_EquipageMakeLottery 仍“拉取奖池 服务器下发数据为空”自关（数据源未定位；GeneralLotteryPoolConf AOEPBIN/module_weapon.tba 混淆）；492 锻造/装备背包/装备/精炼/符文石/重置未实现（D16 ❌/⚠️）。
+- 干净态：未注入存档（15 英雄/22 道具/7003=150/无 talents/无 weaponRecruit）；证据 `analysis/r148_equip_weapon_survey_evidence.md`、`r148_equip_weapon_live_log.txt`、`r148_equip_weapon_live_logcat.txt`、图 663–667；文档 清单 D16/§CS Round 148、README §119、本 §144。
+- 下一批：D16 续（奖池数据源/武器状态与装备）→ 奖池推荐/复刻日历 → D13 1031/244/490 入口 → D17 剩余。
 
