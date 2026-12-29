@@ -1,0 +1,5 @@
+12-29 18:35:54.722 W/Unity   (11596): [T:3201.7][f:84074]LUA: [jasonw] - [login.reconn] OnLogin_C2S_Msg rsp succ  
+12-29 18:36:10.381 W/Unity   (11596): [T:3217.4][f:84534]LUA: Close stack UI, UIName: PopupBox_EquipageResetSucc 
+12-29 18:36:13.381 W/Unity   (11596): [T:3220.4][f:84624]LUA: Close stack UI, UIName: Menu_EquipageDetails 
+12-29 18:36:16.414 W/Unity   (11596): [T:3223.4][f:84713]LUA: Close stack UI, UIName: Menu_Equipage 
+12-29 18:36:19.414 W/Unity   (11596): [T:3226.4][f:84803]LUA: Close stack UI, UIName: Menu_EquipageIronShop 

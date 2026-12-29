@@ -1856,3 +1856,15 @@ python -m unittest discover -s server\tests -v
 - **干净态**：备份 `_save_before_r161.json`；注入 arms 1–3 + uid2 精炼/attrGroup/穿戴；收尾恢复干净档并核对：15 英雄/22 道具/7003=150/coins15=1000013746/hero_arms=[]/无 last_equip_arm_id/无 25034；主城（r2541）；服务端运行中（新代码）。
 - **证据/文档**：`analysis/r161_reset_arms_evidence.md`、`r161_reset_arms_live_log.txt`（11 行）、`r161_reset_arms_live_logcat.txt`（5 行）、图 732–738；清单 D16/§CS Round 161、README §132、update-record §157。
 
+## 133. Round 162（2026-12-29）：D16 重置弹窗 `config nil` 根因定位（雕纹 attId 合法性）+ 552 字段健壮性 + 重置实机复验（198→199 项测试）
+
+- **目标**：收尾 R161 遗留——`PopupBox_EquipageResetSucc.lua:161 attempt to index a nil value (local 'config')` 是否因 3660 返还项结构不对。
+- **根因（Frida 重新导出 Lua 堆 `analysis/r162mem/arena.bin`，脚本已载入内存）**：`PopupBox_EquipageResetSucc.lua` 主 proto（line 36–210）处理 `current.attrGroup`：`config = mgr.cfg.GetArmCurveAttributeConfDataById(attId)` → `config.slotId`（disasm 295–331）。R161 合成的 `attId=1/2` **不在 `ArmCurveAttributeConfData`**（合法 id：10101 武力攻击/10102 谋略攻击/10201/10301/10401/20101…，20 行）→ nil → line 161 报错。改用合法 **attId 10101/10102** 复验：`config nil` 消失（余 `ResetSucc.lua:160` 合成 `curveArrts` 字段不全的局部报错）→ **与 3660 返还项无关**。
+- **重置复验（18:35:10）**：`CSHeader type=3659 seq=36 body=2 0802` → `ResetArms ok armsId=2 confId=200050 itemRet={} itemRetRefining={25034: 1}` → `S2C 3660 (31 bytes)` → 客户端 **「重置成功」**（r2552：百里剑/寻常一/属性槽/“点击屏幕继续”）；存档 arm2 仅剩 `uniqueId/confId/equippedHeroId/createdAt`、`items[25034]=1`。
+- **健壮性**：`_hero_arms_info` 对 `unlockedNodeId` 容错（int 视作单元素列表）——本轮一次注入误写 int 导致 552 构建 `TypeError: 'int' object is not iterable`、客户端“连接服务器失败(1000011)”（r2550a），修复后重连正常。
+- **单测**：`Round159EquipArmsTests.test_hero_arms_refining_attrgroup_emitted_round162` → **199 OK**（198→199）：552 arm field6 attrGroup `(1,10101)/(1,10102)`、field7 refiningInfo `curNodeId=101`、`unlockedNodeId=[101]`（int 容错）、usingCoreInfo `{nodeId:101, coreItemInfo{25034:1}}`。
+- **遗留 ⚠️**：`ResetSucc` 在合成 attrGroup 数据下仍有 `line 160` 局部报错（合成字段 `attVal/curValue/totalValue/attrUpLimit` 不全；真实雕纹数据未还原，未继续）；同会话刷新延迟、符文石返还/冷却/次数、itemRet（雕纹材料）路径仅单测等 R161 边界保持。
+- **干净态**：基于 `_save_before_r161.json` 注入 arms 1–3 + uid2 精炼/attrGroup/穿戴；收尾恢复（另存 `_save_before_r162.json`）并核对：15 英雄/22 道具/7003=150/coins15=1000013746/hero_arms=[]/无 last_equip_arm_id/无 25034；退出 5 层回主城（r2553）；服务端运行中。
+- **证据/文档**：`analysis/r162_reset_succ_probe_evidence.md`、`r162_reset_succ_probe_live_log.txt`（6 行）、`r162_reset_succ_probe_live_logcat.txt`（5 行）、`r162_dump_mem.py`（`r162mem/arena.bin` 仅本地）、图 739–740；清单 D16/§CS Round 162、README §133、update-record §158。
+- **下一批**：D16 续（ResetSucc 合成 attrGroup 字段/真实雕纹、符文石返还/冷却、3655 拓印、3618 分解、3607 ForgeArms、精炼/雕纹）→ D15 第二装配槽判定源/839/觉醒 → D13 入口 → D17 实机入口 → D10 复刻选池线索。
+

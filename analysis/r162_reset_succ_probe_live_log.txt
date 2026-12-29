@@ -1,0 +1,6 @@
+2026-12-29 18:33:22,176 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 18:34:03,396 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 18:35:10,048 INFO cfdg.game: client #1 CSHeader type=3659(cmd3659) seq=36 err=0 body=2 0802
+2026-12-29 18:35:10,050 INFO cfdg.logic: ResetArms ok armsId=2 confId=200050 itemRet={} itemRetRefining={25034: 1}
+2026-12-29 18:35:10,057 INFO cfdg.game: client #1 sent ? S2C type=3660 (31 bytes) note=reset-arms uid=2 hex=001308cc1c1024289a86f98aac3430e886f98aac3412080a0608cac3011001
+2026-12-29 18:35:54,026 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387

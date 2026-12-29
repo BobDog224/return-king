@@ -9334,6 +9334,31 @@ class Round159EquipArmsTests(unittest.TestCase):
             self.assertEqual([x.msg_type for x in r], [3660])
             self.assertEqual(r[0].error_code, 1)
 
+    def test_hero_arms_refining_attrgroup_emitted_round162(self):
+        """Round 162：552 heroArmsInfo(190) 下发 attrGroup(6) 与 refiningInfo(7)（含 usingCoreInfo(3)）；unlockedNodeId 容错 int。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            self._prep(p)
+            p.hero_arms[1]["refiningInfo"] = {
+                "curNodeId": 101,
+                "unlockedNodeId": 101,  # 容错：int 视作单元素
+                "usingCoreInfo": [{"nodeId": 101, "coreItemInfo": [{"itemId": 25034, "num": 1}]}],
+            }
+            p.hero_arms[1]["attrGroup"] = [{"attGroupId": 1, "attId": 10101}, {"attGroupId": 1, "attId": 10102}]
+            am = self._arm_map(p)
+            ag = [proto.as_dict(bytes(x)) for x in am[2].get(6, [])]
+            self.assertEqual(
+                [(int(proto.first_varint(x, 1)), int(proto.first_varint(x, 2))) for x in ag],
+                [(1, 10101), (1, 10102)],
+            )
+            ri = proto.as_dict(proto.first_bytes(am[2], 7))
+            self.assertEqual(int(proto.first_varint(ri, 1)), 101)
+            self.assertEqual([int(x) for x in ri.get(2, [])], [101])
+            ui = proto.as_dict(proto.first_bytes(ri, 3))
+            self.assertEqual(int(proto.first_varint(ui, 1)), 101)
+            ci = proto.as_dict(proto.first_bytes(ui, 2))
+            self.assertEqual((int(proto.first_varint(ci, 1)), int(proto.first_varint(ci, 2))), (25034, 1))
+
 
 class Round152ReplicaCalendarPoolTests(unittest.TestCase):
     """Round 152（D10 复刻日历/奖池推荐）：热更表补齐复刻日历时间线引用的 4 个缺失官方池行。

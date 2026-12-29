@@ -2034,3 +2034,12 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 存档恢复干净（15 英雄/22 道具/7003=150/coins15=1000013746/hero_arms=[]/无 25034）；证据 `analysis/r161_reset_arms_evidence.md`、`r161_reset_arms_live_log*.txt`、图 732–738；文档 清单 D16/§CS Round 161、README §132、本 §157。
 - 下一批：D16 续（ResetSucc 返还项、符文石返还/冷却、3655 拓印、3618 分解、3607 ForgeArms、精炼/雕纹）→ D15 第二装配槽判定源/839/觉醒 → D13 入口 → D17 实机入口 → D10 复刻选池线索。
 
+## 158. Round 162（2026-12-29）：D16 重置弹窗 config nil 根因定位 + 552 健壮性 + 重置复验（199 项测试）
+
+- Frida 重导 Lua 堆（r162mem）：`PopupBox_EquipageResetSucc.lua` 主 proto 用 `attrGroup.attId → GetArmCurveAttributeConfDataById(attId).slotId`；注入的 attId=1/2 非法（合法 10101/10102/10201…）→ line 161 `config nil`；换合法 10101/10102 后 config nil 消失（余 line 160 合成字段局部报错，与 3660 无关）。
+- `_hero_arms_info` 对 `unlockedNodeId` int 容错（误注入 int 致 552 TypeError→客户端连接失败 1000011，修复后正常）。
+- 18:35:10 复验：`CSHeader 3659 seq=36 body=0802` → `ResetArms ok armsId=2 confId=200050 itemRet={} itemRetRefining={25034: 1}` → 3660 → 「重置成功」（r2552）；存档 arm2 清空培养、items[25034]=1。
+- 单测 +1（198→199 OK）：552 arm field6 attrGroup、field7 refiningInfo（int 容错 + usingCoreInfo）。
+- 存档恢复干净（15 英雄/22 道具/7003=150/coins15=1000013746/hero_arms=[]/无 25034）；证据 `analysis/r162_reset_succ_probe_evidence.md`、`r162_reset_succ_probe_live_log*.txt`、图 739–740；文档 清单 D16/§CS Round 162、README §133、本 §158。
+- 下一批：D16 续（ResetSucc 合成字段/真实雕纹、符文石返还/冷却、3655 拓印、3618 分解、3607 ForgeArms）→ D15 第二装配槽判定源/839/觉醒 → D13 入口 → D17 实机入口 → D10 复刻选池线索。
+

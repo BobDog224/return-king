@@ -5585,7 +5585,10 @@ def _hero_arms_info(p: Player) -> bytes:
         _ri = a.get("refiningInfo")
         if isinstance(_ri, dict):
             _m = proto.vint(1, int(_ri.get("curNodeId", 0) or 0))
-            for _n in _ri.get("unlockedNodeId") or []:
+            _unlocked = _ri.get("unlockedNodeId") or []
+            if isinstance(_unlocked, (int, float)):
+                _unlocked = [_unlocked]
+            for _n in _unlocked:
                 try:
                     _ni = int(_n)
                 except Exception:
