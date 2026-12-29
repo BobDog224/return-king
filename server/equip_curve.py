@@ -35,6 +35,24 @@ Round 177 实机修复（r176mem 反汇编 `Menu_EquipageCarve`/`Pan_EquipageCar
   终点后 `3654` 带 curveEnd=true，客户端弹 `PopupBox_EquipageCarveResult`（消耗刀数/激活节点数/属性
   提升均与服务端 totalEffect 一致）。
 
+Round 178 实机补充（22:59–23:10，r2855–r2864）：
+- `UnlockMilestoneCurveTimes(3698){1:armsId}` → 3699（空）+ 552：免费继承 `unlockedTimes += 1`（上限
+  min(curveTimes, carveMaxTimes)；carveMaxTimes 见 `carve_max_times`，本服阶段 12 → 99）。实机
+  curveTimes=1/unlockedTimes=0 → 免费继承弹窗 → 3698 → unlockedTimes=1 → 弹窗变正常态
+  “当前雕纹次数：1 / 熔火石100+乌金陨铁20 / 进入雕纹”（r2856→r2861）；
+- 消耗行按客户端 `minTimes <= curveTimes <= maxTimes` 首次命中选行（curveTimes 0/1→100+20、
+  2→200+40、3→300+60…；r2861 显示 100+20，服务端曾按 step==curveTimes 多收 100/20，已修）；
+- 二次开雕：unlockedTimes=1 后 3649 → StartCurve mapId=11 curveTimes=2 cost={25034:100,25035:20}
+  pen=20/20（r2863 正常渲染，右下属性行保留上次 totalEffect 0.57/0.38/0.57/0.52）；
+- totalEffect 跨次累加：StartCurve 把开始前累计存 `currentCurve.baseAttrs`（服务端私有，552 不编码），
+  激活时 totalEffect = baseAttrs + 本图激活节点 effect（实机 r2865 若只算本图会旧值残留）；
+- 雕纹结束（curveEnd）→ 清空 `currentCurve`（mapId=0，保留 totalEffect/attrGroup/curveTimes/
+  unlockedTimes/totalCurveCosts）；详情雕纹区随 totalEffect 显示 3 个已解锁槽 + 1 槽「未解锁」
+  （ArmCurveAttributeConfData.idx=1..4 槽位：攻击/武力防御/谋略防御/生命；生命无数据 → 未解锁 ⚠️）；
+- `ChooseCurveProperty(3651/3652)`：proto `ChooseCurveProperty_C2S{armId,propId,subsId}` → S2C 空；
+  入口为详情页 4 个雕纹槽的 `m_BtnChange` → `OnClickBtnChange`（仅 `currentCurve.mapId==0` 时打开
+  `PopupBox_EquipageCarveReplace`）——本轮仍未实机点开 ⚠️（脚本未在 r176mem、按钮坐标未定位）。
+
 自建规则 ⚠️（官方服务端随机/概率/属性公式未完全还原，以下为本轮自建并实机核对）：
 - 雕纹图随机取 1..12；每次 StartCurve 消耗对应品质行/当前 curveTimes 档材料并 curveTimes+=1；
 - 本次进入赠送 `penNum = random(13,20)` 刀（`maxPenNum = 20` 上限；文本“消耗材料兑换13~20个青石刻刀”）；
@@ -42,9 +60,7 @@ Round 177 实机修复（r176mem 反汇编 `Menu_EquipageCarve`/`Pan_EquipageCar
 - 节点属性按 pointAttr 档位/attrBits 由配置推导简化（见 `_point_effect`）：attrBits 1..4 →
   武力攻击/谋略攻击/武力防御/谋略防御（attId = 品质组 q*10000 + 101/102/201/301），档位取列 col；
 - 节点激活必成功（官方失败/概率提升 f7 未用）；赠刀为虚拟 penNum（不扣道具 25036）；
-- `ChooseCurveProperty(3651/3652)` 属性组切换未实现；`UnlockMilestoneCurveTimes(3698)` 实抓
-  `body=2 0801` 但服务端仅通用空回 3699（`unlockedTimes` 不变，免费继承未闭环 ⚠️）；雕纹结束不清
-  `currentCurve`（官方二次开雕/继承流程未验证）；
+- `ChooseCurveProperty(3651/3652)` 属性组切换未实机（入口/PopupBox_EquipageCarveReplace 未取得）；
 - `totalEffect` 汇总已激活节点属性，`attrGroup` 同步供 552/雕纹属性行/重置使用。
 """
 from __future__ import annotations
@@ -84,16 +100,26 @@ def arm_quality(conf_id: int) -> int:
 
 
 def _cost_items_for(cfg: dict[str, Any], quality: int, curve_times: int) -> list[dict[str, int]]:
+    """本次 StartCurve 的消耗。
+
+    R178 实机（r2861）：`curveTimes=1` 时 PopupBox_EquipageCarveExchange 显示“当前雕纹次数：1 /
+    熔火石100+乌金陨铁20”，与客户端 `InitUI` 选行规则一致：`for row in costRows: if row.minTimes <=
+    curveTimes <= row.maxTimes then cost=row.cost; break`（`ArmCurveCostConfData` 行 {minTimes, maxTimes,
+    cost}：0..1→100/20、1..2→200/40、2..3→300/60… 8..9999→600/120）。故按区间首次命中选行，
+    而不是 `step == curveTimes`（否则第二次雕纹会多收 100/20）。
+    """
     row = str(cfg.get("costRowByQuality", {}).get(str(quality), "4"))
     steps = cfg.get("costs", {}).get(row) or []
-    idx = max(0, min(int(curve_times), 8))
+    t = max(0, int(curve_times or 0))
     entry = None
     for st in steps:
-        if int(st.get("step", -1)) == idx:
+        lo = int(st.get("step", 0) or 0)
+        hi = int(st.get("next", lo) or lo)
+        if lo <= t <= hi:
             entry = st
             break
     if entry is None and steps:
-        entry = steps[min(idx, len(steps) - 1)]
+        entry = steps[-1] if t > int(steps[-1].get("next", 0) or 0) else steps[0]
     return list((entry or {}).get("items") or [])
 
 
@@ -218,6 +244,9 @@ def start_curve(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
             "maxPenNum": max_pen,
             "pointState": point_state,
             "effect": {"attrs": []},
+            # 本次雕纹开始前已累计的 totalEffect（服务端私有，_curve_info_bytes 不编码此键）：
+            # 激活节点时 totalEffect = baseAttrs + 本图 state==1 节点 effect 之和（跨次雕纹累加）。
+            "baseAttrs": [dict(a) for a in old_attrs if isinstance(a, dict)],
         },
         "totalEffect": {"curveIdx": 0, "attrs": old_attrs},
         "effects": list(ci.get("effects") or []),
@@ -309,8 +338,15 @@ def curve_point(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
     ]
     cur["effect"] = {"attrs": cur_effect}
     ci["currentCurve"] = cur
-    # 汇总 totalEffect
+    # 汇总 totalEffect = 本次开始前累计（baseAttrs）+ 本图已激活节点 effect（跨次雕纹累加；R178 实机：
+    # 二次开雕时若只算本图，右下属性行会残留上次旧值直到该属性再次命中，与累计语义不符）
     totals: dict[int, float] = {}
+    for a in cur.get("baseAttrs") or []:
+        if not isinstance(a, dict):
+            continue
+        aid = int(a.get("attId", 0) or 0)
+        if aid > 0:
+            totals[aid] = float(totals.get(aid, 0.0) or 0.0) + float(a.get("attVal", 0.0) or 0.0)
     for a in cur_effect:
         aid = int(a.get("attId", 0) or 0)
         totals[aid] = float(totals.get(aid, 0.0) or 0.0) + float(a.get("attVal", 0.0) or 0.0)
@@ -334,6 +370,17 @@ def curve_point(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
         ]
         if not nexts or cur["penNum"] <= 0:
             end = True
+    pen_left = int(cur.get("penNum", 0) or 0)
+    max_pen = int(cur.get("maxPenNum", 0) or 0)
+    if end:
+        # R178：到达终点 / 无可用后继 / 无刀 → 本次雕纹结束，**清空 currentCurve**（mapId=0，保留
+        # totalEffect/attrGroup/curveTimes/unlockedTimes/totalCurveCosts）。客户端据此：详情雕纹区
+        # 显示 totalEffect、交换弹窗进入“免费继承/进入雕纹”、详情属性组切换 `OnClickBtnChange` 仅在
+        # `currentCurve.mapId == 0` 时放行（否则 ShowMsg“当前雕纹未完成”）。
+        cleared = {"mapId": 0, "penNum": 0, "maxPenNum": 0, "pointState": [], "effect": {"attrs": []}}
+        ci["currentCurve"] = cleared
+        arm["curveInfo"] = ci
+        cur = cleared
     return {
         "ok": True,
         "error": "",
@@ -343,10 +390,95 @@ def curve_point(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
         "confId": int(arm.get("confId", 0) or 0),
         "map_id": map_id,
         "point_id": point_id,
-        "pen_num": cur["penNum"],
-        "max_pen_num": int(cur.get("maxPenNum", 0) or 0),
+        "pen_num": pen_left,
+        "max_pen_num": max_pen,
         "active": sorted(active_now),
         "total_attrs": ci["totalEffect"]["attrs"],
+    }
+
+
+# Round 178（D16 雕纹）：`UnlockMilestoneCurveTimes`（3698 免费继承）的“可继承上限”。
+# 客户端 `PopupBox_EquipageCarveExchange.InitUI`：`mgr.playerBaseInfo.milestoneId` 作为荣耀之路阶段；
+# 该值来自 `PlayerBaseInfoMgr.OnMilestoneNtf`：`Math.Clamp(MilestoneNtf.milestoneId, 1, #MilestoneOpenTimeConfData)`；
+# 本服 MilestoneNtf.milestoneId=14、MilestoneOpenTimeConfData 共 12 行 → Clamp(14,1,12)=12（实机弹窗文案
+# “当前荣耀之路阶段12”可证）。`carveMaxTimes` = 阶段 ≤ 12 的里程碑行中最大 unlockNum（6→2、8→4、9→6、10→99 → 99）。
+_CURVE_MILESTONE_NTF_ID = 14
+_MILESTONE_OPEN_TIME_ROWS = 12
+
+
+def curve_player_stage() -> int:
+    return max(1, min(_CURVE_MILESTONE_NTF_ID, _MILESTONE_OPEN_TIME_ROWS))
+
+
+def carve_max_times(cfg: dict[str, Any], stage: int | None = None) -> int:
+    """客户端 carveMaxTimes：里程碑锁表 `ArmsCurveMilesoneLockConfData` 中 stage<=playerStage 的
+    最大 unlockNum（rows {id, stage, value}；r176_build_curve_config.py 的 milestones）。"""
+    st = curve_player_stage() if stage is None else int(stage)
+    best = 0
+    for r in cfg.get("milestones") or []:
+        if not isinstance(r, dict):
+            continue
+        try:
+            row_stage = int(r.get("stage", 0) or 0)
+            val = int(r.get("value", 0) or 0)
+        except Exception:
+            continue
+        if row_stage <= st and val > best:
+            best = val
+    return best
+
+
+def unlock_milestone_curve_times(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
+    """处理 3698 UnlockMilestoneCurveTimes_C2S {1: armsId} → 3699（空）+ 552（免费继承）。
+
+    实机（R177 22:53:21 实抓 `3698 seq=73 body=2 0801` = {1: equipId/armsId=1}）：弹窗「免费继承」
+    （`EquipCarve_CarveCanInherit_#2`：“上赛季已经解锁{curveTimes}次雕纹，当前荣耀之路阶段{milestoneId}
+    可免费继承到{min(carveTime,carveMaxTimes)}次雕纹”）。客户端 `OnClickBtnEntry` 在
+    `unlockedTimes < carveMaxTimes and unlockedTimes < curveTime` 时先发 3698，再展示上赛季结果弹窗。
+    自建规则 ⚠️（官方 3698 服务端处理未抓到）：校验通过后 `unlockedTimes += 1`（上限=min(curveTimes,
+    carveMaxTimes)）；不改 curveTimes/totalEffect；失败回 3699 errorCode=1 不改档。
+    """
+    cfg = load_curve_config()
+    arms_id = int(proto.first_varint(fields, 1, 0) or 0)
+    arm = equip_arms._arm_by_uid(p, arms_id)
+    if arm is None:
+        return _fail("ARM_NOT_FOUND", arms_id=arms_id)
+    quality = arm_quality(int(arm.get("confId", 0) or 0))
+    ci = arm.get("curveInfo") if isinstance(arm.get("curveInfo"), dict) else {}
+    if not ci:
+        return _fail("NO_CURVE", arms_id=arms_id)
+    curve_times = int(ci.get("curveTimes", 0) or 0)
+    unlocked = int(ci.get("unlockedTimes", 0) or 0)
+    max_times = carve_max_times(cfg)
+    limit = min(curve_times, max_times)
+    if unlocked >= max_times:
+        return _fail("UNLOCK_LIMIT", arms_id=arms_id, unlocked=unlocked, max_times=max_times)
+    if unlocked >= curve_times:
+        return _fail(
+            "NO_CURVE_TIMES",
+            arms_id=arms_id,
+            unlocked=unlocked,
+            curve_times=curve_times,
+            max_times=max_times,
+        )
+    ci["unlockedTimes"] = unlocked + 1
+    ci["curveTimes"] = curve_times
+    if not isinstance(ci.get("totalEffect"), dict):
+        ci["totalEffect"] = {"curveIdx": 0, "attrs": []}
+    if not isinstance(ci.get("currentCurve"), dict):
+        ci["currentCurve"] = {"mapId": 0, "penNum": 0, "maxPenNum": 0, "pointState": [], "effect": {"attrs": []}}
+    arm["curveInfo"] = ci
+    if not isinstance(arm.get("attrGroup"), list) or not arm.get("attrGroup"):
+        arm["attrGroup"] = attr_group_for(quality)
+    return {
+        "ok": True,
+        "error": "",
+        "arms_id": arms_id,
+        "confId": int(arm.get("confId", 0) or 0),
+        "unlocked_times": unlocked + 1,
+        "curve_times": curve_times,
+        "max_times": max_times,
+        "limit": limit,
     }
 
 

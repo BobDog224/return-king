@@ -2189,3 +2189,13 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 干净存档 `_save_before_r173.json` 恢复，默认重启（22:55:37 重连）主城 r2854；证据 `analysis/r177_curve_evidence.md`、`r177_curve_live_log.txt`（43 行）、图 866–874；文档 清单 D16/§CS Round 177、README §148、本 §173。
 - 下一批：D16 剩余（3651/3652、3698、详情页、二次开雕/上限）→ 符文石 3678–3687 → D15 判定源 → H7 其余榜 → D10 剩余。
 
+## 174. Round 178（2026-12-29）：D16 雕纹续【次数循环实机 ✅】——3698 免费继承、二次/三次开雕、消耗行区间修正、totalEffect 跨次累计、结束时清空 currentCurve（228 项测试）
+
+- 协议：`UnlockMilestoneCurveTimes{armsId}→空`（实抓 3698 `0801`）；`ChooseCurveProperty{armId,propId,subsId}→空`（未实机）；客户端弹窗 `carveTime=curveTimes`、`carveMaxTimes`=里程碑锁表(stage≤12)最大 unlockNum=99（`playerBaseInfo.milestoneId=Clamp(14,1,12)=12`）、`min(carveTime,carveMaxTimes)`；消耗行 `minTimes<=curveTimes<=maxTimes` 首次命中（`curveTimes=1`→100+20、`=2`→200+40）。
+- 服务端：`equip_curve.py` +`curve_player_stage/carve_max_times/unlock_milestone_curve_times`；`_cost_items_for` 区间选行；`start_curve` 存 `baseAttrs`；`curve_point` 累计 totalEffect、`end` 清空 currentCurve（mapId=0）；`game_logic.py` +3698 分支（`[3699,552]`、失败 errorCode=1）。
+- 单测：`Round176CurveTests` 3→6 项（chain 更新 + 3698 + 消耗行/二次开雕 + 跨次累计）→ **225→228 OK**。
+- 实机（22:58–23:17，图 875–886，测试档注入）：r2855 详情 3 槽（谋略攻击 0.38/武力防御 0.57/谋略防御 0.52）+未解锁；r2856 免费继承→23:06:53 `3698 0801`→`ok unlockedTimes=1/1 curveTimes=1 maxTimes=99`→r2860 结果弹窗（0/0 节点+0.57/0.38/0.57/0.52）；r2861 正常弹窗 100+20；23:08:49 `3649 0801`→`StartCurve ok mapId=11 curveTimes=2 cost={25034:100,25035:20} pen=20/20`→r2863；map11 8 次 3653（`10ade3060801/10b7e3060801/10c1e3060801/10cbe3060801/10d5e3060801/10dfe3060801/10e9e3060801/10f3e3060801`，111021/031/041/051/061/071/081/091，pen 19→12）→`curveEnd=True`→r2867 结束弹窗 消耗 8/激活 9 节点/+0.57/+0.38/+0.71/+0.38%；存档 currentCurve mapId=0、totalEffect 0.0057/0.0038/0.0071/0.0038；r2868 文案“已解锁2次…继承到2次”→23:13:35 `3698 0801`→`unlockedTimes=2/2 curveTimes=2`→r2871 弹窗 当前次数2/200+40→23:14:18 `3649 0801`→`StartCurve ok mapId=11 curveTimes=3 cost={25034:200,25035:40} pen=17/20`；23:14:33 `10ade3060801`→totalAttrs 40201:0.0085→r2873 武力防御 +0.85/4%（累计）；返回 r2874 确认→r2875 结果弹窗（消耗1/激活2节点/+0.14%）；r2876 旧值→r2877 重进详情 0.85/0.38。
+- 未闭环 ⚠️：`ChooseCurveProperty 3651/3652` 属性组切换未实机/未实现（`m_BtnChange`→`PopupBox_EquipageCarveReplace` 未定位，点击均命中 m_BtnCarve→Exchange；脚本未在 r176mem）；属性上限 4%/满值 10% 未实现；英雄属性联动未验证；3698 语义、结束清空 currentCurve 为自建/推断；详情 4 槽第 4 槽（生命）未解锁、详情不随 552 自动刷新；符文石/3607 未做。
+- 干净存档 `_save_before_r173.json` 恢复，默认重启（23:16:55 重连）主城 r2880；证据 `analysis/r178_curve_evidence.md`、`r178_curve_live_log.txt`（45 行）、图 875–886；文档 清单 D16/§CS Round 178、README §149、本 §174。
+- 下一批：D16 收尾（3651/3652、属性上限/满值、英雄属性联动）→ 符文石 3678–3687 → D15 判定源 → H7 其余榜 → D10 剩余。
+

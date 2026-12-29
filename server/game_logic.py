@@ -3444,6 +3444,29 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf(curve point)"),
         ]
 
+    if t == 3698:  # UnlockMilestoneCurveTimes_C2S {1: armsId} → 3699（空）+ 552（免费继承 unlockedTimes+1）
+        # Round 178（D16 雕纹）：弹窗「免费继承」实抓 22:53:21 `3698 seq=73 body=2 0801`（{1:armsId=1}）。
+        # 规则见 equip_curve.unlock_milestone_curve_times：unlockedTimes < min(curveTimes, carveMaxTimes) 时
+        # unlockedTimes += 1（自建 ⚠️：官方服务端 3698 处理未抓到）；失败 3699 errorCode=1 不改档。
+        player = _ensure_player(state)
+        info = equip_curve.unlock_milestone_curve_times(player, proto.as_dict(body))
+        if not info.get("ok"):
+            log.info(
+                "UnlockMilestoneCurveTimes rejected armsId=%s: %s",
+                info.get("arms_id"), info.get("error"),
+            )
+            return [Reply(3699, b"", note=str(info.get("error") or "unlock-rejected"), error_code=1, error_msg=str(info.get("error") or ""))]
+        state.store.save(player)
+        log.info(
+            "UnlockMilestoneCurveTimes ok armsId=%s unlockedTimes=%s/%s curveTimes=%s maxTimes=%s",
+            info.get("arms_id"), info.get("unlocked_times"), info.get("limit"),
+            info.get("curve_times"), info.get("max_times"),
+        )
+        return [
+            Reply(3699, b"", note=f"unlock-milestone-curve-times u{info.get('arms_id')} unlocked={info.get('unlocked_times')}"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf(unlock milestone curve)"),
+        ]
+
     if t == 3655:  # InheritArm_C2S（拓印）{1: srcId, 2: targetId, 3: itemCore?} -> 3656(空) + 552
         # Round 174（D16）：装备详情左下「拓印」→ PopupBox_EquipageChange（当前装备/目标装备/
         # 选择同品质装备/消耗材料 熔火石1200 乌金陨铁240）→ 确认弹窗 → 实抓
