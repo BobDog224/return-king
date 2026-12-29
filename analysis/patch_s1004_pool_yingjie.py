@@ -2,6 +2,10 @@
 """Round 98（D18）沙箱配置补丁：向 story-1004 的 HeroRecruitGeneralPool_replace 追加
 自建「英杰招募」池行（id=700, poolType=8=HRPT_YingJieRecruit）。
 
+【R141 已被取代】官方 type=8 池在 data_story_65535 的 HeroRecruitGeneralPool_replace.pbin
+row 500「传奇英杰」（id=500, f16=26 赵云）；R141 用 `analysis/r141_patch_pool500_yingjie.py`
+把官方 500 行并入 server/hotfix 表并删除 700 行。本脚本仅保留为 R98 历史记录，勿再运行。
+
 背景：
 - 客户端「传奇殿堂 → 前往招募」调用 OpenHeroMainLotter(HRPT_YingJieRecruit=8)；
 - Menu_HeroLotteryMain_UGUI.SelectType(8) 在 allCfg 中查找 poolType==8 的卡池；

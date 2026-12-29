@@ -1,0 +1,22 @@
+2026-12-29 11:45:45,776 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 11:45:45,786 INFO cfdg.game: client #1 sent ? S2C type=552 (8961 bytes) note=RootAttrNtf
+2026-12-29 11:45:45,790 INFO cfdg.game: client #1 sent ? S2C type=1379 (73583 bytes) note=ActivityConfigureUpdateNtf(hotfix HeroRecruitGeneralPool_replace.pbin)
+2026-12-29 11:46:28,443 INFO cfdg.game: client #1 sent ? S2C type=552 (8961 bytes) note=RootAttrNtf
+2026-12-29 11:46:28,554 INFO cfdg.game: client #1 sent ? S2C type=552 (8961 bytes) note=RootAttrNtf
+2026-12-29 11:46:28,665 INFO cfdg.game: client #1 sent ? S2C type=552 (8961 bytes) note=RootAttrNtf
+2026-12-29 11:46:28,797 INFO cfdg.game: client #1 sent ? S2C type=552 (8961 bytes) note=RootAttrNtf
+2026-12-29 11:46:39,073 INFO cfdg.game: client #1 CSHeader type=1287(cmd1287) seq=47 err=0 body=0 
+2026-12-29 11:46:39,076 INFO cfdg.game: client #1 sent ? S2C type=1288 (315 bytes) note=time-limit-recruit-pools hex=001308880a102f28ab82a1ffab3430e382a1ffab340a0b0805108fbeccd90620d0050a0b0806108fbeccd90620d0050a0b0807108fbeccd90620d0050a0b0808108fbeccd90620d0050a0b0809108fbeccd90620d0050a0b080a108fbeccd90620d0050a0b080b108fbeccd90620d0050a0b080c108fbeccd90620d0050a0b080d108fbeccd90620d0050a0a080f108fbeccd90620780a0a0810108fbeccd90620780a0b0811108fbeccd90620d0050a0b0812108fbeccd90620d0050a0b0813108fbeccd90620d0050a0c089e03108fbeccd90620d0050a0c088004108fbeccd90620d0050a0c08d804108fbeccd90620a8010a0c08ca01108fbeccd90620d0050a0c08cb01108fbeccd90620d0050a0c08f403108fbeccd90620d0051a0708c901101718032a1308c90110011898929cd3b53420d94f2a02c901
+2026-12-29 11:47:22,531 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 11:47:22,541 INFO cfdg.game: client #1 sent ? S2C type=552 (8968 bytes) note=RootAttrNtf
+2026-12-29 11:47:22,545 INFO cfdg.game: client #1 sent ? S2C type=1379 (73583 bytes) note=ActivityConfigureUpdateNtf(hotfix HeroRecruitGeneralPool_replace.pbin)
+2026-12-29 11:47:38,442 INFO cfdg.game: client #1 CSHeader type=492(cmd492) seq=22 err=0 body=17 38004001100120001808480008f4035000
+2026-12-29 11:47:38,445 INFO cfdg.logic: RecruitHero pool=500 x1 free=False spentSilver=0 spentGold=0 spentItem={'item_id': 2055, 'amount': 1} spentRes={'resource_id': 0, 'amount': 0} newHeroes=[154] orange=1 pity=0 skillPoint+10 pulls=[[(1154, 1)]] continueReq=0 continueAct=1 continueStop=False limitStop=False specialHero=0 autoStageUp=[] autoDecompose=[] autoCost={} decomposeNum=0 autoSkillPoint+0 tenEpic=[] fiveLegend=[]
+2026-12-29 11:47:38,449 INFO cfdg.game: client #1 sent ? S2C type=493 (41 bytes) note=recruit pool=500 x1 hex=001308ed0310162885d2a4ffab3430d0d2a4ffab340a0e0a05088209100110cbd2a4ffab34180a5001
+2026-12-29 11:47:38,449 INFO cfdg.game: client #1 sent ? S2C type=552 (9296 bytes) note=RootAttrNtf
+2026-12-29 11:48:19,479 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 11:48:19,490 INFO cfdg.game: client #1 sent ? S2C type=552 (9265 bytes) note=RootAttrNtf
+2026-12-29 11:48:19,494 INFO cfdg.game: client #1 sent ? S2C type=1379 (73583 bytes) note=ActivityConfigureUpdateNtf(hotfix HeroRecruitGeneralPool_replace.pbin)
+2026-12-29 11:48:51,657 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 11:48:51,667 INFO cfdg.game: client #1 sent ? S2C type=552 (8961 bytes) note=RootAttrNtf
+2026-12-29 11:48:51,672 INFO cfdg.game: client #1 sent ? S2C type=1379 (73583 bytes) note=ActivityConfigureUpdateNtf(hotfix HeroRecruitGeneralPool_replace.pbin)

@@ -1456,7 +1456,7 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 ## 94. Round 98（2026-12-28）：D18 调研 + 部分实现（未闭环）
 
 - 定位 `proto_Hero.isCollectorHero(34)`；沙箱为孙武(14)/兰陵王(27) 写 flag 后重登，传奇殿堂兰陵王锁定条消失（图 323/r1142），验证后清除注入（r1153）。
-- 「前往招募」→ `OpenHeroMainLotter(HRPT_YingJieRecruit=8)`，无 type=8 池回退普通点将台（r1150）；枚举传奇战将 20 位与英杰详情（r1131/r1135）。
+- 「前往招募」→ `OpenHeroMainLotter(HRPT_YingJieRecruit=8)`，story-1004 无 type=8 池回退普通点将台（r1150）；枚举传奇战将 20 位与英杰详情（r1131/r1135）。（**R141 更正**：官方 type=8 池在 story-65535 replace 表 row 500「传奇英杰」，R141 已并入热更并实机，见 §137）
 - 自建 type=8 池 700 尝试：热更追加行 + 服务端券/抽卡/激活（1288 301→314B）；客户端报 `lotteryCfg 700 sceneId Error`（CfgCheck 缺 sceneId/scenePathId 辅助配置）→ 已回退热更表与池代码，重登无报错（r1153）。
 - 保留：`_hero_entry` field34、`activate_collector_hero`（+10 属性点/幂等）、`1812→1813+552`（仅单测）；新增 2 项测试 → 129 项全绿。
 - 普通万里江山单抽：39002×1、技能点 +10、技能卡“攻城战术”（r1152），未触发 1812。D18 仍 ⚠️；证据 `analysis/d18_collector_evidence.md`；图 321–325。
@@ -1823,3 +1823,13 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 扣费：满 5 抽实扣 800（无 396 差异）；396 仅 R138 total=48 截断为 2 抽场景；重登金币 999999999 为沙盒补足。
 - 证据：analysis/r140_pool_rules_and_ten_pity_evidence.md、r140_pool19_ten_pity_live_log.txt（10 行）、r140_552_login_pre_hex.txt、r140_552_after_pull_hex.txt、图 556–557、README §111、清单 §CS Round 140。
 - 边界：15/16 仅单测；5/10 抽重置细则自建；池 19 页面仅五连（第 10 抽落第 1 张）；规则表池不叠加通用 5 抽（600/15/16 保留 10 连 featured）；其它池仍通用自建；每次必赠史诗或传奇未逐抽限制。
+
+## 137. Round 141（2026-12-29）：官方英杰池 500 纠错/对齐（D18b，实机）+ AOEPBIN 阻塞复核（D9/D18b）
+
+- 官方配置发现：pbin_story/data_story_65535/HeroRecruitGeneralPool_replace.pbin（330行）row 500 = {1:500,2:8,8:{3:1,4:5,5:2055},11:1000,12:传奇英杰,13:每次普通招募获得10点技能点，并赠送随机英雄或技能,15:4997,16:26,18:10,19:ui_n_menuhero,20:legend,28:3,36:200,38:1,40:99999,50:1026}；HeroRecruitGeneralConfig_replace(65535) 57 行传奇英杰（heroId 1–56+154）。story-1004 replace(115行) 无该行 → 此前“官方无 type=8 池”误判。
+- 实现：analysis/r141_patch_pool500_yingjie.py 把官方 500 行原样并入 server/hotfix/HeroRecruitGeneralPool_replace.pbin 并删旧 700 行（119行/88664B/md5 9301dd1d5f3612e75751267a6407da42；改前备份 _hotfix_before_r141_pool500.pbin）；hero_recruit YINGJIE_POOL_ID=500、POOL_GROUP[500]=1026（featured 26 赵云）、POOL_NAMES[500]=传奇英杰、POOL_COST_CFG[500]={item:2055,single:1,five:5}、MISSING_GROUP_POOL_IDS 700→500、YINGJIE_HERO_IDS=官方 57 名（前20实机枚举优先+其余37官方表序）；抽取/激活逻辑不变。
+- 单测 test_yingjie_official_pool500_config_round141（常量/57名单；热更表 row500 逐字段、700已删、600/201保留；单抽女帝1015+2055 5→4+is_collector_hero+attr_point=10；1288/1481 含500不含700；1337 含2000026/2000015；552 extroInfo 含500）；旧 yingjie 测试 note/列表/预览改 500；169→170 项 OK。
+- 实机：恢复干净档+注入2055×5 → 11:45:45 登录 552(8961B)+1379(73583B) → 设备 overlay md5 9301dd1d… 一致 → 回主城重进招募 11:46:39 1287→1288(315B) → 左侧「传奇英杰 可招募 5」/按钮「英杰招募 1（券）」/官方文案「每次传奇英杰招募必赠传奇英雄并激活该英雄的传奇英杰状态」/「今日招募次数上限：200」（图558/r2104）；券0时客户端弹「传奇英杰招募券不足」（r2103，未发492）；11:47:38 492 body=17 38004001100120001808480008f4035000 → 日志 RecruitHero pool=500 x1 spentItem={'item_id':2055,'amount':1} newHeroes=[154] orange=1 pity=0 skillPoint+10 pulls=[[(1154,1)]] → 493(41B) → 552(9296B) → 新英雄/视频页「获得英雄陆逊/陆逊已激活传奇英杰状态/陆逊5★英杰」（图559/r2106）；存档 extroByPool.500={gained1,total1,since0,sinceP0,pity0}、2055 5→4、英雄15→16、陆逊 is_collector_hero=true/attr_point=10/star5、sp 1350→1360；552 池500 0/25、0/5、gained1、idx1（600 fresh、201 保持 2/23）；11:48:19 重登保持；11:48:51 恢复干净档。
+- AOEPBIN 复核：AtlasRewardData.pbin(600B md5 a261e725…) / CollectorHeroConfData.pbin(25215B md5 803f3ab6…) APK 与设备缓存一致，AOEPBIN/AES-256-GCM（64B 头，plain 520·25135/stored 536·25151/salt 16B）；密钥需官方登录服务器凭证经 PbinKeyProvider.InstallServerToken+PbinKeyDerivation（HKDF AOE-PBIN-SERVER-ROOT-v1/AOE-PBIN-AESGCM-v1、23 int32、AOE-PBIN-AAD-v1）派生，沙盒无凭证；Frida 扫 rw- 12,869MB/5,063 区间解密表头 0 命中（仅类型名与 AOEPBIN 密文）；1GB Lua 堆（mem23）无 showCfg 明文行表；UI 数字全部来自服务端 atlasTask；CollectorHeroConfData 字段为殿堂/激活配置、不含英杰池规则。D9 官方阈值/奖励仍 ⚠️；D18b 官方池已对齐、概率/保底/优先顺序仍自建 ⚠️。
+- 证据：analysis/r141_official_pool500_yingjie_and_aoepbin_evidence.md、r141_pool500_live_log.txt（22行）、r141_patch_pool500_yingjie.py、_hotfix_before_r141_pool500.pbin、r141_frida_scan.py、r141_memscan1/2/3.out、r141_maps.txt、mem23/arena.bin（仅本地）、图 558–559、README §112、清单 §CS Round 141。
+- 边界：官方500行无f39→概率/保底/优先顺序自建；今日上限200仅客户端展示、服务端未强制；依赖1379热更（story-1004原表无500行）；五连入口客户端隐藏仅单测；前20优先顺序自建；其余37英杰未逐一激活实机；D10/D13/D15/D16本轮未推进。

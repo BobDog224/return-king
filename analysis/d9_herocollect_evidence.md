@@ -91,3 +91,12 @@
   - 重复领取 → `ATLAS_TASK_CLAIMED`；id=17（史诗未完成）→ `ATLAS_TASK_NOT_COMPLETE`；id=999 → `ATLAS_TASK_UNKNOWN`；
   - 存档重载后 id1 hasReward 保持、30137 计数保持。
 - 全量：`python -m unittest discover -s server\tests` → **Ran 134 tests … OK**。
+
+## R141 补记（2026-12-29）：AOEPBIN 运行时/缓存复核（仍不可读，D9 官方对照保持 ⚠️）
+
+- `AtlasRewardData.pbin`(600B, md5 `a261e7252f6b25b8b1cea40173566281`) / `CollectorHeroConfData.pbin`(25215B, md5 `803f3ab697b6f89995143053b44fdd4f`) 在 APK 与设备缓存 `/data/data/com.chongfn.tmaoe/files/doc/ifs/res/main/protobuf/cfg/pbin/` **md5 完全一致**；AOEPBIN/AES-256-GCM（64B 头：magic/ver=1/alg=1/keyId=1/plain len 520·25135/stored len 536·25151=plain+16B tag/16B fileSalt/8B 保留）。
+- 密钥：`PbinKeyProvider.InstallServerToken/ClearServerToken/GetBaseKey/GetKeyMaterial` + `PbinKeyDerivation.DeriveServerBaseKey/DeriveBaseKey/DeriveFileKey/Hkdf`；字符串 `AOE-PBIN-SERVER-ROOT-v1`、`AOE-PBIN-AESGCM-v1`、`AOE-PBIN-AAD-v1`、`PBIN key material must have 23 int32 elements.`、`PBIN server credential is not available before login.`、`Production PBIN requires a server credential.` → 需官方登录下发的服务器凭证；沙盒/APK/config/local-server/PlayerPrefs 无该凭证。
+- 运行时：Frida 17.17 attach 客户端 pid 23683（x64 进程内 arm64 libil2cpp 经 Houdini 翻译，只能读写内存不能调用 arm64 IL2CPP）。打开「招募豪礼→进度豪礼」后扫描 rw- **12,869MB/5,063 区间**：`table_AtlasRewardData\n`/`com.tencent.nk.xlsRes.table_AtlasRewardData\n`/`table_CollectorHeroConfData\n`/`table_HeroSkillQualityConf\n` **0 命中**；仅 IL2CPP 类型名与 AOEPBIN 密文缓冲。导出 1GB Lua 堆（`analysis/mem23/arena.bin`，base 0x4f14c000000，仅本地）：有 interned 字段名 rewardId/quality/num/questName/questItem 与脚本常量，但 `showCfg` 行对象为 C# 配置层、无 `rewardId` 为键的 Lua 行表；明文表在解析后释放。
+- UI：`HeroCollectData.lua`（L20–107）+ `Menu_HeroCollect.lua`（L242–292/L610–640）反汇编确认列表 cur/num、顶部 26/10、3/19、行标签 1..5/1,2,3,5,8 全部取自服务端 `userAttr.heroInfo.atlasTask`；官方 `AtlasRewardData.num` 不显示；奖励图标来自官方 `rewardId` 但点图标即发 1466 领取（本次 11:38:33 误触 `GrantAtlasReward id=3 granted=[{'id': 30137,'n':1}]`，自建 30137 图标与官方金/紫胡须头像币不一致，已恢复干净档）。
+- 结论：官方 `AtlasRewardData.num/rewardId` 仍不可读 → D9 官方对照保持 ⚠️（自建 30137×1/30136×2 与档位保持）；`CollectorHeroConfData` 字段为殿堂/激活配置（见 `ResHero.pb` CollectorHeroConf schema），不含英杰池规则；D18b 官方池已由 story-65535 表取到（R141）。
+- 证据：`analysis/r141_official_pool500_yingjie_and_aoepbin_evidence.md`、`r141_frida_scan.py`、`r141_memscan1/2/3.out`、`r141_maps.txt`、`mem23/arena.bin`（仅本地）。

@@ -65,7 +65,7 @@ NEWBIE_POOL_ID = 4  # 英雄祈愿 (HRPT_NewbieActivity)
 #   池 4 英雄祈愿（idx 50）：beforeOrange=0, nextOrange=50, beforePurple=2, nextPurple=3；
 #   池 600/15/16/19/202 等默认：before 0 / next 25 / 紫 5（抽到英雄后 before=0, next=25，如池 202）。
 # 官方客户端 Menu_HeroLotteryMain_UGUI L2369 区块：showTips == ShowNext / ZY 时把 nextPurple →
-# m_LabHintNum1、nextOrange → m_LabHintNum2（“再抽 N 次必得”提示）；当前可见池 600/700 用规则文本模式
+# m_LabHintNum1、nextOrange → m_LabHintNum2（“再抽 N 次必得”提示）；当前可见池 600/500 用规则文本模式
 # （f39“每5次招募必得传奇英雄”），故这些计数字段对齐官方默认值，抽卡保底/概率仍为本服自建规则（如实标注）。
 ORANGE_PITY_DEFAULT = 25
 ORANGE_PITY_BY_POOL: dict[int, int] = {4: 50}
@@ -122,19 +122,27 @@ TIME_LIMIT_POOLS: tuple[int, ...] = (
     5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 19, 414, 512, 600,
 )
 SEASON_POOLS: dict[int, int] = {201: 10201, 202: 10202, 203: 10203}
-#: Round 99（D18）：自建「英杰招募」池（poolType=8 HRPT_YingJieRecruit）。
-#: 客户端传奇殿堂「前往招募」调用 OpenHeroMainLotter(8)，按 poolType==8 在 allCfg 里选池；
-#: 原配置无 type=8 行 → 回退普通点将台。热更补丁（analysis/patch_s1004_pool_yingjie.py）
-#: 追加行 700：type=8、{3:1,4:5,5:2055}（传奇英杰招募券 单抽/五连）、name=英杰招募；
-#: field16 沿用 600 的 52（客户端 CfgCheck 以该英雄 id 取 scene/poster 辅助配置；换成 15 会报
-#: `lotteryCfg 700 sceneId Error`）。
-#: 自建规则：单抽 1 券/五连 5 券；优先招募未拥有的传奇英杰（按下列实机枚举顺序），
-#: 获得英雄并激活 isCollectorHero（英杰状态）+10 自由属性点；已全拥有时转对应信物并激活。
-YINGJIE_POOL_ID = 700
+#: Round 141（D18b）：官方「传奇英杰」招募池 = **500**（type=8 HRPT_YingJieRecruit）。
+#: 官方行来自 `pbin_story/data_story_65535/HeroRecruitGeneralPool_replace.pbin`（330 行）：
+#:   {1:500, 2:8, 8:{3:1,4:5,5:2055}, 11:1000, 12:'传奇英杰',
+#:    13:'每次普通招募获得10点技能点，并赠送随机英雄或技能', 15:4997, 16:26, 18:10,
+#:    19:'ui_n_menuhero', 20:'legend', 28:3, 36:200, 38:1, 40:99999, 50:1026}
+#: story-1004 的 replace 表（115 行）没有该行 → Round 98/99 曾自建 700 行（name=英杰招募、
+#: field16=52）；R141 起 `analysis/r141_patch_pool500_yingjie.py` 把官方 500 行原样并入
+#: `server/hotfix/HeroRecruitGeneralPool_replace.pbin`（删除 700 行），随 1379 热更下发。
+#: 官方 500 行本身无 f39 保底文本；抽取概率/保底/优先顺序仍为本服自建：
+#: 单抽 1 券/五连 5 券；优先招募未拥有的传奇英杰（前 20 为实机殿堂枚举顺序，其余按官方
+#: 表序补齐），获得英雄并激活 isCollectorHero（英杰状态）+10 自由属性点；已全拥有时转信物。
+YINGJIE_POOL_ID = 500
 YINGJIE_TICKET_ITEM = 2055
 YINGJIE_HERO_IDS: tuple[int, ...] = (
     15, 154, 22, 23, 27, 13, 14, 40, 12, 10, 30, 3, 28, 26, 6, 1, 31, 9, 4, 2,
-)  # 传奇殿堂「传奇战将」实机枚举（r1131/r1137-r1141）
+    # 官方 57 名传奇英杰 = HeroRecruitGeneralConfig_replace(65535) 中「传奇英杰」57 行
+    # （heroId 1-56 + 154 陆逊）；下表前 20 为传奇殿堂实机枚举顺序（r1131/r1137-r1141），
+    # 其余 37 名按官方表序追加（自建优先顺序）。
+    5, 7, 8, 11, 16, 17, 18, 19, 20, 21, 24, 25, 29, 32, 33, 34, 35, 36, 37, 38,
+    39, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56,
+)  # 57 名官方传奇英杰；前 20 为实机枚举优先顺序
 #: 赛季卡包（问鼎/割据/群雄）配置：RecruitPoolPackageConfig 10201-10203 ↔ 卡池
 #: 201-203；rewardType 对应 GameSeasonPlayerRewardType：1=问鼎(Gold_Master)、
 #: 2=割据(Gold_Officer)、4=群雄(Silver_1_Master)。freeTimes/totalCount 取自
@@ -162,7 +170,7 @@ POOL_GROUP: dict[int, int] = {
     12: 1011, 13: 1012, 15: 1027, 16: 1027, 17: 1007, 18: 1006, 19: 1012,
     414: 1039, 512: 1044, 600: 1052,
     201: 1019, 202: 1020, 203: 1021,
-    700: 1015,  # 英杰招募（服务端 featured 15=女帝；group 仅服务端预览/抽卡用）
+    500: 1026,  # 官方传奇英杰池（f16=26 → 赵云；group 仅服务端预览/抽卡用）
 }
 POOL_NAMES: dict[int, str] = {
     1: "精锐招募", 2: "传奇现世", 3: "启程之光", 4: "英雄祈愿",
@@ -171,7 +179,7 @@ POOL_NAMES: dict[int, str] = {
     15: "潜龙出渊", 16: "潜龙出渊", 17: "玲珑红颜", 18: "九州元功",
     19: "新人特选", 414: "雄绝千军", 512: "决胜千里", 600: "万里江山",
     201: "问鼎卡包", 202: "割据卡包", 203: "群雄卡包",
-    700: "英杰招募",
+    500: "传奇英杰",  # 官方行 name（65535 replace 表 row 500）
 }
 #: skill points gained per pull (HeroRecruitGeneralPool field 18)
 POOL_SKILL_POINTS: dict[int, int] = {1: 0, 201: 20, 202: 20, 203: 20}
@@ -208,7 +216,7 @@ POOL_COST_CFG: dict[int, dict[str, int]] = {
     201: {"coin": 15, "single": 398, "five": 2000},
     202: {"coin": 15, "single": 398, "five": 2000},
     203: {"coin": 15, "single": 398, "five": 2000},
-    700: {"item": 2055, "single": 1, "five": 5},
+    500: {"item": 2055, "single": 1, "five": 5},  # 官方 f8 {3:1,4:5,5:2055}
 }
 DEFAULT_COST_RULE: dict[str, int] = {"coin": 15, "single": 198, "five": 928}
 
@@ -1465,7 +1473,7 @@ DEFAULT_PREVIEW_TOTAL_POOL_ID = 1001
 #: 可抽内容”。各池差异：featured 英雄不同（600=芈月、201=大流士、202=李舜臣、
 #: 203=亚瑟王…），赛季卡包技能档位不同（见 SEASON_SKILL_TIERS）。
 MISSING_GROUP_POOL_IDS: tuple[int, ...] = (
-    4, 8, 9, 10, 11, 12, 13, 15, 16, 19, 414, 512, 600, 201, 202, 203, 700,
+    4, 8, 9, 10, 11, 12, 13, 15, 16, 19, 414, 512, 600, 201, 202, 203, 500,
 )
 #: AdvancedHeroRecruitPool.pbin hero rows (f9=Text_HeroRecruit_Type_Hero).
 ADVANCED_HERO_REWARD_IDS: tuple[int, ...] = (
