@@ -1,0 +1,42 @@
+2026-12-29 10:04:50,020 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 10:04:50,029 INFO cfdg.game: client #1 sent ? S2C type=552 (9127 bytes) note=RootAttrNtf
+2026-12-29 10:05:41,081 INFO cfdg.game: client #1 sent ? S2C type=552 (9127 bytes) note=RootAttrNtf
+2026-12-29 10:05:41,203 INFO cfdg.game: client #1 sent ? S2C type=552 (9127 bytes) note=RootAttrNtf
+2026-12-29 10:05:41,343 INFO cfdg.game: client #1 sent ? S2C type=552 (9127 bytes) note=RootAttrNtf
+2026-12-29 10:05:41,556 INFO cfdg.game: client #1 sent ? S2C type=552 (9127 bytes) note=RootAttrNtf
+2026-12-29 10:05:42,074 INFO cfdg.game: client #1 sent ? S2C type=552 (9127 bytes) note=RootAttrNtf
+2026-12-29 10:05:42,143 INFO cfdg.game: client #1 sent ? S2C type=552 (9127 bytes) note=RootAttrNtf
+2026-12-29 10:05:42,315 INFO cfdg.game: client #1 sent ? S2C type=552 (9127 bytes) note=RootAttrNtf
+2026-12-29 10:05:42,436 INFO cfdg.game: client #1 sent ? S2C type=552 (9127 bytes) note=RootAttrNtf
+2026-12-29 10:06:06,945 INFO cfdg.game: client #1 CSHeader type=492(cmd492) seq=70 err=0 body=17 38004001100120001804480108d8045001
+2026-12-29 10:06:06,948 INFO cfdg.logic: RecruitHero pool=600 x1 free=False spentSilver=0 spentGold=0 spentItem={'item_id': 39002, 'amount': 1} spentRes={'resource_id': 0, 'amount': 0} newHeroes=[] orange=0 pity=3 skillPoint+10 pulls=[[(20053, 1)]] autoStageUp=[{'skillId': 200053, 'from': 1, 'to': 2, 'need': 1, 'usedFromPull': 1, 'usedFromBag': 0, 'item': 22053}] autoDecompose=[] autoCost={} decomposeNum=0 autoSkillPoint+0
+2026-12-29 10:06:06,952 INFO cfdg.game: client #1 sent ? S2C type=552 (9127 bytes) note=RootAttrNtf
+2026-12-29 10:06:40,219 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 10:06:40,228 INFO cfdg.game: client #1 sent ? S2C type=552 (9367 bytes) note=RootAttrNtf
+2026-12-29 10:06:56,399 INFO cfdg.game: client #1 CSHeader type=492(cmd492) seq=20 err=0 body=17 38004001100120001804480108d8045001
+2026-12-29 10:06:56,401 INFO cfdg.logic: RecruitHero pool=600 x1 free=False spentSilver=0 spentGold=0 spentItem={'item_id': 39002, 'amount': 1} spentRes={'resource_id': 0, 'amount': 0} newHeroes=[] orange=0 pity=4 skillPoint+10 pulls=[[(20058, 1)]] autoStageUp=[] autoDecompose=[] autoCost={} decomposeNum=0 autoSkillPoint+0
+2026-12-29 10:06:56,405 INFO cfdg.game: client #1 sent ? S2C type=552 (9375 bytes) note=RootAttrNtf
+2026-12-29 10:07:07,011 INFO cfdg.game: client #1 CSHeader type=492(cmd492) seq=29 err=0 body=17 38004001100120001804480108d8045001
+2026-12-29 10:07:07,014 INFO cfdg.logic: RecruitHero pool=600 x1 free=False spentSilver=0 spentGold=0 spentItem={'item_id': 39002, 'amount': 1} spentRes={'resource_id': 0, 'amount': 0} newHeroes=[8] orange=1 pity=0 skillPoint+10 pulls=[[(1008, 1)]] autoStageUp=[] autoDecompose=[] autoCost={} decomposeNum=0 autoSkillPoint+0
+2026-12-29 10:07:07,019 INFO cfdg.game: client #1 sent ? S2C type=552 (9663 bytes) note=RootAttrNtf
+2026-12-29 10:07:36,568 INFO cfdg.game: client #1 CSHeader type=492(cmd492) seq=47 err=0 body=17 38004001100120001804480108d8045001
+2026-12-29 10:07:36,570 INFO cfdg.logic: RecruitHero pool=600 x1 free=False spentSilver=0 spentGold=0 spentItem={'item_id': 39002, 'amount': 1} spentRes={'resource_id': 0, 'amount': 0} newHeroes=[] orange=0 pity=1 skillPoint+10 pulls=[[(20053, 1)]] autoStageUp=[{'skillId': 200053, 'from': 3, 'to': 4, 'need': 2, 'usedFromPull': 1, 'usedFromBag': 1, 'item': 22053}] autoDecompose=[] autoCost={} decomposeNum=0 autoSkillPoint+0
+2026-12-29 10:07:36,574 INFO cfdg.game: client #1 sent ? S2C type=552 (9655 bytes) note=RootAttrNtf
+2026-12-29 10:08:27,426 INFO cfdg.game: client #1 sent ? S2C type=552 (9655 bytes) note=RootAttrNtf
+2026-12-29 10:08:27,487 INFO cfdg.game: client #1 sent ? S2C type=552 (9655 bytes) note=RootAttrNtf
+2026-12-29 10:08:27,668 INFO cfdg.game: client #1 sent ? S2C type=552 (9655 bytes) note=RootAttrNtf
+2026-12-29 10:08:27,789 INFO cfdg.game: client #1 sent ? S2C type=552 (9655 bytes) note=RootAttrNtf
+2026-12-29 10:08:38,391 INFO cfdg.game: client #1 CSHeader type=492(cmd492) seq=79 err=0 body=23 3800400110012001180448012a041002080308d8045001
+2026-12-29 10:08:38,393 INFO cfdg.logic: RecruitHero pool=600 x1 free=False spentSilver=0 spentGold=0 spentItem={'item_id': 39002, 'amount': 1} spentRes={'resource_id': 0, 'amount': 0} newHeroes=[] orange=0 pity=2 skillPoint+10 pulls=[[(19052, 1)]] autoStageUp=[] autoDecompose=[] autoCost={} decomposeNum=0 autoSkillPoint+0
+2026-12-29 10:08:38,397 INFO cfdg.game: client #1 sent ? S2C type=552 (9655 bytes) note=RootAttrNtf
+2026-12-29 10:08:43,466 INFO cfdg.game: client #1 CSHeader type=492(cmd492) seq=86 err=0 body=23 3800400110012001180448012a041002080308d8045001
+2026-12-29 10:08:43,468 INFO cfdg.logic: RecruitHero pool=600 x1 free=False spentSilver=0 spentGold=0 spentItem={'item_id': 39002, 'amount': 1} spentRes={'resource_id': 0, 'amount': 0} newHeroes=[] orange=0 pity=3 skillPoint+10 pulls=[[(20049, 1)]] autoStageUp=[{'skillId': 200049, 'from': 3, 'to': 4, 'need': 2, 'usedFromPull': 1, 'usedFromBag': 1, 'item': 22049}] autoDecompose=[] autoCost={} decomposeNum=0 autoSkillPoint+0
+2026-12-29 10:08:43,472 INFO cfdg.game: client #1 sent ? S2C type=552 (9647 bytes) note=RootAttrNtf
+2026-12-29 10:08:48,524 INFO cfdg.game: client #1 CSHeader type=492(cmd492) seq=91 err=0 body=23 3800400110012001180448012a041002080308d8045001
+2026-12-29 10:08:48,526 INFO cfdg.logic: RecruitHero pool=600 x1 free=False spentSilver=0 spentGold=0 spentItem={'item_id': 39002, 'amount': 1} spentRes={'resource_id': 0, 'amount': 0} newHeroes=[] orange=0 pity=4 skillPoint+30 pulls=[[(20049, 1)]] autoStageUp=[] autoDecompose=[20049] autoCost={2: 50} decomposeNum=1 autoSkillPoint+20
+2026-12-29 10:08:48,532 INFO cfdg.game: client #1 sent ? S2C type=552 (9647 bytes) note=RootAttrNtf
+2026-12-29 10:08:53,578 INFO cfdg.game: client #1 CSHeader type=492(cmd492) seq=96 err=0 body=23 3800400110012001180448012a041002080308d8045001
+2026-12-29 10:08:53,581 INFO cfdg.logic: RecruitHero pool=600 x1 free=False spentSilver=0 spentGold=0 spentItem={'item_id': 39002, 'amount': 1} spentRes={'resource_id': 0, 'amount': 0} newHeroes=[17] orange=1 pity=0 skillPoint+10 pulls=[[(1017, 1)]] autoStageUp=[] autoDecompose=[] autoCost={} decomposeNum=0 autoSkillPoint+0
+2026-12-29 10:08:53,585 INFO cfdg.game: client #1 sent ? S2C type=552 (9955 bytes) note=RootAttrNtf
+2026-12-29 10:09:34,753 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 10:09:34,762 INFO cfdg.game: client #1 sent ? S2C type=552 (8839 bytes) note=RootAttrNtf

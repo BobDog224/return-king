@@ -2448,7 +2448,7 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
         ]
 
-    if t == 492:  # RecruitHero_C2S: {1:poolId, 2:recruitType, 6:continueNum, 8:payMode, ...}
+    if t == 492:  # RecruitHero_C2S: {1:poolId, 2:recruitType, 6:continueNum, 8:payMode, 9:blueAutoStageUp, 10:purpleAutoStageUp, ...}
         fields = proto.as_dict(body)
         player = _ensure_player(state)
         info = hero_recruit.recruit_hero(player, fields)
@@ -2462,7 +2462,7 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
         log.info(
             "RecruitHero pool=%d x%d free=%s spentSilver=%d spentGold=%d spentItem=%s spentRes=%s "
             "newHeroes=%s orange=%d pity=%d skillPoint+%d pulls=%s "
-            "autoDecompose=%s autoCost=%s decomposeNum=%d autoSkillPoint+%d",
+            "autoStageUp=%s autoDecompose=%s autoCost=%s decomposeNum=%d autoSkillPoint+%d",
             info["pool_id"],
             info["count"],
             info.get("is_free"),
@@ -2475,6 +2475,7 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             info.get("pity", 0),
             info["gained_skill_point"],
             info["pulls"],
+            info.get("auto_stage_up", []),
             info.get("decomposed", []),
             info.get("auto_cost", {}),
             info.get("decompose_num", 0),

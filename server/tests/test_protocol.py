@@ -4160,6 +4160,161 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual(player_data.item_count(p2, 20048), 1)
             self.assertEqual(player_data.item_count(p2, 19014), t14 + 1)
 
+    def test_recruit_auto_stage_up_492_493(self):
+        """Round 131（D10）：招募自动进阶（492 field9/10 → 493 field12 levelUpStageInfo）。
+
+        客户端 HoverInfo 原文：1) 自动进阶优先于自动分解；2) 若升阶需两个信物，会消耗背包中可用的
+        一个信物；3) 自动进阶对连续招募不生效。升阶需求 SKILL_STAGE_SACRED_COST{2:1,3:1,4:2,5:2}；
+        技能卡 20000+(skillId%100000) / 信物 22000+(skillId%100000) 均按 1 个信物等价计入本次升阶。
+        """
+        import json
+        import tempfile
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state,
+                make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)),
+            )
+            p = state.player
+
+            def body(
+                pool: int = 600,
+                *,
+                recruit_type: int = 1,
+                blue: bool = False,
+                purple: bool = False,
+                cont: int | None = None,
+                auto: bool = False,
+                quality: int | None = None,
+                coin: int | None = None,
+            ) -> bytes:
+                b = (
+                    proto.vint(1, pool)
+                    + proto.vint(2, recruit_type)
+                    + proto.vint(3, 2)
+                    + proto.vint(8, 1)
+                )
+                if cont is not None:
+                    b += proto.vint(6, cont)
+                if blue:
+                    b += proto.vint(9, 1)
+                if purple:
+                    b += proto.vint(10, 1)
+                if auto:
+                    b += proto.vint(4, 1)
+                    if quality is not None and coin is not None:
+                        b += proto.message(5, proto.vint(1, quality) + proto.vint(2, coin))
+                return b
+
+            def run(pull, b, seq):
+                if isinstance(p.hero_recruit, dict):
+                    p.hero_recruit["pityOrange"] = 0
+                with mock.patch.object(hero_recruit, "_draw_one", return_value=pull):
+                    return game_logic.handle_message(state, make_frame(492, seq, b))
+
+            def skill_stage(sid: int) -> int:
+                return int(next(s for s in p.skills if int(s["id"]) == sid)["stage"])
+
+            def stage_info(s):
+                out = []
+                for x in s.get(12, []):
+                    d = proto.as_dict(x)
+                    out.append({k: proto.first_varint(d, k, 0) for k in (1, 2, 3, 4, 5, 6)})
+                return out
+
+            def pull_items(s, idx=0):
+                pull0 = proto.as_dict(list(s[1])[idx])
+                return [proto.first_varint(proto.as_dict(x), 1) for x in pull0.get(1, [])]
+
+            # 200020（蜀汉? 4★ q4）由初始英雄 4 拥有（stage1）；卡片 20020 ↔ 技能 200020。
+            self.assertEqual(skill_stage(200020), 1)
+            c20 = player_data.item_count(p, 20020)
+            bag20 = player_data.item_count(p, 22020)
+
+            # --- 四星自动进阶：抽到 4★ 技能卡 20020 → 直接升阶 1→2（消耗卡片、不入包、不分解）---
+            r = run([(20020, 1)], body(purple=True), 2)
+            self.assertEqual([x.msg_type for x in r], [493, 552], [x.note for x in r])
+            s = proto.as_dict(r[0].body)
+            self.assertEqual(skill_stage(200020), 2)
+            self.assertEqual(player_data.item_count(p, 20020), c20)  # 卡片被消耗，未入包
+            self.assertEqual(player_data.item_count(p, 22020), bag20)  # 背包信物未动
+            self.assertEqual(pull_items(s), [20020])  # 结果页仍展示抽到的卡
+            self.assertEqual(
+                stage_info(s),
+                [{1: 200020, 2: 4, 3: 2, 4: 0, 5: 1, 6: 0}],
+            )
+            self.assertEqual(p.skill_cost_sacred["200020"]["22020"], 1)
+
+            # --- 仅勾选三星（blue）时 4★ 卡不进阶：卡片入包 ---
+            r = run([(20020, 1)], body(blue=True), 3)
+            s = proto.as_dict(r[0].body)
+            self.assertEqual(skill_stage(200020), 2)
+            self.assertEqual(player_data.item_count(p, 20020), c20 + 1)
+            self.assertEqual(stage_info(s), [])
+
+            # --- 四星自动进阶再次命中（2→3，需 1 信物）---
+            c20 = player_data.item_count(p, 20020)
+            r = run([(20020, 1)], body(purple=True), 4)
+            s = proto.as_dict(r[0].body)
+            self.assertEqual(skill_stage(200020), 3)
+            self.assertEqual(player_data.item_count(p, 20020), c20)
+            self.assertEqual(stage_info(s), [{1: 200020, 2: 4, 3: 3, 4: 0, 5: 2, 6: 0}])
+
+            # --- 3→4 需 2 信物：抽到 1 张卡 + 消耗背包 1 个信物；自动进阶优先于自动分解 ---
+            p.items["22020"] = 1
+            c48 = player_data.item_count(p, 20048)
+            r = run([(20020, 1), (20048, 1)], body(purple=True, auto=True, quality=3, coin=2), 5)
+            s = proto.as_dict(r[0].body)
+            self.assertEqual(skill_stage(200020), 4)  # 卡片 + 背包信物 → 3→4
+            self.assertEqual(player_data.item_count(p, 22020), 0)
+            self.assertEqual(player_data.item_count(p, 20020), c20)  # 卡片被进阶消耗
+            self.assertEqual(player_data.item_count(p, 20048), c48)  # 20048 未入包（走自动分解）
+            self.assertEqual(int(proto.first_varint(s, 5, 0)), 1)  # 只分解了 1 张（20048）
+            self.assertEqual(int(proto.first_varint(s, 3, 0)), 10 + 20)  # 卡池 10 + q3 分解 20
+            self.assertEqual(stage_info(s), [{1: 200020, 2: 4, 3: 4, 4: 0, 5: 3, 6: 0}])
+            self.assertEqual(p.skill_cost_sacred["200020"]["22020"], 4)
+
+            # --- 4→5 需 2 信物：只抽到 1 张卡且背包无信物 → 不进阶，卡片入包 ---
+            c20 = player_data.item_count(p, 20020)
+            r = run([(20020, 1)], body(purple=True), 6)
+            s = proto.as_dict(r[0].body)
+            self.assertEqual(skill_stage(200020), 4)
+            self.assertEqual(player_data.item_count(p, 20020), c20 + 1)
+            self.assertEqual(stage_info(s), [])
+
+            # --- 连续招募不生效（rule 3）：type=6 / continueNum=2 → 2 抽均不进阶、卡片入包 ---
+            c20 = player_data.item_count(p, 20020)
+            r = run([(20020, 1)], body(recruit_type=6, cont=2, purple=True), 7)
+            s = proto.as_dict(r[0].body)
+            self.assertEqual(skill_stage(200020), 4)
+            self.assertEqual(player_data.item_count(p, 20020), c20 + 2)
+            self.assertEqual(stage_info(s), [])
+
+            # --- 自动进阶优先于自动分解（rule 1，同一张卡）：4→5 需 2 信物，抽到 1 张 + 背包 1 个信物，
+            #     同时勾选四星自动分解（铜币）→ 卡片被进阶消耗，不分解（decomposeNum=0 / autoCost 空）---
+            p.items["22020"] = 1
+            c20 = player_data.item_count(p, 20020)
+            r = run([(20020, 1)], body(purple=True, auto=True, quality=4, coin=2), 8)
+            s = proto.as_dict(r[0].body)
+            self.assertEqual(skill_stage(200020), 5)
+            self.assertEqual(player_data.item_count(p, 22020), 0)
+            self.assertEqual(player_data.item_count(p, 20020), c20)
+            self.assertEqual(int(proto.first_varint(s, 5, 0)), 0)  # 未分解
+            self.assertEqual(s.get(4, []), [])  # 无 autoCost
+            self.assertEqual(int(proto.first_varint(s, 3, 0)), 10)  # 只有卡池固定技能点
+            self.assertEqual(stage_info(s), [{1: 200020, 2: 4, 3: 5, 4: 0, 5: 4, 6: 0}])
+
+            # --- 存档保持 ---
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            p2 = player_data.Player(**saved)
+            self.assertEqual(
+                int(next(x for x in p2.skills if int(x["id"]) == 200020)["stage"]), 5
+            )
+            self.assertEqual(int(p2.skill_cost_sacred["200020"]["22020"]), 6)
+
     def test_lord_setting_502_503_persists_and_user_attr_setting_info(self):
         """Round 107（E4b/D10）：502 LordSettingInfoSet → 503 echo + 552；设置写入
         userAttr.settingInfo(45)，重登/重载保持。

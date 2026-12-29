@@ -1732,3 +1732,11 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 新发现：5999 ExchangeHeroEquipSkillLocation（teamType=0，generic-empty 未实现）。
 - 测试 154 项 OK：test_hero_equip_skill_protocol（21/2021、返还/重置）、1024 用例费用修正。
 - 证据：analysis/r130_d12_d5_d17_evidence.md、analysis/r130_skill_evidence_server_log.txt、图 491–504、README §101、清单 §CS。
+
+## 127. Round 131（2026-12-29）：D10 招募「自动进阶」三星/四星实机 + 服务端实现
+
+- 规则来源：客户端 HoverInfo 3 条 + ItemConfData/TextClient 技能卡/信物文案；492 field9/10；493 field12 levelUpStageInfo。
+- 服务端：hero_recruit.apply_auto_stage_up（优先于自动分解；Q3/Q4；need=SKILL_STAGE_SACRED_COST；抽到卡/信物等价 1 信物，need=2 时背包补 1；stage+1 & skill_cost_sacred 记账；连续招募跳过）；493 field12；日志 autoStageUp。
+- 实机：20053 锐锋 1→2（已进阶 1阶▶2阶）；预置 stage3+背包信物 3→4（usedFromBag=1，已进阶 3阶▶4阶）；同开自动分解3星时 20049 进阶优先、再抽回落分解（-50 铜币/+20 技能点）。
+- 测试：新增 test_recruit_auto_stage_up_492_493；154→155 项 OK。测试种子后恢复干净存档（14 技能/sp 1350/200034 阶1）。
+- 证据：analysis/r131_d10_auto_stage_up_evidence.md、analysis/r131_auto_stage_up_server_log.txt、图 505–510、README §102、清单 §CS。

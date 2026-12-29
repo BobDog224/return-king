@@ -463,6 +463,141 @@ def apply_auto_decompose(
     return stats
 
 
+# ---- Round 131（D10）：招募自动进阶（492 field9/10 → 493 field12 levelUpStageInfo）----
+# 客户端「自动分解」下拉的「自动进阶 ⓘ」原文（实机 r1964）：
+#   1. 同时勾选自动进阶与自动分解时，招募结果优先判断自动进阶，后判断自动分解。
+#   2. 若招募结果在进阶时遇到需要两个信物的升阶要求，会消耗背包中可用的一个信物进行进阶。
+#   3. 自动进阶对连续招募不生效。
+# 道具说明（ItemConfData/TextClient）：技能卡 20000+(skillId%100000)「获得后，将解锁技能X。如果已经解锁，
+# 将获得X信物。」；信物 22000+(skillId%100000)「可以用于进阶技能X提升技能的效果。也可以用于转换技能点。」
+# 升阶需求沿用 1026：SKILL_STAGE_SACRED_COST{2:1,3:1,4:2,5:2}。自动进阶把抽到的技能卡/信物按 1 个信物等价
+# 计入本次升阶需求，不足部分（仅需求=2 时 1 个）从背包信物补足；成功则技能 stage+1 并记录 skill_cost_sacred。
+AUTO_STAGE_QUALITY_BLUE = 3   # isBlueAutoStageUp → 三星技能（Q3）
+AUTO_STAGE_QUALITY_PURPLE = 4  # isPurpleAutoStageUp → 四星技能（Q4）
+
+
+def _item_skill_id(iid: int) -> int | None:
+    """技能卡/信物 → 技能 id。20034→200034（持久战卡）、22034→200034（持久战信物）。"""
+    iid = int(iid)
+    if 20000 < iid < 20100 and iid in hero_collect_data.SKILL_ITEM_QUALITY:
+        return 200000 + (iid - 20000)
+    if 22000 < iid < 22100:
+        card = 20000 + (iid - 22000)
+        if card in hero_collect_data.SKILL_ITEM_QUALITY:
+            return 200000 + (iid - 22000)
+    return None
+
+
+def apply_auto_stage_up(
+    p: Any,
+    pulls: list[list[tuple[int, int]]],
+    blue: bool,
+    purple: bool,
+    is_continue: bool,
+) -> dict[str, Any]:
+    """招募自动进阶：返回 remaining（未被进阶消耗的抽卡结果，供自动分解/入包）与 stage_up/info。"""
+    stats: dict[str, Any] = {
+        "stage_up": [],
+        "info": [],
+        "remaining": [[(int(i), int(n)) for i, n in pull] for pull in pulls],
+    }
+    if is_continue or not (blue or purple):
+        return stats
+    consumed: dict[tuple[int, int], int] = {}
+    for idx, pull in enumerate(pulls):
+        counts: dict[int, int] = {}
+        for iid, num in pull:
+            counts[int(iid)] = counts.get(int(iid), 0) + int(num)
+        groups: dict[int, dict[str, Any]] = {}
+        for iid, num in counts.items():
+            sid = _item_skill_id(iid)
+            if sid is None:
+                continue
+            sk = next((s for s in p.skills if int(s.get("id", 0)) == int(sid)), None)
+            if sk is None or int(sk.get("stage", 1) or 1) >= player_data.SKILL_STAGE_MAX:
+                continue
+            q = hero_collect_data.SKILL_ITEM_QUALITY.get(20000 + (sid % 100000))
+            if q == AUTO_STAGE_QUALITY_BLUE and not blue:
+                continue
+            if q == AUTO_STAGE_QUALITY_PURPLE and not purple:
+                continue
+            if q not in (AUTO_STAGE_QUALITY_BLUE, AUTO_STAGE_QUALITY_PURPLE):
+                continue
+            g = groups.setdefault(int(sid), {"sk": sk, "items": {}})
+            g["items"][iid] = g["items"].get(iid, 0) + int(num)
+        for sid in sorted(groups):
+            g = groups[sid]
+            sk = g["sk"]
+            cur = int(sk.get("stage", 1) or 1)
+            if cur >= player_data.SKILL_STAGE_MAX:
+                continue
+            need = int(player_data.SKILL_STAGE_SACRED_COST.get(cur + 1, 1))
+            sacred = player_data.skill_sacred_item(int(sid))
+            pulled = sum(int(n) for n in g["items"].values())
+            bag = int(player_data.item_count(p, sacred))
+            if pulled + bag < need:
+                continue
+            use_pulled = min(pulled, need)
+            use_bag = need - use_pulled
+            left = use_pulled
+            for iid in sorted(g["items"]):
+                if left <= 0:
+                    break
+                take = min(int(g["items"][iid]), left)
+                if take > 0:
+                    consumed[(idx, iid)] = consumed.get((idx, iid), 0) + take
+                    left -= take
+            if use_bag > 0:
+                player_data.add_item(p, sacred, -use_bag)
+            # 与 1026 同口径记录升阶消耗信物（1346 技能重置返还用）
+            book = p.skill_cost_sacred.get(str(int(sid)))
+            if not isinstance(book, dict):
+                book = {}
+                p.skill_cost_sacred[str(int(sid))] = book
+            book[str(int(sacred))] = int(book.get(str(int(sacred)), 0) or 0) + int(need)
+            sk["stage"] = cur + 1
+            hero_id = next(
+                (
+                    int(h.get("id", 0))
+                    for h in p.heroes
+                    if int(sid) in [int(x) for x in (h.get("skills") or [])]
+                ),
+                0,
+            )
+            stats["stage_up"].append(
+                {
+                    "skillId": int(sid),
+                    "from": cur,
+                    "to": cur + 1,
+                    "need": need,
+                    "usedFromPull": use_pulled,
+                    "usedFromBag": use_bag,
+                    "item": int(sacred),
+                }
+            )
+            stats["info"].append(
+                {
+                    "skillId": int(sid),
+                    "heroId": int(hero_id),
+                    "stageLevel": cur + 1,
+                    "rewardId": 0,
+                    "stageCurLevel": cur,
+                    "index": idx,
+                }
+            )
+    if consumed:
+        remaining: list[list[tuple[int, int]]] = []
+        for idx, pull in enumerate(pulls):
+            row: list[tuple[int, int]] = []
+            for iid, num in pull:
+                n = int(num) - consumed.get((idx, int(iid)), 0)
+                if n > 0:
+                    row.append((int(iid), n))
+            remaining.append(row)
+        stats["remaining"] = remaining
+    return stats
+
+
 def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
     """Handle RecruitHero_C2S (492).  Returns info dict for logging/response."""
     pool_id = proto.first_varint(fields, 1, 0) or 1
@@ -471,6 +606,10 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
     pay_mode = proto.first_varint(fields, 8, 0)
     is_free = bool(proto.first_varint(fields, 7, 0))
     auto_map = parse_auto_decompose(fields)
+    auto_stage_blue = bool(proto.first_varint(fields, 9, 0))
+    auto_stage_purple = bool(proto.first_varint(fields, 10, 0))
+    # 自动进阶对连续招募不生效（rule 3）：连续招募 = recruitType 4/6 或 continueRecruitNum>1
+    is_continue_recruit = int(recruit_type) in (4, 6) or int(continue_num or 0) > 1
     if recruit_type == 2:
         count = 5
     elif recruit_type == 3:
@@ -575,7 +714,11 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
 
     # E4b：招募所得入包 + 技能卡自动分解（在招募扣费之后结算，使用扣费后的余额）。
     # 注意：gained_skill 已含“卡池固定技能点”，自动分解所得在其后累加（493 field3 为总量）。
-    rewards = apply_auto_decompose(p, pulls, auto_map)
+    # Round 131：自动进阶优先于自动分解（rule 1）
+    stage_res = apply_auto_stage_up(
+        p, pulls, auto_stage_blue, auto_stage_purple, is_continue_recruit
+    )
+    rewards = apply_auto_decompose(p, stage_res["remaining"], auto_map)
     auto_gain = int(rewards["gain"])
     gained_skill = int(gained_skill) + auto_gain
 
@@ -655,6 +798,18 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
     if int(rewards["decompose_num"]) > 0:
         out += proto.vint(5, int(rewards["decompose_num"]))  # decomposeNum
     out += proto.vint(10, int(pay_mode or 0))  # payMode
+    for _st in stage_res["info"]:
+        # field12 levelUpStageInfo: repeated LevelUpStageInfo
+        # {1:skillId, 2:heroId, 3:stageLevel, 4:rewardId, 5:stageCurLevel, 6:index}
+        out += proto.message(
+            12,
+            proto.vint(1, int(_st["skillId"]))
+            + proto.vint(2, int(_st["heroId"]))
+            + proto.vint(3, int(_st["stageLevel"]))
+            + proto.vint(4, int(_st["rewardId"]))
+            + proto.vint(5, int(_st["stageCurLevel"]))
+            + proto.vint(6, int(_st["index"])),
+        )
     for _idx, _iid in enumerate(rewards["decomposed"]):
         # field13 newDecomposeItems: repeated DecomposeItemInfo{1:index, 2:itemId}
         out += proto.message(13, proto.vint(1, int(_idx)) + proto.vint(2, int(_iid)))
@@ -678,6 +833,8 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
         "decompose_num": int(rewards["decompose_num"]),
         "auto_gain": auto_gain,
         "decomposed": rewards["decomposed"],
+        "auto_stage_up": stage_res["stage_up"],
+        "auto_stage_info": stage_res["info"],
     }
 
 

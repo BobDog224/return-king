@@ -1432,3 +1432,14 @@ python -m unittest discover -s server\tests -v
 - **边界（如实）**：`HeroSkillQualityConf`/`HeroTalentConfData` AOEPBIN 不可读（4★ 费用 UI 还原、8–10 外推、其它品质未对照）；`oneKeyLv>0`、单技能 1020、1842 批量仅单测；5999 未实现；一键拆卸非新手期禁用/80% 未建模（当前 oneKey 一律 100%），阶/信物不重置；`GetSkillLevelInMax`/天赋上限依赖保留说明。
 - **证据**：`analysis/r130_d12_d5_d17_evidence.md`、`analysis/r130_skill_evidence_server_log.txt`（47 行）、图 491–504、清单 §CS。
 - **下一批**：技能效果按 `CombatHeroSkillConf_24_merge` 接入（12 技能/7 级效果；本轮已勘查：f2 描述+f7 效果数组，字段为嵌套参数/条件，需专项设计）→ 抽卡 D6–D10/D18b → D13 悬项（1031/244 入口、属性点差异）→ D15 天赋（AOEPBIN）/D16 装备 → D17 剩余（1346、1948/2936/1219/1905、5999）。
+
+## 102. Round 131（2026-12-29）：D10 招募「自动进阶」三星/四星实机打通（492 field9/10 → 493 field12）
+
+- **入口/规则**：招募页「自动分解」下拉 → 「自动进阶 三星/四星」（图 507/r1971）；`ⓘ` 原文：①同时勾选时优先自动进阶、后自动分解；②升阶需 2 信物时消耗背包 1 个可用信物；③连续招募不生效（图 505/r1964）。技能卡 20034/信物 22034 文案（TextClientzh_CN）确认映射与用途。
+- **协议**：492 field9 `isBlueAutoStageUp`/field10 `isPurpleAutoStageUp`（实机 `...4801...5001`）；493 field12 `levelUpStageInfo{skillId,heroId,stageLevel,rewardId,stageCurLevel,index}`（抓包 `620e08f59a0c10001802200028013000`）驱动结果页「已进阶 X阶▶Y阶」（图 508/r1973、509/r1978）。
+- **服务端**：`apply_auto_stage_up`（在自动分解前）：Q3/Q4 已学习技能、`need=SKILL_STAGE_SACRED_COST`，抽到卡/信物等价 1 信物、不足（仅 need=2）扣背包信物 1 个；成功 stage+1、`skill_cost_sacred` 记账（同 1026）、卡/信物不分解不入包；`recruitType 4/6 或 continueRecruitNum>1` 跳过；写 493 field12；日志 `autoStageUp`。
+- **实机（pool 600 单抽；测试种子验证后恢复干净存档）**：10:06:06 抽 20053 锐锋 → `from:1,to:2,need:1,usedFromPull:1,usedFromBag:0`，「已进阶 1阶▶2阶」；10:07:36 预置 stage3+背包 22053×1 → `from:3,to:4,need:2,usedFromPull:1,usedFromBag:1`，「已进阶 3阶▶4阶」，存档 stage4、背包 22053 0、cost_sacred {'22053':3}；10:08:43 同开自动分解3星抽 20049 → 进阶优先（decomposeNum=0）；10:08:48 再抽 20049（4 阶、背包信物耗尽）→ 转自动分解（-50 铜币、+20 技能点、`autoDecompose=[20049]`）。
+- **测试（154→155 项 OK）**：新增 `test_recruit_auto_stage_up_492_493`（四星 1→2/2→3/3→4/4→5 边界、仅三星不进阶、连续招募跳过、自动进阶优先于自动分解、field12、记账、存档）。
+- **边界（如实）**：抽到 200xx 卡按 1 信物等价进阶为自建还原（官方卡→信物/未学习解锁未抓包）；`rewardId` 官方语义未知（本服 0）；`heroId` 取首位装配英雄；连续招募 UI 未定位（仅单测）；连续招募滑块/自动停止、心愿、奖池推荐仍未做。
+- **证据**：`analysis/r131_d10_auto_stage_up_evidence.md`、`analysis/r131_auto_stage_up_server_log.txt`（42 行）、图 505–510、清单 §CS。
+- **下一批**：技能效果按 `CombatHeroSkillConf_24_merge` 接入（12 技能/7 级效果）→ 抽卡 D6/D7/D8/D9/D18b 收尾 → D13 悬项（1031/244 入口、属性点差异）→ D15/D16（AOEPBIN）→ D17 剩余（1346、1948/2936/1219/1905、5999）→ D10 连续招募/心愿/奖池推荐。
