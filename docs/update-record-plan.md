@@ -2024,7 +2024,7 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 存档恢复干净（15 英雄/22 道具/7003=150/coins15=1000013746/hero_arms=[]/无 talents）；证据 `analysis/r160_equip_unequip_evidence.md`、`r160_equip_unequip_live_log*.txt`、图 726–731；文档 清单 D16/§CS Round 160、README §131、本 §156。
 - 下一批：D16 续 → D15 第二装配槽判定源/839/觉醒 → D13 入口 → D17 实机入口 → D10 复刻选池线索。
 
-## 157. Round 161（2026-12-29）：D16 装备重置实机闭环（552 精炼/雕纹字段 + 3659 ResetArms → 3660；198 项测试）
+## 157. Round 161（2026-12-29）：D16 装备重置主流程实机（成功弹窗返还明细 ⚠️）（552 精炼/雕纹字段 + 3659 ResetArms → 3660；198 项测试）
 
 - 552 `heroArmsInfo(190)` 补发 `refiningInfo(7)`（curNodeId/unlockedNodeId/usingCoreInfo）与 `attrGroup(6)` → 详情页精炼“寻常一”（r2530）、重置页“培养消耗 熔火石 ×1”+「重置」（r2533）；缺 attrGroup 点重置会 Lua nil（ResetRight:188）。
 - 确认弹窗（r2535）→ 实抓 `CSHeader type=3659 body=2 0802` = {1: armsId=2}；旧服务端 generic-empty → ResetSucc `config nil`。
@@ -2034,7 +2034,7 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 存档恢复干净（15 英雄/22 道具/7003=150/coins15=1000013746/hero_arms=[]/无 25034）；证据 `analysis/r161_reset_arms_evidence.md`、`r161_reset_arms_live_log*.txt`、图 732–738；文档 清单 D16/§CS Round 161、README §132、本 §157。
 - 下一批：D16 续（ResetSucc 返还项、符文石返还/冷却、3655 拓印、3618 分解、3607 ForgeArms、精炼/雕纹）→ D15 第二装配槽判定源/839/觉醒 → D13 入口 → D17 实机入口 → D10 复刻选池线索。
 
-## 158. Round 162（2026-12-29）：D16 重置弹窗 config nil 根因定位 + 552 健壮性 + 重置复验（199 项测试）
+## 158. Round 162（2026-12-29）：D16 重置弹窗 config nil 根因定位 + 552 健壮性 + 重置主流程复验（成功弹窗返还明细仍 ⚠️）（199 项测试）
 
 - Frida 重导 Lua 堆（r162mem）：`PopupBox_EquipageResetSucc.lua` 主 proto 用 `attrGroup.attId → GetArmCurveAttributeConfDataById(attId).slotId`；注入的 attId=1/2 非法（合法 10101/10102/10201…）→ line 161 `config nil`；换合法 10101/10102 后 config nil 消失（余 line 160 合成字段局部报错，与 3660 无关）。
 - `_hero_arms_info` 对 `unlockedNodeId` int 容错（误注入 int 致 552 TypeError→客户端连接失败 1000011，修复后正常）。
@@ -2043,3 +2043,4 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 存档恢复干净（15 英雄/22 道具/7003=150/coins15=1000013746/hero_arms=[]/无 25034）；证据 `analysis/r162_reset_succ_probe_evidence.md`、`r162_reset_succ_probe_live_log*.txt`、图 739–740；文档 清单 D16/§CS Round 162、README §133、本 §158。
 - 下一批：D16 续（ResetSucc 合成字段/真实雕纹、符文石返还/冷却、3655 拓印、3618 分解、3607 ForgeArms）→ D15 第二装配槽判定源/839/觉醒 → D13 入口 → D17 实机入口 → D10 复刻选池线索。
 
+- 监督口径（R163 修正）：R161/R162 为“重置主流程实机 ✅ / 成功弹窗返还明细 ⚠️”，不称“重置闭环”（成功弹窗返还明细未对齐）。

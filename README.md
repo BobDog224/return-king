@@ -1843,7 +1843,7 @@ python -m unittest discover -s server\tests -v
 - **证据/文档**：`analysis/r160_equip_unequip_evidence.md`、`r160_equip_unequip_live_log.txt`（11 行）、`r160_equip_unequip_live_logcat.txt`（1 行）、图 726–731；清单 D16/§CS Round 160、README §131、update-record §156。
 - **下一批**：D16 续（3618 分解、3659 重置〔需精炼/雕纹进度〕、3655 拓印、3607 ForgeArms、精炼/符文石/雕纹）→ D15 第二装配槽判定源/839/觉醒 → D13 入口 → D17 实机入口 → D10 复刻选池线索。
 
-## 132. Round 161（2026-12-29）：D16 装备重置实机闭环——补 552 精炼/雕纹字段 + 3659 `ResetArms` → 3660 返还/清零（197→198 项测试）
+## 132. Round 161（2026-12-29）：D16 装备重置主流程实机（成功弹窗返还明细 ⚠️）——补 552 精炼/雕纹字段 + 3659 `ResetArms` → 3660 返还/清零（197→198 项测试）
 
 - **目标**：续 R160 勘查——`PopupBox_EquipageResetRight`（装备重置）需先有“培养”进度才出「重置」按钮；打通“注入精炼 → 重置 → 返还”并实现 3659。
 - **发现 1**：`_hero_arms_info` 原只发 arms 的 1/2/3；补发 `proto_HeroArms.refiningInfo(7)`（`{1:curNodeId, 2:unlockedNodeId, 3:usingCoreInfo, 4:isFullRefining}`）后，详情页精炼显示 **“寻常一”**（r2530；`ArmsRefiningConfig` 百里剑 200050 节点 101）。
@@ -1856,7 +1856,7 @@ python -m unittest discover -s server\tests -v
 - **干净态**：备份 `_save_before_r161.json`；注入 arms 1–3 + uid2 精炼/attrGroup/穿戴；收尾恢复干净档并核对：15 英雄/22 道具/7003=150/coins15=1000013746/hero_arms=[]/无 last_equip_arm_id/无 25034；主城（r2541）；服务端运行中（新代码）。
 - **证据/文档**：`analysis/r161_reset_arms_evidence.md`、`r161_reset_arms_live_log.txt`（11 行）、`r161_reset_arms_live_logcat.txt`（5 行）、图 732–738；清单 D16/§CS Round 161、README §132、update-record §157。
 
-## 133. Round 162（2026-12-29）：D16 重置弹窗 `config nil` 根因定位（雕纹 attId 合法性）+ 552 字段健壮性 + 重置实机复验（198→199 项测试）
+## 133. Round 162（2026-12-29）：D16 重置弹窗 `config nil` 根因定位（雕纹 attId 合法性）+ 552 字段健壮性 + 重置主流程复验（成功弹窗返还明细仍 ⚠️）（198→199 项测试）
 
 - **目标**：收尾 R161 遗留——`PopupBox_EquipageResetSucc.lua:161 attempt to index a nil value (local 'config')` 是否因 3660 返还项结构不对。
 - **根因（Frida 重新导出 Lua 堆 `analysis/r162mem/arena.bin`，脚本已载入内存）**：`PopupBox_EquipageResetSucc.lua` 主 proto（line 36–210）处理 `current.attrGroup`：`config = mgr.cfg.GetArmCurveAttributeConfDataById(attId)` → `config.slotId`（disasm 295–331）。R161 合成的 `attId=1/2` **不在 `ArmCurveAttributeConfData`**（合法 id：10101 武力攻击/10102 谋略攻击/10201/10301/10401/20101…，20 行）→ nil → line 161 报错。改用合法 **attId 10101/10102** 复验：`config nil` 消失（余 `ResetSucc.lua:160` 合成 `curveArrts` 字段不全的局部报错）→ **与 3660 返还项无关**。
@@ -1868,3 +1868,4 @@ python -m unittest discover -s server\tests -v
 - **证据/文档**：`analysis/r162_reset_succ_probe_evidence.md`、`r162_reset_succ_probe_live_log.txt`（6 行）、`r162_reset_succ_probe_live_logcat.txt`（5 行）、`r162_dump_mem.py`（`r162mem/arena.bin` 仅本地）、图 739–740；清单 D16/§CS Round 162、README §133、update-record §158。
 - **下一批**：D16 续（ResetSucc 合成 attrGroup 字段/真实雕纹、符文石返还/冷却、3655 拓印、3618 分解、3607 ForgeArms、精炼/雕纹）→ D15 第二装配槽判定源/839/觉醒 → D13 入口 → D17 实机入口 → D10 复刻选池线索。
 
+- **监督口径（R163 修正）**：R161/R162 应表述为“**重置主流程实机 ✅ / 成功弹窗返还明细 ⚠️**”（`ResetSucc` 返还明细仍未对齐：R162 已定位 `config nil` 根因为合成雕纹 `attId` 非法，但合成数据下仍报 `line 160` 局部错误）；成功弹窗**无报错**实机验证前不称“重置闭环”。
