@@ -2210,3 +2210,14 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 干净存档 `_save_before_r173.json` 恢复，默认重启；证据 `analysis/r179_stone_evidence.md`、`r179_stone_live_log.txt`、图 887–897；文档 清单 D16/§CS Round 179、README §150、本 §175。
 - 下一批：D16 符文石收尾（3680–3687 + 获取 + 词条联动）→ 雕纹 3651/3652 → D15 判定源 → H7 其余榜 → D10 剩余。
 
+## 176. Round 180（2026-12-30）：D16 符文石收尾【3682 分解 / 3686 锁定 / 3680 合成实机 ✅；3684 仅协议+单测 ⚠️】——背包符文石页/分解弹窗/合成界面（233 项测试）
+
+- 配置/规则：`StoneDecomposeConfData`（0→1000/1→2000/2→5000/3→10000 铜币=coins["2"]）；`ArmsStoneComposeConfData` 7 行按 (rank1,rank2) 给结果 rank 权重（(1,1)=0/9700/300/0，实机预览 3%/97%）；`ArmsStoneEntriesComposeConfData` 9 行词条数权重（f5/f6/f7=P(0/1/2 词条)）；`StoneMiscConfData{10..14}`=蒙尘/传承/衍变/粹炼/点石成金。自建 ⚠️：同类型/rank≥1/未锁/未镶；tid=112000+rank*10+(type+1)；showId 取该 rank 首组 4 个；词条取两石 properties 并集、propVal 取大；desc=ComposeResult0；多对批量原子校验。
+- 协议：`DecomposeStone 3682{1:packed stoneIds}→3683{1:num}`（实抓 `0a020201`=[2,1]、`0a0104`=[4]）；`ChangeStoneLockState 3686{1:stoneId,2:state}→3687{}`（实抓 `10010802/10010803/10000803/10010808`）；`ComposeStone 3680{2:[{1:stoneId1,2:stoneId2}]}→3681{3:[{1:newStoneId,2:desc}]}`（实抓 `120408031006`）；`SetAutoDecomposeStone 3684/3685` 未实机 ⚠️。
+- 客户端依据：r180mem/r180mem2 转储（新 arena 基址 `0x31362000000`，`analysis/r180_dump_mem2.py`/`r180_dump_mem3.py`）反汇编 `Menu_EquipageCameoSynthesis`（chunk 918–948 合成请求/回调、640–689 结果页）与 `PopupBox_EquipageCameoResolve`（chunk 223–233 分解请求等）→ 3681 回调按 newStoneId 取新石、desc 为状态文本 key，故回包 `[552, 3681]`。
+- 服务端：`server/equip_stone.py` +`_varints_from_field/decompose_stone/change_lock_state/set_auto_decompose/_show_ids_of_rank/_parse_compose_items/_weighted/compose_stone`；`server/game_logic.py` +3680/3682/3684/3686 分支；`server/tests/test_protocol.py` +2 测试 → **232→233 OK**。
+- 实机（23:54–00:28，r2913–r2963，图 899–921）：r2920 背包符文石页 4/300→r2921 首次锁定抓包→r2922/r2923 分解弹窗+全部放入（铜币 2000）→r2934 重进 2/300→r2935 锁形（3686→3687+552）→r2936 解锁→r2939/r2940 铁匠铺「符文石合成」→r2943 2 枚辉石→r2947 预览→r2948 占位结果页→r2951 结果页（辉石·晖/「蒙尘」/英雄谋略 0.25）→r2952 列表仅新石→r2957 背包 2/300→r2959 重启后锁形保持→r2960 排除锁定仅 1000→r2963 **1/300**。
+- 未闭环 ⚠️：3684 自动分解无实机 UI 入口/触发未做；合成仅 ComposeResult0「蒙尘」；批量合成 `PopupBox_EquipageCameoBatch`/快速合成/合成界面上锁/结果页去镶嵌/分享未实机；客户端预览 r2947 词条 10%/10%/10% 与属性名字 9.99~99.99 + RefreshRight L561 报错、分解弹窗不自动刷新（重进正确）；获取途径未做（注入）；词条→属性/战力/评分未验证。
+- 干净存档恢复（`_save_before_r173.json`）+ 默认重启 + 干净主城终图；证据 `analysis/r180_stone_evidence.md`、`r180_stone_live_log.txt`、图 899–921；文档 清单 D16/§CS Round 180、README §151、本 §176。
+- 下一批：D16 剩余收尾（3684 入口/自动分解触发、合成其余状态/批量/快速合成、词条联动、获取途径）→ 雕纹 3651/3652 → D15 判定源 → H7 其余榜 → D10 剩余。
+

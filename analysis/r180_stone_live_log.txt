@@ -1,0 +1,37 @@
+2026-12-29 23:54:31,617 INFO cfdg.game: client #1 CSHeader type=3686(cmd3686) seq=57 err=0 body=4 10010802
+2026-12-29 23:54:31,618 INFO cfdg.game: client #1 sent ? S2C type=3687 (21 bytes) note=generic-empty hex=001308e71c10392891ca8a94ac3430c1ca8a94ac34
+2026-12-29 23:55:10,439 INFO cfdg.game: client #1 CSHeader type=3682(cmd3682) seq=65 err=0 body=4 0a020201
+2026-12-29 23:55:10,440 INFO cfdg.game: client #1 sent ? S2C type=3683 (21 bytes) note=generic-empty hex=001308e31c104128a1f98c94ac3430e8f98c94ac34
+2026-12-29 23:56:32,344 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 23:57:02,550 INFO cfdg.game: client #1 CSHeader type=3682(cmd3682) seq=25 err=0 body=4 0a020201
+2026-12-29 23:57:02,553 INFO cfdg.logic: DecomposeStone ok stoneIds=[1, 2] num=2000 coin_key=2 coin_added=2000 stones_left=2
+2026-12-29 23:57:02,560 INFO cfdg.game: client #1 sent ? S2C type=3683 (24 bytes) note=decompose-stone ids=[1, 2] num=2000 hex=001308e31c1019288be59394ac3430dfe59394ac3408d00f
+2026-12-29 23:57:02,560 INFO cfdg.game: client #1 sent ? S2C type=552 (11750 bytes) note=RootAttrNtf(decompose stone)
+2026-12-30 00:05:02,722 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-30 00:07:09,995 INFO cfdg.game: client #3 CSHeader type=3686(cmd3686) seq=61 err=0 body=4 10010803
+2026-12-30 00:07:09,997 INFO cfdg.logic: ChangeStoneLockState ok stoneId=3 locked=True
+2026-12-30 00:07:10,004 INFO cfdg.game: client #3 sent ? S2C type=3687 (21 bytes) note=change-stone-lock 3 locked=True hex=001308e71c103d28e7eeb894ac3430b4efb894ac34
+2026-12-30 00:07:10,005 INFO cfdg.game: client #3 sent ? S2C type=552 (11808 bytes) note=RootAttrNtf(change stone lock)
+2026-12-30 00:07:23,055 INFO cfdg.game: client #3 CSHeader type=3686(cmd3686) seq=68 err=0 body=4 10000803
+2026-12-30 00:07:23,057 INFO cfdg.logic: ChangeStoneLockState ok stoneId=3 locked=False
+2026-12-30 00:07:23,064 INFO cfdg.game: client #3 sent ? S2C type=3687 (21 bytes) note=change-stone-lock 3 locked=False hex=001308e71c104428f7d4b994ac3430b8d5b994ac34
+2026-12-30 00:07:23,065 INFO cfdg.game: client #3 sent ? S2C type=552 (11806 bytes) note=RootAttrNtf(change stone lock)
+2026-12-30 00:09:45,627 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-30 00:10:31,361 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-30 00:12:04,125 INFO cfdg.game: client #1 CSHeader type=3680(cmd3680) seq=34 err=0 body=6 120408031006
+2026-12-30 00:12:04,126 INFO cfdg.game: client #1 sent ? S2C type=3681 (21 bytes) note=generic-empty hex=001308e11c102228e4e8ca94ac34309de9ca94ac34
+2026-12-30 00:16:30,214 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-30 00:17:13,254 INFO cfdg.game: client #1 CSHeader type=3680(cmd3680) seq=26 err=0 body=6 120408031006
+2026-12-30 00:17:13,258 INFO cfdg.logic: ComposeStone ok consumed=[3, 6] results=[(8, 112011, 7, 1, [{'propId': 2, 'propVal': 0.25}])] stones_left=2
+2026-12-30 00:17:13,265 INFO cfdg.game: client #1 sent ? S2C type=552 (11804 bytes) note=RootAttrNtf(compose stone)
+2026-12-30 00:17:13,266 INFO cfdg.game: client #1 sent ? S2C type=3681 (57 bytes) note=compose-stone new=[8] hex=001308e11c101a28e4d7dd94ac3430b1d8dd94ac341a220808121e45717569706d656e745f53746f6e655f436f6d706f7365526573756c7430
+2026-12-30 00:19:49,292 INFO cfdg.game: client #1 CSHeader type=3686(cmd3686) seq=81 err=0 body=4 10010808
+2026-12-30 00:19:49,294 INFO cfdg.logic: ChangeStoneLockState ok stoneId=8 locked=True
+2026-12-30 00:19:49,301 INFO cfdg.game: client #1 sent ? S2C type=3687 (21 bytes) note=change-stone-lock 8 locked=True hex=001308e71c105128e69ae794ac3430b49be794ac34
+2026-12-30 00:19:49,302 INFO cfdg.game: client #1 sent ? S2C type=552 (11806 bytes) note=RootAttrNtf(change stone lock)
+2026-12-30 00:20:15,311 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-30 00:20:51,207 INFO cfdg.game: client #1 CSHeader type=3682(cmd3682) seq=26 err=0 body=3 0a0104
+2026-12-30 00:20:51,209 INFO cfdg.logic: DecomposeStone ok stoneIds=[4] num=1000 coin_key=2 coin_added=1000 stones_left=1
+2026-12-30 00:20:51,216 INFO cfdg.game: client #1 sent ? S2C type=3683 (24 bytes) note=decompose-stone ids=[4] num=1000 hex=001308e31c101a28c0feea94ac343090ffea94ac3408e807
+2026-12-30 00:20:51,217 INFO cfdg.game: client #1 sent ? S2C type=552 (11779 bytes) note=RootAttrNtf(decompose stone)
+2026-12-30 00:27:33,251 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387

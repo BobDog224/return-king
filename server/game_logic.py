@@ -3445,6 +3445,83 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf(curve point)"),
         ]
 
+    if t == 3680:  # ComposeStone_C2S {2: repeated ComposeStoneItem{1:stoneId1,2:stoneId2}} → 3681 {3:resItems} + 552
+        # Round 180（D16 符文石）：铁匠铺→「符文石合成」→ Menu_EquipageCameoSynthesis；实抓
+        # `3680 seq=34 body=6 120408031006`（pairs=[{1:3,2:6}]）。结果 rank/词条数按官方配置
+        # ArmsStoneComposeConfData / ArmsStoneEntriesComposeConfData 权重自建 ⚠️；新石入包，先发 552
+        # 再发 3681（客户端 3681 回调按 newStoneId 从用户数据取新石渲染结果页）。desc=ComposeResult0 文本 key。
+        player = _ensure_player(state)
+        info = equip_stone.compose_stone(player, proto.as_dict(body))
+        if not info.get("ok"):
+            log.info("ComposeStone rejected pairs=%s: %s", info.get("pairs"), info.get("error"))
+            return [Reply(3681, b"", note=str(info.get("error") or "compose-rejected"), error_code=1, error_msg=str(info.get("error") or ""))]
+        state.store.save(player)
+        res_items = b""
+        for r in info.get("results") or []:
+            item = proto.vint(1, int(r.get("newStoneId", 0) or 0)) + proto.string(2, str(r.get("desc") or ""))
+            res_items += proto.message(3, item)
+        log.info(
+            "ComposeStone ok consumed=%s results=%s stones_left=%d",
+            info.get("consumed"),
+            [(r.get("newStoneId"), r.get("tid"), r.get("showId"), r.get("rank"), r.get("properties")) for r in (info.get("results") or [])],
+            len(player.stones or []),
+        )
+        return [
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf(compose stone)"),
+            Reply(3681, res_items, note=f"compose-stone new={[r.get('newStoneId') for r in (info.get('results') or [])]}"),
+        ]
+
+    if t == 3682:  # DecomposeStone_C2S {1: repeated stoneId(packed)} → 3683 {1:num} + 552（符文石分解）
+        # Round 180（D16 符文石）：背包→符文石→「批量分解」→ PopupBox_EquipageCameoResolve → 分解；
+        # 实抓 23:55:10 `3682 seq=65 body=4 0a020201`（stoneIds=[2,1]）。配置 StoneDecomposeConfData
+        # rank→铜币 1000/2000/5000/10000；3683 num=合计铜币，铜币加 coins["2"]（COIN_COPPER）。自建 ⚠️。
+        player = _ensure_player(state)
+        info = equip_stone.decompose_stone(player, proto.as_dict(body))
+        if not info.get("ok"):
+            log.info(
+                "DecomposeStone rejected stoneIds=%s: %s", info.get("stoneIds"), info.get("error"),
+            )
+            return [Reply(3683, proto.vint(1, 0), note=str(info.get("error") or "decompose-rejected"), error_code=1, error_msg=str(info.get("error") or ""))]
+        state.store.save(player)
+        log.info(
+            "DecomposeStone ok stoneIds=%s num=%s coin_key=%s coin_added=%s stones_left=%d",
+            info.get("stone_ids"), info.get("num"), info.get("coin_key"), info.get("coin_added"),
+            len(player.stones or []),
+        )
+        return [
+            Reply(3683, proto.vint(1, int(info.get("num", 0) or 0)), note=f"decompose-stone ids={info.get('stone_ids')} num={info.get('num')}"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf(decompose stone)"),
+        ]
+
+    if t == 3684:  # SetAutoDecomposeStone_C2S {1:autoDecompose bool} → 3685（空）+ 552（符文石自动分解开关）
+        # Round 180（D16 符文石）：仅记录 `stone_auto_decompose` 并经 552 stoneInfo.autoDecompose(2) 下发；
+        # 自动分解实际触发未实现（符文石获取途径未做）⚠️。
+        player = _ensure_player(state)
+        info = equip_stone.set_auto_decompose(player, proto.as_dict(body))
+        state.store.save(player)
+        log.info("SetAutoDecomposeStone ok autoDecompose=%s", info.get("auto_decompose"))
+        return [
+            Reply(3685, b"", note=f"set-auto-decompose {info.get('auto_decompose')}"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf(auto decompose)"),
+        ]
+
+    if t == 3686:  # ChangeStoneLockState_C2S {1:stoneId, 2:state bool} → 3687（空）+ 552（符文石锁定/解锁）
+        # Round 180（D16 符文石）：背包符文石页选中石→右下锁按钮；实抓 23:54:31 `3686 seq=57 body=4 10010802`
+        # = {1:stoneId=2, 2:state=true}。锁定后不可镶嵌（STONE_LOCKED）、不可分解。
+        player = _ensure_player(state)
+        info = equip_stone.change_lock_state(player, proto.as_dict(body))
+        if not info.get("ok"):
+            log.info(
+                "ChangeStoneLockState rejected stoneId=%s: %s", info.get("stoneId"), info.get("error"),
+            )
+            return [Reply(3687, b"", note=str(info.get("error") or "lock-rejected"), error_code=1, error_msg=str(info.get("error") or ""))]
+        state.store.save(player)
+        log.info("ChangeStoneLockState ok stoneId=%s locked=%s", info.get("stone_id"), info.get("locked"))
+        return [
+            Reply(3687, b"", note=f"change-stone-lock {info.get('stone_id')} locked={info.get('locked')}"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf(change stone lock)"),
+        ]
+
     if t == 3678:  # MountStone_C2S {1:armsId, 2:slotIdx, 3:stoneId, 4:opType} → 3679（空）+ 552（符文石镶嵌/卸下）
         # Round 179（D16 符文石/Cameo）：装备详情「符文石」3 槽 → PopupBox_EqiupageCameoChange 选石 →
         # ReqMountStoneA2S{armsId, slotIdx, stoneId, opType}（卸下 opType=1；r179mem 反汇编）。

@@ -11534,6 +11534,210 @@ class Round179StoneTests(unittest.TestCase):
             saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
             self.assertEqual(saved["hero_arms"][1]["stoneInfo"]["mountStones"], [{"slotIdx": 2, "stoneId": 3}])
 
+    def test_decompose_lock_auto_round180(self):
+        """R180：3682 批量分解（packed stoneIds→3683 num 铜币）、3686 锁定/解锁、3684 自动分解开关。
+
+        实抓：3682 `body=4 0a020201`（stoneIds=[2,1]）；3686 `body=4 10010802`（{1:2,2:true}）。
+        配置 StoneDecomposeConfData rank→铜币 0→1000/1→2000/2→5000/3→10000；铜币=coins["2"]；
+        锁定/已镶嵌的符石不可分解；分解后从 stones 移除（552 全量 cleared 快照）。
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            a, b, c, d = self._prep(p)  # 1 方rank0 / 2 方rank1(紫) / 3 六角rank0 / 4 方rank0 锁定
+            coin_before = int(p.coins.get("2", 0) or 0)
+
+            def send(t, body, seq=60):
+                return game_logic.handle_message(state, make_frame(t, seq, body))
+
+            # 3686 锁定 id2 → 3687 + 552
+            r = send(3686, proto.vint(1, 2) + proto.vint(2, 1))
+            self.assertEqual([x.msg_type for x in r], [3687, 552], [x.note for x in r])
+            self.assertEqual(r[0].error_code, 0)
+            self.assertEqual(r[0].body, b"")
+            self.assertTrue(b["locked"])
+            _, sm = self._stone_info_map(p)
+            self.assertIn(7, sm[2])
+            # 锁定石分解 → STONE_LOCKED 不改档
+            r = send(3682, b"\x0a\x01\x02")
+            self.assertEqual([x.msg_type for x in r], [3683])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "STONE_LOCKED"))
+            self.assertEqual(len(p.stones), 4)
+            # 3686 解锁 id2 → locked=false
+            r = send(3686, proto.vint(1, 2) + proto.vint(2, 0))
+            self.assertEqual([x.msg_type for x in r], [3687, 552])
+            self.assertFalse(b["locked"])
+            _, sm = self._stone_info_map(p)
+            self.assertNotIn(7, sm[2])
+            # 镶嵌 c(id3 六角) → arm2 slot2；已镶嵌石分解 → STONE_MOUNTED
+            r = send(3678, proto.vint(1, 2) + proto.vint(2, 2) + proto.vint(3, 3) + proto.vint(4, 0))
+            self.assertEqual([x.msg_type for x in r], [3679, 552])
+            r = send(3682, proto.packed_varints(1, [3]))
+            self.assertEqual([x.msg_type for x in r], [3683])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "STONE_MOUNTED"))
+            # 3682 批量分解 [2, 1]（实抓 body 0a020201）：rank1 2000 + rank0 1000 = 3000 铜币
+            r = send(3682, bytes.fromhex("0a020201"))
+            self.assertEqual([x.msg_type for x in r], [3683, 552], [x.note for x in r])
+            self.assertEqual(r[0].error_code, 0)
+            num = int(proto.first_varint(proto.as_dict(r[0].body), 1))
+            self.assertEqual(num, 3000)
+            self.assertEqual(int(p.coins.get("2", 0) or 0), coin_before + 3000)
+            self.assertEqual([s["id"] for s in p.stones], [3, 4])
+            _, sm = self._stone_info_map(p)
+            self.assertEqual(sorted(sm.keys()), [3, 4])
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            self.assertEqual([s["id"] for s in saved["stones"]], [3, 4])
+            self.assertEqual(int(saved["coins"]["2"]), coin_before + 3000)
+            # 错误：未知石 / 空列表
+            r = send(3682, proto.packed_varints(1, [999]))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "STONE_NOT_FOUND"))
+            r = send(3682, b"")
+            self.assertEqual((r[0].error_code, r[0].note), (1, "BAD_STONE"))
+            r = send(3686, proto.vint(1, 999) + proto.vint(2, 1))
+            self.assertEqual([x.msg_type for x in r], [3687])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "STONE_NOT_FOUND"))
+            # 3684 自动分解开关：true → 552 stoneInfo field2 存在；false → 缺省
+            r = send(3684, proto.boolean(1, True))
+            self.assertEqual([x.msg_type for x in r], [3685, 552], [x.note for x in r])
+            self.assertTrue(p.stone_auto_decompose)
+            si, _ = self._stone_info_map(p)
+            self.assertIn(2, si)
+            r = send(3684, proto.boolean(1, False))
+            self.assertEqual([x.msg_type for x in r], [3685, 552])
+            self.assertFalse(p.stone_auto_decompose)
+            si, _ = self._stone_info_map(p)
+            self.assertNotIn(2, si)
+
+    def test_compose_stone_round180(self):
+        """R180：3680 ComposeStone → 3681 resItems{newStoneId, desc} + 552（符文石合成）。
+
+        实抓 `3680 seq=34 body=6 120408031006` = field2 消息 {1:3, 2:6}；3681 回调（r180mem
+        Menu_EquipageCameoSynthesis chunk 928–946）：resItems[1].newStoneId → GetUserStoneDataById
+        取新石渲染结果页；desc 可选（缺省 Equipment_Stone_ComposeResult0）。
+        自建 ⚠️：结果 rank 按 ArmsStoneComposeConfData 权重（两石 rank 排序对）；词条数按
+        ArmsStoneEntriesComposeConfData f5/f6/f7=0/1/2 词条；词条取自两石 properties 并集；同类型/rank>=1/
+        未锁/未镶嵌；先发 552 再发 3681。
+        """
+
+        class _FakeRng:
+            """确定性 rng：choices 依次返回 seq 指定下标；sample 取前 k 个；choice 取第一个。"""
+
+            def __init__(self, seq):
+                self.seq = list(seq)
+                self.i = 0
+
+            def choices(self, choices, weights=None, k=1):
+                idx = self.seq[self.i % len(self.seq)]
+                self.i += 1
+                return [choices[idx]]
+
+            def sample(self, order, k):
+                return list(order[:k])
+
+            def choice(self, seq):
+                return seq[0]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            a, b, c, d = self._prep(p)  # 1 方r0 / 2 方r1 / 3 六角r0 / 4 方r0 locked
+            b["properties"] = [{"propId": 2, "propVal": 0.25}]
+            e = equip_stone.add_stone(p, 112011, show_id=6, properties=[{"propId": 1, "propVal": 0.25}])
+            f = equip_stone.add_stone(p, 112012, show_id=18, properties=[{"propId": 3, "propVal": 0.25}])
+            self.assertEqual([a["id"], b["id"], c["id"], d["id"], e["id"], f["id"]], [1, 2, 3, 4, 5, 6])
+
+            def send(t, body, seq=34):
+                return game_logic.handle_message(state, make_frame(t, seq, body))
+
+            # 3680 请求体：field2 (repeated ComposeStoneItem) {1: stoneId1, 2: stoneId2}
+            body = proto.message(2, proto.vint(1, 2) + proto.vint(2, 5))
+            # 用确定性 rng 直接调 compose_stone（rank 权重选下标1=rank1；词条权重选下标1=1词条）
+            info = equip_stone.compose_stone(p, proto.as_dict(body), rng=_FakeRng([1, 1]))
+            self.assertTrue(info["ok"], info)
+            r0 = info["results"][0]
+            self.assertEqual((r0["tid"], r0["rank"], r0["showId"]), (112011, 1, 5))
+            self.assertEqual(r0["properties"], [{"propId": 2, "propVal": 0.25}])
+            self.assertEqual(r0["desc"], "Equipment_Stone_ComposeResult0")
+            self.assertEqual(r0["newStoneId"], 7)
+            self.assertEqual(info["consumed"], [2, 5])
+            self.assertEqual(sorted(s["id"] for s in p.stones), [1, 3, 4, 6, 7])
+
+            # 再走完整协议路径：消耗 1(方r0 不行)→ 用 6(六角r1)+? 先重置为合法对
+            p.stones = [s for s in p.stones if s["id"] != 7]
+            p.stones_next_uid = 6
+            g = equip_stone.add_stone(p, 112011, show_id=7, properties=[{"propId": 1, "propVal": 0.25}])
+            h = equip_stone.add_stone(p, 112011, show_id=8, properties=[{"propId": 4, "propVal": 0.0025}])
+            self.assertEqual((g["id"], h["id"]), (7, 8))
+            # 两枚方 r1：rank 97%→r1（下标1）；1 词条（下标1）
+            orig = equip_stone.random
+            equip_stone.random = _FakeRng([1, 1])
+            try:
+                reps = send(3680, proto.message(2, proto.vint(1, 7) + proto.vint(2, 8)))
+            finally:
+                equip_stone.random = orig
+            # 先 552 再 3681（保证客户端 3681 回调能按 newStoneId 取到新石）
+            self.assertEqual([x.msg_type for x in reps], [552, 3681], [x.note for x in reps])
+            self.assertEqual(reps[1].error_code, 0)
+            items = [proto.as_dict(bytes(raw)) for raw in proto.as_dict(reps[1].body).get(3, [])]
+            self.assertEqual(len(items), 1)
+            self.assertEqual(int(proto.first_varint(items[0], 1)), 9)
+            self.assertEqual(proto.first_bytes(items[0], 2).decode("utf-8"), "Equipment_Stone_ComposeResult0")
+            self.assertEqual(sorted(s["id"] for s in p.stones), [1, 3, 4, 6, 9])
+            new_st = equip_stone.stone_by_id(p, 9)
+            self.assertEqual((new_st["tid"], new_st["rank"], new_st["showId"]), (112011, 1, 5))
+            self.assertEqual(new_st["properties"], [{"propId": 1, "propVal": 0.25}])
+            si, sm = self._stone_info_map(p)
+            self.assertIn(9, sm)
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            self.assertIn(9, [s["id"] for s in saved["stones"]])
+
+            # 失败：锁定 / 类型不同 / 同枚 / 未知 / rank 太低
+            r = send(3680, proto.message(2, proto.vint(1, 1) + proto.vint(2, 4)))
+            self.assertEqual([x.msg_type for x in r], [3681])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "STONE_LOCKED"))
+            r = send(3680, proto.message(2, proto.vint(1, 9) + proto.vint(2, 6)))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "STONE_TYPE_MISMATCH"))
+            r = send(3680, proto.message(2, proto.vint(1, 9) + proto.vint(2, 9)))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "BAD_STONE"))
+            r = send(3680, proto.message(2, proto.vint(1, 9) + proto.vint(2, 99)))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "STONE_NOT_FOUND"))
+            r = send(3680, proto.message(2, proto.vint(1, 1) + proto.vint(2, 3)))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "STONE_RANK_TOO_LOW"))
+            r = send(3680, b"")
+            self.assertEqual((r[0].error_code, r[0].note), (1, "BAD_STONE"))
+            self.assertEqual(sorted(s["id"] for s in p.stones), [1, 3, 4, 6, 9])
+            # 已镶嵌不可合成
+            equip_stone.mount_stone(p, {1: [1], 2: [1], 3: [9], 4: [0]})
+            r = send(3680, proto.message(2, proto.vint(1, 9) + proto.vint(2, 6)))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "STONE_MOUNTED"))
+            # 多对批量合成：一次两对 → 两个 resItems；中途一对非法 → 整体拒绝不改档
+            xs = [equip_stone.add_stone(p, 112011, show_id=5 + i, properties=[{"propId": 1 + i, "propVal": 0.25}]) for i in range(4)]
+            xids = [s["id"] for s in xs]
+            self.assertEqual(xids, [10, 11, 12, 13])
+            before = sorted(s["id"] for s in p.stones)
+            equip_stone.random = _FakeRng([1, 1, 1, 1])
+            try:
+                reps = send(
+                    3680,
+                    proto.message(2, proto.vint(1, 10) + proto.vint(2, 11))
+                    + proto.message(2, proto.vint(1, 12) + proto.vint(2, 3)),  # 第二对：13 方r1 + 3 六角r0 → rank 太低
+                )
+            finally:
+                equip_stone.random = orig
+            self.assertEqual((reps[0].error_code, reps[0].note), (1, "STONE_RANK_TOO_LOW"))
+            self.assertEqual(sorted(s["id"] for s in p.stones), before)
+            equip_stone.random = _FakeRng([1, 1, 1, 1])
+            try:
+                reps = send(
+                    3680,
+                    proto.message(2, proto.vint(1, 10) + proto.vint(2, 11))
+                    + proto.message(2, proto.vint(1, 12) + proto.vint(2, 13)),
+                )
+            finally:
+                equip_stone.random = orig
+            self.assertEqual([x.msg_type for x in reps], [552, 3681], [x.note for x in reps])
+            items = [proto.as_dict(bytes(raw)) for raw in proto.as_dict(reps[1].body).get(3, [])]
+            self.assertEqual([int(proto.first_varint(it, 1)) for it in items], [14, 15])
+            self.assertEqual(sorted(s["id"] for s in p.stones), [1, 3, 4, 6, 9, 14, 15])
+
 
 if __name__ == "__main__":
     unittest.main()
