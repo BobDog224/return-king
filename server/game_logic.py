@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 import game_protocol
+import equip_arms
 import equip_forge
 import hero_hunt
 import hero_recruit
@@ -3246,6 +3247,31 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
         return [
             Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
             Reply(s2c, b"", note=tag),
+        ]
+
+    if t == 3620:  # EquipArms_C2S -> 3621（空 ack；552 同步 heroArmsInfo + hero 装备字段）
+        # Round 159（D16）：英雄页装备槽（「尚无天赋」横幅右侧剑形 +，30 级解锁）→ Menu_Equipage
+        # （英雄上下文）→「装配」→ 实抓 3620 `10020812` = {1: heroId=18 曹操, 2: uniqueId=2 百里剑}。
+        # 规则/字段见 server/equip_arms.py 头注释（自建：等级≥30、每英雄一件、改绑自动卸旧）。
+        player = _ensure_player(state)
+        info = equip_arms.equip(player, proto.as_dict(body))
+        if not info.get("ok"):
+            log.info("EquipArms rejected hero=%s uid=%s: %s", info.get("hero_id"), info.get("unique_id"), info.get("error"))
+            return [Reply(3621, b"", note=str(info.get("error") or "equip-rejected"), error_code=1, error_msg=str(info.get("error") or ""))]
+        state.store.save(player)
+        log.info(
+            "EquipArms ok hero=%s uid=%s confId=%s teamType=%s heroIndex=%s prevArm=%s prevHero=%s",
+            info.get("hero_id"),
+            info.get("unique_id"),
+            info.get("confId"),
+            info.get("team_type"),
+            info.get("hero_index"),
+            info.get("prev_arm_uid"),
+            info.get("prev_hero_id"),
+        )
+        return [
+            Reply(3621, b"", note=f"equip-arms hero={info.get('hero_id')} uid={info.get('unique_id')}"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf(equip arms)"),
         ]
 
     if t == 3989:  # GetShowTimeArms_C2S (空) -> 3990 {1: repeated int32 armsId}

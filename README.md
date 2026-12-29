@@ -1809,3 +1809,22 @@ python -m unittest discover -s server\tests -v
 - **证据/文档**：`analysis/r158_poster_pages_evidence.md`、`r158_poster_pages_live_log.txt`（51 行）、`r158_poster_pages_live_logcat.txt`（4 行；缺失/播放关键行以当时工具输出为准，见证据 §2）、图 715–719；清单 复刻日历/§CS Round 158、README §129、update-record §154。
 - **下一批**：D15 第二装配槽判定源（内存定位）/839/觉醒 → D10 复刻选池线索 → D13 入口若出现线索 → D17 实机入口 → D16 仅线索明确时。
 
+## 130. Round 159（2026-12-29）：D16 装备穿戴实机闭环——英雄页装备槽入口 + 3620 `EquipArms` 实抓 + 服务端实现（194→196 项测试）
+
+- **目标**：续 R151“穿戴入口未定位”——定位 3620 `EquipArms` 的 UI 触发并实现服务端，实机闭环。
+- **入口更正（R150 误判）**：英雄页 `Menu_HeroListN`「尚无天赋」横幅右侧两格 = **装备槽（剑形 +，30 级解锁）** 与 **坐骑槽（马形 +，25 级解锁）**（r2486 曹操 30 级；廉颇 1 级 r2467 显示“30级解锁/25级解锁”）。官方文本：`Hero_Weapon_Lock_Tip`“英雄{0}级时解锁装备系统”；`Menu_EquipageIronShop_TipsContent`“当英雄达到30级时，即可装配一件装备”。
+- **实机路径**：主城「英雄」→ 曹操（30 级）→ 点装备槽 ≈(1660,500) → `Menu_Equipage`（**英雄上下文**：右下出现「详情」+「装配」；从铁匠铺「装备列表」进入只有「详情」）→ 选百里剑 → 点「装配」→ 发 3620。
+- **实抓 3620**（18:04:01，旧服务端 generic-empty 无效果）：`CSHeader type=3620 seq=170 body=4 10020812` = `{1:heroId=18(曹操), 2:uniqueId=2(百里剑)}`。协议：`EquipArms_C2S {1:heroId, 2:uniqueId(int64), 3:teamType, 4:heroIndex}` → `EquipArms_S2C` 无字段（空 ack，3621）。
+- **客户端读取链路（Frida 导出 1GB Lua 堆 `analysis/r159mem/arena.bin` + `mem_lua` 反汇编核实）**：`Menu_Equipage` `m_BtnEquip → OnClickBtnEquipOp → weapon.Net:RequsetEquipArmsA2S(...)`；`Menu_HeroListN` `m_BtnEquipAdd → OnBtnWeaponAddClick → ShowStackUI('Menu_Equipage', {heroId,...})`；`WeaponDataCtrl.GetHeroEquipWeapon(heroId)` 读 `hero.lastEquipArmId` → `GetEquipDataByUId` → confId；`GetUserAllWeaponsData` 按 `heroArmsInfo.arms[].equippedHeroId` 归属。
+- **服务端实现**：
+  - `server/equip_arms.py`（新增）：`equip()` / `unequip()`；自建规则 ⚠️：等级 ≥ 30、每名英雄同时仅一件装备（旧装备自动卸下）、目标装备在别的英雄身上直接改绑（`EquipmentPut_Replace` 已二次确认）、`teamType/heroIndex` 仅记日志；失败 errorCode=1 不改存档。
+  - `server/game_logic.py`：`t == 3620` → 成功 `[3621 空 ack, RootAttrNtf(552)]`，日志 `EquipArms ok ...`。
+  - `server/player_data.py::_hero_entry`：按 `hero_arms[].equippedHeroId==heroId` 写 `proto_Hero` **48 equippedWeaponUniqueId / 68 armsUniqueId / 74 lastEquipArmId**（与 552 `heroArmsInfo(190).arms[].equippedHeroId(3)` 同源）。
+- **实机成功（图 722–724）**：18:07:47 `EquipArms ok hero=18 uid=2 confId=200050 teamType=0 heroIndex=0 prevArm=0 prevHero=0` → 3621 + 552 → 装备列表**百里剑卡片左下出现曹操头像**（r2502）→ 英雄页**装备槽显示百里剑图标+“寻常”**、红点消失（r2503）→ 重启服务端重连（18:08:30 Login_C2S）后仍显示百里剑（r2504，重登保持）。存档：`hero_arms=[(1,200052,0),(2,200050,18),(3,200051,0)]`、`heroes[18].last_equip_arm_id=2`。
+- **单测**：`Round159EquipArmsTests` 2 项 → **194→196 OK**：基本穿戴+552（3621/552、equippedHeroId、48/68/74）；换装（旧装备卸下）/改绑（原英雄字段清空）/拒绝（未知英雄、未知装备、等级 10<30 → 仅 3621 errorCode=1 不改存档）。
+- **客户端点击 quirk（如实）**：可见按钮区 (1320–1860, 740–800)，但有效命中在**下沿 (1700,785)**；多数 (1700,770)/(1650,765)/(1750,770) 无反应；点 (1360,770) 会误开 `Menu_EquipageRefine`（精炼）——疑隐藏按钮命中区重叠，未继续定位。
+- **边界 ⚠️**：卸下装备 UI 未实抓（`unequip` 仅服务端辅助）；`teamType/heroIndex`（预设队伍装备）语义未验证；换装/改绑/拒绝仅单测；装备 3D 模型仍缺 `p_ao_nc_weapon_bllxj` 等（占位铁砧）；详情页视频 `heroarm_200050.mp4` 缺失（logcat `video GetFullUrl can't find`，不影响穿戴）；3618/3659/3655/3607/3649–3654 未实现；礼盒/等级、限时池、精炼/符文石/雕纹/神兵/坐骑/皮肤/将印/觉醒未做。
+- **干净态**：测试注入 `hero_arms` 1–3；收尾恢复 `_save_before_r159_equip.json` 并核对：15 英雄/22 道具/7003=150/coins15=1000013746/hero_arms=[]/无 last_equip_arm_id/无 talents/无 talent_cores/无 weaponRecruit；重连后退出英雄页回主城（r2506）；服务端运行中（新代码）。
+- **证据/文档**：`analysis/r159_equip_arms_evidence.md`、`r159_equip_arms_live_log.txt`（9 行）、`r159_equip_arms_live_logcat.txt`（2 行）、`r159_dump_mem.py`（`r159mem/arena.bin` 仅本地）、图 720–725；清单 D16/§CS Round 159、README §130、update-record §155。
+- **下一批**：D16 续（卸下实抓、3618 分解/3659 重置/3655 拓印/3607 ForgeArms、3D 模型/视频资源、礼盒/等级、精炼/符文石/雕纹）→ D15 第二装配槽判定源/839/觉醒 → D13 入口 → D17 实机入口 → D10 复刻选池线索。
+

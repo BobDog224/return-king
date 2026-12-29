@@ -3562,6 +3562,25 @@ def _hero_entry(h: dict[str, Any], p: Player | None = None) -> bytes:
         out += _ht.proto_fields(h)
     except Exception:
         pass
+    # Round 159（D16）：穿戴装备 EquipArms(3620) 后的 552 联动 —— proto_Hero 装备展示字段。
+    # 客户端 Weapon.Data.GetHeroEquipWeapon(heroId) 读 lastEquipArmId(74) → GetEquipDataByUId → confId
+    # （WeaponDataCtrl.lua L225-229）；Menu_HeroListN 读 armsUniqueId(68) 刷新模型；另发
+    # equippedWeaponUniqueId(48) 保持一致。归属真源 = hero_arms[].equippedHeroId（552 190）。
+    if p is not None:
+        _hid = int(h.get("id", 0) or 0)
+        _arm_uid = 0
+        _arms = getattr(p, "hero_arms", None)
+        if isinstance(_arms, list):
+            for _a in _arms:
+                if not isinstance(_a, dict):
+                    continue
+                if int(_a.get("equippedHeroId", 0) or 0) == _hid and int(_a.get("uniqueId", 0) or 0) > 0:
+                    _arm_uid = int(_a.get("uniqueId"))
+                    break
+        if _arm_uid > 0:
+            out += proto.vint(48, _arm_uid)  # equippedWeaponUniqueId
+            out += proto.vint(68, _arm_uid)  # armsUniqueId
+            out += proto.vint(74, _arm_uid)  # lastEquipArmId
     return bytes(out)
 
 

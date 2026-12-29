@@ -1,0 +1,2 @@
+12-29 18:09:16.268 W/Unity   (11596): [T:1603.3][f:40669]LUA: [jasonw] - [login.reconn] OnLogin_C2S_Msg rsp succ  
+12-29 18:09:31.897 W/Unity   (11596): [T:1618.9][f:41137]LUA: Close stack UI, UIName: Menu_HeroListN 

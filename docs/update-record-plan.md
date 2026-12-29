@@ -2002,3 +2002,14 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 存档未改（干净）；测试 194 OK；证据 `analysis/r158_poster_pages_evidence.md`、`r158_poster_pages_live_log*.txt`、图 715–719；文档 清单 复刻日历/§CS Round 158、README §129、本 §154。
 - 下一批：D15 第二装配槽判定源/839/觉醒 → D10 复刻选池线索 → D13 入口线索 → D17 实机入口 → D16 仅线索明确时。
 
+## 155. Round 159（2026-12-29）：D16 装备穿戴实机闭环（英雄页装备槽→「装配」→3620 EquipArms 服务端+单测；196 项测试）
+
+- 入口更正：英雄页「尚无天赋」横幅右侧两格 = 装备槽（剑形 +，30 级解锁）/ 坐骑槽（马形 +，25 级解锁）；R150“英雄页无装备槽”系误判。曹操(18,30级) 点装备槽 → `Menu_Equipage`（英雄上下文，右下「详情」+「装配」）。
+- 实抓 3620：`body=10020812` = {heroId=18, uniqueId=2 百里剑}（18:04:01）；协议 `EquipArms_C2S {1:heroId,2:uniqueId,3:teamType,4:heroIndex}` → S2C 空 ack 3621。
+- 实现：`server/equip_arms.py`（自建：等级≥30、每英雄一件、改绑自动卸旧、失败 errorCode=1 不改档）+ `game_logic` 3620 分支（成功 `[3621, RootAttrNtf]`）+ `player_data._hero_entry` 补 proto_Hero 48/68/74（依据 Frida 内存反汇编：WeaponDataCtrl.GetHeroEquipWeapon 读 lastEquipArmId；Menu_HeroListN 读 armsUniqueId）。
+- 实机：18:07:47 `EquipArms ok hero=18 uid=2 confId=200050` → 百里剑卡片显示曹操头像（r2502）→ 英雄页装备槽显示百里剑（r2503）→ 重启重连仍显示（r2504）；存档 equippedHeroId=18、last_equip_arm_id=2。
+- 单测 `Round159EquipArmsTests` 2 项（194→196 OK）；客户端点击 quirk：有效命中在下沿 (1700,785)、点 (1360,770) 误开精炼页（如实）。
+- 边界：卸下 UI 未实抓；teamType/heroIndex 未验证；换装/改绑/拒绝仅单测；3D 模型/视频资源缺；3618/3659/3655/3607 等未实现。
+- 存档恢复干净（15 英雄/22 道具/7003=150/coins15=1000013746/hero_arms=[]/无 talents）；证据 `analysis/r159_equip_arms_evidence.md`、`r159_equip_arms_live_log*.txt`、图 720–725；文档 清单 D16/§CS Round 159、README §130、本 §155。
+- 下一批：D16 续 → D15 第二装配槽判定源/839/觉醒 → D13 入口 → D17 实机入口 → D10 复刻选池线索。
+

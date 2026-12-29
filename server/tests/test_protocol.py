@@ -1,4 +1,4 @@
-"""Unit tests for the wire layer, message builders and game dispatcher."""
+﻿"""Unit tests for the wire layer, message builders and game dispatcher."""
 
 from __future__ import annotations
 
@@ -9148,6 +9148,118 @@ class Round151ShowTimeArmsTests(unittest.TestCase):
             ua = proto.as_dict(player_data.build_user_attr(p))
             arms = proto.as_dict(proto.first_bytes(ua, 190))
             self.assertEqual(len(arms.get(1, [])), 4)
+
+
+class Round159EquipArmsTests(unittest.TestCase):
+    """Round 159（D16）：装备穿戴 EquipArms 3620 → 3621 + 552 联动。
+
+    实机：英雄页「尚无天赋」横幅右侧装备槽（剑形 +，30 级解锁）→ Menu_Equipage（英雄上下文）
+    → 右下「装配」→ 实抓 3620 body `10020812` = {1: heroId=18 曹操, 2: uniqueId=2 百里剑}。
+    服务端规则（自建 ⚠️）：英雄等级 ≥ 30；每名英雄同时仅一件装备（旧装备自动卸下）；
+    目标装备若在别的英雄身上直接改绑；成功回 3621（空 ack）+ RootAttrNtf，552 下发
+    heroArmsInfo(190) 的 equippedHeroId(3) 与 proto_Hero 的 48/68/74 装备 uid。
+    """
+
+    @staticmethod
+    def _login(tmp):
+        store = player_data.PlayerStore(tmp)
+        state = game_logic.PeerState(store=store)
+        game_logic.handle_message(
+            state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+        )
+        return store, state, state.player
+
+    @staticmethod
+    def _equip(state, hero_id, uid):
+        body = proto.vint(1, hero_id) + proto.vint(2, uid)
+        return game_logic.handle_message(state, make_frame(3620, 10, body))
+
+    @staticmethod
+    def _hero_map(p):
+        ua = proto.as_dict(player_data.build_user_attr(p))
+        hi = proto.as_dict(proto.first_bytes(ua, 25))
+        out = {}
+        for raw in hi.get(1, []):
+            m = proto.as_dict(bytes(raw))
+            out[int(proto.first_varint(m, 1))] = m
+        return out
+
+    @staticmethod
+    def _arm_map(p):
+        ua = proto.as_dict(player_data.build_user_attr(p))
+        arms = proto.as_dict(proto.first_bytes(ua, 190))
+        out = {}
+        for raw in arms.get(1, []):
+            m = proto.as_dict(bytes(raw))
+            out[int(proto.first_varint(m, 1))] = m
+        return out
+
+    def _prep(self, p):
+        for h in p.heroes:
+            if int(h.get("id", 0)) in (18, 14):
+                h["level"] = 30
+            if int(h.get("id", 0)) == 4:
+                h["level"] = 10
+        p.hero_arms = [
+            {"uniqueId": 1, "confId": 200052, "equippedHeroId": 0},
+            {"uniqueId": 2, "confId": 200050, "equippedHeroId": 0},
+            {"uniqueId": 3, "confId": 200051, "equippedHeroId": 0},
+        ]
+
+    def test_equip_arms_basic_and_552_round159(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            self._prep(p)
+            r = self._equip(state, 18, 2)
+            self.assertEqual([x.msg_type for x in r], [3621, 552])
+            self.assertEqual(r[0].error_code, 0)
+            self.assertEqual(r[0].body, b"")
+            # 存档：装备归 曹操(18)
+            self.assertEqual(int(p.hero_arms[1]["equippedHeroId"]), 18)
+            self.assertEqual(int(p.hero_arms[0]["equippedHeroId"]), 0)
+            self.assertEqual(int(p.hero_arms[2]["equippedHeroId"]), 0)
+            reloaded = store.reload(int(p.uid))
+            self.assertEqual(int(reloaded.hero_arms[1]["equippedHeroId"]), 18)
+            # 552 heroArmsInfo(190)：uid 2 的 equippedHeroId(3)=18，其余无 field3
+            am = self._arm_map(p)
+            self.assertEqual([int(x) for x in am[2].get(3, [])], [18])
+            self.assertNotIn(3, am[1])
+            self.assertNotIn(3, am[3])
+            # 552 heroInfo：曹操 48/68/74 均 = 2；孙武(14) 未穿戴无 74
+            hm = self._hero_map(p)
+            for f in (48, 68, 74):
+                self.assertEqual([int(x) for x in hm[18].get(f, [])], [2], (f, hm[18].get(f)))
+            self.assertNotIn(74, hm[14])
+
+    def test_equip_arms_replace_move_and_reject_round159(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            self._prep(p)
+            self._equip(state, 18, 2)
+            # 同英雄换装：旧装备自动卸下
+            r = self._equip(state, 18, 3)
+            self.assertEqual([x.msg_type for x in r], [3621, 552])
+            self.assertEqual(int(p.hero_arms[1]["equippedHeroId"]), 0)
+            self.assertEqual(int(p.hero_arms[2]["equippedHeroId"]), 18)
+            hm = self._hero_map(p)
+            self.assertEqual([int(x) for x in hm[18].get(74, [])], [3])
+            # 改绑到孙武(14)：曹操的装备字段清空
+            r = self._equip(state, 14, 3)
+            self.assertEqual([x.msg_type for x in r], [3621, 552])
+            self.assertEqual(int(p.hero_arms[2]["equippedHeroId"]), 14)
+            hm = self._hero_map(p)
+            self.assertEqual([int(x) for x in hm[14].get(74, [])], [3])
+            self.assertNotIn(74, hm[18])
+            self.assertNotIn(68, hm[18])
+            # 拒绝：未知英雄 / 未知装备 / 等级不足（10 < 30）→ 仅 3621 errorCode=1，不改存档
+            for hero_id, uid, code in ((999, 3, "HERO_NOT_FOUND"), (14, 999, "ARM_NOT_FOUND"), (4, 1, "HERO_LEVEL_LOCKED")):
+                r = self._equip(state, hero_id, uid)
+                self.assertEqual([x.msg_type for x in r], [3621], (hero_id, uid))
+                self.assertEqual(r[0].error_code, 1, (hero_id, uid))
+                self.assertEqual(r[0].body, b"")
+            self.assertEqual(int(p.hero_arms[2]["equippedHeroId"]), 14)
+            self.assertEqual(int(p.hero_arms[0]["equippedHeroId"]), 0)
+            self.assertNotIn("last_equip_arm_id", next(h for h in p.heroes if int(h["id"]) == 4))
 
 
 class Round152ReplicaCalendarPoolTests(unittest.TestCase):

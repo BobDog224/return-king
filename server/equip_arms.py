@@ -1,0 +1,130 @@
+# -*- coding: utf-8 -*-
+"""Round 159（D16）：英雄装备穿戴 EquipArms（3620 → 3621）服务端实现 + 552 联动。
+
+背景与实机抓包（R159）
+-----------------------
+- 入口（R159 更正 R150 的“英雄页无装备槽”误判）：英雄页 `Menu_HeroListN` 的「尚无天赋」横幅
+  右侧两格 = **装备槽（剑形 +，30 级解锁）** 与 **坐骑槽（马形 +，25 级解锁）**；
+  选中 30 级英雄（曹操 18）点装备槽 → `Menu_Equipage`（英雄上下文）→ 右下出现 **「详情」+「装配」**。
+- 实抓（18:04:01）：点「装配」→ `CSHeader type=3620 EquipArms_C2S body=10020812`
+  = `{1: heroId=18(曹操), 2: uniqueId=2(百里剑)}`（`teamType`/`heroIndex` 未传）。
+- 协议（`analysis/apk_net_pb/cs_hero_arms.pb`）：
+  - `EquipArms_C2S_Msg {1: int32 heroId, 2: int64 uniqueId, 3: enum RaidPresetTeamType teamType, 4: int32 heroIndex}`
+  - `EquipArms_S2C_Msg` 无字段（空 ack + errorCode）→ 3621。
+- 客户端读取链路（R159 从运行内存导出 Lua 常量/反汇编核实）：
+  - `Weapon.Data.GetHeroEquipWeapon(heroId)` → `hero.Data.GetHeroDataById(heroId)` →
+    `GetEquipDataByUId(lastEquipArmId)` → `.confId`（WeaponDataCtrl.lua L225-229）→
+    `proto_Hero.lastEquipArmId(74)` 决定英雄页装备槽展示。
+  - `Menu_HeroListN` 读 `armsUniqueId`（proto_Hero 68）刷新模型/装备显示。
+  - `WeaponDataCtrl` 默认路径 `GetUserAllWeaponsData()` 遍历 `userAttr.heroArmsInfo.arms[]`，
+    按 `equippedHeroId` 归属 → `proto_HeroArms.equippedHeroId(3)`。
+  - 因此穿戴成功后三处同步：`hero_arms[uid].equippedHeroId = heroId`、`hero.lastEquipArmId`，
+    552 重新下发 `heroArmsInfo(190)` + `heroInfo`（hero 48/68/74）。
+
+规则（自建 ⚠️，官方配置 AOEPBIN 未还原）
+-----------------------------------------
+- 解锁等级：官方文本 `Menu_EquipageIronShop_TipsContent`：“当英雄达到 30 级时，即可装配一件装备”；
+  `Hero_Weapon_Lock_Tip`：“英雄{0}级时解锁装备系统” → 自建 `EQUIP_UNLOCK_LEVEL = 30`。
+- 每名英雄同时只能装配一件装备（同上文本）：给已装配装备的英雄再装新装备 → 旧装备自动卸下
+  （equippedHeroId 清 0）；装备若在别的英雄身上 → 直接改绑（客户端 `EquipmentPut_Replace`
+  “该装备由{0}装配中，是否卸下并装配给{1}？”已做二次确认）。
+- `teamType`/`heroIndex`：仅记录在日志/返回值（RPTT_None=0 为英雄页直接装配）；不参与归属。
+- 失败返回 errorCode=1 + 具体原因（不修改存档）。
+"""
+from __future__ import annotations
+
+from typing import Any
+
+import proto
+
+#: 装备系统解锁等级（自建 ⚠️，官方文本 30 级）
+EQUIP_UNLOCK_LEVEL = 30
+
+
+def _hero_by_id(p: Any, hero_id: int) -> dict[str, Any] | None:
+    for h in getattr(p, "heroes", None) or []:
+        if isinstance(h, dict) and int(h.get("id", 0) or 0) == int(hero_id):
+            return h
+    return None
+
+
+def _arm_by_uid(p: Any, uid: int) -> dict[str, Any] | None:
+    for a in getattr(p, "hero_arms", None) or []:
+        if isinstance(a, dict) and int(a.get("uniqueId", 0) or 0) == int(uid):
+            return a
+    return None
+
+
+def _fail(reason: str, **extra: Any) -> dict[str, Any]:
+    out = {"ok": False, "error": reason, "body": b""}
+    out.update(extra)
+    return out
+
+
+def equip(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
+    """处理 3620 EquipArms_C2S。返回 info dict（ok/error/body 等），成功时已改 player。"""
+    hero_id = int(proto.first_varint(fields, 1, 0) or 0)
+    uid = int(proto.first_varint(fields, 2, 0) or 0)
+    team_type = int(proto.first_varint(fields, 3, 0) or 0)
+    hero_index = int(proto.first_varint(fields, 4, 0) or 0)
+    base = {"hero_id": hero_id, "unique_id": uid, "team_type": team_type, "hero_index": hero_index}
+
+    h = _hero_by_id(p, hero_id)
+    if h is None:
+        return _fail("HERO_NOT_FOUND", **base)
+    arm = _arm_by_uid(p, uid)
+    if arm is None:
+        return _fail("ARM_NOT_FOUND", **base)
+    lv = int(h.get("level", 1) or 1)
+    if lv < EQUIP_UNLOCK_LEVEL:
+        return _fail("HERO_LEVEL_LOCKED", level=lv, **base)
+
+    arms = getattr(p, "hero_arms", None) or []
+    # 1) 该英雄原有装备自动卸下（每名英雄仅一件）
+    prev_arm_uid = 0
+    for a in arms:
+        if not isinstance(a, dict):
+            continue
+        auid = int(a.get("uniqueId", 0) or 0)
+        if auid == uid:
+            continue
+        if int(a.get("equippedHeroId", 0) or 0) == hero_id:
+            a["equippedHeroId"] = 0
+            prev_arm_uid = auid
+    # 2) 目标装备若在别的英雄身上 → 改绑（EquipmentPut_Replace 客户端已确认）
+    prev_hero_id = int(arm.get("equippedHeroId", 0) or 0)
+    if prev_hero_id and prev_hero_id != hero_id:
+        ph = _hero_by_id(p, prev_hero_id)
+        if isinstance(ph, dict):
+            if int(ph.get("last_equip_arm_id", 0) or 0) == uid:
+                ph.pop("last_equip_arm_id", None)
+    arm["equippedHeroId"] = hero_id
+    h["last_equip_arm_id"] = uid
+    return {
+        "ok": True,
+        "error": "",
+        "body": b"",
+        "confId": int(arm.get("confId", 0) or 0),
+        "level": lv,
+        "prev_arm_uid": prev_arm_uid,
+        "prev_hero_id": prev_hero_id,
+        **base,
+    }
+
+
+def unequip(p: Any, hero_id: int) -> dict[str, Any]:
+    """卸下英雄当前装备（服务端辅助；客户端 UI 走 3620/其它入口，R159 未实抓卸下请求）。"""
+    hero_id = int(hero_id or 0)
+    h = _hero_by_id(p, hero_id)
+    if h is None:
+        return _fail("HERO_NOT_FOUND", hero_id=hero_id)
+    arms = getattr(p, "hero_arms", None) or []
+    removed = 0
+    for a in arms:
+        if not isinstance(a, dict):
+            continue
+        if int(a.get("equippedHeroId", 0) or 0) == hero_id:
+            a["equippedHeroId"] = 0
+            removed += 1
+    h.pop("last_equip_arm_id", None)
+    return {"ok": True, "error": "", "body": b"", "hero_id": hero_id, "removed": removed}
