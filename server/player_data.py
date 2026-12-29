@@ -17,6 +17,7 @@ and the server re-pushes a complete RootAttrNtf so the client UI stays in sync.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import time
 from dataclasses import asdict, dataclass, field
@@ -26,6 +27,8 @@ from typing import Any
 import lord_skill_data
 import proto
 import world
+
+log = logging.getLogger("cfdg.data")
 
 
 # ResourceType: 1 wood, 2 food, 3 stone, 4 gold
@@ -539,6 +542,8 @@ class Player:
     skill_points: int = 0
     # learned hero skills (userAttr.heroInfo.skill(13)): [{id, level, stage}]
     skills: list[dict[str, Any]] = field(default_factory=list)
+    # Round 129（D11）：英雄经验曲线版本（0=旧自建 flat 300 级内经验；1=HeroLvConfigData 累计总经验）
+    hero_exp_version: int = 0
     # Round 110（D17）：heroInfo.resetInfo(23) —— heroResetCnt/heroCoolingEnd/skillResetCnt/skillCoolingEnd 等
     hero_reset_info: dict[str, int] = field(default_factory=dict)
     # Round 110（D17）：skillId(str) -> {信物 itemId(str): 已消耗数}（1026 升阶时记录，1346 技能重置返还）
@@ -799,6 +804,10 @@ class Player:
             ) not in (1, 2):
                 self.task_reward_status[key] = 1
 
+        # Round 129（D11）：英雄经验曲线迁移（旧 flat 300“级内经验” → HeroLvConfigData 累计总经验）。
+        # 放在默认英雄播种之后，保证新角色模板（Lv20/15/10 exp=0）也得到累计阈值。
+        migrate_hero_exp(self)
+
 
 class PlayerStore:
     """JSON file per account under data/players (simple, inspectable saves)."""
@@ -843,6 +852,7 @@ class PlayerStore:
         player.uid = uid
         player.openid = openid
         player.last_login_ms = int(time.time() * 1000)
+        migrate_hero_exp(player)  # Round 129（D11）：旧档/新角色模板 → 累计经验曲线
         self._cache[uid] = player
         self.save(player)
         return player
@@ -863,6 +873,8 @@ class PlayerStore:
             player = Player(**json.loads(path.read_text("utf-8")))
         except Exception:
             return None
+        if migrate_hero_exp(player):
+            self.save(player)
         self._cache[uid] = player
         return player
 
@@ -2614,9 +2626,73 @@ def stage_up_skill(p: Player, skill_id: int) -> tuple[bool, str, dict[str, int]]
 
 
 # ---- hero level / skill level / surmount (英雄升级、技能升级、升红) -----------
-HERO_LEVEL_MAX = 30
-HERO_EXP_PER_LEVEL = 300  # 英雄面板：15级/20级经验条均为 0/300
+# Round 129（D11）：英雄经验曲线改用 story-1004 合并后的 HeroLvConfigData（server/hero_lv.json，
+# expId1/2 × Lv1–50；为累计总经验 expNeed：Lv2=300、Lv3=900、Lv15=64,400、Lv20=137,400、
+# Lv30=1,047,400、Lv50=28,697,400）。客户端 Menu_HeroListN L1717-1827 调
+# HeroDataCtrl.GetHeroLevel(heroId, data.exp)：以 data.exp 为累计总经验，按 expNeed 迭代求出
+# 当前等级、级内经验（exp - expNeed[level]）与升级需求（expNeed[level+1] - expNeed[level]）；
+# 因此 proto_Hero.exp(20) 必须是累计总经验（旧自建 flat 300 的“级内经验”会让客户端永远显示 0/300，
+# 这正是此前 15/20/30 级都是 0/300 的根因）。等级上限 Lv50；每 10 级 propertyPoint=10 →
+# 服务端 attr_point +10（与合并表 Lv10/20/30/40/50 propertyPoint=10 一致）。
+_HERO_LV = _load_data_json("hero_lv.json")
+HERO_LV_EXP: dict[int, int] = {}
+for _k, _v in (_HERO_LV.get("rows") or {}).items():
+    try:
+        _lv = int(_v.get("level", 0))
+        _need = int(_v.get("exp_need", 0))
+    except Exception:
+        continue
+    if _lv > 0:
+        HERO_LV_EXP[_lv] = _need
+HERO_LEVEL_MAX = max(HERO_LV_EXP) if HERO_LV_EXP else 50
+HERO_EXP_PER_LEVEL = 300  # 材料/打野每单位经验（自建：无官方经验道具表；Lv1→2 恰为 300）
+HERO_EXP_CURVE_VERSION = 1
 HERO_SKILL_LEVEL_MAX = 10  # TE_10520104 任意1个英雄固有技能等级提升至10级
+
+
+def hero_exp_need(level: int) -> int:
+    """累计总经验阈值：达到 level 级所需的 expNeed（HeroLvConfigData 合并值）。"""
+    lv = max(1, min(int(level or 1), HERO_LEVEL_MAX))
+    if HERO_LV_EXP:
+        return int(HERO_LV_EXP.get(lv, 0))
+    # 无 hero_lv.json 时回退到旧自建 flat 曲线（避免崩溃；正常部署均有该文件）。
+    return max(0, lv - 1) * HERO_EXP_PER_LEVEL
+
+
+def hero_level_from_exp(exp: int) -> int:
+    """按累计总经验求当前等级（与客户端 HeroDataCtrl.GetHeroLevel 的 expNeed 迭代一致）。"""
+    total = max(0, int(exp or 0))
+    lv = 1
+    while lv < HERO_LEVEL_MAX and total >= hero_exp_need(lv + 1):
+        lv += 1
+    return lv
+
+
+def migrate_hero_exp(p: Player) -> bool:
+    """Round 129（D11）存档迁移：旧 hero.exp（自建 flat 300 级内经验）→ 累计总经验。
+
+    幂等（player.hero_exp_version >= 1 直接返回 False）。旧档迁移公式：
+        new_exp = min(expNeed[HERO_LEVEL_MAX], expNeed[level] + old_exp)
+    对默认新角色模板（level 15/20 等 exp=0）同样适用（PlayerStore 载入/创建时调用）。
+    """
+    if int(getattr(p, "hero_exp_version", 0) or 0) >= HERO_EXP_CURVE_VERSION:
+        return False
+    cap = hero_exp_need(HERO_LEVEL_MAX)
+    for h in p.heroes or []:
+        lv = max(1, min(int(h.get("level", 1) or 1), HERO_LEVEL_MAX))
+        old = max(0, int(h.get("exp", 0) or 0))
+        h["level"] = lv
+        h["exp"] = min(cap, hero_exp_need(lv) + old)
+    p.hero_exp_version = HERO_EXP_CURVE_VERSION
+    log.info(
+        "hero_exp_migration uid=%s heroes=%d -> HeroLvConfigData cumulative exp (v%d, cap Lv%d, Lv30 expNeed=%d)",
+        getattr(p, "uid", 0),
+        len(p.heroes or []),
+        HERO_EXP_CURVE_VERSION,
+        HERO_LEVEL_MAX,
+        hero_exp_need(30),
+    )
+    return True
 
 
 def _hero_by_id(p: Player, hero_id: int) -> dict[str, Any] | None:
@@ -2624,21 +2700,23 @@ def _hero_by_id(p: Player, hero_id: int) -> dict[str, Any] | None:
 
 
 def _apply_hero_level_ups(hero: dict[str, Any], gained_exp: int) -> dict[str, Any]:
-    """Add exp to a hero and level up while exp >= 300 (cap 30)."""
+    """Add cumulative exp to a hero and level up per HeroLvConfigData expNeed (cap 50)."""
     lv_before = int(hero.get("level", 1) or 1)
     exp = int(hero.get("exp", 0) or 0) + max(0, int(gained_exp))
-    lv = lv_before
-    while lv < HERO_LEVEL_MAX and exp >= HERO_EXP_PER_LEVEL:
-        exp -= HERO_EXP_PER_LEVEL
+    lv = max(1, min(lv_before, HERO_LEVEL_MAX))
+    # 旧档若未迁移（exp < expNeed[level]），先对齐到当前等级的累计阈值，避免误降级/回退。
+    if exp < hero_exp_need(lv):
+        exp = hero_exp_need(lv) + max(0, exp)
+    while lv < HERO_LEVEL_MAX and exp >= hero_exp_need(lv + 1):
         lv += 1
         # 每10级获得10点可分配属性点（英雄面板“等级”说明）。
         if lv % 10 == 0:
             hero["attr_point"] = int(hero.get("attr_point", 0) or 0) + 10
     if lv >= HERO_LEVEL_MAX:
-        exp = 0
+        exp = min(exp, hero_exp_need(HERO_LEVEL_MAX))
     hero["level"] = lv
-    hero["exp"] = exp
-    return {"levelFrom": lv_before, "levelTo": lv, "exp": exp, "gainedExp": int(gained_exp)}
+    hero["exp"] = int(exp)
+    return {"levelFrom": lv_before, "levelTo": lv, "exp": int(exp), "gainedExp": int(gained_exp)}
 
 
 def add_hero_exp(p: Player, hero_id: int, gained_exp: int) -> tuple[bool, str, dict[str, Any]]:

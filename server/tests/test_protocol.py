@@ -1323,27 +1323,36 @@ class EconomyTests(unittest.TestCase):
             r = game_logic.handle_message(state, make_frame(1031, 9, body))
             self.assertEqual((r[0].error_code, r[0].note), (1, "HERO_MAX_STAR"))
 
-            # ---- 248 HeroLevelUp：腓力四世 15 级 + 材料(训练加速×2) -> 17 级 ----
+            # ---- 248 HeroLevelUp：腓力四世 15 级 + 材料(训练加速×2) ----
+            # Round 129（D11）：经验改用 story-1004 HeroLvConfigData 累计曲线：Lv15 expNeed=64,400；
+            # 材料每单位 300 exp（自建：无官方经验道具表）。+600 → exp=65,000，Lv16 门槛 74,400 → 仍 15 级。
             body = proto.vint(1, 16) + proto.message(2, proto.vint(1, 6003) + proto.vint(2, 2))
             r = game_logic.handle_message(state, make_frame(248, 10, body))
             self.assertEqual([x.msg_type for x in r], [249, 552], [x.note for x in r])
             self.assertEqual((r[0].error_code, r[0].note), (0, "hero-level-up"))
-            self.assertEqual((int(h16["level"]), int(h16["exp"])), (17, 0))
+            self.assertEqual((int(h16["level"]), int(h16["exp"])), (15, 65000))
             self.assertEqual(p.items.get("6003"), 8)
             # 无材料拒绝
             r = game_logic.handle_message(state, make_frame(248, 11, proto.vint(1, 16)))
             self.assertEqual((r[0].error_code, r[0].note), (1, "NO_MATERIAL"))
 
-            # ---- 2897 AddHeroExp：+300 经验 -> 18 级；材料不足报错 ----
+            # ---- 2897 AddHeroExp：+300 经验 → 15 级 65,300；材料不足报错 ----
             body = proto.vint(1, 16) + proto.vint(2, 6003) + proto.vint(3, 1)
             r = game_logic.handle_message(state, make_frame(2897, 12, body))
             self.assertEqual([x.msg_type for x in r], [2898, 552], [x.note for x in r])
             self.assertEqual((r[0].error_code, r[0].note), (0, "hero-add-exp"))
-            self.assertEqual((int(h16["level"]), int(h16["exp"])), (18, 0))
+            self.assertEqual((int(h16["level"]), int(h16["exp"])), (15, 65300))
             self.assertEqual(p.items.get("6003"), 7)
             body = proto.vint(1, 16) + proto.vint(2, 6003) + proto.vint(3, 999)
             r = game_logic.handle_message(state, make_frame(2897, 13, body))
             self.assertEqual((r[0].error_code, r[0].note), (1, "MATERIAL_NOT_ENOUGH"))
+            # 补足到 Lv16 门槛 74,400：65,300 + 31×300 = 74,600 → 16 级 exp=74,600
+            p.items["6003"] = 31
+            body = proto.vint(1, 16) + proto.vint(2, 6003) + proto.vint(3, 31)
+            r = game_logic.handle_message(state, make_frame(2897, 14, body))
+            self.assertEqual((r[0].error_code, r[0].note), (0, "hero-add-exp"))
+            self.assertEqual((int(h16["level"]), int(h16["exp"])), (16, 74600))
+            self.assertEqual(player_data.item_count(p, 6003), 0)
 
             # ---- 244 ComposeHero：消耗英雄卡道具(1100 = hero 100 基础卡) -> 加入英雄列表并学技能 ----
             # Round 127（D13）：244 不再免费加英雄；必须持有对应英雄卡(ItemConf type 72)。
@@ -1729,6 +1738,99 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual((r[0].error_code, r[0].note), (1, "BAD_AIM_STAR"))
             r = game_logic.handle_message(state, make_frame(4739, 11, body(skills=[(200065, 4)])))
             self.assertEqual((r[0].error_code, r[0].note), (1, "BAD_AIM_LEVEL"))
+        finally:
+            tmp.cleanup()
+
+    def test_hero_exp_curve_migration_and_levelups(self):
+        """Round 129（D11）：HeroLvConfigData 累计经验曲线 + 旧档迁移 + 升级/上限/属性点。
+
+        官方客户端 Menu_HeroListN L1717-1827：`GetHeroLevel(heroId, data.exp)` 把 proto_Hero.exp
+        当累计总经验，按 expNeed 迭代求 level/级内 exp/下一级需求；旧自建 flat 300 级内经验会让
+        15/20/30 级经验条都显示 0/300。迁移后新档：Lv20=137,400、Lv15=64,400、Lv10=27,900。
+        """
+        import json as _json
+        import tempfile
+        from dataclasses import asdict
+
+        def new_state():
+            tmp = tempfile.TemporaryDirectory()
+            store = player_data.PlayerStore(tmp.name)
+            st = game_logic.PeerState(store=store)
+            login = proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)
+            game_logic.handle_message(st, make_frame(108, 1, login))
+            return tmp, st, st.player
+
+        tmp, state, p = new_state()
+        try:
+            lv = {int(h["id"]): (int(h["level"]), int(h["exp"])) for h in p.heroes}
+            self.assertEqual(lv[14], (20, 137400))
+            self.assertEqual(lv[18], (20, 137400))
+            self.assertEqual(lv[16], (15, 64400))
+            self.assertEqual(lv[4], (10, 27900))
+            self.assertEqual(int(p.hero_exp_version), 1)
+            h16 = next(h for h in p.heroes if h["id"] == 16)
+            # 累计 +300：64,400→64,700 不升级；再 +10,000 → 74,700 ≥ Lv16 门槛 74,400
+            ok, err, info = player_data.add_hero_exp(p, 16, 300)
+            self.assertTrue(ok)
+            self.assertEqual((int(h16["level"]), int(h16["exp"])), (15, 64700))
+            self.assertEqual((info["levelFrom"], info["levelTo"], info["exp"]), (15, 15, 64700))
+            ok, err, info = player_data.add_hero_exp(p, 16, 10000)
+            self.assertTrue(ok)
+            self.assertEqual((int(h16["level"]), int(h16["exp"])), (16, 74700))
+            self.assertEqual((info["levelFrom"], info["levelTo"]), (15, 16))
+            # 连跨多级：hero 14 Lv20 137,400 +30,000 → 167,400 = Lv21；再 +880,000 → 1,047,400 = Lv30
+            h14 = next(h for h in p.heroes if h["id"] == 14)
+            ok, err, info = player_data.add_hero_exp(p, 14, 30000)
+            self.assertTrue(ok)
+            self.assertEqual((int(h14["level"]), int(h14["exp"])), (21, 167400))
+            ok, err, info = player_data.add_hero_exp(p, 14, 880000)
+            self.assertTrue(ok)
+            self.assertEqual((int(h14["level"]), int(h14["exp"])), (30, 1047400))
+            self.assertEqual(int(h14.get("attr_point", 0)), 30)  # 初始 Lv20=20 → 跨 Lv30 +10
+            # 连续跨级 + 每 10 级 attr_point：hero 4 Lv10 27,900 → +109,500 = 137,400 = Lv20
+            h4 = next(h for h in p.heroes if h["id"] == 4)
+            ok, err, info = player_data.add_hero_exp(p, 4, 109500)
+            self.assertTrue(ok)
+            self.assertEqual((int(h4["level"]), int(h4["exp"])), (20, 137400))
+            self.assertEqual(int(h4.get("attr_point", 0)), 20)  # 初始 Lv10=10 → 跨 Lv20 +10
+            # Lv50 上限：hero 18 设 49 级 exp=25,197,400 → +3,500,000 → Lv50 cap 28,697,400
+            h18 = next(h for h in p.heroes if h["id"] == 18)
+            h18["level"] = 49
+            h18["exp"] = 25197400
+            ok, err, info = player_data.add_hero_exp(p, 18, 3500000)
+            self.assertTrue(ok)
+            self.assertEqual((int(h18["level"]), int(h18["exp"])), (50, 28697400))
+            self.assertEqual(int(h18.get("attr_point", 0)), 30)  # 初始 Lv20=20 → 跨 Lv50 +10
+            ok, err, info = player_data.add_hero_exp(p, 18, 1)
+            self.assertFalse(ok)
+            self.assertEqual(err, "HERO_LEVEL_MAX")
+            self.assertEqual(int(h18["exp"]), 28697400)
+            # 存档保持
+            state.store.save(p)
+            reloaded = player_data.PlayerStore(tmp.name).get_or_create(7116277387, "x")
+            r16 = next(h for h in reloaded.heroes if h["id"] == 16)
+            self.assertEqual((int(r16["level"]), int(r16["exp"])), (16, 74700))
+            # 旧档迁移（模拟旧版本存档：hero_exp_version=0，hero 16 Lv15 exp=250 级内经验）
+            data = asdict(p)
+            data["hero_exp_version"] = 0
+            for h in data["heroes"]:
+                if int(h["id"]) == 16:
+                    h["level"] = 15
+                    h["exp"] = 250
+            save_path = player_data.Path(tmp.name) / "players" / "player-7116277387.json"
+            save_path.write_text(_json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            legacy = player_data.PlayerStore(tmp.name).get_or_create(7116277387, "x")
+            l16 = next(h for h in legacy.heroes if h["id"] == 16)
+            self.assertEqual(int(legacy.hero_exp_version), 1)
+            self.assertEqual((int(l16["level"]), int(l16["exp"])), (15, 64650))  # 64,400 + 250
+            self.assertEqual(player_data.hero_level_from_exp(int(l16["exp"])), 15)
+            # 幂等
+            self.assertFalse(player_data.migrate_hero_exp(legacy))
+            self.assertEqual(int(next(h for h in legacy.heroes if h["id"] == 16)["exp"]), 64650)
+            # 旧档迁移后仍正常升级
+            ok, err, info = player_data.add_hero_exp(legacy, 16, 10000)  # 64,650+10,000=74,650 → Lv16
+            self.assertTrue(ok)
+            self.assertEqual((int(l16["level"]), int(l16["exp"])), (16, 74650))
         finally:
             tmp.cleanup()
 
@@ -3156,7 +3258,20 @@ class EconomyTests(unittest.TestCase):
         self.assertEqual(rows["2:50"]["exp_need"], 28697400)
         self.assertEqual(rows["1:30"]["march_soldier_limit_up"], 12000)
         self.assertEqual(rows["1:30"]["power"], 570)
-        self.assertEqual(player_data.HERO_EXP_PER_LEVEL, 300)  # 自建 flat 300（如实保留）
+        # Round 129（D11）：服务端英雄经验曲线已消费合并表（不再是 flat 300 / cap 30）
+        self.assertEqual(player_data.HERO_EXP_PER_LEVEL, 300)  # 材料/打野每单位 300 exp（自建）
+        self.assertEqual(player_data.HERO_LEVEL_MAX, 50)
+        self.assertEqual(player_data.hero_exp_need(2), 300)
+        self.assertEqual(player_data.hero_exp_need(15), 64400)
+        self.assertEqual(player_data.hero_exp_need(20), 137400)
+        self.assertEqual(player_data.hero_exp_need(30), 1047400)
+        self.assertEqual(player_data.hero_exp_need(50), 28697400)
+        self.assertEqual(player_data.hero_level_from_exp(0), 1)
+        self.assertEqual(player_data.hero_level_from_exp(299), 1)
+        self.assertEqual(player_data.hero_level_from_exp(300), 2)
+        self.assertEqual(player_data.hero_level_from_exp(1047399), 29)
+        self.assertEqual(player_data.hero_level_from_exp(1047400), 30)
+        self.assertEqual(player_data.hero_level_from_exp(28697400), 50)
 
         # ---- MilestoneItem 合并基线（H3 未实现，未消费）
         mi = json.loads((srv / "milestone_item.json").read_text("utf-8"))

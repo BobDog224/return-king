@@ -1,0 +1,11 @@
+2026-12-29 09:13:00,273 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=48 err=0 body=4 08043000
+2026-12-29 09:13:00,276 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=50 err=0 body=4 08043000
+2026-12-29 09:13:26,763 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 09:13:26,774 INFO cfdg.game: client #1 sent ? S2C type=552 (8705 bytes) note=RootAttrNtf
+2026-12-29 09:13:27,023 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=8 err=0 body=4 08043000
+2026-12-29 09:13:48,391 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=25 err=0 body=4 08043000
+2026-12-29 09:13:48,394 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=27 err=0 body=4 08043000
+2026-12-29 09:14:05,011 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 09:14:05,012 INFO cfdg.data: hero_exp_migration uid=7116277387 heroes=15 -> HeroLvConfigData cumulative exp (v1, cap Lv50, Lv30 expNeed=1047400)
+2026-12-29 09:14:05,022 INFO cfdg.game: client #1 sent ? S2C type=552 (8705 bytes) note=RootAttrNtf
+2026-12-29 09:14:05,306 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=8 err=0 body=4 08043000

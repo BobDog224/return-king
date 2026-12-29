@@ -1712,3 +1712,12 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 服务端：player_data.one_click_level_up（预校验→应用；英雄逐级将印优先/信物补足、技能逐级升阶；错误 SACRED_NOT_ENOUGH/BAD_AIM_STAR/BAD_AIM_LEVEL/HERO_NOT_FOUND/SKILL_NOT_FOUND 不扣）+ game_logic 4739；test_one_click_level_up_4739 → 153 项 OK。
 - 1031/244：继续全 Proto 常量+UI 勘察未定位（背包英雄卡无使用/长按；列表/网格/未拥有+/5★+将印/长按进阶/传奇殿堂/筛选均无）；490 无调用方。
 - 证据：analysis/r128_d13_oneclick_evidence.md、analysis/r128_d13_oneclick_server_log.txt、图 482–487、README §99、清单 §CS。D13 仍 ⚠️。
+
+## 125. Round 129（2026-12-29）：D11 英雄经验曲线迁移（HeroLvConfigData 累计 expNeed / Lv1–50 / 旧档迁移）+ 实机经验条 0/220000、0/6000；D11b 无经验道具/无入口证据
+
+- 客户端反汇编：Menu_HeroListN L1947（GetHeroLevel(heroId,data.exp)，经验条 R22/R23，等级文字 data.level，领兵 GetHeroLvConfigDataById）；HeroDataCtrl L2064-2087（exp=累计总经验，expNeed 迭代；Lv50 isMax）→ 旧 flat 300 级内经验导致 0/300。
+- 服务端：HERO_LV_EXP/HERO_LEVEL_MAX=50/hero_exp_need/hero_level_from_exp/migrate_hero_exp/hero_exp_version；Player.__post_init__ 迁移；_apply_hero_level_ups 累计曲线+attr_point+10/10级+Lv50 封顶；add_hero_exp/hero_level_up 沿用（300/单位自建）。
+- 实机：09:11 重启+重连；曹操 30级 0/220000（图 488/r1890）、艳后 10级 0/6000（图 489/r1891）；旧档 exp=0/无版本 → 重启+重连 → 日志 hero_exp_migration uid=7116277387 heroes=15 -> ... Lv30 expNeed=1047400；存档 version=1、exp=1,047,400/27,900；重连后 0/6000（图 490/r1893）。
+- D11b：ItemConfData「经验」道具 0 个、无 HeroExp 表、点经验条无请求 → 无手动入口（⚠️）。
+- 测试：新增 test_hero_exp_curve_migration_and_levelups；更新 test_hero_recruit_and_growth / test_story1004_override_alignment / test_hero_hunt.py → 154 项 OK。
+- 证据：analysis/r129_d11_exp_curve_evidence.md、analysis/r129_d11_exp_curve_server_log.txt、图 488–490、README §100、清单 §CS。

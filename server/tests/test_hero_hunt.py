@@ -175,10 +175,11 @@ class HuntResolveTests(unittest.TestCase):
         expected_power = hero_hunt.team_power(p, [14, 18, 16], 1500)
         copper_before = float(p.resources[str(player_data.COPPER_RESOURCE_ID)]["stock"])
         coin_before = int(p.coins[str(player_data.COIN_COPPER)])
+        # Round 129（D11）：hero.exp = 累计总经验（HeroLvConfigData 合并曲线）
         heroes_before = {int(h["id"]): (int(h["level"]), int(h["exp"])) for h in p.heroes}
-        self.assertEqual(heroes_before[14], (20, 0))
-        self.assertEqual(heroes_before[18], (20, 0))
-        self.assertEqual(heroes_before[16], (15, 0))
+        self.assertEqual(heroes_before[14], (20, 137400))
+        self.assertEqual(heroes_before[18], (20, 137400))
+        self.assertEqual(heroes_before[16], (15, 64400))
 
         outcome = hero_hunt.resolve_hunt(
             p, self.state, 7, self._req(MONSTER_0), now_ms=NOW, respawn_ms=300_000
@@ -194,15 +195,17 @@ class HuntResolveTests(unittest.TestCase):
         self.assertEqual(outcome.team_power, expected_power)
         self.assertGreaterEqual(outcome.team_power, outcome.monster_power)
 
-        # Hero exp: 300 each -> level up by exactly one (heroes 14/18: 20->21, 16: 15->16).
+        # Hero exp: 每击杀 300（自建）；官方曲线 Lv20→21 需 30,000、Lv15→16 需 10,000 → 不升级，只累计。
         heroes_after = {int(h["id"]): (int(h["level"]), int(h["exp"])) for h in p.heroes}
-        self.assertEqual(heroes_after[14], (21, 0))
-        self.assertEqual(heroes_after[18], (21, 0))
-        self.assertEqual(heroes_after[16], (16, 0))
-        self.assertEqual(heroes_after[4], (10, 0))  # not in the team
+        self.assertEqual(heroes_after[14], (20, 137700))
+        self.assertEqual(heroes_after[18], (20, 137700))
+        self.assertEqual(heroes_after[16], (15, 64700))
+        self.assertEqual(heroes_after[4], (10, 27900))  # not in the team
         self.assertEqual([r["heroId"] for r in outcome.hero_results], [14, 18, 16])
         self.assertEqual({r["heroId"]: (r["levelFrom"], r["levelTo"]) for r in outcome.hero_results},
-                         {14: (20, 21), 18: (20, 21), 16: (15, 16)})
+                         {14: (20, 20), 18: (20, 20), 16: (15, 15)})
+        self.assertEqual({r["heroId"]: r["exp"] for r in outcome.hero_results},
+                         {14: 137700, 18: 137700, 16: 64700})
 
         # Items: kill reward (2020x500, 2021x500, 7003x10) + first-kill bonus
         # (2020x100, 2021x100, 7003x5).
@@ -247,9 +250,9 @@ class HuntResolveTests(unittest.TestCase):
         self.assertEqual(player_data.item_count(p, 2021), 600 + 500)
         self.assertEqual(player_data.item_count(p, 7003), 15 + 10)
         self.assertEqual(second.copper, 1500)
-        # heroes 14/18: 21 -> 22; hero 16: 16 -> 17
+        # 300 exp/击杀 ×2 → 累计 +600；官方曲线下 Lv20/15 不升级（需 30,000 / 10,000）
         levels = {int(h["id"]): int(h["level"]) for h in p.heroes}
-        self.assertEqual((levels[14], levels[18], levels[16]), (22, 22, 17))
+        self.assertEqual((levels[14], levels[18], levels[16]), (20, 20, 15))
         self.assertEqual(self.state["kills"], {"12": 2})
         self.assertEqual(self.state["first_kill"], [12])
         self.assertEqual(
@@ -270,9 +273,9 @@ class HuntResolveTests(unittest.TestCase):
         self.assertEqual(outcome.first_kill_items, {2020: 200, 2021: 200, 7003: 10})
         self.assertEqual(player_data.item_count(p, 7003), 40)
         self.assertEqual(outcome.copper, 3000)
-        # 600 exp: heroes 14/18 (20) -> 22; hero 16 (15) -> 17.
+        # 600 exp：官方曲线 Lv20→21 需 30,000、Lv15→16 需 10,000 → 不升级，仅累计
         levels = {int(h["id"]): int(h["level"]) for h in p.heroes}
-        self.assertEqual((levels[14], levels[18], levels[16]), (22, 22, 17))
+        self.assertEqual((levels[14], levels[18], levels[16]), (20, 20, 15))
         self.assertEqual(self.state["kills"], {"211": 1})
         self.assertEqual(self.state["first_kill"], [211])
 
@@ -344,7 +347,7 @@ class HuntResolveTests(unittest.TestCase):
         self.assertEqual(outcome.items, {})
         self.assertEqual(outcome.first_kill_items, {})
         self.assertEqual(outcome.copper, 0)
-        self.assertEqual({int(h["id"]): (int(h["level"]), int(h["exp"])) for h in p.heroes}[4], (10, 0))
+        self.assertEqual({int(h["id"]): (int(h["level"]), int(h["exp"])) for h in p.heroes}[4], (10, 27900))
         self.assertEqual(player_data.item_count(p, 2020), 0)
         self.assertEqual(self.state["kills"], {})
         self.assertEqual(self.state["dead"], {})
@@ -869,7 +872,7 @@ class TimedMarchTests(unittest.TestCase):
             )
             self.assertEqual(early, [])
             self.assertEqual(hero_hunt.pending_march_count(7), 1)
-            before = {int(h["id"]): int(h.get("level", 1)) for h in self.player.heroes}
+            before = {int(h["id"]): (int(h.get("level", 1)), int(h.get("exp", 0))) for h in self.player.heroes}
             # 到达时刻结算：清空 pending、杀怪、发奖励通知
             arrived = hero_hunt.advance_due_marches(self.player, 7, now_ms=int(entry["arriveAt"]))
             self.assertEqual(len(arrived), 1)
@@ -882,7 +885,7 @@ class TimedMarchTests(unittest.TestCase):
             types = [n.msg_type for n in notes]
             for need in (1028, 994, 1415, 552):
                 self.assertIn(need, types, types)
-            after = {int(h["id"]): int(h.get("level", 1)) for h in self.player.heroes}
+            after = {int(h["id"]): (int(h.get("level", 1)), int(h.get("exp", 0))) for h in self.player.heroes}
             self.assertNotEqual(before, after)
 
     def test_forecast_cost_matches_march_cost_and_env_override(self):
