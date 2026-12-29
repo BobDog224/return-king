@@ -282,6 +282,25 @@ TRAIN_SPEEDUP_ITEMS: dict[int, int] = {
 # 腓力四世 3★→4★ 需 2 个、曹操 4★→5★ 需 2 个；五阶为满阶（孙武面板“满阶”）。
 HERO_STAR_MAX = 5
 HERO_STAR_SACRED_COST: dict[int, int] = {2: 1, 3: 1, 4: 2, 5: 2}
+#: Round 145（D13 属性点悬项）：升星发放的属性点（官方 HeroStarConfig.giveAttrPoint）。
+#: 官方 `HeroStarConfigData.pbin` 为 AOEPBIN 不可读；由客户端运行时读数还原：
+#:   - 进阶面板预览（Menu_HeroUpStarN，取目标阶 giveAttrPoint）：3★→4★ 显示“属性点 +20”、
+#:     4★→5★/满星曹操显示“+0” → 目标阶 4=20，目标阶 5=0；
+#:   - 成功弹窗（PopupBox_HeroStageUpSuccess_UGUI）取**旧阶** giveAttrPoint：3★→4★ 显示 +0
+#:     （旧阶 3=0）、4★→5★ 显示 +20（旧阶 4=20）→ 旧阶 2/3/4 = 0/0/20，与上互证。
+#: 故 StarConfig.giveAttrPoint 仅 4★ 为 20，其余阶 0；R145 起升星到 4★ 时向英雄
+#: attr_point（未分配自由属性点）发放 +20（246/490/4739/1031 全部经 star_up_hero/
+#: surmount_hero 生效）。旧档/默认初始 4★+ 英雄不追溯（无官方存档可对照 → 官方对照 ⚠️）。
+HERO_STAR_ATTR_POINTS: dict[int, int] = {4: 20}
+
+
+def _grant_star_attr_points(hero: dict[str, Any], aim_star: int) -> int:
+    """升星到 aim_star 时发放 HeroStarConfig.giveAttrPoint（R145：仅 4★ +20）。"""
+    gain = int(HERO_STAR_ATTR_POINTS.get(int(aim_star), 0) or 0)
+    if gain > 0:
+        hero["attr_point"] = int(hero.get("attr_point", 0) or 0) + gain
+        hero["attr_point_from_star"] = int(hero.get("attr_point_from_star", 0) or 0) + gain
+    return gain
 
 
 def _load_data_json(name: str) -> dict[str, Any]:
@@ -2606,6 +2625,8 @@ def star_up_hero(
     先扣 27000+heroId 将印（1:1 替代），不足部分再扣 19000+heroId 信物；
     面板说明文本 `Menu_HeroUpStarN_Detail`=「有将印时，将优先使用将印完成英雄进阶。」
     消耗记录进 hero["cost_sacred"]（实际扣的道具 id），英雄重置时返还。
+    Round 145（D13）：升到 4★ 时按官方 StarConfig.giveAttrPoint 发放 attr_point +20
+    （`HERO_STAR_ATTR_POINTS`；其它星级 0）；info 返回 attrPointGain/attrPoint。
     """
     hero = next((h for h in p.heroes if int(h.get("id", 0)) == int(hero_id)), None)
     if hero is None:
@@ -2639,6 +2660,8 @@ def star_up_hero(
         used.append((item_id, take_specific))
     hero["star_level"] = aim
     hero.pop("star", None)
+    # Round 145（D13）：官方 StarConfig.giveAttrPoint —— 升到 4★ 发放 attr_point +20（自由属性点）。
+    attr_gain = _grant_star_attr_points(hero, aim)
     info = {
         "from": cur,
         "to": aim,
@@ -2648,6 +2671,8 @@ def star_up_hero(
         "left": item_count(p, item_id) if item_id is not None else 0,
         "leftSurmount": item_count(p, surmount_id) if surmount_id is not None else 0,
         "used": used,
+        "attrPointGain": attr_gain,
+        "attrPoint": int(hero.get("attr_point", 0) or 0),
     }
     return True, "", info
 
@@ -2987,7 +3012,15 @@ def surmount_hero(
         add_item(p, item_id, -num)
     hero["star_level"] = cur + 1
     hero.pop("star", None)
-    return True, "", {"from": cur, "to": cur + 1, "need": need, "consumed": need_map}
+    attr_gain = _grant_star_attr_points(hero, cur + 1)
+    return True, "", {
+        "from": cur,
+        "to": cur + 1,
+        "need": need,
+        "consumed": need_map,
+        "attrPointGain": attr_gain,
+        "attrPoint": int(hero.get("attr_point", 0) or 0),
+    }
 
 
 def combine_item(

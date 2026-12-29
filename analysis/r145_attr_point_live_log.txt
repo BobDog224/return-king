@@ -1,0 +1,14 @@
+2026-12-29 12:36:22,384 INFO cfdg.game: client #1 sent ? S2C type=552 (11078 bytes) note=RootAttrNtf
+2026-12-29 12:36:22,516 INFO cfdg.game: client #1 sent ? S2C type=552 (11078 bytes) note=RootAttrNtf
+2026-12-29 12:36:22,636 INFO cfdg.game: client #1 sent ? S2C type=552 (11078 bytes) note=RootAttrNtf
+2026-12-29 12:36:22,757 INFO cfdg.game: client #1 sent ? S2C type=552 (11078 bytes) note=RootAttrNtf
+2026-12-29 12:39:55,620 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 12:39:55,630 INFO cfdg.game: client #1 sent ? S2C type=552 (11086 bytes) note=RootAttrNtf
+2026-12-29 12:40:56,881 INFO cfdg.game: client #1 CSHeader type=246(cmd246) seq=45 err=0 body=4 08041004
+2026-12-29 12:40:56,883 INFO cfdg.logic: HeroStarUp hero=4 star=3->4 item=19004 surmount=0 cost=2 used=[(19004, 2)] left=2 leftSurmount=0 attrPointGain=20 attrPoint=30
+2026-12-29 12:40:56,887 INFO cfdg.game: client #1 sent ? S2C type=552 (11096 bytes) note=RootAttrNtf
+2026-12-29 12:41:51,695 INFO cfdg.game: client #1 CSHeader type=246(cmd246) seq=71 err=0 body=4 08041005
+2026-12-29 12:41:51,697 INFO cfdg.logic: HeroStarUp hero=4 star=4->5 item=19004 surmount=0 cost=2 used=[(19004, 2)] left=0 leftSurmount=0 attrPointGain=0 attrPoint=30
+2026-12-29 12:41:51,701 INFO cfdg.game: client #1 sent ? S2C type=552 (11088 bytes) note=RootAttrNtf
+2026-12-29 12:42:35,678 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 12:42:35,689 INFO cfdg.game: client #1 sent ? S2C type=552 (11088 bytes) note=RootAttrNtf

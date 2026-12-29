@@ -1654,10 +1654,12 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             return [Reply(247, b"", note=err, error_code=1, error_msg=err)]
         state.store.save(player)
         log.info(
-            "HeroStarUp hero=%d star=%d->%d item=%d surmount=%d cost=%d used=%s left=%d leftSurmount=%d",
+            "HeroStarUp hero=%d star=%d->%d item=%d surmount=%d cost=%d used=%s left=%d leftSurmount=%d "
+            "attrPointGain=%d attrPoint=%d",
             hero_id, info.get("from", 0), info.get("to", 0), info.get("item", 0),
             info.get("itemSurmount", 0), info.get("need", 0), info.get("used", []),
             info.get("left", 0), info.get("leftSurmount", 0),
+            info.get("attrPointGain", 0), info.get("attrPoint", 0),
         )
         # Round 88：先推 RootAttrNtf(552) 再回 247。客户端 246 成功回调里会立刻
         # OnClickSelect→RefreshUI 重算当前星级/下一阶/需求数量；若 552 排在 247 之后，

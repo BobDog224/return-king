@@ -1,0 +1,926 @@
+{
+ "uid": 7116277387,
+ "openid": "cfdg_x",
+ "name": "本地领主",
+ "created_at_ms": 1798348077748,
+ "last_login_ms": 1798519172676,
+ "state_id": 1,
+ "castle_level": 15,
+ "lord_level": 20,
+ "lord_exp": 0,
+ "lord_energy": 100,
+ "lord_energy_inc_ms": 0,
+ "power": 835915,
+ "territory_power": 2675,
+ "building_power": 118050,
+ "heroes": [
+  {
+   "id": 14,
+   "level": 30,
+   "star_level": 4,
+   "exp": 1047400,
+   "march_solider_limit_up": 8000,
+   "attr_point": 30,
+   "attr_add": {},
+   "skills": [
+    200016,
+    200063
+   ],
+   "cost_sacred": {}
+  },
+  {
+   "id": 18,
+   "level": 30,
+   "star_level": 5,
+   "exp": 1047400,
+   "march_solider_limit_up": 8000,
+   "attr_point": 30,
+   "attr_add": {},
+   "skills": [
+    200065,
+    200008,
+    200034
+   ],
+   "cost_sacred": {
+    "19018": 2
+   },
+   "base_star": 4
+  },
+  {
+   "id": 16,
+   "level": 30,
+   "star_level": 4,
+   "exp": 1047400,
+   "march_solider_limit_up": 8000,
+   "attr_point": 30,
+   "attr_add": {},
+   "skills": [
+    200064,
+    200060
+   ],
+   "cost_sacred": {
+    "19016": 2
+   },
+   "base_star": 3
+  },
+  {
+   "id": 4,
+   "level": 10,
+   "star_level": 3,
+   "exp": 27900,
+   "march_solider_limit_up": 8000,
+   "attr_point": 10,
+   "attr_add": {},
+   "skills": [
+    200020,
+    200074
+   ]
+  },
+  {
+   "id": 2,
+   "level": 1,
+   "star_level": 1,
+   "exp": 0,
+   "march_solider_limit_up": 8000,
+   "attr_point": 0,
+   "attr_add": {},
+   "skills": [
+    200068
+   ]
+  },
+  {
+   "id": 1,
+   "level": 1,
+   "star_level": 1,
+   "exp": 0,
+   "march_solider_limit_up": 8000,
+   "attr_point": 0,
+   "attr_add": {},
+   "skills": []
+  },
+  {
+   "id": 3,
+   "level": 1,
+   "star_level": 1,
+   "exp": 0,
+   "march_solider_limit_up": 8000,
+   "attr_point": 0,
+   "attr_add": {},
+   "skills": [
+    200068
+   ]
+  },
+  {
+   "id": 27,
+   "level": 1,
+   "star_level": 1,
+   "exp": 0,
+   "march_solider_limit_up": 8000,
+   "attr_point": 0,
+   "attr_add": {},
+   "skills": [
+    200005
+   ]
+  },
+  {
+   "id": 6,
+   "level": 1,
+   "star_level": 1,
+   "exp": 0,
+   "march_solider_limit_up": 8000,
+   "attr_point": 0,
+   "attr_add": {},
+   "skills": [
+    200005
+   ]
+  },
+  {
+   "id": 7,
+   "level": 1,
+   "star_level": 1,
+   "exp": 0,
+   "march_solider_limit_up": 8000,
+   "attr_point": 0,
+   "attr_add": {},
+   "skills": [
+    200005
+   ]
+  },
+  {
+   "id": 9,
+   "level": 1,
+   "star_level": 1,
+   "exp": 0,
+   "march_solider_limit_up": 8000,
+   "attr_point": 0,
+   "attr_add": {},
+   "skills": [
+    200005
+   ]
+  },
+  {
+   "id": 15,
+   "level": 1,
+   "star_level": 5,
+   "exp": 0,
+   "march_solider_limit_up": 8000,
+   "attr_point": 10,
+   "attr_add": {},
+   "skills": [
+    200005
+   ],
+   "is_collector_hero": true
+  },
+  {
+   "id": 52,
+   "level": 1,
+   "star_level": 5,
+   "exp": 0,
+   "march_solider_limit_up": 8000,
+   "attr_point": 0,
+   "attr_add": {},
+   "skills": [
+    200005
+   ],
+   "base_star": 1,
+   "cost_sacred": {
+    "27052": 6
+   }
+  },
+  {
+   "id": 5,
+   "level": 1,
+   "star_level": 1,
+   "exp": 0,
+   "march_solider_limit_up": 8000,
+   "attr_point": 0,
+   "attr_add": {},
+   "skills": [
+    200005
+   ]
+  },
+  {
+   "id": 19,
+   "level": 1,
+   "star_level": 2,
+   "exp": 0,
+   "march_solider_limit_up": 8000,
+   "attr_point": 0,
+   "attr_add": {},
+   "skills": [
+    200005
+   ],
+   "base_star": 1,
+   "cost_sacred": {
+    "19019": 1
+   }
+  }
+ ],
+ "skill_points": 1350,
+ "skills": [
+  {
+   "id": 200016,
+   "level": 1,
+   "stage": 1
+  },
+  {
+   "id": 200063,
+   "level": 1,
+   "stage": 1
+  },
+  {
+   "id": 200065,
+   "level": 1,
+   "stage": 3
+  },
+  {
+   "id": 200008,
+   "level": 1,
+   "stage": 1
+  },
+  {
+   "id": 200064,
+   "level": 1,
+   "stage": 1
+  },
+  {
+   "id": 200060,
+   "level": 1,
+   "stage": 1
+  },
+  {
+   "id": 200020,
+   "level": 1,
+   "stage": 1
+  },
+  {
+   "id": 200074,
+   "level": 1,
+   "stage": 1
+  },
+  {
+   "id": 200068,
+   "level": 1,
+   "stage": 1
+  },
+  {
+   "id": 200080,
+   "level": 1,
+   "stage": 1
+  },
+  {
+   "id": 200010,
+   "level": 1,
+   "stage": 1
+  },
+  {
+   "id": 200034,
+   "level": 1,
+   "stage": 1
+  },
+  {
+   "id": 200005,
+   "level": 1,
+   "stage": 1
+  },
+  {
+   "id": 200002,
+   "level": 1,
+   "stage": 1
+  }
+ ],
+ "hero_exp_version": 1,
+ "hero_reset_info": {
+  "heroResetCnt": 2,
+  "heroCoolingEnd": 1798468064
+ },
+ "skill_cost_sacred": {
+  "200065": {
+   "22065": 2
+  }
+ },
+ "teams": [
+  {
+   "id": 1,
+   "name": "主力部队",
+   "heroes": [
+    14,
+    18,
+    16
+   ],
+   "soldier_id": 0,
+   "soldier_num": 1749,
+   "max_soldier_num": 0,
+   "hero_owner_uids": [
+    101001003
+   ],
+   "auto_use_hero_skill": false,
+   "auto_add_soldier_when_return": false
+  },
+  {
+   "id": 2,
+   "name": "部队2",
+   "heroes": [],
+   "hero_owner_uids": [
+    101001003
+   ],
+   "soldier_num": 0,
+   "soldier_id": 1,
+   "auto_use_hero_skill": true,
+   "auto_add_soldier_when_return": false,
+   "max_soldier_num": 0
+  }
+ ],
+ "hero_recruit": {
+  "totalRecruitCnt": 42,
+  "dailyRecruitCnt": 42,
+  "totalGetHeroCnt": 11,
+  "totalGetSkillCnt": 9,
+  "freeRecruitCnt": 0,
+  "poolDaily": {
+   "2": 5,
+   "600": 13,
+   "203": 6,
+   "7": 5,
+   "700": 1,
+   "201": 6
+  },
+  "poolTotal": {
+   "2": 5,
+   "600": 13,
+   "203": 6,
+   "7": 5,
+   "700": 1,
+   "201": 6
+  },
+  "extro": {
+   "poolId": 201,
+   "gainedOrange": 0,
+   "recruitIndex": 42,
+   "beforeOrange": 9,
+   "beforePurple": 9,
+   "nextOrange": 8,
+   "nextPurple": 8,
+   "sinceOrange": 2,
+   "sincePurple": 2,
+   "closeTime": 1803658027,
+   "confirmatSet": true,
+   "isInheritSet": false
+  },
+  "pityOrange": 2,
+  "season": {
+   "selected": true,
+   "packageId": 10201,
+   "poolId": 201,
+   "selectPools": [
+    201
+   ],
+   "usedFree": 5,
+   "usedTotal": 6,
+   "selectedAt": 1798431211
+  },
+  "extroByPool": {
+   "201": {
+    "gainedOrange": 0,
+    "totalRecruitCnt": 42,
+    "sinceOrange": 2,
+    "sincePurple": 2,
+    "pityOrange": 2
+   }
+  }
+ },
+ "lord_settings": {
+  "78": 0,
+  "79": 0,
+  "128": 0,
+  "129": 0
+ },
+ "lord_skill_points": {
+  "techSkillPoints": 19500,
+  "cultureSkillPoints": 19500
+ },
+ "lord_skill_learned": {
+  "50101": 1,
+  "50201": 1,
+  "60102": 1,
+  "60201": 1,
+  "60301": 1,
+  "50301": 1,
+  "50401": 1,
+  "50501": 1,
+  "60401": 1,
+  "60501": 1,
+  "60601": 1,
+  "50601": 1,
+  "50701": 1
+ },
+ "hero_atlas_tasks": [
+  {
+   "id": 1,
+   "cur": 26,
+   "num": 1,
+   "hasReward": true
+  },
+  {
+   "id": 2,
+   "cur": 26,
+   "num": 2,
+   "hasReward": true
+  },
+  {
+   "id": 3,
+   "cur": 26,
+   "num": 3,
+   "hasReward": false
+  },
+  {
+   "id": 4,
+   "cur": 26,
+   "num": 4,
+   "hasReward": false
+  },
+  {
+   "id": 5,
+   "cur": 26,
+   "num": 5,
+   "hasReward": false
+  },
+  {
+   "id": 6,
+   "cur": 26,
+   "num": 6,
+   "hasReward": false
+  },
+  {
+   "id": 7,
+   "cur": 26,
+   "num": 7,
+   "hasReward": false
+  },
+  {
+   "id": 8,
+   "cur": 26,
+   "num": 8,
+   "hasReward": false
+  },
+  {
+   "id": 9,
+   "cur": 26,
+   "num": 9,
+   "hasReward": false
+  },
+  {
+   "id": 10,
+   "cur": 26,
+   "num": 10,
+   "hasReward": false
+  },
+  {
+   "id": 13,
+   "cur": 3,
+   "num": 1,
+   "hasReward": true
+  },
+  {
+   "id": 14,
+   "cur": 3,
+   "num": 2,
+   "hasReward": false
+  },
+  {
+   "id": 15,
+   "cur": 3,
+   "num": 3,
+   "hasReward": false
+  },
+  {
+   "id": 16,
+   "cur": 3,
+   "num": 5,
+   "hasReward": false
+  },
+  {
+   "id": 17,
+   "cur": 3,
+   "num": 8,
+   "hasReward": false
+  },
+  {
+   "id": 18,
+   "cur": 3,
+   "num": 12,
+   "hasReward": false
+  },
+  {
+   "id": 19,
+   "cur": 3,
+   "num": 19,
+   "hasReward": false
+  }
+ ],
+ "soldier_counts": [
+  {
+   "id": 101001003,
+   "in_city": 4600
+  },
+  {
+   "id": 102001001,
+   "in_city": 800
+  },
+  {
+   "id": 103001001,
+   "in_city": 800
+  },
+  {
+   "id": 104001001,
+   "in_city": 800
+  }
+ ],
+ "last_settle_ms": 1798519166091,
+ "resources": {
+  "1": {
+   "stock": 1622928.508000352,
+   "rate": 360.0
+  },
+  "2": {
+   "stock": 1663765.9793334093,
+   "rate": 360.0
+  },
+  "3": {
+   "stock": 1732422.932444796,
+   "rate": 360.0
+  },
+  "4": {
+   "stock": 1619928.508000352,
+   "rate": 360.0
+  },
+  "7": {
+   "stock": 371333.03225694475,
+   "rate": 0.05
+  }
+ },
+ "coins": {
+  "1": 1000000019,
+  "2": 371333,
+  "12": 1000,
+  "15": 1000013746,
+  "26": 100
+ },
+ "items": {
+  "6003": 12,
+  "20000": 10,
+  "2005": 9999,
+  "2025": 9999,
+  "39002": 9999,
+  "39003": 9999,
+  "30137": 2,
+  "30136": 2,
+  "19014": 1,
+  "2020": 2500,
+  "2021": 2500,
+  "7003": 150,
+  "27052": 2,
+  "1041": 1,
+  "20051": 2,
+  "20024": 1,
+  "20041": 1,
+  "19052": 2,
+  "32006": 40,
+  "1009": 1,
+  "32003": 40,
+  "1011": 1
+ },
+ "mails": [
+  {
+   "id": 1001,
+   "type": 1,
+   "config_id": 0,
+   "send_time": 1798360219152,
+   "read": true,
+   "rewarded": true,
+   "deleted": false,
+   "important": true,
+   "title": "欢迎来到重返帝国（本地私服）",
+   "content": "领主大人：\n本地自建服务端已就绪。内城建设、任务、英雄养成、士兵训练与城堡设施研究均可体验。\n随信附上物资补给，请查收。",
+   "rewards": [
+    {
+     "id": 101,
+     "n": 3000
+    },
+    {
+     "id": 102,
+     "n": 3000
+    },
+    {
+     "id": 6003,
+     "n": 2
+    }
+   ],
+   "battle": null
+  },
+  {
+   "id": 1002,
+   "type": 3,
+   "config_id": 0,
+   "send_time": 1798360159152,
+   "read": true,
+   "rewarded": false,
+   "deleted": false,
+   "important": false,
+   "title": "战报速递：沙盒演武胜利",
+   "content": "沙盒演武结果：我方 1,500 精锐剑士（孙武/曹操/腓力四世）对阵资源地守军，判定 attacker_win。\n说明：真实行军战斗尚未接入大地图，本邮件为战斗模拟器（server/battle.py + sim_battle.py）的摘要。",
+   "rewards": [],
+   "battle": {
+    "result": 1,
+    "enemy_name": "资源地守军·一队",
+    "enemy_alliance_short": "守军",
+    "enemy_alliance_name": "资源地守军",
+    "enemy_uid": 900001,
+    "x": 612,
+    "y": 384,
+    "analysis": 3,
+    "self_total": {
+     "join": 1500,
+     "die": 61,
+     "serious": 56,
+     "minor": 57,
+     "retreat": 0,
+     "left": 1326,
+     "lose": 174,
+     "soldier": 101001003,
+     "military": 1500
+    },
+    "enemy_total": {
+     "join": 1600,
+     "die": 560,
+     "serious": 520,
+     "minor": 520,
+     "retreat": 0,
+     "left": 0,
+     "lose": 1600,
+     "soldier": 0,
+     "military": 1600
+    }
+   }
+  },
+  {
+   "id": 1003,
+   "type": 1,
+   "config_id": 0,
+   "send_time": 1798360099152,
+   "read": true,
+   "rewarded": false,
+   "deleted": false,
+   "important": false,
+   "title": "维护公告",
+   "content": "本地私服已更新至第二十九轮：道具背包、英雄进阶与技能升阶现已开放。\n祝您游戏愉快。",
+   "rewards": [],
+   "battle": null
+  }
+ ],
+ "main_task_id": 2610010,
+ "chapter_id": 26,
+ "last_complete_main_task_id": 2610010,
+ "chapter_tasks": [
+  2610010,
+  2611000
+ ],
+ "task_status": {
+  "110010": 3,
+  "111000": 1,
+  "112000": 1,
+  "210010": 3,
+  "211000": 1,
+  "212000": 1,
+  "213000": 1,
+  "310010": 3,
+  "311000": 1,
+  "312000": 1,
+  "410010": 3,
+  "411000": 1,
+  "412000": 1,
+  "510010": 3,
+  "511000": 1,
+  "512000": 1,
+  "610010": 3,
+  "611000": 1,
+  "612000": 1,
+  "613000": 1,
+  "614000": 1,
+  "710010": 3,
+  "711000": 1,
+  "712000": 1,
+  "713000": 1,
+  "810010": 3,
+  "811000": 1,
+  "812000": 1,
+  "910010": 3,
+  "911000": 1,
+  "1010010": 3,
+  "1011000": 1,
+  "1110010": 3,
+  "1111000": 1,
+  "1210010": 3,
+  "1211000": 1,
+  "1310010": 3,
+  "1311000": 1,
+  "1410010": 3,
+  "1411000": 1,
+  "1510010": 3,
+  "1511000": 1,
+  "1610010": 3,
+  "1611000": 1,
+  "1710010": 3,
+  "1711000": 1,
+  "1810010": 3,
+  "1811000": 1,
+  "1910010": 3,
+  "1911000": 1,
+  "2010010": 3,
+  "2011000": 1,
+  "2110010": 3,
+  "2111000": 1,
+  "2210010": 3,
+  "2211000": 1,
+  "2310010": 3,
+  "2311000": 1,
+  "2410010": 3,
+  "2411000": 1,
+  "2510010": 3,
+  "2511000": 1,
+  "2610010": 3,
+  "2611000": 1
+ },
+ "task_reward_status": {
+  "110010": 2,
+  "111000": 0,
+  "112000": 0,
+  "210010": 2,
+  "211000": 0,
+  "212000": 0,
+  "213000": 0,
+  "310010": 2,
+  "311000": 0,
+  "312000": 0,
+  "410010": 2,
+  "411000": 0,
+  "412000": 0,
+  "510010": 2,
+  "511000": 0,
+  "512000": 0,
+  "610010": 2,
+  "611000": 0,
+  "612000": 0,
+  "613000": 0,
+  "614000": 0,
+  "710010": 2,
+  "711000": 0,
+  "712000": 0,
+  "713000": 0,
+  "810010": 2,
+  "811000": 0,
+  "812000": 0,
+  "910010": 2,
+  "911000": 0,
+  "1010010": 2,
+  "1011000": 0,
+  "1110010": 2,
+  "1111000": 0,
+  "1210010": 2,
+  "1211000": 0,
+  "1310010": 2,
+  "1311000": 0,
+  "1410010": 2,
+  "1411000": 0,
+  "1510010": 2,
+  "1511000": 0,
+  "1610010": 2,
+  "1611000": 0,
+  "1710010": 2,
+  "1711000": 0,
+  "1810010": 2,
+  "1811000": 0,
+  "1910010": 2,
+  "1911000": 0,
+  "2010010": 2,
+  "2011000": 0,
+  "2110010": 2,
+  "2111000": 0,
+  "2210010": 2,
+  "2211000": 0,
+  "2310010": 2,
+  "2311000": 0,
+  "2410010": 2,
+  "2411000": 0,
+  "2510010": 2,
+  "2511000": 0,
+  "2610010": 2,
+  "2611000": 0
+ },
+ "extra_tasks": [],
+ "buildings": [
+  {
+   "id": 1,
+   "type": 201,
+   "level": 15,
+   "x": 0.0,
+   "y": 0.0,
+   "z": 0.0
+  },
+  {
+   "id": 2,
+   "type": 208,
+   "level": 10,
+   "x": 0.0,
+   "y": 0.0,
+   "z": -22.0
+  },
+  {
+   "id": 3,
+   "type": 202,
+   "level": 10,
+   "x": 20.0,
+   "y": 0.0,
+   "z": 2.0
+  },
+  {
+   "id": 4,
+   "type": 203,
+   "level": 11,
+   "x": -20.0,
+   "y": 0.0,
+   "z": 2.0
+  },
+  {
+   "id": 5,
+   "type": 204,
+   "level": 11,
+   "x": 16.0,
+   "y": 0.0,
+   "z": 18.0
+  },
+  {
+   "id": 6,
+   "type": 205,
+   "level": 10,
+   "x": -16.0,
+   "y": 0.0,
+   "z": 18.0
+  },
+  {
+   "id": 7,
+   "type": 206,
+   "level": 10,
+   "x": 22.0,
+   "y": 0.0,
+   "z": -16.0
+  },
+  {
+   "id": 8,
+   "type": 207,
+   "level": 10,
+   "x": -22.0,
+   "y": 0.0,
+   "z": -16.0
+  },
+  {
+   "id": 9,
+   "type": 400,
+   "level": 10,
+   "x": 0.0,
+   "y": 0.0,
+   "z": 24.0
+  },
+  {
+   "id": 10,
+   "type": 231,
+   "level": 10,
+   "x": 0.0,
+   "y": 0.0,
+   "z": -42.0
+  }
+ ],
+ "build_queue": [],
+ "queue_slots": 2,
+ "next_queue_id": 1,
+ "ready_queue": [],
+ "next_ready_id": 101,
+ "queue_state_idle": 0,
+ "queue_state_busy": 1,
+ "civil_age": 4,
+ "civil_type": 1,
+ "free_tax_today": 0,
+ "paid_tax_today": 0,
+ "next_free_tax_ms": 0,
+ "total_tax_cnt": 3,
+ "total_tax_free_cnt": 3,
+ "trade_used_today": 0,
+ "special_trade_used_today": 0,
+ "daily_reset_date": "2026-12-29",
+ "peasant_bonus": 40,
+ "peasant_train_queue": [],
+ "soldier_train_queue": [],
+ "castle_tech": {},
+ "castle_tech_queue": [],
+ "castle_tech_ready": []
+}

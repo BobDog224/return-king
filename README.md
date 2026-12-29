@@ -1003,28 +1003,28 @@ python -m unittest discover -s server\tests -v
 - **G4 回城/撤回入口边界（不再空转）**：综合 R76–R85——多选/操控 HUD（`Hud_Common_Army` `m_TogSelect`/`m_BtnRecall`；`OnClickBtnRecall` 不在 mem8–mem12 已加载脚本）、右侧部队列表未出现、WorldBtnConfig 16 召回行（id275 全部回城 funType3 / id206 快速召回 funType831）不在自队按钮 funType 集、F/F2 快捷键模拟器未启用（R80/R81）、`NFUE_TroopsRecall=140` 不充分（R78）→ **回城/撤回操作入口在 Android 模拟器/当前官方客户端不可达（外部限制）**；撤回/回城服务端仅单测；G4 仍 ⚠️（回城动画、行军文案、982 其它 action、多路径点未做）。
 - **测试**：新增 `test_sacred_exchange_skill_open_1743_replies_reset_timestamp` → **118 项全绿**；图 275–278；`analysis/d11_evidence.md`（Round 85）、`analysis/g4_evidence.md` §17。
 
-## 57. Round 86（2026-12-28）：D13 升星/进阶面板 + 单步进阶 246 实机（腓力四世 3★→4★）；“属性点 +0/+20”来源定位；一键升星/升红 UI 仍未定位
+## 57. Round 86（2026-12-28）：D13 升星/进阶面板 + 单步进阶 246 实机（腓力四世 3★→4★）；“属性点 +0/+20”来源定位；一键升星/升红 UI 仍未定位**（R145：属性点已解决，见 §116；入口仍无）**
 
 - **实机**：英雄面板选腓力四世（星 3）→ 星级“+”(1821,270) → `Menu_HeroUpStarN`（图 279/r972：一~三阶金星、四阶选中、五阶白星；进阶效果“属性点 +20”；需求“腓力四世信物 2/2”）。点“进阶”(1434,978) → `CSHeader type=246 body=4 08101004` → 服务端 `HeroStarUp hero=16 star=3->4 item=19016 cost=2 left=0` → `247(21B)`+`552(6777B)` → `PopupBox_HeroStageUpSuccess_UGUI`“进阶成功”（图 280/r973：属性点 **+0**、战力 7070）；存档 `star_level=4`、`items['19016'] 2→0`、`attr_point` 30 不变；继续后进阶面板五阶选中、提示“请先进阶到四阶”（图 281/r974）。
-- **“属性点 +0/+20”定位（mem13，base 0x20f16000000）**：`PopupBox_HeroStageUpSuccess_UGUI.InitUIWithParam{_starClassLvOld=oldLv,_starClassLvNew=newLv}`；`RefreshUI` 的 +N 取 `GetStarCfgDataByKey(_starClassLvOld).giveAttrPoint`（旧阶=3→0）；调用方 `Menu_HeroUpStarN` 传 `{newLv=selectIndex, oldLv=starLevel}`；预览取 `GetStarCfgDataByKey(selectIndex).giveAttrPoint`（目标阶=4→+20）。→ +0/+20 是客户端旧/新阶配置取值差异，**非服务端字段缺失**；服务端 246 不改 attr_point；官方是否升星发属性点属未解密 HeroStar 配置，待核对（暂不臆造）。
+- **“属性点 +0/+20”定位（mem13，base 0x20f16000000）**：`PopupBox_HeroStageUpSuccess_UGUI.InitUIWithParam{_starClassLvOld=oldLv,_starClassLvNew=newLv}`；`RefreshUI` 的 +N 取 `GetStarCfgDataByKey(_starClassLvOld).giveAttrPoint`（旧阶=3→0）；调用方 `Menu_HeroUpStarN` 传 `{newLv=selectIndex, oldLv=starLevel}`；预览取 `GetStarCfgDataByKey(selectIndex).giveAttrPoint`（目标阶=4→+20）。→ +0/+20 是客户端旧/新阶配置取值差异，**非服务端字段缺失**；服务端 246 不改 attr_point；官方是否升星发属性点属未解密 HeroStar 配置，待核对（暂不臆造）。（历史记录；R145：属性点已解决、入口仍无，见 §141/§CS Round 145/§116）
 - **D13 其余**：一键升星 490（`HeroOneKeyStarUp`/`Req_HeroOneKeyStarUp_A2S`）在已加载 UI 脚本中无调用，`m_BtnStar`→`OnClickStarBtn` 打开进阶面板（按钮 进阶/详情/前往/信物来源），无一键升星/升红 → 490 入口未定位（仅单测）；升红 1031（`Req_HeroSurmount_A2S`）UI 未实机；合成 244 未实机 → **D13 仍 ⚠️**。
 - 无代码改动；118 项测试保持全绿；图 279–281；`analysis/d13_star_up_evidence.md`。
 
 ## 58. Round 87（2026-12-28）：D12 继续收尾（负结果+脚本级证据）；D13 满星“已进阶”；新发现 传奇殿堂/英杰/传说信物兑换入口实机可开
 
 - **D12（仍 ⚠️）**：技能弹窗切到 1 号技能“天下归心”（固有）：详情显示“技能等级 1 / 类型 被动 / 触发概率 100% / 描述 16.10% ▶ 17.20%”，仍无升级按钮/费用（图 282/r981）；艳后（10 级 2★）同样无按钮（图 283/r982）→ 非个别英雄。脚本级证据（mem11 `PopupBox_HeroSkillLevelUp` RefreshUI 0x30b18706f00）：`m_BtnR:SetVisible(not A21)`、`m_LabNumAfter:SetVisible(not A21)`、`m_PanHint:SetVisible(A21)`；`A21 := HeroDataCtrl:GetSkillLevelInMax(...)`；技能网数据 `R14 = HeroTeamUtil.GetHeroSkillNetDataByTeamType(skillId, teamType, R5, heroData)`（默认 `HeroDataCtrl:GetHeroSkillNetData(heroData, skillId)`）；`GetSkillLevelInMax` 返回 `equipSkillIndex`/`tuPoIndex` 或 nil（与 `HTET_SkillUnlock` 天赋/槽位等级相关）；当前为真 → 隐藏。`OnClickLevelUpBtn`/`RequestHeroSkillLevelUp`/`Req_HeroSkillLevelUp_A2S`(250/251) 与 1024/1025 服务端实现均在；**1024/1025 仍未实机**。
-- **D13（仍 ⚠️）**：满星曹操星标区/“满阶”→ `Menu_HeroUpStarN`：五阶全金、“曹操属性点 +0”、底部“已进阶”（图 284/r983）→ 面板内无升红/突破/一键升星；490 仅 net 绑定，1031/244 UI 未通。
+- **D13（仍 ⚠️）**：满星曹操星标区/“满阶”→ `Menu_HeroUpStarN`：五阶全金、“曹操属性点 +0”、底部“已进阶”（图 284/r983）→ 面板内无升红/突破/一键升星；490 仅 net 绑定，1031/244 UI 未通。（历史记录；R145：属性点已解决、入口仍无，见 §141/§CS Round 145/§116）
 - **新发现 D18（⚠️：入口与静态展示可开、玩法未通）**：英雄面板“传奇殿堂”→ `Menu_AdvancedSkillHallofLegends`（无 Lua 报错，图 285/r984）：传奇战技（空，图 286/r985）/ 传奇战将（女帝/陆逊/亚历山大 5★“英杰”，英杰状态未激活，招募券 0，“招募券兑换”）/ 神策战技（空，图 287/r987）；“招募券兑换”→ `PopupBox_AdvancedHeroExchange`（图 288/r989：兑换数量 1、传说信物 0/8、传奇英杰招募券×1 + 英雄重置券×1、奖池预览）。服务端无对应请求/数据（客户端默认 0/未激活）→ 未实现，列下一批候选。
 - 无代码改动；118 项测试全绿；`analysis/legend_hall_evidence.md`；图 282–288。
 
-## 59. Round 88（2026-12-28）：修复 246 进阶后面板刷新与信物数量（552 先于 247 + item_is_cleared）；属性点 +0/+20 差异保留
+## 59. Round 88（2026-12-28）：修复 246 进阶后面板刷新与信物数量（552 先于 247 + item_is_cleared）；属性点 +0/+20 差异**（R145 已解决：R88 顺序后弹窗读当前阶 → 3→4 +20、4→5 +0；服务端发 +20，见 §116）**
 
 - **根因**：① 246 成功回复 `[247, 552]`，客户端 247 回调立刻 `OnClickSelect→RefreshUI`，此时星级仍旧（进阶成功后回面板仍“请先进阶到四阶”、五阶选中越界）；② `itemInfo.item` 被 `UserAttrMerger` 按 id 增量合并保留旧条目，已消耗信物从 552 消失但客户端仍显示旧数量（`_city_queue_info` 已有 `*_is_cleared` 处理，`_item_info` 遗漏）。
 - **修复**：`game_logic` 246 成功回复顺序改为 **`[552 RootAttrNtf, 247]`**；`player_data._item_info` 前加 **`item_is_cleared(4001)=true`**（全量同步先清缓存再写当前道具）。
 - **客户端核实（mem13 `Menu_HeroUpStarN`）**：`OnClickUpgrade`（0x20f17dce100）`owned < need` → `getPath:ShowView(83)` 并 return（不发 246）；`OnClickSelect`（0x20f17dce300）`Math.Clamp(…, GetHeroMaxStar(heroId))` → `RefreshUI`。
-- **实机 15:31–15:34**：艳后 2★→3★：`Menu_HeroUpStarN`（图 289/r1001：三阶选中、需求 1/1）→ 点进阶 → `246 body 08041003` → `HeroStarUp hero=4 star=2->3 item=19004 cost=1 left=0` → **552(6773B) → 247(21B)** → 成功弹窗（图 290/r1002：属性点 +0、战力 3570）→ 关闭后回面板（图 291/r1003）：**一~三阶金星、四阶选中（+20）、需求“艳后信物 0/2”红色刷新、无“请先进阶到四阶”**；0/2 点进阶 → `PopupBox_ItemGetWay`“进阶需要的信物不足…前往点将台【招募】获得”（图 292/r1004；无 246/无错误框）；重登（图 293/r1005）保持 3★/0/2。
+- **实机 15:31–15:34**：艳后 2★→3★：`Menu_HeroUpStarN`（图 289/r1001：三阶选中、需求 1/1）→ 点进阶 → `246 body 08041003` → `HeroStarUp hero=4 star=2->3 item=19004 cost=1 left=0` → **552(6773B) → 247(21B)** → 成功弹窗（图 290/r1002：属性点 +0、战力 3570）→ 关闭后回面板（图 291/r1003）：**一~三阶金星、四阶选中（+20）、需求“艳后信物 0/2”红色刷新、无“请先进阶到四阶”**；0/2 点进阶 → `PopupBox_ItemGetWay`“进阶需要的信物不足…前往点将台【招募】获得”（图 292/r1004；无 246/无错误框）；重登（图 293/r1005）保持 3★/0/2。（历史记录；R145：属性点已解决、入口仍无，见 §141/§CS Round 145/§116）
 - **测试**：新增 `test_hero_star_up_sends_root_attr_before_247_and_clears_item_cache` + 更新 `test_hero_items_starup_stageup` → **119 项全绿**。
-- **未解决差异（保留）**：成功弹窗 +0 vs 预览 +20（客户端旧/新阶 `giveAttrPoint` 取值；服务端 246 不改 `attr_point`；官方口径待未解密 HeroStar 配置/抓包确认，本轮未改数值）；D13 490/1031/244 未通；D12 1024/1025 未实机。
+- **未解决差异（R145 已解决，见 §116）**：成功弹窗 +0 vs 预览 +20（客户端旧/新阶 `giveAttrPoint` 取值；服务端 246 不改 `attr_point`；官方口径待未解密 HeroStar 配置/抓包确认，本轮未改数值）；D13 490/1031/244 未通；D12 1024/1025 未实机。
 
 ## 60. Round 89（2026-12-28）：D18 传奇殿堂「招募券兑换」1804/1805 实现并实机通过（8 传说信物 → 传奇英杰招募券 + 英雄重置券）
 
@@ -1041,7 +1041,7 @@ python -m unittest discover -s server\tests -v
 - **已排除**：技能点 290 显示正常；固有技能 天下归心 显示 技能等级 1 / 16.10%▶17.20%（R87）；曹操/艳后均无按钮。
 - **仍待定位**：`A21 := HeroDataCtrl:GetSkillLevelInMax(...)`（`GetHeroSkillNetDataBySlotId`/`GetHeroTalentFirstOnType(HTET_SkillUnlock)`/`GetTalantActive`/`skillQuality`，返回 `equipSkillIndex`/`tuPoIndex` 或 nil）、`GetSkillStatus`、候选数据 `heroSkillSlot(21)`/`category(5)`；1024/1025 仍未实机。
 - **测试**：新增 `test_hero_skill_equip_hero_field_sent` → **121 项全绿**；`analysis/d12_skill_upgrade_evidence.md`；图 300。
-- 其余未变：D18 招募券兑换（R89 实机 ✅；英杰激活/前往招募未做）；+0/+20 差异保留；D13 490/1031/244 未通；G4 撤回仅单测/模拟器边界；F3 仅队伍加成自建；D7/D8c/H 未做。
+- 其余未变：D18 招募券兑换（R89 实机 ✅；英杰激活/前往招募未做）；+0/+20 差异（R145 已解决，见 §116）；D13 490/1031/244 未通（R145 复核入口仍无）；G4 撤回仅单测/模拟器边界；F3 仅队伍加成自建；D7/D8c/H 未做。
 
 ## 62. Round 91（2026-12-28）：D12/D13/D18 入口排查（负结果+新线索；无代码改动）
 
@@ -1396,7 +1396,7 @@ python -m unittest discover -s server\tests -v
 - **遗留（如实）**：490/1031/244 实机入口未定位；1031 客户端真实 item 组合与 490 期望未经实机；`combineNum>1` 仅单测；HeroStarConfigData(AOEPBIN) 未解密；D13 仍 ⚠️。
 - **下一批**：H3 成长里程碑（用 R126 基线 66 行 + Challenge/OpenTime/Alliance/Zone replace 表）→ E3 礼包/自选箱与建造/科技/治疗加速 → G5 真实战报/多队 → D12 技能升级入口 → C4。
 
-## 99. Round 128（2026-12-29）：D13「一键进阶」实机闭环——背包信物页→PopupBox_RapidAdvancement→4739 OneClickLevelUp（英雄 16→4★/19→2★、技能避芒击惰 2阶→3阶）；490 无调用方、1031/244 入口仍未定位
+## 99. Round 128（2026-12-29）：D13「一键进阶」实机闭环——背包信物页→PopupBox_RapidAdvancement→4739 OneClickLevelUp（英雄 16→4★/19→2★、技能避芒击惰 2阶→3阶）；490 无调用方、1031/244 入口仍未定位（R145 复核仍无入口，见 §116）
 
 - **新发现（入口+协议）**：`主城→背包→左侧「信物」页→顶部「一键进阶」`（图 482/r1869）→ `PopupBox_RapidAdvancement`（英雄 / 技能 两页签，图 483/r1876、486/r1880）→「确认进阶」→二次确认「是否消耗3个英雄信物/将印进阶2个英雄？」（图 484/r1871）→「确定」。客户端实际发送 **4739 `OneClickLevelUp_C2S`**（cs_hero.pb：`{1:upType, 2:repeated HeroLevelUpgrade{1:heroId,2:heroStar}, 3:repeated SkillLevelUpgrade{1:skillId,2:skillLevel}}` → 4740 空），**不是旧 490 `HeroOneKeyStarUp`**（490 在 mem13/mem22 无任何已加载脚本调用）。
 - **实机-英雄页**：列表 腓力四世 3★→4★（信物×2）、大流士一世 1★→2★（信物×1）→ 确认 → `CSHeader type=4739 body=14 1204081010041204081310020801` → 服务端 `OneClickLevelUp upType=1 heroes=[(16, 4), (19, 2)] skills=[]` → `552` + `4740 note=one-click-level-up` → `PopupBox_AdvancementSuccess`「进阶成功」（图 485/r1877）；存档：`16: 3→4★, cost_sacred={"19016":2}, base_star=3`、`19: 1→2★, cost_sacred={"19019":1}, base_star=1`、`19016/19019` 清空；另 19014=1/19052=2/27052=2 未动。
@@ -1407,7 +1407,7 @@ python -m unittest discover -s server\tests -v
 - **1031/244 仍未定位（如实）**：全 Proto 常量扫描（`analysis/mem_find_users.py`）+ `analysis/mem_where.py`：`Req_HeroSurmount_A2S`/`Req_ComposeHero_A2S` 仅 HeroNet.lua L221/L6 定义、`RequestHeroSurmount`/`RequestComposeHero` 无已加载引用、`Menu_HeroSurmountSuccess_UGUI`/`Menu_HeroDetails` 未加载；本轮又覆盖背包全部/信物页英雄卡（无「使用」/长按仅选中）、英雄列表普通+卡片网格视图、未拥有英雄「+」（→请先获得英雄）、5★+将印（仅「已进阶」）、长按进阶（仍 246）、传奇殿堂（→PopupBox_AdvancedHeroPalace）、筛选（无合成/升红项）→ 未发现 1031/244 调用；继续后台+单测，不写实机。
 - **D13 状态**：⚠️（246 将印优先实机、4739 一键进阶实机、1004 碎片合成实机；1031/244 实机入口未定位；490 无调用方）。
 - **证据**：`analysis/r128_d13_oneclick_evidence.md`、`analysis/r128_d13_oneclick_server_log.txt`（12 行）、图 482–487；R127 证据 `analysis/r127_d13_evidence.md`、图 472–481。
-- **下一批（按监督新优先级：英雄/技能/抽卡）**：D11b 手动经验/材料升级入口（248/6007/2897）→ D11 HeroLvConfigData 合并曲线替换 flat 300（Lv30=1,047,400）+ 迁移说明 → 升星成功弹窗属性点差异 → D12 技能等级 1024/1025 真实入口（4739 技能页是升阶，不是等级）→ D5 技能装配第三槽 → 技能效果按 story-1004 合并表接入 → 抽卡 D6/D7/D8/D9/D10/D18b。
+- **下一批（按监督新优先级：英雄/技能/抽卡）**：D11b 手动经验/材料升级入口（248/6007/2897）→ D11 HeroLvConfigData 合并曲线替换 flat 300（Lv30=1,047,400）+ 迁移说明 → 升星成功弹窗属性点差异（R145 已解决，见 §116） → D12 技能等级 1024/1025 真实入口（4739 技能页是升阶，不是等级）→ D5 技能装配第三槽 → 技能效果按 story-1004 合并表接入 → 抽卡 D6/D7/D8/D9/D10/D18b。
 
 ## 100. Round 129（2026-12-29）：D11 英雄经验曲线迁移到 story-1004 合并 HeroLvConfigData（累计 expNeed、Lv1–50、旧档迁移）+ 实机经验条 0/220000 / 0/6000；D11b 无经验道具/无入口证据
 
@@ -1418,7 +1418,7 @@ python -m unittest discover -s server\tests -v
 - **迁移说明**：R53/R69/R110 等旧实机中「+300/+600 exp 使 20→21/20→22、面板 0/300」均属旧自建 flat 300 曲线，自 R129 起被官方合并曲线取代；新曲线下打野 300 exp 只累计（Lv15→16 需 10,000、Lv20→21 需 30,000、Lv30→31 需 220,000）。
 - **残留（如实）**：新曲线下打野实际升级画面未再做（需 10,000/30,000 exp；单测覆盖跨级/上限）；`HeroLvConfigData.power`/`march_solider_limit_up` 未在升级时重算（沿用英雄模板；当前 Lv10=4000/Lv30=12000 与表一致）；`talentPoint/unlockSkill*` 未接（D15）；D11b 保持 ⚠️；D13 状态不变（1031/244 未实机）。
 - **证据**：`analysis/r129_d11_exp_curve_evidence.md`、`analysis/r129_d11_exp_curve_server_log.txt`、图 488–490；清单 [D11a](</D:/Codes/重返帝国测试服/docs/official-parity-checklist.md#L65>)/[D11b](</D:/Codes/重返帝国测试服/docs/official-parity-checklist.md#L66>)/[D14](</D:/Codes/重返帝国测试服/docs/official-parity-checklist.md#L69>)/[I6](</D:/Codes/重返帝国测试服/docs/official-parity-checklist.md#L144>)/§CS。
-- **下一批**：D13 悬项（升星成功弹窗属性点差异；D17 技能点返还/装配卸载等）→ D12 技能等级 1024/1025 入口 → D5 第三槽 → 技能效果按 CombatHeroSkillConf_24_merge 接入 → 抽卡 D6–D10/D18b。
+- **下一批**：D13 悬项（升星成功弹窗属性点差异；R145 已解决，见 §116；D17 技能点返还/装配卸载等）→ D12 技能等级 1024/1025 入口 → D5 第三槽 → 技能效果按 CombatHeroSkillConf_24_merge 接入 → 抽卡 D6–D10/D18b。
 
 ## 101. Round 130（2026-12-29）：D12 技能强化 1024/1025 真实入口（第三槽装配技能）+ D5 第三槽 `heroSkillSlot(21)` 修复 + D17 一键拆卸 100% 技能点返还
 
@@ -1431,7 +1431,7 @@ python -m unittest discover -s server\tests -v
 - **测试（154 项 OK）**：`test_hero_equip_skill_protocol` 增 21/2021、`hero_skill_spent_points(1/5)=0/1140`、oneKey 返还 180/重置等级；1024 用例改 60 技能点/铜钱不变/费用表断言；`run-tests.cmd` All tests passed。
 - **边界（如实）**：`HeroSkillQualityConf`/`HeroTalentConfData` AOEPBIN 不可读（4★ 费用 UI 还原、8–10 外推、其它品质未对照）；`oneKeyLv>0`、单技能 1020、1842 批量仅单测；5999 当时未实现（**R132 已实机实现，见 D5/§CS Round 132**）；一键拆卸非新手期禁用/80% 未建模（当前 oneKey 一律 100%），阶/信物不重置；`GetSkillLevelInMax`/天赋上限依赖保留说明。
 - **证据**：`analysis/r130_d12_d5_d17_evidence.md`、`analysis/r130_skill_evidence_server_log.txt`（47 行）、图 491–504、清单 §CS。
-- **下一批**：技能效果按 `CombatHeroSkillConf_24_merge` 接入（12 技能/7 级效果；本轮已勘查：f2 描述+f7 效果数组，字段为嵌套参数/条件，需专项设计）→ 抽卡 D6–D10/D18b → D13 悬项（1031/244 入口、属性点差异）→ D15 天赋（AOEPBIN）/D16 装备 → D17 剩余（1346、1948/2936/1219/1905、5999）。
+- **下一批**：技能效果按 `CombatHeroSkillConf_24_merge` 接入（12 技能/7 级效果；本轮已勘查：f2 描述+f7 效果数组，字段为嵌套参数/条件，需专项设计）→ 抽卡 D6–D10/D18b → D13 悬项（1031/244 入口、属性点差异；R145：属性点已解决、入口仍无，见 §116）→ D15 天赋（AOEPBIN）/D16 装备 → D17 剩余（1346、1948/2936/1219/1905、5999）。
 
 ## 102. Round 131（2026-12-29）：D10 招募「自动进阶」三星/四星实机打通（492 field9/10 → 493 field12）
 
@@ -1442,7 +1442,7 @@ python -m unittest discover -s server\tests -v
 - **测试（154→155 项 OK）**：新增 `test_recruit_auto_stage_up_492_493`（四星 1→2/2→3/3→4/4→5 边界、仅三星不进阶、连续招募跳过、自动进阶优先于自动分解、field12、记账、存档）。
 - **边界（如实）**：抽到 200xx 卡按 1 信物等价进阶为自建还原（官方卡→信物/未学习解锁未抓包）；`rewardId` 官方语义未知（本服 0）；`heroId` 取首位装配英雄；连续招募 UI 在 R131 时点未定位（R134 已定位 `PopupBox_HeroLotteryContinuous`/`HRT_Continue`，但可见池 600/500（R141 前 700） 无入口，仍为协议+单测）；连续招募滑块/自动停止、心愿、奖池推荐仍未做。
 - **证据**：`analysis/r131_d10_auto_stage_up_evidence.md`、`analysis/r131_auto_stage_up_server_log.txt`（42 行）、图 505–510、清单 §CS。
-- **下一批**：技能效果按 `CombatHeroSkillConf_24_merge` 接入（12 技能/7 级效果）→ 抽卡 D6/D7/D8/D9/D18b 收尾 → D13 悬项（1031/244 入口、属性点差异）→ D15/D16（AOEPBIN）→ D17 剩余（1346、1948/2936/1219/1905、5999）→ D10 连续招募/心愿/奖池推荐。
+- **下一批**：技能效果按 `CombatHeroSkillConf_24_merge` 接入（12 技能/7 级效果）→ 抽卡 D6/D7/D8/D9/D18b 收尾 → D13 悬项（1031/244 入口、属性点差异；R145：属性点已解决、入口仍无，见 §116）→ D15/D16（AOEPBIN）→ D17 剩余（1346、1948/2936/1219/1905、5999）→ D10 连续招募/心愿/奖池推荐。
 
 ## 103. Round 132（2026-12-29）：D12 技能费用按品质分档（实机逐档）+ 技能效果按 `CombatHeroSkillConf_24_merge` 接入（12 技能/描述参数/5 技能真实战斗套件）+ 5999 `ExchangeHeroEquipSkillLocation` 实机打通
 
@@ -1538,7 +1538,7 @@ python -m unittest discover -s server\tests -v
 - **800 vs 396**：R140 本次距上限余 41 → 满 5 抽，实扣 800（确认框 800、日志 spentGold=800、原始档 1000000019→999999219），无 396 差异；396 只出现在 R138 total=48 被 50 抽上限截断为 2 抽（198×2）。重登后原始档金币读为 999999999 系 `Player.__post_init__` 沙盒补足（非扣费差异）。
 - **边界**：池 15/16 仅单测；5 抽（pity 逐抽、抽到任何英雄重置）与 10 抽（按池累计每满 10 抽）重置细则为按文本自建；池 19 页面仅「招募5次」→ 阈值−1 用五连，第 10 抽落本批第 1 张；规则表池不叠加通用 5 抽，600/15/16 保留 10 连 featured 自建保底；池 19 全部已拥有时给 featured 信物而非英雄卡；其它池仍通用自建 5 抽/10 连；「每次普通招募必赠史诗或传奇」未逐抽限制。
 - **证据**：`analysis/r140_pool_rules_and_ten_pity_evidence.md`、`analysis/r140_pool19_ten_pity_live_log.txt`、`analysis/r140_552_login_pre_hex.txt`、`analysis/r140_552_after_pull_hex.txt`、图 556–557、清单 §CS Round 140。
-- **下一批**：D9 招募豪礼 / D18b 英杰池 AOEPBIN 阻塞项（尝试从客户端运行时内存/已解码缓存取得 `AtlasRewardData`、`CollectorHeroConfData` 的官方阈值/池配置；能读则对齐实机，不能则给出可复核证据保持官方对照 ⚠️）→ D10 心愿配置缺失（历史误判；R142 更正为配置存在、R144 已接入）复核 → D13 悬项（1031/244、属性点 +0/+20）→ D15/D16 天赋装备。
+- **下一批**：D9 招募豪礼 / D18b 英杰池 AOEPBIN 阻塞项（尝试从客户端运行时内存/已解码缓存取得 `AtlasRewardData`、`CollectorHeroConfData` 的官方阈值/池配置；能读则对齐实机，不能则给出可复核证据保持官方对照 ⚠️）→ D10 心愿配置缺失（历史误判；R142 更正为配置存在、R144 已接入）复核 → D13 悬项（1031/244、属性点 +0/+20；R145：属性点已解决、入口仍无，见 §116）→ D15/D16 天赋装备。
 
 ## 112. Round 141（2026-12-29）：官方英杰池 500 纠错/对齐（D18b，实机）+ AOEPBIN 阻塞复核（D9/D18b）
 
@@ -1549,7 +1549,7 @@ python -m unittest discover -s server\tests -v
 - **AOEPBIN 阻塞复核（D9/D18b）**：`AtlasRewardData.pbin`(600B, md5 `a261e725…`)/`CollectorHeroConfData.pbin`(25215B, md5 `803f3ab6…`) 在 APK 与设备缓存完全一致，AOEPBIN/AES-256-GCM（64B 头：magic/ver/alg/keyId/plain len 520·25135/stored len 536·25151/salt 16B）；密钥需官方登录服务器凭证经 `PbinKeyProvider.InstallServerToken` + `PbinKeyDerivation`（HKDF info `AOE-PBIN-SERVER-ROOT-v1`/`AOE-PBIN-AESGCM-v1`、23 int32 key material、`AOE-PBIN-AAD-v1`）派生；沙盒/APK/config/local-server/PlayerPrefs 均无凭证。Frida 17.17 attach pid 23683 扫描 rw- 12,869MB/5,063 区间：解密表头 `table_AtlasRewardData\n`/`table_CollectorHeroConfData\n`/`table_HeroSkillQualityConf\n` **0 命中**（仅 IL2CPP 类型名与 AOEPBIN 密文缓冲）；1GB Lua 堆（mem23，base 0x4f14c000000）无 `showCfg` 明文行表；`Menu_HeroCollect` 显示数字全部来自服务端 `atlasTask.cur/num`；`CollectorHeroConfData` 字段（id/portraitFrame/numProps/desc/itemId/portraitId/itemNum/cardId/skillPoints/effectIndex/videoPath/sortIndex/portraitEffect/isCollect/battleHeadFrame/headFrame）为殿堂/激活配置、不含英杰池规则。→ D9 官方阈值仍 ⚠️（R141 时自建 30137×1/30136×2 保持；**R143 已按图标旁证对齐 23002×1 / 23001×2**，见 §114；本次点击奖励图标误触发 1466 领取 id=3，已恢复干净档）；D18b 官方池 id/名称/价格/封面/上限/57 名单已对齐，概率/保底/优先顺序仍 ⚠️。
 - **边界**：官方 500 行无 f39 → 概率/保底/优先顺序自建；「今日上限 200」仅客户端展示、服务端未强制；依赖 1379 热更（story-1004 原表无 500 行；未修改客户端不会出现）；五连入口客户端隐藏仅单测；前 20 优先顺序自建；其余 37 英杰未逐一激活实机；D10/D13/D15/D16 本轮未推进。
 - **证据**：`analysis/r141_official_pool500_yingjie_and_aoepbin_evidence.md`、`r141_pool500_live_log.txt`、`r141_patch_pool500_yingjie.py`、`_hotfix_before_r141_pool500.pbin`、`r141_frida_scan.py`、`r141_memscan2/3.out`、`r141_maps.txt`、`mem23/arena.bin`（仅本地）、图 558–559、清单 §CS Round 141。
-- **下一批**：D9 官方奖励/阈值（AOEPBIN 保持 ⚠️；图标→item 匹配或 65535 替换表）→ D10 心愿配置缺失（历史误判；R142 更正为配置存在、R144 已接入）复核 → D13 悬项（1031/244、属性点 +0/+20）→ D15/D16 天赋装备；英杰每日上限 200 服务端强制（可选）。
+- **下一批**：D9 官方奖励/阈值（AOEPBIN 保持 ⚠️；图标→item 匹配或 65535 替换表）→ D10 心愿配置缺失（历史误判；R142 更正为配置存在、R144 已接入）复核 → D13 悬项（1031/244、属性点 +0/+20；R145：属性点已解决、入口仍无，见 §116）→ D15/D16 天赋装备；英杰每日上限 200 服务端强制（可选）。
 
 ## 113. Round 142（2026-12-29）：官方英杰池每日上限 200 服务端强制（实机）+ D10 心愿配置复核（纠错）；R144 已接入心愿（§115）
 
@@ -1560,7 +1560,7 @@ python -m unittest discover -s server\tests -v
 - **D10 心愿配置复核（纠错，未实现；R144 已接入，见 §115）**：`analysis/apk_story/s1004_WishRecruitControlConfig_replace.pbin`（1635B/26 行；65535 版 4634B/81 行）可读；story-1004 `HeroRecruitGeneralPool_replace`（115 行）含 **26 个心愿池行** id `319,322,326,330,334,345,351,361,367,368,373,376,377,385,428,433,439,451,456,463,478,481,494,534,539,549`（与 Wish 表 26 行对应；65535 池表反而不含）。样例：319 心愿招募 type=4 cost{1:15,3:198,4:928} f11=500 f15=96 f18=10 f20=wishstone f28=4 f36=200；322 周年心愿/326 开拓心愿/368 起航心愿/549 新服心愿 f11=250 f36=250；Wish 行 319 `{1:1,2:1,3:{1:1,2:160,3:10,4:1},4:[{1:48,2:2300222},{1:88,2:2300223},{1:148,2:2300224}],5:'0'}`、368 `…4:[{1:25,2:2300222},{1:50,2:2300223},{1:80,2:2300224}]`；协议 2199 `ChooseRecruitWish_C2S` / 2205 `GetWishRecruitActiveReward_C2S`。此前 R119 结论“无心愿配置表”不完整（只搜 dev_cfg/device_pbin）。本服 `POOL_GROUP` 未含 319..549、未消费 Wish 表/2199/2205 → **D10 心愿当时 ❌/未实现（R144 已接入，见 §115）**；性质更正为“官方配置与池行存在（story-1004），当时本服尚未接入 26 个心愿池与选心愿/领奖流程（R144 已接入，见 §115）”；R119 旧表述已补注更正。
 - **边界**：英杰每日上限客户端未本地化错误文案（仅通用 `protoId: 492 errorCode: 1`）；「今日招募次数上限：200」为客户端静态文案（不显示已用/剩余）；按本地日历日；五连客户端隐藏仅单测；f40=99999 总上限未强制（语义未定位）；跨日仅单测；心愿仅复核未实现（R144 已接入，见 §115）。
 - **证据**：`analysis/r142_yingjie_daily_limit_and_wish_recheck_evidence.md`、`r142_yingjie_daily_live_log.txt`、`_save_before_r142_yingjie_daily.json`、图 560–562、清单 §CS Round 142、`server/hero_recruit_rules.json`（daily_limits 段）。
-- **下一批**：D10 心愿池接入（26 个心愿池 + WishRecruitControlConfig 字段语义 + 2199/2205 + 实机）→ D9 官方奖励/阈值（AOEPBIN 保持 ⚠️）→ D13 悬项（1031/244、属性点 +0/+20）→ D15/D16 天赋装备。
+- **下一批**：D10 心愿池接入（26 个心愿池 + WishRecruitControlConfig 字段语义 + 2199/2205 + 实机）→ D9 官方奖励/阈值（AOEPBIN 保持 ⚠️）→ D13 悬项（1031/244、属性点 +0/+20；R145：属性点已解决、入口仍无，见 §116）→ D15/D16 天赋装备。
 
 ## 114. Round 143（2026-12-29）：清单/D18b 状态列与旧句修正 + D9 图鉴领奖奖励按图标旁证对齐（实机）
 
@@ -1570,7 +1570,7 @@ python -m unittest discover -s server\tests -v
 - **实机（图 563–567；`analysis/r143_d9_reward_icon_live_log.txt` 12 行）**：进度豪礼页（图 563/r2124）→ 12:02:54 领取 id=3 `1466 body=2 0803` → 日志 `GrantAtlasReward id=3 granted=[{'id': 23002, 'n': 1}]` → 1467(31B) `hex=...08dab3011001` → 弹窗金胡须头像币×1（图 564/r2125，与官方行图标一致）→ 12:03:09 领取 id=14 `1466 body=2 080e` → `GrantAtlasReward id=14 granted=[{'id': 23001, 'n': 2}]` → 弹窗紫胡须头像币×2（图 565/r2126）→ 存档 hasReward id1/2/3/13/14=true、items 23001 2→4、23002 1→2、旧 30136=30137=2 未动 → 12:03:38 重登保持（552 8981B，atlasTask id3/id14 hasReward=1、17 行）→ 12:04:08 恢复干净档（15 英雄/无 23001/23002/30136=30137=2/claimed 仅 1,2,13/金币 1000000019）。
 - **边界**：奖励道具身份为**图标旁证**（非 AtlasRewardData 直读；官方 rewardId 数值仍未知）；档位阈值 num 仍自建 → **D9 官方对照仍 ⚠️**；本次实机在注入 23001/23002 的存档上验证增量（2→4、1→2），干净档从 0 起新增由逻辑/单测保证；图 566/567 为注入态（已恢复干净档）。R142 英杰每日上限 200 已完成实机（§113；即监督“下一批”项）。
 - **证据**：`analysis/r143_checklist_corrections_d9_reward_icon_evidence.md`、`r143_d9_reward_icon_live_log.txt`、图 563–567、清单 §CS Round 143。
-- **下一批**：D10 心愿池接入（26 个心愿池 319..549 + WishRecruitControlConfig 字段语义 + 2199/2205 + 实机）；奖池推荐/复刻日历；D13 悬项（1031/244、属性点 +0/+20）；D15/D16 天赋装备；D9 阈值仍 ⚠️。
+- **下一批**：D10 心愿池接入（26 个心愿池 319..549 + WishRecruitControlConfig 字段语义 + 2199/2205 + 实机）；奖池推荐/复刻日历；D13 悬项（1031/244、属性点 +0/+20；R145：属性点已解决、入口仍无，见 §116）；D15/D16 天赋装备；D9 阈值仍 ⚠️。
 
 ## 115. Round 144（2026-12-29）：D10 心愿招募接入（26 个官方心愿池 + 2199/2205 + 552 wishControl + 492/493 心愿抽卡；实机，175 项测试）
 
@@ -1582,5 +1582,16 @@ python -m unittest discover -s server\tests -v
 - **实机（图 568–583；`analysis/r144_wish_live_log.txt` 127 行）**：招募页出现 26 心愿池（起航特选/周年心愿/新服心愿/神策心愿/赛季心愿…；需退出重进刷新 1379 后）→ 376 起航特选：2 槽（0/90、0/180；档位 50/100/160；今日上限 250）→ 选愿页官方 6 候选（荆轲/SP关羽/吕布/黄忠/张飞/张良；文案“更换后心愿值不清零”）→ 选荆轲+张良 → 2199 → 抽 160 次：第 1 个五连 pull1 荆轲提前完成（`wishFinished=[1]`、beforeGua=0、intoCount=1、finishWishReward=2000088），第 2 个五连 pull4 张良提前完成（`wishFinished=[2]`、beforeGua=8、finishWishReward=2000059），新英雄 88/37/81/70/53/59，技能点 1350→2950；弹窗荆轲「心愿英雄/已实现」、张良「心愿 5/180」，随后两者「已实现」；领 50/100/160 档：2206 弹窗帝国币×100/×100/×200，`items[7003]` 150→550，档位依次绿勾；重登（12:28:15，552 12,916B）160/160、三档绿勾、两心愿 1/1 保持；恢复干净档（12:29:03，552 11,078B）15 英雄/sp 1350/7003=150/无 99103/无 wishState，面板 0/90、0/180、0/160（图 583）。
 - **边界（官方对照 ⚠️）**：概率提升曲线未找到（候选等概率自建）；intoCount/isFinishWish/addTimeSec/finishWishReward 语义自建；赛季池跨赛季清空/每赛季 2 英雄/每英雄 1 次未实现；保底强制路径、330 intoLimit=2 重开、539 三槽、2500285 228 档仅单测/配置；实机仅 376；resWishVersion 未发；rareId/needRedDot/guaCntFluctuation 未用；wishPoolRewardIdSet 客户端不读；7003 是道具入包（未自动转货币）；Popup 仅处理槽 1/2；1379 到达时序导致首次进页仍旧池（重进刷新）。
 - **证据/文档**：`analysis/r144_wish_integration_evidence.md`、`r144_wish_research_a.md`、`r144_wish_research_b.md`、`r144_wish_data.json`、`r144_build_wish_config.py`、`r144_wish_live_log.txt`、`r144_wish_live_logcat.txt`、`_save_before_r144_wish.json`、`_save_after_r144_wish_live.json`；图 568–583；清单 D10/§CS Round 144。
-- **下一批**：D9 官方阈值（AOEPBIN 保持 ⚠️；奖励 23002/23001 已对齐）→ D13 悬项（1031/244、属性点 +0/+20）→ D15/D16 天赋装备 → 奖池推荐/复刻日历。
+- **下一批**：D9 官方阈值（AOEPBIN 保持 ⚠️；奖励 23002/23001 已对齐）→ D13 悬项（1031/244、属性点 +0/+20；R145：属性点已解决、入口仍无，见 §116）→ D15/D16 天赋装备 → 奖池推荐/复刻日历。
+
+## 116. Round 145（2026-12-29）：D13 悬项——升星属性点 +0/+20 解决并实机对齐（4★ +20）+ 1031/244 入口复核（负结果，176 项测试）
+
+- **属性点 +0/+20 结论**：官方 `HeroStarConfigData.pbin` 为 AOEPBIN 不可读；客户端运行时读数闭合 `StarConfig.giveAttrPoint`：**仅 4★=20，其余 0**。进阶面板预览：目标 4★=“属性点 +20”（r2169）、目标 5★=“+0”（r2173/R87）；成功弹窗在 R88 将 246 回包改为 `[552,247]` 后读当前新阶：3★→4★ 显示 **+20**（r2170）、4★→5★ 显示 **+0**（r2174）——R86/R88 记录的 +0 是当时 `[247,552]` 下读旧阶 3=0 所致；**+0/+20 不是服务端字段缺失，但服务端此前未发放 giveAttrPoint**。（历史记录；R145：属性点已解决、入口仍无，见 §141/§CS Round 145/§116）
+- **服务端**：`player_data.HERO_STAR_ATTR_POINTS={4:20}` + `_grant_star_attr_points(hero, aim)`（`attr_point += gain`、`attr_point_from_star += gain`）；`star_up_hero`（246）与 `surmount_hero`（1031）调用；`one_key_star_up`（490）与 `one_click_level_up`（4739）逐级复用 `star_up_hero` 自动生效；`info` 返回 `attrPointGain/attrPoint`；`game_logic` 246 日志追加 `attrPointGain/attrPoint`。2★→3★、4★→5★ 不发；初始/旧档 4★+ 不追溯（官方对照 ⚠️）。
+- **单测（175→176 OK）**：`Round145StarAttrPointTests.test_star_up_attr_point_round145`（A 246 3★→4★ attr 10→30、from_star 20、4→5 不变；B 2→3 不变、3→4 +20；C 1031 +20；D 490 +20；E 4739 +20 + 失败预校验不扣不发；F 直接 info 与初始 5★/4★ 不追溯）。
+- **实机（图 584–597；`analysis/r145_attr_point_live_log.txt` 14 行）**：干净档 + 注入 `19004=4`（注入态）→ 艳后 3★：战力 3570、加点 **剩余可分配点数 10**（图 587/588）→ 进阶面板四阶“属性点 +20/需求 4/2”（图 589）→ `246 body=4 08041004` → 日志 `HeroStarUp hero=4 star=3->4 item=19004 cost=2 used=[(19004, 2)] left=2 attrPointGain=20 attrPoint=30` → 552(11,096B)+247 → 弹窗 **+20**、战力 3710（图 590）→ 4★ 面板/加点 **30**（图 591/592）→ 五阶“+0/需求 2/2”（图 593）→ `246 body=4 08041005` → `attrPointGain=0 attrPoint=30` → 弹窗 **+0**、战力 3850（图 594）→ 5★ 加点仍 **30**（图 595）→ 重登（552 11,088B；hero4 field22=30）加点 30 保持（图 596；存档 `star_level=5, attr_point=30, attr_point_from_star=20`）→ 恢复干净档（艳后 3★ attr 10、无 19004、加点 10；图 597）。
+- **1031/244 入口复核（负结果，图 584–586）**：5★ 曹操进阶面板仅「已进阶」、无升红/一键升星（r2161）；背包英雄卡 1011 布狄卡仅说明、无「使用」（r2163）；信物页将印 27052 仅说明、无「使用」（r2165）；`mem23` 扫描 `RequestComposeHero`/`RequestHeroSurmount` 仅 HeroNet 方法名表（`0x2e34688`/`0x2e34808`）、无已加载调用方；`Menu_HeroSurmountSuccess_UGUI`/`Menu_HeroDetails` 仅 UIName 元数据；APK 无 Surmount 配置表、TextClient 无“升红”文案 → 当前客户端可见 UI 无 1031/244/490 入口，协议/服务端/单测保留、不伪造入口 → D13 仍 ⚠️。（历史记录；R145：属性点已解决、入口仍无，见 §141/§CS Round 145/§116）
+- **边界**：`giveAttrPoint` 非官方表直读（AOEPBIN，客户端运行时读数）；无官方升星抓包 → 官方对照 ⚠️；初始/旧档 4★+ 不追溯（默认 `[20,20,10,10]` 保持）；`attr_point_from_star` 为新增来源字段；19004×4 注入态已恢复干净档；1031/244/490 入口无、仅单测。
+- **证据/文档**：`analysis/r145_d13_attr_point_and_entry_evidence.md`、`r145_attr_point_live_log.txt`、`_save_before_r145_attr.json`、`_save_after_r145_attr_live.json`、图 584–597；清单 D13/§CS Round 145。
+- **下一批**：D15/D16 天赋装备（先勘查可做项）→ 奖池推荐/复刻日历 → D13 1031/244/490 入口（如确无入口保持单测+⚠️）→ D17 剩余。
 

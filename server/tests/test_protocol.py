@@ -8103,5 +8103,133 @@ class WishRecruitRound144Tests(unittest.TestCase):
             self.assertEqual(wset_539, [])
 
 
+class Round145StarAttrPointTests(unittest.TestCase):
+    """Round 145（D13 属性点悬项）：升星到 4★ 发放官方 StarConfig.giveAttrPoint +20。
+
+    giveAttrPoint 仅 4★=20（客户端运行时读数：预览 4★=+20、5★=+0；成功弹窗读旧阶
+    故 3→4 显示 +0、4→5 显示 +20）；246/490/4739/1031 全部经 star_up_hero/surmount_hero 生效；
+    2→3、4→5 不发；预校验失败不扣不发；存档保持。旧档/默认初始 4★+ 不追溯（官方对照 ⚠️）。
+    """
+
+    @staticmethod
+    def _login(tmp):
+        store = player_data.PlayerStore(tmp)
+        state = game_logic.PeerState(store=store)
+        game_logic.handle_message(
+            state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+        )
+        return store, state, state.player
+
+    @staticmethod
+    def _hero(p, hid):
+        return next(h for h in p.heroes if int(h["id"]) == int(hid))
+
+    def test_star_up_attr_point_round145(self):
+        self.assertEqual(player_data.HERO_STAR_ATTR_POINTS, {4: 20})
+        # ---- A) 246：腓力四世 3★→4★：attr_point 10→30（+20）；再 4★→5★ 不再发 ----
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            h16 = self._hero(p, 16)
+            self.assertEqual((int(h16["star_level"]), int(h16["level"]), int(h16["attr_point"])), (3, 15, 10))
+            self.assertEqual(player_data.item_count(p, 19016), 2)
+            r = game_logic.handle_message(state, make_frame(246, 2, proto.vint(1, 16) + proto.vint(2, 4)))
+            self.assertEqual([x.msg_type for x in r], [552, 247], [x.note for x in r])
+            self.assertEqual((r[1].error_code, r[1].note), (0, "hero-star-up"))
+            h16 = self._hero(p, 16)
+            self.assertEqual(int(h16["star_level"]), 4)
+            self.assertEqual(int(h16["attr_point"]), 30)  # 10 + 20（官方 giveAttrPoint[4]=20）
+            self.assertEqual(int(h16.get("attr_point_from_star", 0)), 20)
+            self.assertEqual(player_data.hero_attr_pool(h16), 30)
+            self.assertEqual(player_data.item_count(p, 19016), 0)
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            h16s = next(x for x in saved["heroes"] if int(x["id"]) == 16)
+            self.assertEqual((int(h16s["star_level"]), int(h16s["attr_point"])), (4, 30))
+            self.assertEqual(int(h16s.get("attr_point_from_star", 0)), 20)
+            # 4★→5★：发 19016×2，进阶后 attr_point 仍 30（目标 5★ giveAttrPoint=0）
+            p.items["19016"] = 2
+            r = game_logic.handle_message(state, make_frame(246, 3, proto.vint(1, 16) + proto.vint(2, 5)))
+            self.assertEqual([x.msg_type for x in r], [552, 247], [x.note for x in r])
+            h16 = self._hero(p, 16)
+            self.assertEqual(int(h16["star_level"]), 5)
+            self.assertEqual(int(h16["attr_point"]), 30)
+            self.assertEqual(int(h16.get("attr_point_from_star", 0)), 20)
+        # ---- B) 246：艳后 2★→3★：attr_point 10 不变（giveAttrPoint[3]=0）----
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            h4 = self._hero(p, 4)
+            self.assertEqual((int(h4["star_level"]), int(h4["attr_point"])), (2, 10))
+            r = game_logic.handle_message(state, make_frame(246, 2, proto.vint(1, 4) + proto.vint(2, 3)))
+            self.assertEqual([x.msg_type for x in r], [552, 247], [x.note for x in r])
+            h4 = self._hero(p, 4)
+            self.assertEqual(int(h4["star_level"]), 3)
+            self.assertEqual(int(h4["attr_point"]), 10)
+            self.assertNotIn("attr_point_from_star", h4)
+            # 再 3★→4★（注入 19004×2）：此时 +20 → 30
+            p.items["19004"] = 2
+            r = game_logic.handle_message(state, make_frame(246, 3, proto.vint(1, 4) + proto.vint(2, 4)))
+            self.assertEqual([x.msg_type for x in r], [552, 247], [x.note for x in r])
+            h4 = self._hero(p, 4)
+            self.assertEqual((int(h4["star_level"]), int(h4["attr_point"])), (4, 30))
+        # ---- C) 1031 HeroSurmount 3★→4★：同样 +20；返回 info attrPointGain=20 ----
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            body = proto.vint(1, 16) + proto.message(2, proto.vint(1, 19016) + proto.vint(2, 2))
+            r = game_logic.handle_message(state, make_frame(1031, 2, body))
+            self.assertEqual([x.msg_type for x in r], [1032, 552], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (0, "hero-surmount"))
+            h16 = self._hero(p, 16)
+            self.assertEqual((int(h16["star_level"]), int(h16["attr_point"])), (4, 30))
+            self.assertEqual(int(h16.get("attr_point_from_star", 0)), 20)
+        # ---- D) 490 HeroOneKeyStarUp：经 star_up_hero 循环，3★→4★ 时 +20，4→5 材料不足停 ----
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            r = game_logic.handle_message(state, make_frame(490, 2, proto.vint(1, 16)))
+            self.assertEqual([x.msg_type for x in r], [491, 552], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (0, "hero-one-key-star-up"))
+            h16 = self._hero(p, 16)
+            self.assertEqual((int(h16["star_level"]), int(h16["attr_point"])), (4, 30))
+            self.assertEqual(int(h16.get("attr_point_from_star", 0)), 20)
+        # ---- E) 4739 OneClickLevelUp：3★→4★ 同样 +20；预校验失败不扣不发 ----
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            body = proto.vint(1, 1) + proto.message(2, proto.vint(1, 16) + proto.vint(2, 4))
+            r = game_logic.handle_message(state, make_frame(4739, 2, body))
+            self.assertEqual([x.msg_type for x in r], [552, 4740], [x.note for x in r])
+            self.assertEqual((r[1].error_code, r[1].note), (0, "one-click-level-up"))
+            h16 = self._hero(p, 16)
+            self.assertEqual((int(h16["star_level"]), int(h16["attr_point"])), (4, 30))
+            self.assertEqual(int(h16.get("attr_point_from_star", 0)), 20)
+            # 失败：艳后 2★→4★ 需 19004×3（2→3 需1 + 3→4 需2），现有 1 → 整体拒绝、属性点不变
+            body = proto.vint(1, 1) + proto.message(2, proto.vint(1, 4) + proto.vint(2, 4))
+            r = game_logic.handle_message(state, make_frame(4739, 3, body))
+            self.assertEqual([x.msg_type for x in r], [4740], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "SACRED_NOT_ENOUGH"))
+            h4 = self._hero(p, 4)
+            self.assertEqual((int(h4["star_level"]), int(h4["attr_point"])), (2, 10))
+            self.assertEqual(player_data.item_count(p, 19004), 1)
+        # ---- F) 直接调用 info：attrPointGain/attrPoint 字段 + 4★→5★ 为 0 ----
+        p = player_data.Player(uid=7116277387, openid="cfdg_x")
+        ok, err, info = player_data.star_up_hero(p, 16, 4)
+        self.assertTrue(ok, err)
+        self.assertEqual((info["attrPointGain"], info["attrPoint"]), (20, 30))
+        p.items["19016"] = 2
+        ok, err, info5 = player_data.star_up_hero(p, 16, 5)
+        self.assertTrue(ok, err)
+        self.assertEqual((info5["attrPointGain"], info5["attrPoint"]), (0, 30))
+        p2 = player_data.Player(uid=7116277387, openid="cfdg_x")
+        ok, err, sinfo = player_data.surmount_hero(p2, 16, [(19016, 2)])
+        self.assertTrue(ok, err)
+        self.assertEqual((sinfo["attrPointGain"], sinfo["attrPoint"]), (20, 30))
+        p3 = player_data.Player(uid=7116277387, openid="cfdg_x")
+        ok, err, kinfo = player_data.one_key_star_up(p3, 16)
+        self.assertTrue(ok, err)
+        self.assertEqual(len(kinfo["steps"]), 1)
+        self.assertEqual((kinfo["steps"][0]["attrPointGain"], kinfo["star"]), (20, 4))
+        # 初始/未升星英雄 attr_point 仍按等级池（不追溯）：孙武 5★ Lv20=20，曹操 4★ Lv20=20
+        self.assertEqual(self._hero(p3, 14)["attr_point"], 20)
+        self.assertEqual(self._hero(p3, 18)["attr_point"], 20)
+        self.assertEqual(player_data.hero_attr_pool(self._hero(p3, 16)), 30)
+
+
 if __name__ == "__main__":
     unittest.main()
