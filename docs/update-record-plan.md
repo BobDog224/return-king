@@ -1721,3 +1721,14 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - D11b：ItemConfData「经验」道具 0 个、无 HeroExp 表、点经验条无请求 → 无手动入口（⚠️）。
 - 测试：新增 test_hero_exp_curve_migration_and_levelups；更新 test_hero_recruit_and_growth / test_story1004_override_alignment / test_hero_hunt.py → 154 项 OK。
 - 证据：analysis/r129_d11_exp_curve_evidence.md、analysis/r129_d11_exp_curve_server_log.txt、图 488–490、README §100、清单 §CS。
+
+## 126. Round 130（2026-12-29）：D12 技能强化 1024 真实入口 + D5 第三槽 heroSkillSlot(21) 修复 + D17 一键拆卸 100% 返技能点
+
+- D12：真实入口为第三槽装配技能（1018 装入后选中）→「强化」→ 1024 {skillId,heroId,oneKeyLv=0} → 1025+552；主将/固有技不显示升级；纠正 R85–R102 误判。
+- 费用：界面读 lvNeedSkillPoints 差值（只技能点）；4★ 实机 60/120/360/600/840/1080/1320；服务端 HERO_SKILL_LEVEL_POINTS 取代 10点+5000铜钱，copper=0。
+- 复验：孙武巨石冲击 200002 1350→1290→1170→810→210（费用 60/120/360/600 与界面一致），210<840 跳兑换技能点不发 1024；重登后 Lv5▶6/210/840 保持。
+- D5：_hero_entry 补 proto_Hero.heroSkillSlot(21)（extras）+ 空时 2021；1018 曹操持久战/孙武巨石冲击实机第三槽显示；1020 oneKey 后回 + 且重连保持。
+- D17：一键拆卸弹窗（返还100%技能点=1140）→ 1020 oneKey（body=1801100e2800）→ 服务端 refund=1140、技能点 210→1350、200002 Lv5→1；hero_skill_spent_points + unequip oneKey 实现；单卸不返还。
+- 新发现：5999 ExchangeHeroEquipSkillLocation（teamType=0，generic-empty 未实现）。
+- 测试 154 项 OK：test_hero_equip_skill_protocol（21/2021、返还/重置）、1024 用例费用修正。
+- 证据：analysis/r130_d12_d5_d17_evidence.md、analysis/r130_skill_evidence_server_log.txt、图 491–504、README §101、清单 §CS。

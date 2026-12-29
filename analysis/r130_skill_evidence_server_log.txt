@@ -1,0 +1,47 @@
+2026-12-29 09:36:04,804 INFO cfdg.game: client #1 CSHeader type=5999(cmd5999) seq=354 err=0 body=4 08121000
+2026-12-29 09:36:04,804 INFO cfdg.logic: generic empty reply for cmd5999 (5999) -> 6000
+2026-12-29 09:39:47,578 INFO cfdg.game: client #1 CSHeader type=1018(cmd1018) seq=395 err=0 body=10 20e29a0c280008121000
+2026-12-29 09:39:47,580 INFO cfdg.logic: HeroEquipSkill hero=18 slot=0 skill=200034 equipped=[200065, 200008, 200034]
+2026-12-29 09:39:47,583 INFO cfdg.game: client #1 sent ? S2C type=552 (8705 bytes) note=RootAttrNtf
+2026-12-29 09:42:57,004 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 09:42:57,014 INFO cfdg.game: client #1 sent ? S2C type=552 (8839 bytes) note=RootAttrNtf
+2026-12-29 09:43:45,888 INFO cfdg.game: client #1 CSHeader type=1024(cmd1024) seq=30 err=0 body=8 08e29a0c10121800
+2026-12-29 09:43:45,890 INFO cfdg.logic: HeroLvUpSkill skill=200034 hero=18 oneKey=0 -> {'upgraded': [{'skill': 200034, 'from': 1, 'to': 2, 'points': 10, 'copper': 5000}], 'skillPoints': 1340}
+2026-12-29 09:43:45,895 INFO cfdg.game: client #1 sent ? S2C type=552 (8839 bytes) note=RootAttrNtf
+2026-12-29 09:44:09,955 INFO cfdg.game: client #1 CSHeader type=1024(cmd1024) seq=40 err=0 body=8 08e29a0c10121800
+2026-12-29 09:44:09,957 INFO cfdg.logic: HeroLvUpSkill skill=200034 hero=18 oneKey=0 -> {'upgraded': [{'skill': 200034, 'from': 2, 'to': 3, 'points': 20, 'copper': 10000}], 'skillPoints': 1320}
+2026-12-29 09:44:09,961 INFO cfdg.game: client #1 sent ? S2C type=552 (8839 bytes) note=RootAttrNtf
+2026-12-29 09:44:24,157 INFO cfdg.game: client #1 CSHeader type=1024(cmd1024) seq=47 err=0 body=8 08e29a0c10121800
+2026-12-29 09:44:24,159 INFO cfdg.logic: HeroLvUpSkill skill=200034 hero=18 oneKey=0 -> {'upgraded': [{'skill': 200034, 'from': 3, 'to': 4, 'points': 30, 'copper': 15000}], 'skillPoints': 1290}
+2026-12-29 09:44:24,164 INFO cfdg.game: client #1 sent ? S2C type=552 (8839 bytes) note=RootAttrNtf
+2026-12-29 09:44:39,180 INFO cfdg.game: client #1 CSHeader type=1024(cmd1024) seq=53 err=0 body=8 08e29a0c10121800
+2026-12-29 09:44:39,182 INFO cfdg.logic: HeroLvUpSkill skill=200034 hero=18 oneKey=0 -> {'upgraded': [{'skill': 200034, 'from': 4, 'to': 5, 'points': 40, 'copper': 20000}], 'skillPoints': 1250}
+2026-12-29 09:44:39,185 INFO cfdg.game: client #1 sent ? S2C type=552 (8839 bytes) note=RootAttrNtf
+2026-12-29 09:46:39,761 INFO cfdg.game: client #1 CSHeader type=1018(cmd1018) seq=94 err=0 body=10 20c29a0c2800080e1000
+2026-12-29 09:46:39,762 INFO cfdg.logic: HeroEquipSkill hero=14 slot=0 skill=200002 equipped=[200016, 200063, 200002]
+2026-12-29 09:46:39,766 INFO cfdg.game: client #1 sent ? S2C type=552 (8869 bytes) note=RootAttrNtf
+2026-12-29 09:48:07,981 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 09:48:07,992 INFO cfdg.game: client #1 sent ? S2C type=552 (8869 bytes) note=RootAttrNtf
+2026-12-29 09:48:23,937 INFO cfdg.game: client #1 CSHeader type=1024(cmd1024) seq=22 err=0 body=8 08c29a0c100e1800
+2026-12-29 09:48:23,940 INFO cfdg.logic: HeroLvUpSkill skill=200002 hero=14 oneKey=0 -> {'upgraded': [{'skill': 200002, 'from': 1, 'to': 2, 'points': 60, 'copper': 0}], 'skillPoints': 1290}
+2026-12-29 09:48:23,945 INFO cfdg.game: client #1 sent ? S2C type=552 (8869 bytes) note=RootAttrNtf
+2026-12-29 09:48:34,643 INFO cfdg.game: client #1 CSHeader type=1024(cmd1024) seq=29 err=0 body=8 08c29a0c100e1800
+2026-12-29 09:48:34,646 INFO cfdg.logic: HeroLvUpSkill skill=200002 hero=14 oneKey=0 -> {'upgraded': [{'skill': 200002, 'from': 2, 'to': 3, 'points': 120, 'copper': 0}], 'skillPoints': 1170}
+2026-12-29 09:48:34,649 INFO cfdg.game: client #1 sent ? S2C type=552 (8869 bytes) note=RootAttrNtf
+2026-12-29 09:48:39,075 INFO cfdg.game: client #1 CSHeader type=1024(cmd1024) seq=33 err=0 body=8 08c29a0c100e1800
+2026-12-29 09:48:39,078 INFO cfdg.logic: HeroLvUpSkill skill=200002 hero=14 oneKey=0 -> {'upgraded': [{'skill': 200002, 'from': 3, 'to': 4, 'points': 360, 'copper': 0}], 'skillPoints': 810}
+2026-12-29 09:48:39,081 INFO cfdg.game: client #1 sent ? S2C type=552 (8869 bytes) note=RootAttrNtf
+2026-12-29 09:48:43,494 INFO cfdg.game: client #1 CSHeader type=1024(cmd1024) seq=37 err=0 body=8 08c29a0c100e1800
+2026-12-29 09:48:43,496 INFO cfdg.logic: HeroLvUpSkill skill=200002 hero=14 oneKey=0 -> {'upgraded': [{'skill': 200002, 'from': 4, 'to': 5, 'points': 600, 'copper': 0}], 'skillPoints': 210}
+2026-12-29 09:48:43,500 INFO cfdg.game: client #1 sent ? S2C type=552 (8869 bytes) note=RootAttrNtf
+2026-12-29 09:49:16,195 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 09:49:16,205 INFO cfdg.game: client #1 sent ? S2C type=552 (8869 bytes) note=RootAttrNtf
+2026-12-29 09:49:51,471 INFO cfdg.game: client #1 CSHeader type=1020(cmd1020) seq=25 err=0 body=6 1801100e2800
+2026-12-29 09:49:51,473 INFO cfdg.logic: HeroUnloadSkill hero=14 skill=0 oneKey=True removed=[200002] left=[200016, 200063]
+2026-12-29 09:49:51,477 INFO cfdg.game: client #1 sent ? S2C type=552 (8839 bytes) note=RootAttrNtf
+2026-12-29 09:51:33,337 INFO cfdg.game: client #1 CSHeader type=1018(cmd1018) seq=26 err=0 body=10 20c29a0c2800080e1000
+2026-12-29 09:51:33,339 INFO cfdg.logic: HeroEquipSkill hero=14 slot=0 skill=200002 equipped=[200016, 200063, 200002]
+2026-12-29 09:51:33,343 INFO cfdg.game: client #1 sent ? S2C type=552 (8869 bytes) note=RootAttrNtf
+2026-12-29 09:51:55,699 INFO cfdg.game: client #1 CSHeader type=1020(cmd1020) seq=35 err=0 body=6 1801100e2800
+2026-12-29 09:51:55,701 INFO cfdg.logic: HeroUnloadSkill hero=14 skill=0 oneKey=True removed=[200002] left=[200016, 200063] refund=1140 skillPoints=1350
+2026-12-29 09:51:55,704 INFO cfdg.game: client #1 sent ? S2C type=552 (8839 bytes) note=RootAttrNtf

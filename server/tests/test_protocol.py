@@ -1275,7 +1275,7 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual(proto.first_varint(limits[0], 1), 1)
             self.assertGreater(proto.first_varint(limits[0], 4), 0)  # durationToFresh
 
-            # ---- 1024 HeroLvUpSkill：技能 200016 1→2（消耗 10 技能点 + 5000 铜钱）----
+            # ---- 1024 HeroLvUpSkill：技能 200016 1→2（Round 130 D12：按客户端显示 60 技能点，无铜钱）----
             copper_before = float(p.resources[str(player_data.COPPER_RESOURCE_ID)]["stock"])
             body = proto.vint(1, 200016) + proto.vint(2, 14)
             r = game_logic.handle_message(state, make_frame(1024, 5, body))
@@ -1283,12 +1283,20 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual((r[0].error_code, r[0].note), (0, "hero-skill-level-up"))
             sk = next(s for s in p.skills if int(s["id"]) == 200016)
             self.assertEqual(int(sk["level"]), 2)
-            self.assertEqual(int(p.skill_points), 50)
+            self.assertEqual(int(p.skill_points), 0)  # 60 - 60（1→2 费用）
             self.assertAlmostEqual(
                 float(p.resources[str(player_data.COPPER_RESOURCE_ID)]["stock"]),
-                copper_before - 5000,
+                copper_before,  # UI 只显示技能点，不扣铜钱
                 places=1,
             )
+            # Round 130：4★ 技能逐级费用（实机 持久战 200034 读数：60/120/360/600/840/1080/1320）
+            self.assertEqual(player_data.hero_skill_level_cost(1), (60, 0))
+            self.assertEqual(player_data.hero_skill_level_cost(2), (120, 0))
+            self.assertEqual(player_data.hero_skill_level_cost(3), (360, 0))
+            self.assertEqual(player_data.hero_skill_level_cost(4), (600, 0))
+            self.assertEqual(player_data.hero_skill_level_cost(5), (840, 0))
+            self.assertEqual(player_data.hero_skill_level_cost(6), (1080, 0))
+            self.assertEqual(player_data.hero_skill_level_cost(7), (1320, 0))
             # 技能点不足：1025 报错且等级不变
             saved_sp = int(p.skill_points)
             p.skill_points = 0
@@ -4654,12 +4662,19 @@ class EconomyTests(unittest.TestCase):
             game_logic.handle_message(state, make_frame(108, 1, login))
             p = state.player
             self.assertEqual(player_data.hero_equipped_skills(p.heroes[0]), [200016, 200063])
+            # Round 130（D5）：proto_Hero.heroSkillSlot(21) —— 额外装配槽技能（第三槽显示依赖）。
+            d0 = proto.as_dict(player_data._hero_entry(p.heroes[0], p))
+            self.assertNotIn(21, d0)
+            self.assertIn(2021, d0)  # heroSkillSlot_is_cleared
             # 实机抓包体：{4:skillId=200065, 1:heroId=14, 2:skillSlot=0}
             body = proto.vint(4, 200065) + proto.vint(1, 14) + proto.vint(2, 0)
             r = game_logic.handle_message(state, make_frame(1018, 2, body))
             self.assertEqual([x.msg_type for x in r], [1019, 552], [x.note for x in r])
             self.assertEqual((r[0].error_code, r[0].note), (0, "skill-equipped"))
             self.assertEqual(player_data.hero_equipped_skills(p.heroes[0]), [200016, 200063, 200065])
+            d1 = proto.as_dict(player_data._hero_entry(p.heroes[0], p))
+            self.assertEqual(d1.get(21), [200065])
+            self.assertNotIn(2021, d1)
             # 重复装配 / 未知技能 / 未解锁槽位
             r = game_logic.handle_message(state, make_frame(1018, 3, body))
             self.assertEqual((r[0].error_code, r[0].note), (1, "SKILL_ALREADY_EQUIPPED"))
@@ -4680,6 +4695,9 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual([x.msg_type for x in r], [1021, 552], [x.note for x in r])
             self.assertEqual((r[0].error_code, r[0].note), (0, "skill-unloaded"))
             self.assertEqual(player_data.hero_equipped_skills(p.heroes[0]), [200016, 200063])
+            d2 = proto.as_dict(player_data._hero_entry(p.heroes[0], p))
+            self.assertNotIn(21, d2)
+            self.assertIn(2021, d2)
             # 基础技能不可卸下
             r = game_logic.handle_message(
                 state, make_frame(1020, 7, proto.vint(1, 200016) + proto.vint(2, 14))
@@ -4690,10 +4708,24 @@ class EconomyTests(unittest.TestCase):
             r = game_logic.handle_message(state, make_frame(1842, 8, unit))
             self.assertEqual([x.msg_type for x in r], [1843, 552], [x.note for x in r])
             self.assertEqual(player_data.hero_equipped_skills(p.heroes[0]), [200016, 200063, 200008])
+            d3 = proto.as_dict(player_data._hero_entry(p.heroes[0], p))
+            self.assertEqual(d3.get(21), [200008])
+            # Round 130（D17）：一键拆卸返还 100% 已投入技能点并重置技能等级
+            # （实机 r1952 弹窗「可返还技能点数：1140」= Lv5 持久战 60+120+360+600）
+            self.assertEqual(player_data.hero_skill_spent_points(1), 0)
+            self.assertEqual(player_data.hero_skill_spent_points(5), 1140)
+            sk8 = next(s for s in p.skills if int(s["id"]) == 200008)
+            sk8["level"] = 3  # 已投入 60+120=180 技能点
+            p.skill_points = 0
             # 一键卸下 1020 oneKeyUnload=1
             r = game_logic.handle_message(state, make_frame(1020, 9, proto.vint(2, 14) + proto.vint(3, 1)))
             self.assertEqual((r[0].error_code, r[0].note), (0, "skill-unloaded"))
             self.assertEqual(player_data.hero_equipped_skills(p.heroes[0]), [200016, 200063])
+            self.assertEqual(int(p.skill_points), 180)  # 100% 返还
+            self.assertEqual(int(sk8["level"]), 1)  # 等级重置
+            d4 = proto.as_dict(player_data._hero_entry(p.heroes[0], p))
+            self.assertNotIn(21, d4)
+            self.assertIn(2021, d4)
 
     def test_hero_attr_points(self):
         """英雄属性点：1006 加点 / 1040 洗点 / 1478→1479 propertyMap / UA 字段。"""

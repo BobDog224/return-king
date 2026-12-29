@@ -2447,28 +2447,53 @@ def equip_hero_skill(
     return True, ""
 
 
+def hero_skill_spent_points(level: int) -> int:
+    """技能从 Lv1 升到 level 累计投入的技能点（用于一键拆卸返还）。
+
+    Round 130（D17）：费用表见 HERO_SKILL_LEVEL_POINTS；Lv5 = 60+120+360+600 = 1140，
+    与「一键拆卸」弹窗显示的“可返还技能点数：1140”一致（实机 r1952/r1953）。
+    """
+    cur = max(1, int(level or 1))
+    return sum(hero_skill_level_cost(lv)[0] for lv in range(1, cur))
+
+
 def unequip_hero_skill(
     p: Player, hero_id: int, skill_id: int = 0, one_key: bool = False
-) -> tuple[bool, str, list[int]]:
-    """HeroUnloadSkill 1020: clear one extra slot (or every extra slot)."""
+) -> tuple[bool, str, list[int], int]:
+    """HeroUnloadSkill 1020: clear one extra slot (or every extra slot).
+
+    Round 130（D17）一键拆卸（oneKeyUnload=1，实机 1020 body=1801100e2800）：
+    客户端「PopupBox_Hero_Reset / 一键拆卸」文案：新手期间可一键拆卸所有装备技能并重置固有技能，
+    返还 100% 技能点。返还值 = 该英雄当前所有技能（主将技/固有技/装配技能）已投入技能点之和；
+    返还后这些技能等级重置为 1（阶/信物升阶不受影响）。返回值第 4 项为返还技能点。
+    """
     hero = next((h for h in p.heroes if int(h.get("id", 0)) == int(hero_id)), None)
     if hero is None:
-        return False, "HERO_NOT_FOUND", []
+        return False, "HERO_NOT_FOUND", [], 0
     base = [int(s) for s in HERO_SKILLS.get(int(hero_id), [])]
     skills = hero_equipped_skills(hero)
     extras = [s for s in skills if s not in base]
     if one_key:
         removed = list(extras)
+        refund = 0
+        for sid in skills:
+            sk = next((s for s in p.skills if int(s.get("id", 0)) == int(sid)), None)
+            if sk is None:
+                continue
+            refund += hero_skill_spent_points(int(sk.get("level", 1) or 1))
+            sk["level"] = 1
+        if refund > 0:
+            p.skill_points = int(p.skill_points) + refund
         hero["skills"] = base
-        return True, "", removed
+        return True, "", removed, refund
     sid = int(skill_id)
     if sid in base and sid not in extras:
-        return False, "SKILL_CANNOT_UNLOAD", []
+        return False, "SKILL_CANNOT_UNLOAD", [], 0
     if sid not in extras:
-        return False, "SKILL_NOT_EQUIPPED", []
+        return False, "SKILL_NOT_EQUIPPED", [], 0
     removed = [sid]
     hero["skills"] = base + [s for s in extras if s != sid]
-    return True, "", removed
+    return True, "", removed, 0
 
 
 def hero_skill_equip_map(p: Player) -> dict[int, int]:
@@ -2758,10 +2783,31 @@ def hero_level_up(
     return True, "", info
 
 
+# Round 130（D12）：HeroLvUpSkill 1024 的真实「强化」费用 = 客户端技能页显示的技能点差额：
+# PopupBox_HeroSkillLevelUp 费用块（mem16 L257 instr 726-741）：
+#   GetHeroSkillQualityCfg(skillId).lvNeedSkillPoints[level+1] - lvNeedSkillPoints[level]
+# 实机读数（4★ 紫色技能 持久战 200034 / 巨石冲击 200002，曹操/孙武第三槽）：
+#   Lv1→2=60、2→3=120、3→4=360、4→5=600、5→6=840、6→7=1080、7→8=1320（之后按 +240 推 8→9=1560、9→10=1800）。
+# 界面只显示「技能点」一种费用（无铜钱图标），故铜钱=0；旧的“10*level 技能点+5000*level 铜钱”自建规则作废。
+# 官方 HeroSkillQualityConf 为 AOEPBIN 不可读：以上 4★ 数值由实机 UI 读数还原（8→9/9→10 为规律外推），
+# 其它品质技能的费用未做 UI 实机对照（官方对照 ⚠️）。
+HERO_SKILL_LEVEL_POINTS: dict[int, int] = {
+    1: 60,
+    2: 120,
+    3: 360,
+    4: 600,
+    5: 840,
+    6: 1080,
+    7: 1320,
+    8: 1560,
+    9: 1800,
+}
+
+
 def hero_skill_level_cost(level: int) -> tuple[int, int]:
-    """技能等级 1→2 起每级消耗的技能点与铜钱（沙盒自定，随等级递增）。"""
+    """技能等级 level→level+1 的（技能点, 铜钱）费用（Round 130 D12 按实机 UI 读数）。"""
     cur = max(1, int(level))
-    return 10 * cur, 5000 * cur
+    return int(HERO_SKILL_LEVEL_POINTS.get(cur, 1800)), 0
 
 
 def level_up_hero_skill(
@@ -3252,6 +3298,18 @@ def _hero_entry(h: dict[str, Any], p: Player | None = None) -> bytes:
             for _ehid in _skill_equip_heroes(p, int(sid)):
                 msg += proto.vint(6, _ehid)
         out += proto.message(7, msg)
+    # Round 130（D5）：proto_Hero.heroSkillSlot(21) repeated int32 —— 额外装配槽技能。
+    # 客户端 HeroDataCtrl.GetHeroSkillSlot / 槽位技能解析按 heroSkillSlot[index - slotIdOffset] 取技能
+    # （HeroSkillSlotType: genera=1, inherent=2, equipSkill=3, tuPo=4；slotIdOffset=2，见 mem16 L121-224）。
+    # 因此 equipSkillIndex(3) 取 heroSkillSlot[1]、tuPoIndex(4) 取 heroSkillSlot[2]；只写 hero.skill(7)
+    # 时第三槽即使 1018 已装配成功也一直显示“+”（R130 实机 1018 hero=18 slot=0 skill=200034 已入存档、UI 未变）。
+    hbase = [int(s) for s in HERO_SKILLS.get(int(h.get("id", 0)), [])]
+    hextras = [int(s) for s in sids if int(s) not in hbase and int(s) > 0]
+    for _sid in hextras[:HERO_EQUIP_SKILL_SLOTS]:
+        out += proto.vint(21, _sid)
+    if not hextras:
+        # repeated 字段在 552 中是合并追加；空时发 heroSkillSlot_is_cleared(2021)=true 清客户端旧缓存。
+        out += proto.boolean(2021, True)
     # Round 110（D17）：英雄养成/技能升阶已消耗信物 → 英雄简介「培养消耗」与重置按钮可见条件。
     # proto_Hero: 26 costHeroSacredObject / 27 costSkillSacredObject / 28 costCommonSacredObject。
     # 注意：552 对 repeated 字段是合并追加，空列表不会清客户端缓存 → 为空时发 *_is_cleared(4026/4027/4028)=true，

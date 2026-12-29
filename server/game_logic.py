@@ -1719,16 +1719,18 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
         hero_id = proto.first_varint(fields, 2, 0)
         one_key = bool(proto.first_varint(fields, 3, 0))
         player = _ensure_player(state)
-        ok, err, removed = player_data.unequip_hero_skill(player, hero_id, skill_id, one_key)
+        ok, err, removed, refund = player_data.unequip_hero_skill(player, hero_id, skill_id, one_key)
         if not ok:
             log.info("HeroUnloadSkill rejected hero=%d skill=%d oneKey=%s: %s", hero_id, skill_id, one_key, err)
             return [Reply(1021, b"", note=err, error_code=1, error_msg=err)]
         state.store.save(player)
         hero = next((h for h in player.heroes if int(h.get("id", 0)) == hero_id), None)
         log.info(
-            "HeroUnloadSkill hero=%d skill=%d oneKey=%s removed=%s left=%s",
+            "HeroUnloadSkill hero=%d skill=%d oneKey=%s removed=%s left=%s refund=%d skillPoints=%d",
             hero_id, skill_id, one_key, removed,
             player_data.hero_equipped_skills(hero or {}),
+            refund,
+            int(player.skill_points),
         )
         return [
             Reply(1021, b"", note="skill-unloaded"),
