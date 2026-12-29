@@ -3030,6 +3030,73 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
         log.info("SubscribeEntity(936) uids=%s -> 937 briefs (%d bytes)", uids, len(out))
         return [Reply(937, out, note="subscribe-entity")]
 
+    if t == 504:  # LordRankOverview_C2S（空）-> 505 {1: repeated PersonalSimpleRankInfo{1:rankId,2:rankNo}}
+        # Round 175（H7 排行榜）：主城「排行榜」→ Menu_Rank；客户端用 overview 记录各榜自己的排名。
+        # 单机沙盒无其他真实玩家：自建“仅本角色上榜，rankNo=1”⚠️；真实榜单数据仍由 506 提供。
+        player = _ensure_player(state)
+        rank_ids = [1, 52, 54]
+        out = b""
+        for rid in rank_ids:
+            out += proto.message(1, proto.vint(1, rid) + proto.vint(2, 1))
+        log.info("LordRankOverview -> 505 self-rank=1 for rankIds=%s (single-player self-only)", rank_ids)
+        return [Reply(505, out, note="rank-overview self rank=1")]
+
+    if t == 506:  # LordRankDetail_C2S {1: rankId, 2: province, 3: extraQueryInfo, 4: seasonFaction} -> 507
+        # Round 175（H7 排行榜）：实机 22:00:48 Menu_Rank 发出 `body=4 08341000`
+        # = {1: rankId=52 (RIE_RESOURCE_PERSONAL_TERRITORY_POWER), 2: province=0}。
+        # 响应：{1: rankId, 2: selfRankInfo DetailRankInfo, 3: repeated rankInfoArray, 4: selfProvinceRank}；
+        # DetailRankInfo {1:rankValue, 2:rankNo, 3:profileType(2=PIT_PERSONAL), 4:uid, 8:modifyTime}。
+        # 客户端随后经 936 SubscribeEntity 批量取玩家简报（本服仅自己 uid 有简报，见
+        # player_data.build_subscribe_entity_reply）→ 单人榜单只含本角色，rankNo=1、selfProvinceRank=1。
+        # 实机页签 rankId：个人-势力值=52、个人-战功=57、个人-首占(资源地等级5/6/9…)=59+extraQueryInfo
+        # queryOccupyResource.resourceLv、联盟-势力值=11、联盟-战功=58、联盟-战力=5。
+        # 自建规则 ⚠️（单机沙盒无其他真实玩家；官方各榜统计/联盟/领地占领未还原）：
+        #   - 仅支持个人势力值类 RIE_LORD_POWER(1)/RIE_RESOURCE_PERSONAL_TERRITORY_POWER(52)/
+        #     RIE_LORD_BuildingPower(54)：返回本人 1 条，rankValue=totalPower（p.power+发展方略加成），
+        #     rankNo=1、selfProvinceRank=1；客户端以 936 取简报渲染“本地领主/九洲/势力值”；
+        #   - 联盟榜（5/7/9/11/58/60…，玩家未加入联盟）返回空榜（仅 rankId），UI 显示“您还未加入联盟”；
+        #   - 个人战功(57)、首占(59) 等未统计/未实现 → 空榜（UI 显示未上榜/暂无数据），不伪造
+        #     首占时间/队伍/总阵亡等占位数据。
+        fields = proto.as_dict(body)
+        rank_id = int(proto.first_varint(fields, 1, 0) or 0)
+        province = int(proto.first_varint(fields, 2, 0) or 0)
+        player = _ensure_player(state)
+        power = int(getattr(player, "power", 0) or 0) + int(player_data.lord_skill_power_bonus(player) or 0)
+        now = int(time.time())
+        supported = {1: "lord-power", 52: "territory-power", 54: "building-power"}
+
+        def _entry(rank_no: int, val: int) -> bytes:
+            return (
+                proto.vint(1, int(val))
+                + proto.vint(2, int(rank_no))
+                + proto.vint(3, 2)  # PIT_PERSONAL
+                + proto.vint(4, int(player.uid))
+                + proto.vint(8, now)
+            )
+
+        if rank_id not in supported:
+            # 联盟榜 / 战功 / 首占 等：空榜（无 selfRankInfo、无条目、selfProvinceRank 缺省 0）
+            out = proto.vint(1, rank_id)
+            log.info(
+                "LordRankDetail rankId=%s province=%s -> empty (single-player; alliance/battle/occupy ranks "
+                "not modeled, no fake entries) extra=%s",
+                rank_id, province, (proto.first_bytes(fields, 3) or b"").hex(),
+            )
+            return [Reply(507, out, note=f"rank-detail r{rank_id} empty (not modeled)")]
+        e = _entry(1, power)
+        out = (
+            proto.vint(1, rank_id)
+            + proto.message(2, e)  # selfRankInfo
+            + proto.message(3, e)  # rankInfoArray（仅本角色）
+            + proto.vint(4, 1)  # selfProvinceRank
+        )
+        log.info(
+            "LordRankDetail rankId=%s(%s) province=%s -> self rankNo=1 rankValue=%d uid=%s entries=1 "
+            "(single-player self-only leaderboard; rankValue self-built)",
+            rank_id, supported[rank_id], province, power, player.uid,
+        )
+        return [Reply(507, out, note=f"rank-detail r{rank_id} self rank=1 value={power} entries=1")]
+
     if t == 178:  # UseItem_C2S_Msg {1:id, 2:number, 3:expire} -> 179 UseItem_S2C_Msg
         # Round 97（E3）：背包「使用」按钮（如 7003「1帝国币」1095 个全选）→ 178；
         # 按 ItemConfData type=19 货币类道具扣减并加对应货币，回 179 + 552 RootAttrNtf。

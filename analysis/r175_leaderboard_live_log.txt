@@ -1,0 +1,76 @@
+﻿2026-12-29 21:58:16,195 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 21:59:27,508 INFO cfdg.game: client #1 CSHeader type=3649(cmd3649) seq=36 err=0 body=2 0801
+2026-12-29 22:00:48,402 INFO cfdg.game: client #1 CSHeader type=506(cmd506) seq=53 err=0 body=4 08341000
+2026-12-29 22:00:48,403 INFO cfdg.game: client #1 sent ? S2C type=507 (21 bytes) note=generic-empty hex=001308fb03103528c18eea90ac34309390ea90ac34
+2026-12-29 22:04:47,275 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 22:05:22,218 INFO cfdg.game: client #1 CSHeader type=506(cmd506) seq=26 err=0 body=4 08341000
+2026-12-29 22:05:22,218 INFO cfdg.logic: LordRankDetail rankId=52 province=0 -> self rankNo=1 rankValue=848915 uid=7116277387 entries=1 (single-player self-only leaderboard; rankValue self-built)
+2026-12-29 22:05:22,219 INFO cfdg.game: client #1 sent ? S2C type=507 (69 bytes) note=rank-detail r52 self rank=1 value=848915 entries=1 hex=001308fb03101a28a2eafa90ac3430abebfa90ac34083412140893e83310011802208b8da7c11a40a2fcced9061a140893e83310011802208b8da7c11a40a2fcced9062001
+2026-12-29 22:05:22,652 INFO cfdg.game: client #1 CSHeader type=936(cmd936) seq=27 err=0 body=11 12000a058b8da7c11a1800
+2026-12-29 22:05:22,652 INFO cfdg.logic: SubscribeEntity(936) uids=[7116277387] -> 937 briefs (46 bytes)
+2026-12-29 22:05:22,653 INFO cfdg.game: client #1 sent ? S2C type=937 (67 bytes) note=subscribe-entity hex=001308a907101b289ceefa90ac3430ddeefa90ac340a2c122a088b8da7c11a1a0ce69cace59cb0e9a286e4b8bb20002800320038004001480450017001880100c80101
+2026-12-29 22:05:41,375 INFO cfdg.game: client #1 CSHeader type=506(cmd506) seq=34 err=0 body=4 08391000
+2026-12-29 22:05:41,376 INFO cfdg.game: client #1 sent ? S2C type=507 (69 bytes) note=rank-detail r57 self rank=1 value=848915 entries=1 hex=001308fb03102228b480fc90ac34308081fc90ac34083912140893e83310011802208b8da7c11a40b5fcced9061a140893e83310011802208b8da7c11a40b5fcced9062001
+2026-12-29 22:05:41,376 INFO cfdg.logic: LordRankDetail rankId=57 province=0 -> self rankNo=1 rankValue=848915 uid=7116277387 entries=1 (single-player self-only leaderboard; rankValue self-built)
+2026-12-29 22:05:47,536 INFO cfdg.game: client #1 CSHeader type=506(cmd506) seq=35 err=0 body=4 080b1000
+2026-12-29 22:05:47,537 INFO cfdg.game: client #1 sent ? S2C type=507 (69 bytes) note=rank-detail r11 self rank=1 value=848915 entries=1 hex=001308fb03102328b0b0fc90ac343091b1fc90ac34080b12140893e83310011802208b8da7c11a40bbfcced9061a140893e83310011802208b8da7c11a40bbfcced9062001
+2026-12-29 22:05:47,537 INFO cfdg.logic: LordRankDetail rankId=11 province=0 -> self rankNo=1 rankValue=848915 uid=7116277387 entries=1 (single-player self-only leaderboard; rankValue self-built)
+2026-12-29 22:05:53,666 INFO cfdg.game: client #1 CSHeader type=506(cmd506) seq=36 err=0 body=4 083a1000
+2026-12-29 22:05:53,666 INFO cfdg.logic: LordRankDetail rankId=58 province=0 -> self rankNo=1 rankValue=848915 uid=7116277387 entries=1 (single-player self-only leaderboard; rankValue self-built)
+2026-12-29 22:05:53,667 INFO cfdg.game: client #1 sent ? S2C type=507 (69 bytes) note=rank-detail r58 self rank=1 value=848915 entries=1 hex=001308fb03102428bfe0fc90ac343082e1fc90ac34083a12140893e83310011802208b8da7c11a40c1fcced9061a140893e83310011802208b8da7c11a40c1fcced9062001
+2026-12-29 22:05:59,827 INFO cfdg.game: client #1 CSHeader type=506(cmd506) seq=37 err=0 body=4 08051000
+2026-12-29 22:05:59,828 INFO cfdg.game: client #1 sent ? S2C type=507 (69 bytes) note=rank-detail r5 self rank=1 value=848915 entries=1 hex=001308fb03102528d490fd90ac34309491fd90ac34080512140893e83310011802208b8da7c11a40c7fcced9061a140893e83310011802208b8da7c11a40c7fcced9062001
+2026-12-29 22:05:59,828 INFO cfdg.logic: LordRankDetail rankId=5 province=0 -> self rankNo=1 rankValue=848915 uid=7116277387 entries=1 (single-player self-only leaderboard; rankValue self-built)
+2026-12-29 22:06:25,287 INFO cfdg.game: client #1 CSHeader type=506(cmd506) seq=44 err=0 body=10 083b10001a040a020805
+2026-12-29 22:06:25,287 INFO cfdg.logic: LordRankDetail rankId=59 province=0 -> self rankNo=1 rankValue=848915 uid=7116277387 entries=1 (single-player self-only leaderboard; rankValue self-built)
+2026-12-29 22:06:25,288 INFO cfdg.game: client #1 sent ? S2C type=507 (69 bytes) note=rank-detail r59 self rank=1 value=848915 entries=1 hex=001308fb03102c28cad7fe90ac343087d8fe90ac34083b12140893e83310011802208b8da7c11a40e1fcced9061a140893e83310011802208b8da7c11a40e1fcced9062001
+2026-12-29 22:06:25,388 INFO cfdg.game: client #1 CSHeader type=506(cmd506) seq=45 err=0 body=10 083b10001a040a020805
+2026-12-29 22:06:25,388 INFO cfdg.logic: LordRankDetail rankId=59 province=0 -> self rankNo=1 rankValue=848915 uid=7116277387 entries=1 (single-player self-only leaderboard; rankValue self-built)
+2026-12-29 22:06:25,389 INFO cfdg.game: client #1 sent ? S2C type=507 (69 bytes) note=rank-detail r59 self rank=1 value=848915 entries=1 hex=001308fb03102d2887d8fe90ac3430ecd8fe90ac34083b12140893e83310011802208b8da7c11a40e1fcced9061a140893e83310011802208b8da7c11a40e1fcced9062001
+2026-12-29 22:06:45,727 INFO cfdg.game: client #1 CSHeader type=506(cmd506) seq=52 err=0 body=10 083b10001a040a020805
+2026-12-29 22:06:45,727 INFO cfdg.logic: LordRankDetail rankId=59 province=0 -> self rankNo=1 rankValue=848915 uid=7116277387 entries=1 (single-player self-only leaderboard; rankValue self-built)
+2026-12-29 22:06:45,728 INFO cfdg.game: client #1 sent ? S2C type=507 (69 bytes) note=rank-detail r59 self rank=1 value=848915 entries=1 hex=001308fb03103428aaf7ff90ac3430e0f7ff90ac34083b12140893e83310011802208b8da7c11a40f5fcced9061a140893e83310011802208b8da7c11a40f5fcced9062001
+2026-12-29 22:06:45,858 INFO cfdg.game: client #1 CSHeader type=506(cmd506) seq=54 err=0 body=10 083b10001a040a020805
+2026-12-29 22:06:45,858 INFO cfdg.logic: LordRankDetail rankId=59 province=0 -> self rankNo=1 rankValue=848915 uid=7116277387 entries=1 (single-player self-only leaderboard; rankValue self-built)
+2026-12-29 22:06:45,859 INFO cfdg.game: client #1 sent ? S2C type=507 (69 bytes) note=rank-detail r59 self rank=1 value=848915 entries=1 hex=001308fb03103628a6f8ff90ac3430e3f8ff90ac34083b12140893e83310011802208b8da7c11a40f5fcced9061a140893e83310011802208b8da7c11a40f5fcced9062001
+2026-12-29 22:06:56,621 INFO cfdg.game: client #1 CSHeader type=506(cmd506) seq=56 err=0 body=10 083b10001a040a020805
+2026-12-29 22:06:56,622 INFO cfdg.game: client #1 sent ? S2C type=507 (69 bytes) note=rank-detail r59 self rank=1 value=848915 entries=1 hex=001308fb03103828b2cc8091ac3430eecc8091ac34083b12140893e83310011802208b8da7c11a4080fdced9061a140893e83310011802208b8da7c11a4080fdced9062001
+2026-12-29 22:06:56,622 INFO cfdg.logic: LordRankDetail rankId=59 province=0 -> self rankNo=1 rankValue=848915 uid=7116277387 entries=1 (single-player self-only leaderboard; rankValue self-built)
+2026-12-29 22:07:01,578 INFO cfdg.game: client #1 CSHeader type=506(cmd506) seq=58 err=0 body=10 083b10001a040a020806
+2026-12-29 22:07:01,579 INFO cfdg.game: client #1 sent ? S2C type=507 (69 bytes) note=rank-detail r59 self rank=1 value=848915 entries=1 hex=001308fb03103a28f4f28091ac3430cbf38091ac34083b12140893e83310011802208b8da7c11a4085fdced9061a140893e83310011802208b8da7c11a4085fdced9062001
+2026-12-29 22:07:01,579 INFO cfdg.logic: LordRankDetail rankId=59 province=0 -> self rankNo=1 rankValue=848915 uid=7116277387 entries=1 (single-player self-only leaderboard; rankValue self-built)
+2026-12-29 22:07:07,751 INFO cfdg.game: client #1 CSHeader type=506(cmd506) seq=62 err=0 body=10 083b10001a040a020809
+2026-12-29 22:07:07,751 INFO cfdg.logic: LordRankDetail rankId=59 province=0 -> self rankNo=1 rankValue=848915 uid=7116277387 entries=1 (single-player self-only leaderboard; rankValue self-built)
+2026-12-29 22:07:07,752 INFO cfdg.game: client #1 sent ? S2C type=507 (69 bytes) note=rank-detail r59 self rank=1 value=848915 entries=1 hex=001308fb03103e28a2a38191ac3430e8a38191ac34083b12140893e83310011802208b8da7c11a408bfdced9061a140893e83310011802208b8da7c11a408bfdced9062001
+2026-12-29 22:08:13,999 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 22:08:39,430 INFO cfdg.game: client #1 CSHeader type=506(cmd506) seq=26 err=0 body=4 08341000
+2026-12-29 22:08:39,431 INFO cfdg.game: client #1 sent ? S2C type=507 (69 bytes) note=rank-detail r52 self rank=1 value=848915 entries=1 hex=001308fb03101a28b3ef8691ac343087f08691ac34083412140893e83310011802208b8da7c11a40e7fdced9061a140893e83310011802208b8da7c11a40e7fdced9062001
+2026-12-29 22:08:39,431 INFO cfdg.logic: LordRankDetail rankId=52(territory-power) province=0 -> self rankNo=1 rankValue=848915 uid=7116277387 entries=1 (single-player self-only leaderboard; rankValue self-built)
+2026-12-29 22:08:40,065 INFO cfdg.game: client #1 CSHeader type=936(cmd936) seq=27 err=0 body=11 12000a058b8da7c11a1800
+2026-12-29 22:08:40,065 INFO cfdg.logic: SubscribeEntity(936) uids=[7116277387] -> 937 briefs (46 bytes)
+2026-12-29 22:08:40,066 INFO cfdg.game: client #1 sent ? S2C type=937 (67 bytes) note=subscribe-entity hex=001308a907101b28bbf48691ac343081f58691ac340a2c122a088b8da7c11a1a0ce69cace59cb0e9a286e4b8bb20002800320038004001480450017001880100c80101
+2026-12-29 22:08:45,691 INFO cfdg.game: client #1 CSHeader type=506(cmd506) seq=29 err=0 body=10 083b10001a040a020809
+2026-12-29 22:08:45,692 INFO cfdg.game: client #1 sent ? S2C type=507 (23 bytes) note=rank-detail r59 empty (not modeled) hex=001308fb03101d28aba08791ac3430fca08791ac34083b
+2026-12-29 22:08:45,692 INFO cfdg.logic: LordRankDetail rankId=59 province=0 -> empty (single-player; alliance/battle/occupy ranks not modeled, no fake entries) extra=0a020809
+2026-12-29 22:08:45,822 INFO cfdg.game: client #1 CSHeader type=506(cmd506) seq=31 err=0 body=10 083b10001a040a020809
+2026-12-29 22:08:45,823 INFO cfdg.game: client #1 sent ? S2C type=507 (23 bytes) note=rank-detail r59 empty (not modeled) hex=001308fb03101f28b8a18791ac3430ffa18791ac34083b
+2026-12-29 22:08:45,823 INFO cfdg.logic: LordRankDetail rankId=59 province=0 -> empty (single-player; alliance/battle/occupy ranks not modeled, no fake entries) extra=0a020809
+2026-12-29 22:08:51,854 INFO cfdg.game: client #1 CSHeader type=506(cmd506) seq=35 err=0 body=10 083b10001a040a020809
+2026-12-29 22:08:51,854 INFO cfdg.logic: LordRankDetail rankId=59 province=0 -> empty (single-player; alliance/battle/occupy ranks not modeled, no fake entries) extra=0a020809
+2026-12-29 22:08:51,855 INFO cfdg.game: client #1 sent ? S2C type=507 (23 bytes) note=rank-detail r59 empty (not modeled) hex=001308fb03102328c8d08791ac34308ed18791ac34083b
+2026-12-29 22:08:51,923 INFO cfdg.game: client #1 CSHeader type=506(cmd506) seq=36 err=0 body=10 083b10001a040a020809
+2026-12-29 22:08:51,923 INFO cfdg.logic: LordRankDetail rankId=59 province=0 -> empty (single-player; alliance/battle/occupy ranks not modeled, no fake entries) extra=0a020809
+2026-12-29 22:08:51,924 INFO cfdg.game: client #1 sent ? S2C type=507 (23 bytes) note=rank-detail r59 empty (not modeled) hex=001308fb031024288ed18791ac3430d4d18791ac34083b
+2026-12-29 22:08:52,055 INFO cfdg.game: client #1 CSHeader type=506(cmd506) seq=38 err=0 body=10 083b10001a040a020809
+2026-12-29 22:08:52,055 INFO cfdg.logic: LordRankDetail rankId=59 province=0 -> empty (single-player; alliance/battle/occupy ranks not modeled, no fake entries) extra=0a020809
+2026-12-29 22:08:52,056 INFO cfdg.game: client #1 sent ? S2C type=507 (23 bytes) note=rank-detail r59 empty (not modeled) hex=001308fb0310262891d28791ac3430d7d28791ac34083b
+2026-12-29 22:08:57,936 INFO cfdg.game: client #1 CSHeader type=506(cmd506) seq=39 err=0 body=4 08391000
+2026-12-29 22:08:57,936 INFO cfdg.logic: LordRankDetail rankId=57 province=0 -> empty (single-player; alliance/battle/occupy ranks not modeled, no fake entries) extra=
+2026-12-29 22:08:57,937 INFO cfdg.game: client #1 sent ? S2C type=507 (23 bytes) note=rank-detail r57 empty (not modeled) hex=001308fb03102728ffff8791ac3430d0808891ac340839
+2026-12-29 22:09:34,742 INFO cfdg.game: client #1 CSHeader type=506(cmd506) seq=45 err=0 body=4 080b1000
+2026-12-29 22:09:34,742 INFO cfdg.logic: LordRankDetail rankId=11 province=0 -> empty (single-player; alliance/battle/occupy ranks not modeled, no fake entries) extra=
+2026-12-29 22:09:34,743 INFO cfdg.game: client #1 sent ? S2C type=507 (23 bytes) note=rank-detail r11 empty (not modeled) hex=001308fb03102d28cf9f8a91ac343096a08a91ac34080b
+2026-12-29 22:10:04,526 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 22:10:25,775 INFO cfdg.game: client #1 CSHeader type=936(cmd936) seq=26 err=0 body=11 12000a058b8da7c11a1800
+2026-12-29 22:10:25,775 INFO cfdg.logic: SubscribeEntity(936) uids=[7116277387] -> 937 briefs (46 bytes)
+2026-12-29 22:10:25,776 INFO cfdg.game: client #1 sent ? S2C type=937 (67 bytes) note=subscribe-entity hex=001308a907101a28a5ae8d91ac3430efae8d91ac340a2c122a088b8da7c11a1a0ce69cace59cb0e9a286e4b8bb20002800320038004001480450017001880100c80101

@@ -2158,3 +2158,14 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 干净存档恢复（15 英雄/22 道具/无材料碎片熔火石），默认重启主城 r2795；证据 `analysis/r174_inherit_arm_evidence.md`、`r174_inherit_arm_live_log.txt`（19 行）、图 836–852；文档 清单 D16/§CS Round 174、README §145、本 §170。
 - 下一批：D16 3607 ForgeArms 或 3649–3654 雕纹 Curve / 符文石 → D15 判定源 → D10 剩余。
 
+## 171. Round 175（2026-12-29）：H7 排行榜个人势力值榜实机——506→507+936 简报、单机自身 1 条、其余榜空榜（222 项测试）
+
+- 协议/配置：`506 LordRankDetail {1:rankId,2:province,3:extraQueryInfo,4:seasonFaction}` → `507 {1:rankId,2:selfRankInfo,3:rankInfoArray,4:selfProvinceRank}`；`DetailRankInfo {1:rankValue,2:rankNo,3:profileType,4:uid,8:modifyTime}`；`504→505` overview；RankRuleData 110 行、RankIdEnum。实机页签 rankId：个人-势力值=52、战功=57、首占=59(+resourceLv)、联盟-势力值=11、战功=58、战力=5。
+- 服务端：`game_logic.py` +504/506 分支：仅 rankId 1/52/54 返回本角色（rankValue=totalPower、rankNo=1、selfProvinceRank=1、profileType=2），其余仅 `{1:rankId}` 空榜；936→937 沿用既有简报。
+- 单测：`Round175LeaderboardTests` +2（507 字段/936 简报/505；联盟/战功/首占空榜）→ **220→222 OK**。
+- 实机（22:00–22:10）：修复前 506→generic-empty（r2800 我的势力值 0/未上榜/暂无数据）；实现后 `506 seq=26 08341000` → `LordRankDetail rankId=52 -> self rankNo=1 rankValue=848915` → 507(69B) + 936(uids=[self]) → 937(67B) → “个人势力值排行榜/我的势力值 848915/全榜排名 1/洲排名 1/本地领主 九野 848915”（r2802/r2812）；初版全榜自报导致联盟榜假行（r2804）、首占占位行（r2808）、战功列填势力值（r2803）→ 修正为空榜：首占 r2813（未上榜/尚无人占领该等级资源点）、个人战功 r2816（我的战功 0/暂无数据）、联盟 r2817（未加入联盟/暂无数据）。
+- D16 勘查（未实现）：雕纹 `PopupBox_EquipageCarveExchange`（r2797）→ 3649 StartCurve `0801` 实抓 → `Menu_EquipageCarve` currentCurve nil（缺 3650 mapId+552 curveInfo）；符文石 `Menu_EquipageCameoMess`（r2801）；3607 ForgeArms 无 UI 调用方。
+- 边界：单机仅自身 1 条（无 NPC 假榜）；仅个人势力值类有数据；官方统计口径/奖励/周榜总榜/洲筛选未还原；504 实机未调用。
+- 干净存档恢复，默认重启主城 r2819；证据 `analysis/r175_leaderboard_evidence.md`、`r175_leaderboard_live_log.txt`（76 行）、图 853–862；文档 清单 H7/§CS Round 175、README §146、本 §171。
+- 下一批：D16 雕纹 Curve / 符文石 → D15 判定源 → H7 其余榜 → D10 剩余。
+

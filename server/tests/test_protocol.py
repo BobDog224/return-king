@@ -9429,6 +9429,97 @@ class Round152ReplicaCalendarPoolTests(unittest.TestCase):
         self.assertTrue(all(pid in ids for pid in self.REPLICA))
 
 
+class Round175LeaderboardTests(unittest.TestCase):
+    """Round 175（H7 排行榜）：主城「排行榜」→ Menu_Rank；506 LordRankDetail → 507 + 936 简报。
+
+    实机 22:00:48 请求 `body=4 08341000` = {1: rankId=52(RIE_RESOURCE_PERSONAL_TERRITORY_POWER),
+    2: province=0}；实机页签 rankId：个人-势力值=52、个人-战功=57、个人-首占=59（+extraQueryInfo
+    queryOccupyResource.resourceLv，如 5级 `1a040a020805`）、联盟-势力值=11、联盟-战功=58、联盟-战力=5。
+    自建 ⚠️：单机沙盒无其他真实玩家 → 仅个人势力值类（1/52/54）返回本角色 1 条（rankNo=1、
+    selfProvinceRank=1、rankValue=totalPower=p.power+发展方略加成）；联盟榜/战功/首占返回空榜
+    （不伪造首占时间/队伍/总阵亡等占位数据）。
+    """
+
+    @staticmethod
+    def _login(tmp):
+        store = player_data.PlayerStore(tmp)
+        state = game_logic.PeerState(store=store)
+        game_logic.handle_message(
+            state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+        )
+        return store, state, state.player
+
+    @staticmethod
+    def _power(p):
+        return int(getattr(p, "power", 0) or 0) + int(player_data.lord_skill_power_bonus(p) or 0)
+
+    def test_rank_detail_52_self_on_board_and_brief_round175(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            # 实抓 506：08341000 = {1: rankId=52, 2: province=0}
+            r = game_logic.handle_message(state, make_frame(506, 53, bytes.fromhex("08341000")))
+            self.assertEqual([x.msg_type for x in r], [507], [x.note for x in r])
+            self.assertEqual(r[0].error_code, 0)
+            b = proto.as_dict(r[0].body)
+            self.assertEqual([int(x) for x in b.get(1, [])], [52])
+            self_info = proto.as_dict(proto.first_bytes(b, 2))
+            entries = [proto.as_dict(bytes(x)) for x in b.get(3, [])]
+            self.assertEqual(len(entries), 1)
+            e = entries[0]
+            self.assertEqual(int(proto.first_varint(e, 1)), self._power(p))  # rankValue
+            self.assertEqual(int(proto.first_varint(e, 2)), 1)  # rankNo
+            self.assertEqual(int(proto.first_varint(e, 3)), 2)  # PIT_PERSONAL
+            self.assertEqual(int(proto.first_varint(e, 4)), int(p.uid))
+            self.assertEqual(
+                [int(proto.first_varint(self_info, k)) for k in (1, 2, 3, 4)],
+                [self._power(p), 1, 2, int(p.uid)],
+            )
+            self.assertEqual(int(proto.first_varint(b, 4)), 1)  # selfProvinceRank
+            # 客户端收到 507 后发 936 uids=[self] → 937 带“本地领主”简报（22:05:22 实机样本）
+            req = (
+                proto.packed_varints(1, [int(p.uid)])
+                + proto.packed_varints(2, [])
+                + proto.vint(3, 0)
+            )
+            r2 = game_logic.handle_message(state, make_frame(936, 54, req))
+            self.assertEqual([x.msg_type for x in r2], [937])
+            data = proto.as_dict(proto.first_bytes(proto.as_dict(r2[0].body), 1) or b"")
+            brief = proto.as_dict(data[2][0])
+            self.assertEqual((proto.first_bytes(brief, 3) or b"").decode("utf-8"), "本地领主")
+            # 504 overview → 505：仅 1/52/54 自报 rankNo=1
+            r3 = game_logic.handle_message(state, make_frame(504, 55, b""))
+            self.assertEqual([x.msg_type for x in r3], [505])
+            ov = proto.as_dict(r3[0].body)
+            pairs = [
+                (int(proto.first_varint(proto.as_dict(bytes(x)), 1)), int(proto.first_varint(proto.as_dict(bytes(x)), 2)))
+                for x in ov.get(1, [])
+            ]
+            self.assertEqual(pairs, [(1, 1), (52, 1), (54, 1)])
+
+    def test_rank_empty_for_alliance_battle_occupy_round175(self):
+        """联盟榜(5/11/58)、战功(57)、首占(59) → 空榜（仅 rankId），不伪造占位数据。"""
+        cases = (
+            (11, b""),
+            (58, b""),
+            (5, b""),
+            (59, bytes.fromhex("1a040a020805")),  # queryOccupyResource.resourceLv=5（实机 22:06:25）
+            (57, b""),
+        )
+        for rid, extra in cases:
+            with self.subTest(rankId=rid), tempfile.TemporaryDirectory() as tmp:
+                store, state, p = self._login(tmp)
+                body = proto.vint(1, rid) + proto.vint(2, 0) + extra
+                r = game_logic.handle_message(state, make_frame(506, 60, body))
+                self.assertEqual([x.msg_type for x in r], [507], rid)
+                self.assertEqual(r[0].error_code, 0)
+                b = proto.as_dict(r[0].body)
+                self.assertEqual([int(x) for x in b.get(1, [])], [rid])
+                self.assertNotIn(2, b)  # selfRankInfo
+                self.assertNotIn(3, b)  # rankInfoArray
+                self.assertNotIn(4, b)  # selfProvinceRank
+                self.assertIn("empty", r[0].note)
+
+
 class Round174InheritArmTests(unittest.TestCase):
     """Round 174（D16 拓印 InheritArm）：3655 → 3656 + 552。
 
