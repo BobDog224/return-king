@@ -9431,15 +9431,20 @@ class Round152ReplicaCalendarPoolTests(unittest.TestCase):
 
 
 class Round176CurveTests(unittest.TestCase):
-    """Round 176（D16 雕纹 Curve 起步）：StartCurve 3649→3650 + 552 curveInfo(4)；CurvePoint 3653→3654。
+    """Round 176/177（D16 雕纹 Curve）：StartCurve 3649→3650 + 552 curveInfo(4)；CurvePoint 3653→3654。
 
     实机：装备详情「雕纹」→ PopupBox_EquipageCarveExchange（消耗 熔火石100+乌金陨铁20/进入雕纹）→
     实抓 `3649 body=2 0801`；响应顺序须 **[552, 3650]**（先 552 再 3650：客户端收到 3650 立即打开
     Menu_EquipageCarve 读 arm.curveInfo.currentCurve.mapId，顺序反了 pointCfg nil）。
     实抓 `3653 body=6 10efa4060801`（{1:1, 2:103023}）；3654 {1:success, 2:curveEnd}。
-    自建 ⚠️：地图随机 1..12、赠 13~20 刀（maxPenNum=20）、起点 state=0 入 pointState、激活节点
-    state=1 + effect（attId=q*10000+偏移、值取 ArmCurvePointAttrConfData 档位）、消耗=CostConfData
-    品质行+curveTimes 档；已知客户端激活节点属性渲染 Pan_EquipageCarveItem:78 attr nil（未闭环⚠️）。
+    自建 ⚠️：地图随机 1..12、赠 13~20 刀（maxPenNum=20）、消耗=CostConfData 品质行+curveTimes 档。
+    R177 实机修复（客户端 r176mem 脚本反汇编定位）：
+    - `Pan_EquipageCarveItem:78 attr nil` → pointState 必须在地图开始时写入**全部节点**（state=0 +
+      预计算 effect），供 RefreshCarveMap 第三轮 SetNetData/SetEndAttrData 初始化各节点 `self.attr`；
+    - `Menu_EquipageCarve.lua:442 itemCtrlData nil`/`:453` → `InitCarveArrts(equipData.attrGroup)`
+      按 attrGroup 建属性行 `carveItemCtrl[attId]`/`curattrs[attId]`；故 StartCurve 同时写
+      `attrGroup(6)` = 4 行 `{attGroupId:1..4, attId: q*10000+101/102/201/301}`（品质 4 → 40101/40102/
+      40201/40301），552 下发后 RefreshTotalEffect 可定位属性行。
     """
 
     @staticmethod
@@ -9488,8 +9493,28 @@ class Round176CurveTests(unittest.TestCase):
             self.assertEqual(ci["curveTimes"], 1)
             cur = ci["currentCurve"]
             self.assertEqual((cur["mapId"], cur["penNum"], cur["maxPenNum"]), (11, 15, 20))
+            # R177 根因修复：StartCurve 写入地图全部 19 个节点（state=0 + 预计算 effect），
+            # 客户端 RefreshCarveMap 第三轮据此调用 SetNetData/SetEndAttrData 初始化 self.attr。
+            self.assertEqual(len(cur["pointState"]), 19)
+            ps0 = {s["pointId"]: s for s in cur["pointState"]}
+            self.assertEqual(ps0[111011]["state"], 0)
+            self.assertEqual(ps0[111011]["effect"], [])
+            self.assertEqual(ps0[111021]["state"], 0)
+            self.assertEqual(ps0[111021]["effect"][0]["attId"], 40201)
+            self.assertEqual(ps0[111091]["state"], 0)  # 终点 kind=2 也带预计算 effect（4 项）
+            self.assertEqual(len(ps0[111091]["effect"]), 4)
+            self.assertEqual(cur["effect"]["attrs"], [])
+            self.assertEqual(ci["totalEffect"]["attrs"], [])
+            # R177：attrGroup(6) 4 行属性组（品质 4 → 40101/40102/40201/40301），Menu_EquipageCarve
+            # InitCarveArrts 据此建 carveItemCtrl[attId] 与 curattrs[attId]。
             self.assertEqual(
-                cur["pointState"], [{"pointId": 111011, "state": 0, "succAddition": 0, "effect": []}]
+                p.hero_arms[0]["attrGroup"],
+                [
+                    {"attGroupId": 1, "attId": 40101},
+                    {"attGroupId": 2, "attId": 40102},
+                    {"attGroupId": 3, "attId": 40201},
+                    {"attGroupId": 4, "attId": 40301},
+                ],
             )
             self.assertEqual(
                 ci["totalCurveCosts"],
@@ -9507,8 +9532,14 @@ class Round176CurveTests(unittest.TestCase):
             self.assertEqual(int(proto.first_varint(cur_d, 1)), 11)
             self.assertEqual(int(proto.first_varint(cur_d, 5)), 15)
             self.assertEqual(int(proto.first_varint(cur_d, 7)), 20)
+            ag_d = [proto.as_dict(bytes(x)) for x in am[1].get(6, [])]
+            self.assertEqual(
+                [(int(proto.first_varint(g, 1)), int(proto.first_varint(g, 2))) for g in ag_d],
+                [(1, 40101), (2, 40102), (3, 40201), (4, 40301)],
+            )
             saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
             self.assertEqual(saved["hero_arms"][0]["curveInfo"]["currentCurve"]["mapId"], 11)
+            self.assertEqual(len(saved["hero_arms"][0]["attrGroup"]), 4)
             self.assertEqual(int(saved["items"]["25034"]), 1200)
             # 进行中再次 3649 → CURVE_IN_PROGRESS，不扣材料
             r = game_logic.handle_message(state, make_frame(3649, 37, bytes.fromhex("0801")))
@@ -9542,21 +9573,24 @@ class Round176CurveTests(unittest.TestCase):
             self.assertNotIn(2, b)  # 未到终点
             cur = p.hero_arms[0]["curveInfo"]["currentCurve"]
             self.assertEqual(cur["penNum"], 14)
-            self.assertEqual([s["pointId"] for s in cur["pointState"]], [111011, 111021])
-            act = cur["pointState"][1]
-            self.assertEqual((act["state"], act["succAddition"]), (1, 0))
+            ps = {s["pointId"]: s for s in cur["pointState"]}
+            self.assertEqual(len(cur["pointState"]), 19)
+            self.assertEqual((ps[111011]["state"], ps[111021]["state"]), (0, 1))
+            self.assertEqual(ps[111091]["state"], 0)
+            act = ps[111021]
+            self.assertEqual(act["succAddition"], 0)
             self.assertEqual(len(act["effect"]), 1)
             self.assertEqual(act["effect"][0]["attId"], 40201)  # q4 组1(4xxxx)+attrBits[3](武力防御)
             self.assertGreater(act["effect"][0]["attVal"], 0)
             tot = p.hero_arms[0]["curveInfo"]["totalEffect"]["attrs"]
-            self.assertEqual(tot, act["effect"])
+            self.assertEqual(tot, act["effect"])  # 仅汇总已激活节点(state=1)
             self.assertEqual(int(p.items["25036"]), 50)  # 青石刻刀虚拟计数，不扣道具
             # 552 下发: pointState 两条 + penNum=14 + totalEffect
             am = self._arm_map(p)
             ci_d = proto.as_dict(proto.first_bytes(am[1], 4))
             cur_d = proto.as_dict(proto.first_bytes(ci_d, 5))
             self.assertEqual(int(proto.first_varint(cur_d, 5)), 14)
-            self.assertEqual(len(cur_d.get(2, [])), 2)
+            self.assertEqual(len(cur_d.get(2, [])), 19)
             tot_d = proto.as_dict(proto.first_bytes(ci_d, 3))
             a_d = proto.as_dict(bytes(tot_d[2][0]))
             self.assertEqual(int(proto.first_varint(a_d, 1)), 40201)
@@ -9586,6 +9620,77 @@ class Round176CurveTests(unittest.TestCase):
             )
             self.assertEqual([x.msg_type for x in r], [3654])
             self.assertEqual((r[0].error_code, r[0].note), (1, "NO_CURVE"))
+
+    def test_curve_chain_or_pre_and_curve_end_round177(self):
+        """R177：prePoint 为“任一前置”（客户端 lastActivePointId ∈ pre），图 2 链路可走到终点。
+
+        实机（22:46–22:47 map 9）：走到 109051 后点 109061（pre=[109051,109052]）客户端放行发出
+        3653，但服务端旧 `all(pre)` 规则回 POINT_LOCKED（弹窗 protoId:3653 errorCode:1）。反汇编
+        `RefreshCarveMap` 得 lastActivePointId = max(state==1 的 pointId)、`OnClickCarveNode` 只校验
+        `lastActivePointId ∈ prePoint` → 多前置是路径汇入的“任一”。本测沿图 2：102021→102032（OR）
+        →102042→102051（OR）→102061→102071（OR）→102081→102091（kind=2 终点 curveEnd）。
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            self._prep(p)
+            with mock.patch.object(equip_curve.random, "choice", return_value="2"), mock.patch.object(
+                equip_curve.random, "randint", return_value=15
+            ):
+                r = game_logic.handle_message(state, make_frame(3649, 50, bytes.fromhex("0801")))
+            self.assertEqual([x.msg_type for x in r], [552, 3650])
+            ci = p.hero_arms[0]["curveInfo"]
+            self.assertEqual(ci["currentCurve"]["mapId"], 2)
+            seq = 60
+            path = [
+                (102021, False),
+                (102032, False),  # pre=[102021,102022,102023]：OR 命中 102021
+                (102042, False),  # pre=[102032]
+                (102051, False),  # pre=[102041,102042]：OR 命中 102042
+                (102061, False),
+                (102071, False),  # pre=[102061,102062,102063]
+                (102081, False),  # 102091 pre 含 102081 → 未结束
+                (102091, True),   # 终点 kind=2 → curveEnd
+            ]
+            pen = 15
+            for i, (pid, expect_end) in enumerate(path):
+                if pid == 102032:
+                    # 不可“回头”：lastActive 已 = 102021，102022(pre=[102011]) 应被拒
+                    seq += 1
+                    rr = game_logic.handle_message(
+                        state, make_frame(3653, seq, proto.vint(1, 1) + proto.vint(2, 102022))
+                    )
+                    self.assertEqual([x.msg_type for x in rr], [3654])
+                    self.assertEqual((rr[0].error_code, rr[0].note), (1, "POINT_LOCKED"))
+                seq += 1
+                r = game_logic.handle_message(
+                    state, make_frame(3653, seq, proto.vint(1, 1) + proto.vint(2, pid))
+                )
+                self.assertEqual([x.msg_type for x in r], [3654, 552], (pid, [x.note for x in r]))
+                self.assertEqual(r[0].error_code, 0, (pid, r[0].note))
+                b = proto.as_dict(r[0].body)
+                self.assertEqual(int(proto.first_varint(b, 1)), 1, pid)  # success
+                self.assertEqual((2 in b), expect_end, (pid, b))  # curveEnd
+                pen -= 1
+                cur = ci["currentCurve"]
+                self.assertEqual(cur["penNum"], pen, pid)
+                self.assertEqual(len([s for s in cur["pointState"] if s["state"] == 1]), i + 1)
+            # totalEffect = 全部已激活节点 effect 之和
+            exp = {}
+            for s in ci["currentCurve"]["pointState"]:
+                if s["state"] == 1:
+                    for a in s["effect"]:
+                        exp[a["attId"]] = round(exp.get(a["attId"], 0.0) + a["attVal"], 6)
+            got = {a["attId"]: a["attVal"] for a in ci["totalEffect"]["attrs"]}
+            self.assertEqual(got, exp)
+            self.assertGreater(len(got), 0)
+            # 存档 + 552 的 totalEffect/penNum 同步
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            self.assertEqual(saved["hero_arms"][0]["curveInfo"]["currentCurve"]["penNum"], 7)
+            am = self._arm_map(p)
+            ci_d = proto.as_dict(proto.first_bytes(am[1], 4))
+            cur_d = proto.as_dict(proto.first_bytes(ci_d, 5))
+            self.assertEqual(int(proto.first_varint(cur_d, 5)), 7)
+            self.assertEqual(len(cur_d.get(2, [])), 19)
 
 
 class Round175LeaderboardTests(unittest.TestCase):

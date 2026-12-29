@@ -2179,3 +2179,13 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 干净存档恢复，默认重启主城 r2836；证据 `analysis/r176_curve_evidence.md`、`r176_curve_live_log.txt`（42 行）、图 863–865；文档 清单 D16/§CS Round 176、README §147、本 §172。
 - 下一批：D16 雕纹收尾（SetStates 属性结构→节点属性/终点奖励/属性组/3698）→ 符文石 → D15 判定源 → H7 其余榜 → D10 剩余。
 
+## 173. Round 177（2026-12-29）：D16 雕纹 Curve 收尾【主链路实机 ✅】——修 Pan:78 / Menu:442·453 / prePoint OR；map9 全链路至终点+结束弹窗；属性行累计/重启保持（225 项测试）
+
+- 根因（r176mem 反汇编）：① pointState 须写全节点（InitListCarveItem 遍历 pointState 调 Pan SetNetData/SetEndAttrData 初始化 self.attr → 否则 Pan:78）；② `arm.attrGroup(6)` 4 行供 InitCarveArrts 建 `carveItemCtrl[attId]`/`curattrs[attId]` → 否则 Menu:442/453；③ `lastActivePointId`=最大 state==1 pointId，`OnClickCarveNode` 校验 `lastActivePointId ∈ prePoint` → prePoint 为任一前置（旧 all(pre) 误拒 109061 → POINT_LOCKED 弹窗）。
+- 服务端 `server/equip_curve.py`：+`_ATTR_SLOTS`/`attr_group_for`/`_last_active`；`start_curve` 写全节点 pointState（state=0+effect）+ `attrGroup` 4 行；`curve_point` OR 前置校验、state=1、totalEffect 仅激活节点、curveEnd 按“最后激活节点的后继”/终点/无刀；缺失 attrGroup 兜底。
+- 单测：`Round176CurveTests` 断言同步 + 新增 `test_curve_chain_or_pre_and_curve_end_round177`（图 2 全链 8 节点至终点 102091、OR 前置、回头拒绝、pen 15→7、totalEffect 累加、落盘/552）→ **224→225 OK**。
+- 实机（22:39–22:56，图 866–874，注入装备/材料/测试档）：map 2 r2837 逐节点属性/终点 +0.190%；map 9 r2839 4 属性行 +0% → 22:45:38 `10ded3060801`（109022）→ +0.14/4%（r2840）→ 22:46:13/24/30 109031/109041/109051（pen 15/14/13）；22:46:36 109061 旧规则 POINT_LOCKED（r2843）；22:49:51 重启重进 r2846 状态保持（4 节点/13 刀/0.19/0.19/0.19/0.14）；22:51:23/30/45 `1085d4060801`/`108fd4060801`/`1099d4060801`（109061/109071/109081，pen 12/11/10，r2847 6 节点 0.38/0.19/0.19/0.33）；22:51:57 `10a3d4060801`（109091）→ `curveEnd=True` pen 9/20 → 3654 25B → r2849 结束弹窗（消耗 8/激活 9 节点/+0.57/+0.38/+0.57/+0.52%）；r2850 回详情 4 槽「未解锁」⚠️；r2851 免费继承弹窗；22:53:21 `3698 0801`→generic-empty 3699→r2852 结果弹窗（消耗 11/8 节点）但 unlockedTimes 未变 ⚠️。
+- 未闭环 ⚠️：3698 免费继承/`unlockedTimes`、3651/3652 属性组切换（PopupBox_EquipageCarveReplace 未取得）、详情页雕纹区「未解锁」、雕纹结束不清 currentCurve（二次开雕/次数上限/冷却未验证）、英雄属性加成联动未验证；自建：随机图 1..12、赠 13~20 刀/上限 20（虚拟 penNum 不扣 25036）、激活必成功、attId/档位/成本行、prePoint OR、attrGroup 固定映射；符文石/3607 未做。
+- 干净存档 `_save_before_r173.json` 恢复，默认重启（22:55:37 重连）主城 r2854；证据 `analysis/r177_curve_evidence.md`、`r177_curve_live_log.txt`（43 行）、图 866–874；文档 清单 D16/§CS Round 177、README §148、本 §173。
+- 下一批：D16 剩余（3651/3652、3698、详情页、二次开雕/上限）→ 符文石 3678–3687 → D15 判定源 → H7 其余榜 → D10 剩余。
+

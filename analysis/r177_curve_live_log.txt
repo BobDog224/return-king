@@ -1,0 +1,43 @@
+2026-12-29 22:39:27,121 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 22:40:24,012 INFO cfdg.game: client #1 CSHeader type=3649(cmd3649) seq=33 err=0 body=2 0801
+2026-12-29 22:40:24,016 INFO cfdg.logic: StartCurve ok armsId=1 confId=200050 quality=4 mapId=2 curveTimes=1 cost={25034: 100, 25035: 20} pen=20/20 startPoint=102011
+2026-12-29 22:40:24,023 INFO cfdg.game: client #1 sent ? S2C type=3650 (23 bytes) note=start-curve u1 map=2 hex=001308c21c102128948ffb91ac3430d68ffb91ac341002
+2026-12-29 22:40:46,255 INFO cfdg.game: client #1 CSHeader type=3653(cmd3653) seq=40 err=0 body=6 10869d060801
+2026-12-29 22:40:46,257 INFO cfdg.logic: CurvePoint ok armsId=1 confId=200050 mapId=2 pointId=102022 pen=19/20 curveEnd=False active=[102022] totalAttrs=[{'attId': 40101, 'attVal': 0.0014}]
+2026-12-29 22:40:46,263 INFO cfdg.game: client #1 sent ? S2C type=3654 (23 bytes) note=curve-point u1 p102022 end=False hex=001308c61c102828ddbcfc91ac3430b6bdfc91ac340801
+2026-12-29 22:44:21,037 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 22:45:17,896 INFO cfdg.game: client #1 CSHeader type=3649(cmd3649) seq=31 err=0 body=2 0801
+2026-12-29 22:45:17,900 INFO cfdg.logic: StartCurve ok armsId=1 confId=200050 quality=4 mapId=9 curveTimes=1 cost={25034: 100, 25035: 20} pen=17/20 startPoint=109011
+2026-12-29 22:45:17,908 INFO cfdg.game: client #1 sent ? S2C type=3650 (23 bytes) note=start-curve u1 map=9 hex=001308c21c101f2886878d92ac3430d4878d92ac341009
+2026-12-29 22:45:38,897 INFO cfdg.game: client #1 CSHeader type=3653(cmd3653) seq=36 err=0 body=6 10ded3060801
+2026-12-29 22:45:38,899 INFO cfdg.logic: CurvePoint ok armsId=1 confId=200050 mapId=9 pointId=109022 pen=16/20 curveEnd=False active=[109022] totalAttrs=[{'attId': 40301, 'attVal': 0.0014}]
+2026-12-29 22:45:38,905 INFO cfdg.game: client #1 sent ? S2C type=3654 (23 bytes) note=curve-point u1 p109022 end=False hex=001308c61c10242886ab8e92ac3430d9ab8e92ac340801
+2026-12-29 22:46:13,693 INFO cfdg.game: client #1 CSHeader type=3653(cmd3653) seq=48 err=0 body=6 10e7d3060801
+2026-12-29 22:46:13,696 INFO cfdg.logic: CurvePoint ok armsId=1 confId=200050 mapId=9 pointId=109031 pen=15/20 curveEnd=False active=[109022, 109031] totalAttrs=[{'attId': 40201, 'attVal': 0.0019}, {'attId': 40301, 'attVal': 0.0014}]
+2026-12-29 22:46:13,702 INFO cfdg.game: client #1 sent ? S2C type=3654 (23 bytes) note=curve-point u1 p109031 end=False hex=001308c61c103028faba9092ac3430c6bb9092ac340801
+2026-12-29 22:46:24,855 INFO cfdg.game: client #1 CSHeader type=3653(cmd3653) seq=54 err=0 body=6 10f1d3060801
+2026-12-29 22:46:24,857 INFO cfdg.logic: CurvePoint ok armsId=1 confId=200050 mapId=9 pointId=109041 pen=14/20 curveEnd=False active=[109022, 109031, 109041] totalAttrs=[{'attId': 40101, 'attVal': 0.0019}, {'attId': 40201, 'attVal': 0.0019}, {'attId': 40301, 'attVal': 0.0014}]
+2026-12-29 22:46:24,863 INFO cfdg.game: client #1 sent ? S2C type=3654 (23 bytes) note=curve-point u1 p109041 end=False hex=001308c61c103628d3919192ac3430df929192ac340801
+2026-12-29 22:46:30,847 INFO cfdg.game: client #1 CSHeader type=3653(cmd3653) seq=58 err=0 body=6 10fbd3060801
+2026-12-29 22:46:30,849 INFO cfdg.logic: CurvePoint ok armsId=1 confId=200050 mapId=9 pointId=109051 pen=13/20 curveEnd=False active=[109022, 109031, 109041, 109051] totalAttrs=[{'attId': 40101, 'attVal': 0.0019}, {'attId': 40102, 'attVal': 0.0019}, {'attId': 40201, 'attVal': 0.0019}, {'attId': 40301, 'attVal': 0.0014}]
+2026-12-29 22:46:30,855 INFO cfdg.game: client #1 sent ? S2C type=3654 (23 bytes) note=curve-point u1 p109051 end=False hex=001308c61c103a28ffc09192ac3430c7c19192ac340801
+2026-12-29 22:46:36,843 INFO cfdg.game: client #1 CSHeader type=3653(cmd3653) seq=62 err=0 body=6 1085d4060801
+2026-12-29 22:46:36,843 INFO cfdg.logic: CurvePoint rejected armsId=1 pointId=109061: POINT_LOCKED active=[109022, 109031, 109041, 109051]
+2026-12-29 22:46:36,844 INFO cfdg.game: client #1 sent ? S2C type=3654 (39 bytes) note=POINT_LOCKED hex=002308c61c103e1801220c504f494e545f4c4f434b454428eaef9192ac3430abf09192ac340800
+2026-12-29 22:49:51,520 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 22:51:23,667 INFO cfdg.game: client #1 CSHeader type=3653(cmd3653) seq=36 err=0 body=6 1085d4060801
+2026-12-29 22:51:23,670 INFO cfdg.logic: CurvePoint ok armsId=1 confId=200050 mapId=9 pointId=109061 pen=12/20 curveEnd=False active=[109022, 109031, 109041, 109051, 109061] totalAttrs=[{'attId': 40101, 'attVal': 0.0038}, {'attId': 40102, 'attVal': 0.0019}, {'attId': 40201, 'attVal': 0.0019}, {'attId': 40301, 'attVal': 0.0014}]
+2026-12-29 22:51:23,677 INFO cfdg.game: client #1 sent ? S2C type=3654 (23 bytes) note=curve-point u1 p109061 end=False hex=001308c61c102428afb0a392ac34309cb1a392ac340801
+2026-12-29 22:51:30,671 INFO cfdg.game: client #1 CSHeader type=3653(cmd3653) seq=42 err=0 body=6 108fd4060801
+2026-12-29 22:51:30,673 INFO cfdg.logic: CurvePoint ok armsId=1 confId=200050 mapId=9 pointId=109071 pen=11/20 curveEnd=False active=[109022, 109031, 109041, 109051, 109061, 109071] totalAttrs=[{'attId': 40101, 'attVal': 0.0038}, {'attId': 40102, 'attVal': 0.0019}, {'attId': 40201, 'attVal': 0.0019}, {'attId': 40301, 'attVal': 0.0033}]
+2026-12-29 22:51:30,680 INFO cfdg.game: client #1 sent ? S2C type=3654 (23 bytes) note=curve-point u1 p109071 end=False hex=001308c61c102a289ae7a392ac3430f7e7a392ac340801
+2026-12-29 22:51:45,527 INFO cfdg.game: client #1 CSHeader type=3653(cmd3653) seq=49 err=0 body=6 1099d4060801
+2026-12-29 22:51:45,529 INFO cfdg.logic: CurvePoint ok armsId=1 confId=200050 mapId=9 pointId=109081 pen=10/20 curveEnd=False active=[109022, 109031, 109041, 109051, 109061, 109071, 109081] totalAttrs=[{'attId': 40101, 'attVal': 0.0038}, {'attId': 40102, 'attVal': 0.0019}, {'attId': 40201, 'attVal': 0.0038}, {'attId': 40301, 'attVal': 0.0033}]
+2026-12-29 22:51:45,535 INFO cfdg.game: client #1 sent ? S2C type=3654 (23 bytes) note=curve-point u1 p109081 end=False hex=001308c61c103128b8dba492ac3430ffdba492ac340801
+2026-12-29 22:51:57,351 INFO cfdg.game: client #1 CSHeader type=3653(cmd3653) seq=55 err=0 body=6 10a3d4060801
+2026-12-29 22:51:57,353 INFO cfdg.logic: CurvePoint ok armsId=1 confId=200050 mapId=9 pointId=109091 pen=9/20 curveEnd=True active=[109022, 109031, 109041, 109051, 109061, 109071, 109081, 109091] totalAttrs=[{'attId': 40101, 'attVal': 0.0057}, {'attId': 40102, 'attVal': 0.0038}, {'attId': 40201, 'attVal': 0.0057}, {'attId': 40301, 'attVal': 0.0052}]
+2026-12-29 22:51:57,359 INFO cfdg.game: client #1 sent ? S2C type=3654 (25 bytes) note=curve-point u1 p109091 end=True hex=001308c61c103728d8b7a592ac3430afb8a592ac3408011001
+2026-12-29 22:53:21,543 INFO cfdg.game: client #1 CSHeader type=3698(cmd3698) seq=73 err=0 body=2 0801
+2026-12-29 22:53:21,543 INFO cfdg.logic: generic empty reply for cmd3698 (3698) -> 3699
+2026-12-29 22:53:21,544 INFO cfdg.game: client #1 sent ? S2C type=3699 (21 bytes) note=generic-empty hex=001308f31c104928cdc9aa92ac343087caaa92ac34
+2026-12-29 22:55:37,875 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
