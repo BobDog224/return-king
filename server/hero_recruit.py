@@ -605,6 +605,8 @@ def _wish_draw_batch(
             ss["finishWishReward"] = int(ss.get("rewardId", 0) or 0)
             ss["intoCount"] = int(ss.get("intoCount", 0) or 0) + 1
             finished.append(sid)
+            # Round 146：赛季心愿池（351/361/367/373/385）完成记录（每赛季 2 英雄/每英雄所有赛季 1 次）
+            wish_recruit.mark_wish_finished(rec, pool_id, int(ss.get("finishWishReward", 0) or 0))
         for sid in slot_ids:
             ss = ws["slots"].get(str(sid)) or {}
             if int(ss.get("rewardId", 0) or 0) <= 0 or bool(ss.get("isFinishWish")):

@@ -56,6 +56,7 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 from pathlib import Path
 from typing import Any
@@ -91,6 +92,114 @@ REWARD_PACKAGES: dict[int, list[list[int]]] = {
 _SLOT_STATE_KEYS = (
     "rewardId", "addTimeSec", "beforeGua", "intoCount", "isFinishWish", "finishWishReward",
 )
+
+# ---- Round 146（D10 心愿剩余）：赛季心愿跨赛季规则 --------------------------
+# 官方 f39（351/361/367/373/385 赛季心愿，5 池同一文案）：
+#   “5. 如果没有招募到许愿英雄，当前心愿积分会在进入下赛季后清空；… 9. 赛季心愿每赛季仅可获得
+#    2 个英雄，每个心愿英雄所有赛季仅可获得 1 次。”
+# 本服实现（官方对照 ⚠️，f39 文本为依据；官方赛季切换协议/抓包未取得）：
+# - 赛季标识 `current_season_id()`：优先环境变量 `CFDG_WISH_SEASON_ID`，其次
+#   `server/wish_season.json` 的 `season_id`（默认 "10087"，与 552 seasonData.seasonId=10087 一致）；
+#   沙箱无赛季滚动协议，切赛季通过修改该配置/环境变量（重启后生效）模拟。
+# - 状态 `hero_recruit.wishSeason = {season, obtained[], everObtained[]}`：
+#   * 进入新赛季（season 不等）：5 个赛季心愿池的许愿状态（选择/积分/完成/许愿次数）、档位领取
+#     activeRewarded、该池累计招募（extroByPool/poolDaily/poolTotal）全部清空；保留 everObtained；
+#     非赛季池（319..等其它 21 池）不受影响。
+#   * 每赛季最多获得 2 个英雄：赛季池 2 个槽 × intoLimit=1，另在 2199 选择时显式校验
+#     obtained>=2 → WISH_SEASON_LIMIT。
+#   * 每个心愿英雄所有赛季仅可获得 1 次：everObtained 跨赛季保留；2199 选择已获得过的
+#     rewardId → WISH_SEASON_HERO_USED。
+SEASON_WISH_POOLS: tuple[int, ...] = (351, 361, 367, 373, 385)
+SEASON_HEROES_MAX = 2
+_SEASON_FILE = Path(__file__).resolve().parent / "wish_season.json"
+_DEFAULT_SEASON_ID = "10087"
+
+
+def current_season_id() -> str:
+    """当前赛季标识（env CFDG_WISH_SEASON_ID > server/wish_season.json > "10087"）。"""
+    try:
+        env = str(os.environ.get("CFDG_WISH_SEASON_ID", "") or "").strip()
+    except Exception:
+        env = ""
+    if env:
+        return env
+    try:
+        data = json.loads(_SEASON_FILE.read_text(encoding="utf-8"))
+        v = str(data.get("season_id", "") or "").strip()
+        if v:
+            return v
+    except Exception:
+        pass
+    return _DEFAULT_SEASON_ID
+
+
+def ensure_wish_season(rec: Any) -> dict[str, Any]:
+    """读取/推进赛季心愿状态；进入新赛季时清空 5 个赛季池的进度（保留 everObtained）。"""
+    cur = current_season_id()
+    if not isinstance(rec, dict):
+        return {"season": cur, "obtained": [], "everObtained": []}
+    ws = rec.get("wishSeason") if isinstance(rec.get("wishSeason"), dict) else None
+    if ws is None:
+        ws = {"season": cur, "obtained": [], "everObtained": []}
+        rec["wishSeason"] = ws
+        return ws
+    old = str(ws.get("season", "") or "")
+    if old != cur:
+        ws_all = rec.get("wishState") if isinstance(rec.get("wishState"), dict) else {}
+        for pid in SEASON_WISH_POOLS:
+            ws_all.pop(str(pid), None)
+        rec["wishState"] = ws_all
+        for key in ("extroByPool", "poolDaily", "poolTotal"):
+            mp = rec.get(key)
+            if isinstance(mp, dict):
+                for pid in SEASON_WISH_POOLS:
+                    mp.pop(str(pid), None)
+        ext = rec.get("extro")
+        if isinstance(ext, dict) and int(ext.get("poolId", 0) or 0) in SEASON_WISH_POOLS:
+            rec.pop("extro", None)
+        ws["season"] = cur
+        ws["obtained"] = []
+        rec["wishSeason"] = ws
+        # 重新汇总 wishPoolRewardIdSet（被清空赛季池的 finishWishReward 移除）
+        rec["wishPoolRewardIdSet"] = []
+        rec["wishPoolRewardIdSet"] = wish_reward_id_set(rec)
+    ws["season"] = str(ws.get("season") or cur)
+    for k in ("obtained", "everObtained"):
+        vals: list[int] = []
+        for x in ws.get(k) or []:
+            try:
+                v = int(x)
+            except Exception:
+                continue
+            if v > 0 and v not in vals:
+                vals.append(v)
+        ws[k] = sorted(vals)
+    rec["wishSeason"] = ws
+    return ws
+
+
+def mark_wish_finished(rec: Any, pool_id: Any, reward_id: Any) -> None:
+    """赛季心愿池完成一次许愿：记录到 wishSeason.obtained（本赛季）/everObtained（所有赛季）。"""
+    try:
+        pid = int(pool_id)
+    except Exception:
+        return
+    if pid not in SEASON_WISH_POOLS or not isinstance(rec, dict):
+        return
+    try:
+        rid = int(reward_id or 0)
+    except Exception:
+        rid = 0
+    if rid <= 0:
+        return
+    ws = ensure_wish_season(rec)
+    if rid not in ws["obtained"]:
+        ws["obtained"].append(rid)
+        ws["obtained"] = sorted(ws["obtained"])
+    if rid not in ws["everObtained"]:
+        ws["everObtained"].append(rid)
+        ws["everObtained"] = sorted(ws["everObtained"])
+    rec["wishSeason"] = ws
 
 
 def is_wish_pool(pool_id: Any) -> bool:
@@ -183,6 +292,8 @@ def default_wish_state(pool_id: Any) -> dict[str, Any]:
 
 def get_wish_state(rec: Any, pool_id: Any, create: bool = True) -> dict[str, Any]:
     """读取/规整某心愿池的持久化状态（hero_recruit.wishState[poolId]）。"""
+    if isinstance(rec, dict):
+        ensure_wish_season(rec)
     fresh = default_wish_state(pool_id)
     if not isinstance(rec, dict):
         return fresh
@@ -381,6 +492,8 @@ def choose_wish(player: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
     if not pairs:
         return {"error": "WISH_SLOTS_EMPTY", "pool_id": pool_id}
     rec = player.hero_recruit if isinstance(player.hero_recruit, dict) else {}
+    _ws = ensure_wish_season(rec) if isinstance(rec, dict) else {"season": "", "obtained": [], "everObtained": []}
+    _is_season = int(pool_id) in SEASON_WISH_POOLS
     # 先整体校验，再落状态（避免部分写入）
     seen: set[int] = set()
     for sid, rid in pairs:
@@ -391,6 +504,24 @@ def choose_wish(player: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
             return {"error": "WISH_SLOT_INVALID", "pool_id": pool_id, "slot_id": sid}
         if rid != 0 and not any(int(c["rewardId"]) == rid for c in candidates_for_slot(pool_id, sid)):
             return {"error": "WISH_REWARD_INVALID", "pool_id": pool_id, "slot_id": sid, "reward_id": rid}
+        if _is_season and rid != 0:
+            if rid in (ws_ever := set(int(x) for x in (_ws.get("everObtained") or []))):
+                return {
+                    "error": "WISH_SEASON_HERO_USED",
+                    "pool_id": pool_id,
+                    "slot_id": sid,
+                    "reward_id": rid,
+                    "everObtained": sorted(ws_ever),
+                }
+            if len(_ws.get("obtained") or []) >= SEASON_HEROES_MAX:
+                return {
+                    "error": "WISH_SEASON_LIMIT",
+                    "pool_id": pool_id,
+                    "slot_id": sid,
+                    "reward_id": rid,
+                    "obtained": list(_ws.get("obtained") or []),
+                    "limit": SEASON_HEROES_MAX,
+                }
     st = get_wish_state(rec, pool_id, create=True)
     for sid, rid in pairs:
         ss = st["slots"][str(sid)]

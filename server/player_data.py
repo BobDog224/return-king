@@ -3694,6 +3694,14 @@ def _hero_recruit_attr(p: Player) -> bytes:
     try:
         import hero_recruit as _hrx
 
+        # Round 146：进入新赛季时先重置赛季心愿池（351/361/367/373/385）的积分/完成/领取/累计，
+        # 再派生 extroInfo/recruitLimit（保证 552 首次即显示新赛季状态）。
+        try:
+            import wish_recruit as _wrs
+
+            _wrs.ensure_wish_season(r)
+        except Exception:
+            pass
         _states = _hrx.get_extro_states(r) if isinstance(r, dict) else {}
         _extro_pool_ids = [int(x) for x in _hrx.POOL_GROUP.keys()]
     except Exception:

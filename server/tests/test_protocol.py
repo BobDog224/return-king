@@ -8231,5 +8231,187 @@ class Round145StarAttrPointTests(unittest.TestCase):
         self.assertEqual(player_data.hero_attr_pool(self._hero(p3, 16)), 30)
 
 
+class Round146WishSeasonTests(unittest.TestCase):
+    """Round 146（D10 心愿剩余）：赛季心愿（351/361/367/373/385）跨赛季规则。
+
+    官方 f39：进入下赛季清空当前心愿积分；每赛季仅可获得 2 个英雄；每个心愿英雄所有赛季仅
+    可获得 1 次。本服：进入新赛季（CFDG_WISH_SEASON_ID/wish_season.json 变化）清空 5 个赛季池的
+    许愿状态/activeRewarded/累计招募，保留 wishSeason.everObtained；非赛季池不受影响。
+    """
+
+    @staticmethod
+    def _login(tmp):
+        store = player_data.PlayerStore(tmp)
+        state = game_logic.PeerState(store=store)
+        game_logic.handle_message(
+            state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+        )
+        return store, state, state.player
+
+    @staticmethod
+    def _choose(pool, pairs):
+        body = proto.vint(1, pool)
+        for sid, rid in pairs:
+            body += proto.message(2, proto.vint(1, sid) + proto.vint(2, rid))
+        return body
+
+    @staticmethod
+    def _five(pool):
+        return (
+            proto.vint(1, pool)
+            + proto.vint(2, 2)
+            + proto.vint(3, 2)
+            + proto.vint(4, 1)
+            + proto.vint(7, 0)
+            + proto.vint(8, 1)
+        )
+
+    def test_season_wish_cross_season_rules_round146(self):
+        # 默认赛季标识：10087（与 552 seasonData.seasonId 一致）
+        old_env = os.environ.pop("CFDG_WISH_SEASON_ID", None)
+        try:
+            self.assertEqual(wish_recruit.current_season_id(), "10087")
+            self.assertEqual(wish_recruit.SEASON_WISH_POOLS, (351, 361, 367, 373, 385))
+        finally:
+            if old_env is not None:
+                os.environ["CFDG_WISH_SEASON_ID"] = old_env
+
+        # ---- A) 赛季池 367：两槽选曹操 2000018 / 张飞 2000053 → 依次完成 → 每赛季 2 英雄上限 ----
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            r = game_logic.handle_message(
+                state, make_frame(2199, 2, self._choose(367, [(1, 2000018), (2, 2000053)]))
+            )
+            self.assertEqual([x.msg_type for x in r], [2200, 552], [x.note for x in r])
+            ws = p.hero_recruit["wishSeason"]
+            self.assertEqual((ws["season"], ws["obtained"], ws["everObtained"]), ("10087", [], []))
+            # 完成槽 1（曹操 2000018）：打桩普通抽取直接给曹操（已拥有→19018 信物，命中判定接受）
+            with mock.patch.object(
+                hero_recruit,
+                "_draw_wish_one",
+                side_effect=lambda pp, pool_id, rng: [hero_recruit._apply_hero_card(pp, 18)],
+            ):
+                r = game_logic.handle_message(state, make_frame(492, 3, self._five(367)))
+            self.assertEqual([x.msg_type for x in r], [493, 552], [x.note for x in r])
+            ws = p.hero_recruit["wishSeason"]
+            self.assertEqual(ws["obtained"], [2000018])
+            self.assertEqual(ws["everObtained"], [2000018])
+            st367 = p.hero_recruit["wishState"]["367"]["slots"]
+            self.assertTrue(st367["1"]["isFinishWish"])
+            self.assertEqual((st367["1"]["intoCount"], st367["1"]["finishWishReward"]), (1, 2000018))
+            self.assertEqual(st367["2"]["beforeGua"], 5)
+            # 完成槽 2（张飞 2000053）→ 本赛季上限于 2
+            with mock.patch.object(
+                hero_recruit,
+                "_draw_wish_one",
+                side_effect=lambda pp, pool_id, rng: [hero_recruit._apply_hero_card(pp, 53)],
+            ):
+                r = game_logic.handle_message(state, make_frame(492, 4, self._five(367)))
+            self.assertEqual([x.msg_type for x in r], [493, 552], [x.note for x in r])
+            ws = p.hero_recruit["wishSeason"]
+            self.assertEqual(ws["obtained"], [2000018, 2000053])
+            self.assertEqual(ws["everObtained"], [2000018, 2000053])
+            # 再选（曹操：所有赛季已获得；孙尚香：本赛季已达 2 英雄上限）
+            rr = game_logic.handle_message(state, make_frame(2199, 5, self._choose(367, [(1, 2000018)])))
+            self.assertEqual([x.msg_type for x in rr], [2200])
+            self.assertEqual((rr[0].error_code, rr[0].note), (1, "WISH_SEASON_HERO_USED"))
+            rr = game_logic.handle_message(state, make_frame(2199, 6, self._choose(367, [(1, 2000040)])))
+            self.assertEqual((rr[0].error_code, rr[0].note), (1, "WISH_SEASON_LIMIT"))
+            # 非赛季池 376 的许愿不受赛季影响（完成荆轲）
+            r = game_logic.handle_message(state, make_frame(2199, 7, self._choose(376, [(1, 2000088)])))
+            self.assertEqual([x.msg_type for x in r], [2200, 552], [x.note for x in r])
+            with mock.patch.object(
+                hero_recruit,
+                "_draw_wish_one",
+                side_effect=lambda pp, pool_id, rng: [hero_recruit._apply_hero_card(pp, 88)],
+            ):
+                r = game_logic.handle_message(state, make_frame(492, 8, self._five(376)))
+            self.assertEqual([x.msg_type for x in r], [493, 552], [x.note for x in r])
+            self.assertTrue(p.hero_recruit["wishState"]["376"]["slots"]["1"]["isFinishWish"])
+            self.assertNotIn(2000088, p.hero_recruit["wishSeason"]["everObtained"])
+            # ---- B) 进入下赛季（10088）：赛季池清空（积分/完成/累计/档位），everObtained 保留；376 保持 ----
+            with mock.patch.dict(os.environ, {"CFDG_WISH_SEASON_ID": "10088"}):
+                self.assertEqual(wish_recruit.current_season_id(), "10088")
+                ua = player_data.build_user_attr(p)  # 触发 ensure（_hero_recruit_attr 先重置再派生）
+                self.assertEqual(p.hero_recruit["wishSeason"]["season"], "10088")
+                self.assertEqual(p.hero_recruit["wishSeason"]["obtained"], [])
+                self.assertEqual(p.hero_recruit["wishSeason"]["everObtained"], [2000018, 2000053])
+                self.assertNotIn("367", p.hero_recruit.get("wishState") or {})
+                self.assertNotIn("367", p.hero_recruit.get("extroByPool") or {})
+                self.assertNotIn("367", p.hero_recruit.get("poolDaily") or {})
+                self.assertNotIn("367", p.hero_recruit.get("poolTotal") or {})
+                # 376（非赛季池）保持：完成态/累计/档位 field43 均保留
+                self.assertTrue(p.hero_recruit["wishState"]["376"]["slots"]["1"]["isFinishWish"])
+                self.assertEqual(p.hero_recruit["extroByPool"]["376"]["totalRecruitCnt"], 5)
+                # 552：367 wishControl 归零（0/25、0/50；activeRewarded 空）；376 仍为完成态
+                hr, ex, wc, slots, ar, wset = WishRecruitRound144Tests._wish_info(p, 367)
+                self.assertEqual(
+                    [proto.first_varint(x, 2, 0) for x in slots], [0, 0]
+                )  # rewardId 清空
+                self.assertEqual(
+                    [proto.first_varint(x, 3, 0) for x in slots], [25, 50]
+                )  # guaranteed=官方阈值
+                self.assertEqual([proto.first_varint(x, 5, 0) for x in slots], [0, 0])
+                self.assertEqual([proto.first_varint(x, 6, 0) for x in slots], [0, 0])
+                self.assertEqual([proto.first_varint(x, 7, 0) for x in slots], [0, 0])
+                self.assertEqual(ar, [])
+                self.assertEqual(wset, [2000088])  # 仅 376 的 finishWishReward 仍保留
+                _, _, _, slots376, _, _ = WishRecruitRound144Tests._wish_info(p, 376)
+                self.assertEqual(proto.first_varint(slots376[0], 2, 0), 2000088)
+                self.assertEqual(proto.first_varint(slots376[0], 7, 0), 1)
+                # 新赛季：已获得过的曹操不可再许愿（所有赛季仅 1 次）→ WISH_SEASON_HERO_USED
+                rr = game_logic.handle_message(state, make_frame(2199, 9, self._choose(367, [(1, 2000018)])))
+                self.assertEqual([x.msg_type for x in rr], [2200])
+                self.assertEqual((rr[0].error_code, rr[0].note), (1, "WISH_SEASON_HERO_USED"))
+                # 新赛季：可选未获得过的孙尚香 2000040，并可再次完成 2 个英雄
+                r = game_logic.handle_message(state, make_frame(2199, 10, self._choose(367, [(1, 2000040)])))
+                self.assertEqual([x.msg_type for x in r], [2200, 552], [x.note for x in r])
+                with mock.patch.object(
+                    hero_recruit,
+                    "_draw_wish_one",
+                    side_effect=lambda pp, pool_id, rng: [hero_recruit._apply_hero_card(pp, 40)],
+                ):
+                    r = game_logic.handle_message(state, make_frame(492, 11, self._five(367)))
+                self.assertEqual([x.msg_type for x in r], [493, 552], [x.note for x in r])
+                ws = p.hero_recruit["wishSeason"]
+                self.assertEqual(ws["obtained"], [2000040])
+                self.assertEqual(ws["everObtained"], [2000018, 2000040, 2000053])
+                r = game_logic.handle_message(state, make_frame(2199, 12, self._choose(367, [(2, 2000083)])))
+                self.assertEqual([x.msg_type for x in r], [2200, 552], [x.note for x in r])
+                with mock.patch.object(
+                    hero_recruit,
+                    "_draw_wish_one",
+                    side_effect=lambda pp, pool_id, rng: [hero_recruit._apply_hero_card(pp, 83)],
+                ):
+                    r = game_logic.handle_message(state, make_frame(492, 13, self._five(367)))
+                self.assertEqual([x.msg_type for x in r], [493, 552], [x.note for x in r])
+                ws = p.hero_recruit["wishSeason"]
+                self.assertEqual(ws["obtained"], [2000040, 2000083])
+                self.assertEqual(ws["everObtained"], [2000018, 2000040, 2000053, 2000083])
+                # 本赛季再次达 2 上限 → 选未获得过的 2000013 被 WISH_SEASON_LIMIT 拒绝
+                rr = game_logic.handle_message(state, make_frame(2199, 14, self._choose(367, [(1, 2000013)])))
+                self.assertEqual([x.msg_type for x in rr], [2200])
+                self.assertEqual((rr[0].error_code, rr[0].note), (1, "WISH_SEASON_LIMIT"))
+                # 重登（同一存档）后 everObtained/赛季状态保持
+                reloaded = player_data.PlayerStore(tmp).get_or_create(7116277387, "cfdg_x")
+                self.assertEqual(
+                    reloaded.hero_recruit["wishSeason"]["everObtained"],
+                    [2000018, 2000040, 2000053, 2000083],
+                )
+                self.assertEqual(reloaded.hero_recruit["wishSeason"]["season"], "10088")
+
+        # ---- C) 非赛季池独立：季初未完成的心愿积分不清（376 的 beforeGua 保留）----
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            game_logic.handle_message(state, make_frame(2199, 2, self._choose(376, [(1, 2000088)])))
+            with mock.patch.object(hero_recruit, "_draw_wish_one", return_value=[(2005, 1)]):
+                game_logic.handle_message(state, make_frame(492, 3, self._five(376)))
+            self.assertEqual(p.hero_recruit["wishState"]["376"]["slots"]["1"]["beforeGua"], 5)
+            with mock.patch.dict(os.environ, {"CFDG_WISH_SEASON_ID": "10088"}):
+                player_data.build_user_attr(p)
+                self.assertEqual(p.hero_recruit["wishState"]["376"]["slots"]["1"]["beforeGua"], 5)
+                self.assertEqual(p.hero_recruit["wishState"]["376"]["slots"]["1"]["rewardId"], 2000088)
+
+
 if __name__ == "__main__":
     unittest.main()
