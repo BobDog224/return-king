@@ -577,6 +577,10 @@ class Player:
     hero_arms: list[dict[str, Any]] = field(default_factory=list)
     # 装备实例自增 uniqueId 游标（写入时同步 max(已有 uniqueId) 防冲突）
     arms_next_uid: int = 0
+    # Round 154（D15 后续）：天赋核心背包（userAttr.heroInfo(25).talentCoreItem(4) 的
+    # proto_HeroTalentCoreItem 列表）：{id, confId, level, exp, subAttrId, bindHeroId, talentId}。
+    # 由 841 镶嵌/843 吞噬写入，552 下发（见 server/hero_talent_core.py）。
+    talent_cores: list[dict[str, Any]] = field(default_factory=list)
     # 领主设置（userAttr.settingInfo(45)）：key(str LordSettingType) -> value(int)。
     # Round 107：招募自动分解设置 78=LST_LotteryDecomposition1（1 铜币/2 帝国币/0 无）、
     # 79=LST_LotteryDecomposition2；128/129=LST_LotteryAutoLvStage3/4（0/1）。
@@ -3586,6 +3590,31 @@ def _hero_info(p: Player) -> bytes:
         + proto.vint(5, int(ri.get("cleanCdFlag", 0) or 0))
         + proto.vint(6, int(ri.get("skillLevelResetCnt", 0) or 0)),
     )
+    # Round 154（D15 后续）：heroInfo.talentCoreItem(4) repeated proto_HeroTalentCoreItem
+    # {1:id, 2:confId, 3:level, 4:exp, 5:subAttrId, 6:bindHeroId}；空则 talentCoreItem_is_cleared(4004)=true。
+    _cores = p.talent_cores if isinstance(getattr(p, "talent_cores", None), list) else []
+    _emitted_cores = 0
+    for _c in _cores:
+        if not isinstance(_c, dict):
+            continue
+        _cid = int(_c.get("id", 0) or 0)
+        _ccf = int(_c.get("confId", 0) or 0)
+        if _cid <= 0 or _ccf <= 0:
+            continue
+        _m = (
+            proto.vint(1, _cid)
+            + proto.vint(2, _ccf)
+            + proto.vint(3, max(1, int(_c.get("level", 1) or 1)))
+            + proto.vint(4, int(_c.get("exp", 0) or 0))
+        )
+        if int(_c.get("subAttrId", 0) or 0) > 0:
+            _m += proto.vint(5, int(_c["subAttrId"]))
+        if int(_c.get("bindHeroId", 0) or 0) > 0:
+            _m += proto.vint(6, int(_c["bindHeroId"]))
+        out += proto.message(4, _m)
+        _emitted_cores += 1
+    if _emitted_cores == 0:
+        out += proto.boolean(4004, True)
     out += proto.message(2, _hero_recruit_attr(p))  # proto_HeroRecruit
     # Round 103（D9）：heroInfo.atlasTask(21) repeated proto_HeroAtlasTask{1:id,2:cur,3:num,4:hasReward}。
     # 客户端 HeroCollectData.GetHeroCollectNetInfo(id) 读取

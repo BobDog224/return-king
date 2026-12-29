@@ -1959,3 +1959,13 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 证据 `analysis/r153_hero_reset_ext_evidence.md`；文档 清单 D17/§CS Round 153、README §124、本 §149。
 - 下一批：D13 1031/244/490 入口 → D15 后续（天赋核心/839/觉醒/第二装配槽）→ D10 剩余 → D17 实机入口 → D16 仅线索明确时。
 
+## 150. Round 154（2026-12-29）：D15 后续 天赋核心 841/843 服务端+单测（UI 入口未定位 ⚠️，193 项测试）
+
+- 协议：841 HeroTalentCorePositionSet{heroId,talentId,coreItemId}→842；843 HeroTalentCoreEat{coreItemId,foodCoreItemId[]}→844；proto_HeroInfo.talentCoreItem(4) proto_HeroTalentCoreItem{id,confId,level,exp,subAttrId,bindHeroId}（空 4004=true）；839/觉醒 5294+ 无 message schema → 未实现。
+- 实现：新增 `server/hero_talent_core.py`（set_core_position/eat_core）；`game_logic` 路由（成功 552+842/844、失败不存盘、日志 TalentCore）；`player_data` Player.talent_cores + _hero_info 下发 field4/4004。
+- 自建 ⚠️：狗粮经验 100×等级、升级 100×L、上限 10、绑定不可作狗粮；节点位置仅服务端保存（官方 core 无 talentId）。
+- 单测 191→193 OK（Round154TalentCoreTests 2 项：552 4004/field4、841 镶嵌/替换/改绑/错误、843 吞噬/升级/错误不扣）；run-tests.cmd 全过。
+- 未完成 ⚠️：UI 入口未定位（仅单测）；839/觉醒/837 未实现；第二装配槽口径未复查；本轮未改存档（干净）。
+- 证据 `analysis/r154_talent_core_evidence.md`；文档 清单 D15/§CS Round 154、README §125、本 §150。
+- 下一批：D13 入口核对 → D10 剩余 → D15 剩余 → D17 实机入口 → D16 仅线索明确时。
+

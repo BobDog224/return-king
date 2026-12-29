@@ -9194,6 +9194,129 @@ class Round152ReplicaCalendarPoolTests(unittest.TestCase):
         self.assertTrue(all(pid in ids for pid in self.REPLICA))
 
 
+class Round154TalentCoreTests(unittest.TestCase):
+    """Round 154（D15 后续）：天赋核心 841 镶嵌 / 843 吞噬升级（服务端实现+单测；UI 入口未定位 ⚠️）。
+
+    552 proto_HeroInfo.talentCoreItem(4) repeated proto_HeroTalentCoreItem{1:id, 2:confId, 3:level,
+    4:exp, 5:subAttrId, 6:bindHeroId}；空时 talentCoreItem_is_cleared(4004)=true。
+    841 {heroId, talentId, coreItemId} → 842 + 552；843 {coreItemId, foodCoreItemId[]} → 844 + 552。
+    自建数值：狗粮经验=100×狗粮等级；L→L+1 需 100×L 经验；上限 10；绑定的核心不可作狗粮。
+    """
+
+    @staticmethod
+    def _login(tmp):
+        store = player_data.PlayerStore(tmp)
+        state = game_logic.PeerState(store=store)
+        game_logic.handle_message(
+            state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+        )
+        return store, state, state.player
+
+    @staticmethod
+    def _hero_info(reply):
+        ua = proto.as_dict(proto.first_bytes(proto.as_dict(reply.body), 1))
+        ua = proto.as_dict(proto.first_bytes(ua, 1))
+        return proto.as_dict(proto.first_bytes(ua, 25))
+
+    def _cores(self, p):
+        return [
+            {"id": 1, "confId": 910001, "level": 1, "exp": 0, "subAttrId": 0, "bindHeroId": 0},
+            {"id": 2, "confId": 910002, "level": 2, "exp": 0, "subAttrId": 0, "bindHeroId": 0},
+            {"id": 3, "confId": 910003, "level": 1, "exp": 0, "subAttrId": 0, "bindHeroId": 0},
+        ]
+
+    def test_talent_core_552_and_position_set_841_round154(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            # 空背包：552 heroInfo 发 talentCoreItem_is_cleared(4004)=true
+            r = game_logic.handle_message(state, make_frame(108, 4, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)))
+            root = next(x for x in r if x.msg_type == 552)
+            hi = self._hero_info(root)
+            self.assertTrue(int(proto.first_varint(hi, 4004, 0) or 0) == 1)
+            self.assertFalse(hi.get(4))
+            # 841 镶嵌：hero=18, talent=2, core=1
+            p.talent_cores = self._cores(p)
+            r = game_logic.handle_message(
+                state,
+                make_frame(841, 2, proto.vint(1, 18) + proto.vint(2, 2) + proto.vint(3, 1)),
+            )
+            self.assertEqual([x.msg_type for x in r], [552, 842], [x.note for x in r])
+            c1 = next(c for c in p.talent_cores if c["id"] == 1)
+            self.assertEqual((c1["bindHeroId"], c1["talentId"]), (18, 2))
+            hi = self._hero_info(r[0])
+            f4 = [proto.as_dict(bytes(x)) for x in hi.get(4, [])]
+            e1 = next(x for x in f4 if int(proto.first_varint(x, 1)) == 1)
+            self.assertEqual(
+                (int(proto.first_varint(e1, 2)), int(proto.first_varint(e1, 3)), int(proto.first_varint(e1, 6))),
+                (910001, 1, 18),
+            )
+            # 同节点换核心 3 → 核心 1 解绑、核心 3 绑定
+            r = game_logic.handle_message(
+                state,
+                make_frame(841, 3, proto.vint(1, 18) + proto.vint(2, 2) + proto.vint(3, 3)),
+            )
+            self.assertEqual([x.msg_type for x in r], [552, 842], [x.note for x in r])
+            c1 = next(c for c in p.talent_cores if c["id"] == 1)
+            c3 = next(c for c in p.talent_cores if c["id"] == 3)
+            self.assertEqual((c1["bindHeroId"], c1["talentId"]), (0, 0))
+            self.assertEqual((c3["bindHeroId"], c3["talentId"]), (18, 2))
+            # 核心 3 改绑 hero=16, talent=5
+            r = game_logic.handle_message(
+                state,
+                make_frame(841, 4, proto.vint(1, 16) + proto.vint(2, 5) + proto.vint(3, 3)),
+            )
+            self.assertEqual([x.msg_type for x in r], [552, 842], [x.note for x in r])
+            self.assertEqual((c3["bindHeroId"], c3["talentId"]), (16, 5))
+            # 错误
+            r = game_logic.handle_message(state, make_frame(841, 5, proto.vint(1, 9999) + proto.vint(2, 2) + proto.vint(3, 1)))
+            self.assertEqual((r[0].msg_type, r[0].error_code, r[0].note), (842, 1, "HERO_NOT_FOUND"))
+            r = game_logic.handle_message(state, make_frame(841, 6, proto.vint(1, 18) + proto.vint(2, 9) + proto.vint(3, 1)))
+            self.assertEqual((r[0].msg_type, r[0].note), (842, "TALENT_NOT_FOUND"))
+            r = game_logic.handle_message(state, make_frame(841, 7, proto.vint(1, 18) + proto.vint(2, 2) + proto.vint(3, 99)))
+            self.assertEqual((r[0].msg_type, r[0].note), (842, "CORE_NOT_FOUND"))
+
+    def test_talent_core_eat_843_round154(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            p.talent_cores = self._cores(p)
+            # 核心 1 吃核心 2（Lv2 → 200 经验）：Lv1→2 需 100，余 100（Lv2→3 需 200）→ Lv2 exp=100
+            r = game_logic.handle_message(
+                state, make_frame(843, 2, proto.vint(1, 1) + proto.vint(2, 2))
+            )
+            self.assertEqual([x.msg_type for x in r], [552, 844], [x.note for x in r])
+            c1 = next(c for c in p.talent_cores if c["id"] == 1)
+            self.assertEqual((c1["level"], c1["exp"]), (2, 100))
+            self.assertEqual(sorted(c["id"] for c in p.talent_cores), [1, 3])
+            hi = self._hero_info(r[0])
+            f4 = [proto.as_dict(bytes(x)) for x in hi.get(4, [])]
+            e1 = next(x for x in f4 if int(proto.first_varint(x, 1)) == 1)
+            self.assertEqual((int(proto.first_varint(e1, 3)), int(proto.first_varint(e1, 4))), (2, 100))
+            # 错误：空/吃自己/重复/不存在/已绑定
+            r = game_logic.handle_message(state, make_frame(843, 3, proto.vint(1, 1)))
+            self.assertEqual((r[0].msg_type, r[0].note), (844, "NO_FOOD_CORE"))
+            r = game_logic.handle_message(state, make_frame(843, 4, proto.vint(1, 1) + proto.vint(2, 1)))
+            self.assertEqual((r[0].msg_type, r[0].note), (844, "FOOD_IS_SELF"))
+            r = game_logic.handle_message(state, make_frame(843, 5, proto.vint(1, 1) + proto.vint(2, 3) + proto.vint(2, 3)))
+            self.assertEqual((r[0].msg_type, r[0].note), (844, "FOOD_DUPLICATE"))
+            r = game_logic.handle_message(state, make_frame(843, 6, proto.vint(1, 1) + proto.vint(2, 99)))
+            self.assertEqual((r[0].msg_type, r[0].note), (844, "FOOD_NOT_FOUND"))
+            c3 = next(c for c in p.talent_cores if c["id"] == 3)
+            c3["bindHeroId"] = 18
+            r = game_logic.handle_message(state, make_frame(843, 7, proto.vint(1, 1) + proto.vint(2, 3)))
+            self.assertEqual((r[0].msg_type, r[0].note), (844, "FOOD_BOUND"))
+            r = game_logic.handle_message(state, make_frame(843, 8, proto.vint(1, 99) + proto.vint(2, 3)))
+            self.assertEqual((r[0].msg_type, r[0].note), (844, "CORE_NOT_FOUND"))
+            # 失败不扣狗粮：核心 3 仍在
+            self.assertIn(3, [c["id"] for c in p.talent_cores])
+            # 解绑后继续吃核心 3（Lv1 → +100）：Lv2 exp=100 + 100 = 200 → Lv3 exp=0
+            c3["bindHeroId"] = 0
+            r = game_logic.handle_message(state, make_frame(843, 9, proto.vint(1, 1) + proto.vint(2, 3)))
+            self.assertEqual([x.msg_type for x in r], [552, 844], [x.note for x in r])
+            c1 = next(c for c in p.talent_cores if c["id"] == 1)
+            self.assertEqual((c1["level"], c1["exp"]), (3, 0))
+            self.assertEqual([c["id"] for c in p.talent_cores], [1])
+
+
 class Round153HeroResetExtTests(unittest.TestCase):
     """Round 153（D17 剩余）：英雄重置扩展协议 1948/2936/1219/1905（服务端实现+单测；UI 入口未定位 ⚠️）。
 

@@ -22,6 +22,7 @@ import hero_hunt
 import hero_recruit
 import hero_reset_ext
 import hero_talent
+import hero_talent_core
 import player_data
 import proto
 import wish_recruit
@@ -3175,6 +3176,35 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
         return [
             Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
             Reply(1214, b"", note=f"talent-activate:{info['talentId']}"),
+        ]
+
+    if t in (841, 843):
+        # Round 154（D15 后续）：天赋核心协议——841 镶嵌(HeroTalentCorePositionSet)/
+        # 843 吞噬升级(HeroTalentCoreEat)。服务端实现+单测；UI 入口未定位（如实 ⚠️）；
+        # 自建规则见 hero_talent_core.py；成功回 552 + 空 S2C，失败 error 不存盘。
+        fields = proto.as_dict(body)
+        player = _ensure_player(state)
+        if t == 841:
+            info = hero_talent_core.set_core_position(
+                player,
+                proto.first_varint(fields, 1, 0),
+                proto.first_varint(fields, 2, 0),
+                proto.first_varint(fields, 3, 0),
+            )
+            s2c, tag = 842, "talent-core-position-set"
+        else:
+            foods = [int(x) for x in fields.get(2, [])]
+            info = hero_talent_core.eat_core(player, proto.first_varint(fields, 1, 0), foods)
+            s2c, tag = 844, "talent-core-eat"
+        ok, reason, data = info
+        if not ok:
+            log.info("TalentCore %s rejected: %s %s", tag, reason, data)
+            return [Reply(s2c, b"", note=reason, error_code=1, error_msg=reason)]
+        state.store.save(player)
+        log.info("TalentCore %s ok: %s", tag, data)
+        return [
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+            Reply(s2c, b"", note=tag),
         ]
 
     if t in (1948, 2936, 1219, 1905):
