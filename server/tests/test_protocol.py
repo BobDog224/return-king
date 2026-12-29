@@ -1171,12 +1171,12 @@ class EconomyTests(unittest.TestCase):
             r = game_logic.handle_message(state, make_frame(1287, 2, b""))
             self.assertEqual([x.msg_type for x in r], [682, 1288])
             f = proto.as_dict(next(x for x in r if x.msg_type == 1288).body)
-            # 只展示活动/限时池(17) + 赛季卡包 + 传奇英杰(500) + 26 个官方心愿池（R144）：field1 承载
-            # 17 活动池 + 2 个赛季池 + 英杰池 + 26 心愿池（默认 on_shelf=问鼎 201 由 field5 单条承载）→ 共 46 条；
+            # 只展示活动/限时池(22，含 R168 的 6 个复刻池) + 赛季卡包 + 传奇英杰(500) + 26 个官方心愿池（R144）：field1 承载
+            # 22 活动/复刻池 + 2 个赛季池 + 英杰池 + 26 心愿池（默认 on_shelf=问鼎 201 由 field5 单条承载）→ 共 51 条；
             # field5 + field1 合计恰好 3 条赛季条目，不再重复（Round 64 D7 修复）。
             shown_ids = [proto.first_varint(proto.as_dict(x), 1) for x in f.get(1, [])]
             self.assertEqual(len(shown_ids), len(hero_recruit.DISPLAY_POOL_IDS) - 1)
-            self.assertEqual(len(shown_ids), 46)
+            self.assertEqual(len(shown_ids), 51)
             self.assertEqual(
                 set(shown_ids), set(hero_recruit.DISPLAY_POOL_IDS) - {201}
             )
@@ -1264,8 +1264,8 @@ class EconomyTests(unittest.TestCase):
             self.assertIn(26, hr)
             extros_all = [proto.as_dict(x) for x in hr.get(26, [])]
             extro_by_pool = {proto.first_varint(e, 1): e for e in extros_all}
-            # extroInfo 覆盖全部 51 个卡池（原 25 个 + R144 的 26 个官方心愿池）
-            self.assertEqual(len(extros_all), 51)
+            # extroInfo 覆盖全部 56 个卡池（原 25 个 + R144 的 26 个官方心愿池 + R168 的 5 个复刻池）
+            self.assertEqual(len(extros_all), 56)
             for pid in (1, 2, 201, 202, 203, 600, 500):
                 self.assertIn(pid, extro_by_pool)
             # Round 137：分池持久化——最近抽的是普通池 2（隐藏）；每池独立，池 2 有累计、池 600 fresh
@@ -1284,7 +1284,7 @@ class EconomyTests(unittest.TestCase):
             self.assertGreater(proto.first_varint(extro, 9), 0)  # closeTime
             self.assertEqual(proto.first_varint(extro, 11), 1)  # confirmatSet
             limits = [proto.as_dict(x) for x in hr.get(25, [])]
-            self.assertEqual(len(limits), 51)  # 含官方 500 传奇英杰池 + R144 的 26 个官方心愿池
+            self.assertEqual(len(limits), 56)  # 含官方 500 传奇英杰池 + R144 的 26 个官方心愿池 + R168 的 5 个复刻池
             self.assertEqual(proto.first_varint(limits[0], 1), 1)
             self.assertGreater(proto.first_varint(limits[0], 4), 0)  # durationToFresh
 
@@ -1939,9 +1939,9 @@ class EconomyTests(unittest.TestCase):
                 proto.first_varint(proto.as_dict(x), 1): proto.as_dict(x) for x in f.get(1, [])
             }
             # Round 64：field5 单条 SeasonCardInfo 承载 on_shelf=201；R141 英杰池改为官方 500；
-            # R144 新增 26 个官方心愿池（319..549）→ field1 共 46 条（另 field5 单条 201）
+            # R144 新增 26 个官方心愿池（319..549）；R168 新增 5 个复刻池（411/412/413/511/513）→ field1 共 51 条（另 field5 单条 201）
             card5 = proto.as_dict(proto.first_bytes(f, 5) or b"")
-            self.assertEqual(len(pools), 46)  # 17 活动池 + 2 赛季池(202/203) + 传奇英杰池(500) + 26 心愿池
+            self.assertEqual(len(pools), 51)  # 22 活动/复刻池 + 2 赛季池(202/203) + 传奇英杰池(500) + 26 心愿池
             self.assertEqual(proto.first_varint(pools[5], 4), 720)  # 30 天
             self.assertEqual(proto.first_varint(pools[15], 4), 120)  # 潜龙出渊 5 天
             self.assertEqual(proto.first_varint(pools[600], 4), 168)  # 万里江山 7 天
@@ -1963,7 +1963,7 @@ class EconomyTests(unittest.TestCase):
             # 逐一：5 连必得新英雄；10 连必得 featured；按配置扣对应币种/道具
             # 英杰池 500 规则不同（2055 券、优先未拥有英杰、激活 isCollectorHero），由
             # test_yingjie_pool_700_recruit_uses_ticket_and_activates_collector 单独覆盖。
-            self.assertEqual(len(hero_recruit.POOL_COST_CFG), 51)
+            self.assertEqual(len(hero_recruit.POOL_COST_CFG), 56)
             self.assertEqual(set(hero_recruit.POOL_COST_CFG), set(hero_recruit.POOL_GROUP))
             ticket_ids = (2005, 2025, 39002)
 
@@ -4480,7 +4480,7 @@ class EconomyTests(unittest.TestCase):
             hi = proto.as_dict(proto.first_bytes(ua, 25) or b"")
             hr = proto.as_dict(proto.first_bytes(hi, 2) or b"")
             ex = {proto.first_varint(proto.as_dict(x), 1): proto.as_dict(x) for x in hr.get(26, [])}
-            self.assertEqual(len(ex), 51)  # R144：原 25 池 + 26 个官方心愿池
+            self.assertEqual(len(ex), 56)  # R144：原 25 池 + 26 个官方心愿池；R168：+5 复刻池
             for pid, o_pity in ((600, 25), (15, 25), (4, 50)):
                 e = ex[pid]
                 self.assertEqual(proto.first_varint(e, 4, 0), 0)  # beforeOrange
@@ -5365,9 +5365,9 @@ class EconomyTests(unittest.TestCase):
         self.assertIn(500, hero_recruit.DISPLAY_POOL_IDS)
         self.assertNotIn(700, hero_recruit.POOL_GROUP)
         self.assertNotIn(700, hero_recruit.DISPLAY_POOL_IDS)
-        # Round 144（D10）：新增 26 个官方心愿池 319..549 → 25 + 26 = 51
-        self.assertEqual(len(hero_recruit.POOL_GROUP), 51)
-        self.assertEqual(len(hero_recruit.POOL_COST_CFG), 51)
+        # Round 144（D10）：新增 26 个官方心愿池 319..549 → 25 + 26 = 51；R168：+5 复刻池 = 56
+        self.assertEqual(len(hero_recruit.POOL_GROUP), 56)
+        self.assertEqual(len(hero_recruit.POOL_COST_CFG), 56)
         self.assertEqual(set(hero_recruit.POOL_COST_CFG), set(hero_recruit.POOL_GROUP))
         # 官方 57 名传奇英杰：HeroRecruitGeneralConfig_replace(65535) 的 57 行（1-56 + 154 陆逊）
         official = set(range(1, 57)) | {154}
@@ -7599,8 +7599,8 @@ class WishRecruitRound144Tests(unittest.TestCase):
             self.assertIn(pid, hero_recruit.POOL_NAMES)
             self.assertIn(pid, hero_recruit.POOL_COST_CFG)
             self.assertIn(pid, hero_recruit.DISPLAY_POOL_IDS)
-        self.assertEqual(len(hero_recruit.POOL_GROUP), 51)
-        self.assertEqual(len(hero_recruit.DISPLAY_POOL_IDS), 47)
+        self.assertEqual(len(hero_recruit.POOL_GROUP), 56)
+        self.assertEqual(len(hero_recruit.DISPLAY_POOL_IDS), 52)
         # 名称（官方 f12）
         self.assertEqual(hero_recruit.POOL_NAMES[319], "心愿招募")
         self.assertEqual(hero_recruit.POOL_NAMES[322], "周年心愿")
@@ -7715,18 +7715,18 @@ class WishRecruitRound144Tests(unittest.TestCase):
         self.assertEqual(hero_recruit._featured_hero(319), 58)
         self.assertEqual(hero_recruit.pool_preview_reward_ids(368), (2000083, 2000084, 2000089, 2000099, 2000109, 2000095))
 
-        # 1288：26 个心愿池全部出现在 field1；552：extroInfo/recruitLimit 覆盖 51 池
+        # 1288：26 个心愿池全部出现在 field1；552：extroInfo/recruitLimit 覆盖 56 池（R168 +5 复刻池）
         with tempfile.TemporaryDirectory() as tmp:
             store, state, p = self._login(tmp)
             r = game_logic.handle_message(state, make_frame(1287, 2, b""))
             f = proto.as_dict(next(x for x in r if x.msg_type == 1288).body)
             shown = [proto.first_varint(proto.as_dict(x), 1) for x in f.get(1, [])]
-            self.assertEqual(len(shown), 46)
+            self.assertEqual(len(shown), 51)
             for pid in self.WISH_IDS:
                 self.assertIn(pid, shown)
             hr, ex, wc, slots, ar, wset = self._wish_info(p, 319)
-            self.assertEqual(len(ex), 51)
-            self.assertEqual(len(hr.get(25, [])), 51)  # recruitLimit
+            self.assertEqual(len(ex), 56)
+            self.assertEqual(len(hr.get(25, [])), 56)  # recruitLimit
             self.assertEqual(proto.first_varint(wc, 1, 0), 1)  # wishId=1（WhetherToDisplayWishPool）
             self.assertEqual(len(slots), 1)
             s0 = slots[0]
@@ -8763,10 +8763,10 @@ class Round148WeaponEquipPoolTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             store, state, p = self._login(tmp)
             now = 1798600000
-            # 1288：field1 仍为 46 条英雄池；field9 = 10001/10002；field10 = 10003–10019
+            # 1288：field1 为 51 条英雄池（R168 +5 复刻池）；field9 = 10001/10002；field10 = 10003–10019
             m = proto.as_dict(hero_recruit.build_time_limit_pool_s2c(now=now, player=p))
             f1_ids = [int(proto.first_varint(proto.as_dict(bytes(x)), 1, 0) or 0) for x in m.get(1, [])]
-            self.assertEqual(len(f1_ids), 46, [x for x in f1_ids if x >= 10000])
+            self.assertEqual(len(f1_ids), 51, [x for x in f1_ids if x >= 10000])
             self.assertFalse([x for x in f1_ids if 10001 <= x <= 10019])
             f9 = [proto.as_dict(bytes(x)) for x in m.get(9, [])]
             self.assertEqual([int(proto.first_varint(x, 1, 0) or 0) for x in f9], [10001, 10002])
@@ -9402,6 +9402,107 @@ class Round152ReplicaCalendarPoolTests(unittest.TestCase):
             self.assertIn(keep, ids)
         # 复刻池 6 个 id 全部在表内（复刻日历两档 3+3）
         self.assertTrue(all(pid in ids for pid in self.REPLICA))
+
+
+class Round168ReplicaPoolsDisplayTests(unittest.TestCase):
+    """Round 168（D10 复刻池其余核查）：5 个复刻池补入展示/分组/价格/缺组预览并可直接抽卡。
+
+    热更表（HeroRecruitGeneralPool_replace.pbin，142 行）中官方复刻池共 6 个：
+      411 争锋集结1 / 412 四海月明 / 413 机算无遗 / 511 争锋集结2 / 512 决胜千里 / 513 照夜明玉
+    R167 仅 512 在 TIME_LIMIT_POOLS（1288 field1）→ 实机可选中/可抽；R168 把其余 5 个
+    补入 TIME_LIMIT_POOLS、POOL_GROUP（=官方 f50=1000+f16，使 552 extroInfo/recruitLimit
+    覆盖）、POOL_NAMES、POOL_COST_CFG（官方 f8：帝国币 198/928）与 MISSING_GROUP_POOL_IDS。
+    """
+
+    REPLICA = {
+        411: ("争锋集结1", 1036, 36),
+        412: ("四海月明", 1037, 37),
+        413: ("机算无遗", 1038, 38),
+        511: ("争锋集结2", 1041, 41),
+        512: ("决胜千里", 1044, 44),
+        513: ("照夜明玉", 1042, 42),
+    }
+
+    def test_replica_pools_config_round168(self):
+        for pid, (name, group, featured) in self.REPLICA.items():
+            self.assertIn(pid, hero_recruit.TIME_LIMIT_POOLS, f"复刻池 {pid} 未入限时展示列表")
+            self.assertIn(pid, hero_recruit.DISPLAY_POOL_IDS)
+            self.assertEqual(hero_recruit.POOL_NAMES.get(pid), name)
+            self.assertEqual(hero_recruit.POOL_GROUP.get(pid), group)
+            self.assertEqual(hero_recruit._featured_hero(pid), featured)
+            self.assertEqual(
+                hero_recruit.POOL_COST_CFG.get(pid), {"coin": 15, "single": 198, "five": 928}
+            )
+            self.assertIn(pid, hero_recruit.MISSING_GROUP_POOL_IDS)
+            # 1337 奖池预览可构建且含 featured 英雄奖励包
+            prev = proto.as_dict(hero_recruit.build_pool_preview_s2c(pid))
+            rids = [proto.first_varint(proto.as_dict(x), 1) for x in prev.get(2, [])]
+            self.assertIn(2000000 + featured, rids, f"复刻池 {pid} 预览缺 featured")
+
+    def test_replica_pools_captured_492_round168(self):
+        """以 R167 实抓 492 形状（{1:poolId,2:1,3:4,7:0,8:1,9:0,10:0}）逐一抽 5 个新复刻池：
+        493+552、errorCode=0、帝国币 -198、技能点 +10、poolTotal[pid]=1、totalRecruitCnt +1。"""
+        for pid in (411, 412, 413, 511, 513):
+            body = (
+                proto.vint(1, pid)
+                + proto.vint(2, 1)
+                + proto.vint(3, 4)
+                + proto.vint(7, 0)
+                + proto.vint(8, 1)
+                + proto.vint(9, 0)
+                + proto.vint(10, 0)
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                store = player_data.PlayerStore(tmp)
+                state = game_logic.PeerState(store=store)
+                game_logic.handle_message(
+                    state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+                )
+                p = state.player
+                before15 = int(p.coins.get("15", 0) or 0)
+                before_sp = int(p.skill_points or 0)
+                before_total = int((p.hero_recruit or {}).get("totalRecruitCnt", 0) or 0)
+                replies = game_logic.handle_message(state, make_frame(492, 10, body))
+                self.assertEqual([r.msg_type for r in replies], [493, 552], f"pool {pid}")
+                self.assertEqual(replies[0].error_code, 0, f"pool {pid}: {replies[0].note}")
+                self.assertIn(f"pool={pid}", replies[0].note)
+                self.assertEqual(int(p.coins.get("15", 0) or 0), before15 - 198, f"pool {pid}")
+                self.assertEqual(int(p.skill_points or 0), before_sp + 10, f"pool {pid}")
+                hr = p.hero_recruit or {}
+                self.assertEqual(int((hr.get("poolTotal") or {}).get(str(pid), 0) or 0), 1)
+                self.assertEqual(int(hr.get("totalRecruitCnt", 0) or 0), before_total + 1)
+                # 存档落盘核对（直接读 players/player-<uid>.json）
+                import json as _json
+
+                saved_path = os.path.join(tmp, "players", f"player-{int(p.uid)}.json")
+                with open(saved_path, encoding="utf-8") as fh:
+                    saved = _json.load(fh)
+                self.assertEqual(int(saved["coins"].get("15", 0) or 0), before15 - 198)
+                self.assertEqual(
+                    int(((saved.get("hero_recruit") or {}).get("poolTotal") or {}).get(str(pid), 0) or 0),
+                    1,
+                )
+
+    def test_replica_pools_in_1288_and_552_round168(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            p = state.player
+            m = proto.as_dict(hero_recruit.build_time_limit_pool_s2c(player=p))
+            shown = [int(proto.first_varint(proto.as_dict(x), 1, 0) or 0) for x in m.get(1, [])]
+            for pid in self.REPLICA:
+                self.assertIn(pid, shown, f"复刻池 {pid} 未出现在 1288 field1")
+            ua = proto.as_dict(player_data.build_user_attr(p))
+            hi = proto.as_dict(proto.first_bytes(ua, 25) or b"")
+            hr = proto.as_dict(proto.first_bytes(hi, 2) or b"")
+            ex = {int(proto.first_varint(proto.as_dict(x), 1, 0) or 0) for x in hr.get(26, [])}
+            lim = {int(proto.first_varint(proto.as_dict(x), 1, 0) or 0) for x in hr.get(25, [])}
+            for pid in self.REPLICA:
+                self.assertIn(pid, ex, f"552 extroInfo 缺复刻池 {pid}")
+                self.assertIn(pid, lim, f"552 recruitLimit 缺复刻池 {pid}")
 
 
 class Round167ReplicaPoolRecruitTests(unittest.TestCase):
