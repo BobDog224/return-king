@@ -46,11 +46,20 @@ import proto
 # server/hero_recruit_rules.json；下列保底/上限/时长常量均由该表派生（表缺失时回退旧默认）。
 _RULES_FILE = Path(__file__).resolve().parent / "hero_recruit_rules.json"
 try:
-    POOL_RULES: dict[str, dict[str, Any]] = dict(
-        json.loads(_RULES_FILE.read_text(encoding="utf-8")).get("pools", {})
-    )
+    _RULES_DATA: dict[str, Any] = json.loads(_RULES_FILE.read_text(encoding="utf-8"))
+    POOL_RULES: dict[str, dict[str, Any]] = dict(_RULES_DATA.get("pools", {}))
 except Exception:  # 规则表缺失/损坏时保持旧行为
+    _RULES_DATA = {}
     POOL_RULES = {}
+# Round 142：每日招募上限（官方英杰池 row 500 f36=200“今日招募次数上限：200”）。
+DAILY_LIMITS: dict[int, int] = {}
+for _dk, _dv in (_RULES_DATA.get("daily_limits") or {}).items():
+    try:
+        if int(_dv.get("daily_limit", 0) or 0) > 0:
+            DAILY_LIMITS[int(_dk)] = int(_dv["daily_limit"])
+    except Exception:
+        pass
+DAILY_LIMITS = DAILY_LIMITS or {500: 200}
 
 # ---- readable pool config (HeroRecruitGeneralPool) -------------------------
 BASE_POOLS: tuple[tuple[int, int], ...] = ((1, 1), (2, 2))  # (poolId, poolType)
@@ -75,6 +84,30 @@ PURPLE_PITY_DEFAULT = 5
 def _pity_cycle(pool_id: int) -> tuple[int, int]:
     """(橙保底阈值, 紫保底阈值)：官方 552 抓包 extroInfo 观测值（默认 25/5；池 4 橙=50）。"""
     return int(ORANGE_PITY_BY_POOL.get(int(pool_id), ORANGE_PITY_DEFAULT)), PURPLE_PITY_DEFAULT
+
+
+# ---- Round 142：按池每日招募上限（官方英杰池 500 f36=200）-------------------------------
+# 状态：hero_recruit["dailyLimitCounts"][str(poolId)] = {"date": "YYYY-MM-DD", "count": N}；
+# 本地日期变化自动归零。独立于 poolDaily（历史累计）；对设了每日上限的池，poolDaily 会同步为
+# 当日计数（使 552 recruitLimit.dailyRecruitTimes 与每日上限一致）。
+def _today_key() -> str:
+    return time.strftime("%Y-%m-%d", time.localtime())
+
+
+def daily_limit_state(rec: dict[str, Any], pool_id: int, today: str | None = None) -> dict[str, Any]:
+    """读某池当日已招募数（跨日视为 0）。"""
+    today = today or _today_key()
+    box = rec.get("dailyLimitCounts") if isinstance(rec.get("dailyLimitCounts"), dict) else {}
+    st = box.get(str(int(pool_id))) if isinstance(box.get(str(int(pool_id))), dict) else {}
+    if st.get("date") != today:
+        return {"date": today, "count": 0}
+    return {"date": today, "count": int(st.get("count", 0) or 0)}
+
+
+def _set_daily_limit_count(rec: dict[str, Any], pool_id: int, date: str, count: int) -> None:
+    box = rec.get("dailyLimitCounts") if isinstance(rec.get("dailyLimitCounts"), dict) else {}
+    box[str(int(pool_id))] = {"date": date, "count": int(count)}
+    rec["dailyLimitCounts"] = box
 
 
 def _fresh_pool_state() -> dict[str, Any]:
@@ -815,6 +848,45 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
         if count > _nb_remain:
             count = _nb_remain
             _newbie_cap_stopped = True
+    # Round 142（官方英杰池 row 500 f36=200“今日招募次数上限：200”）：按池每日上限。
+    # 达到上限：493 error RECRUIT_LIMIT，不抽不扣；本批超出余量只抽余量（daily_limit_stopped）。
+    # 跨日（本地日期变化）自动归零；状态存 hero_recruit.dailyLimitCounts。
+    _daily_job_stopped = False
+    _daily_date = ""
+    _daily_used = 0
+    _daily_limit = int(DAILY_LIMITS.get(int(pool_id), 0) or 0)
+    if _daily_limit > 0:
+        _daily_rec = p.hero_recruit if isinstance(p.hero_recruit, dict) else {}
+        _daily_date = _today_key()
+        _daily_used = int(daily_limit_state(_daily_rec, pool_id, _daily_date).get("count", 0) or 0)
+        _daily_remain = max(0, _daily_limit - _daily_used)
+        if _daily_remain <= 0:
+            return {
+                "error": "RECRUIT_LIMIT",
+                "pool_id": int(pool_id),
+                "count": 0,
+                "body": b"",
+                "pulls": [],
+                "new_heroes": [],
+                "gained_skill_point": 0,
+                "pay_mode": int(pay_mode or 0),
+                "is_free": is_free,
+                "spent_coin": {"coin_id": 0, "amount": 0},
+                "spent_resource": {"resource_id": 0, "amount": 0},
+                "spent_item": {"item_id": 0, "amount": 0},
+                "spent_silver": 0,
+                "spent_gold": 0,
+                "gain_orange": 0,
+                "pity": 0,
+                "continue_requested": continue_requested,
+                "continue_stopped": True,
+                "daily_limit": _daily_limit,
+                "daily_used": _daily_used,
+                "daily_limit_stopped": True,
+            }
+        if count > _daily_remain:
+            count = _daily_remain
+            _daily_job_stopped = True
     if int(pool_id) == YINGJIE_POOL_ID:
         # 英杰招募：必须先有足够传奇英杰招募券（2055），不足则拒绝且不抽卡/不扣券。
         need = pool_cost(pool_id, count)
@@ -980,6 +1052,11 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
     total_map[str(int(pool_id))] = int(total_map.get(str(int(pool_id)), 0) or 0) + count
     rec["poolDaily"] = daily_map
     rec["poolTotal"] = total_map
+    if _daily_limit > 0:
+        # Round 142：每日上限计数（跨日已由 daily_limit_state 归零）+ 对上限池同步 poolDaily 为当日计数
+        _daily_used_after = int(_daily_used) + int(count)
+        _set_daily_limit_count(rec, pool_id, _daily_date, _daily_used_after)
+        daily_map[str(int(pool_id))] = int(_daily_used_after)
     # 赛季卡包（201-203）：记录当前卡池、已用免费次数与总次数（驱动 recruitSeason）
     season_cfg = SEASON_POOL_CFG.get(int(pool_id))
     if season_cfg is not None:
@@ -1107,6 +1184,9 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
         "limit_stopped": bool(_newbie_cap_stopped),
         "five_legend": _five_legend,
         "ten_epic": _ten_epic,
+        "daily_limit_stopped": bool(_daily_job_stopped),
+        "daily_limit": int(_daily_limit),
+        "daily_used": int(_daily_used + (int(count) if _daily_limit > 0 else 0)),
     }
 
 

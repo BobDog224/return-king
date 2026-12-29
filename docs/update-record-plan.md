@@ -1622,7 +1622,7 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 服务端：LORD_SKILL_FINANCE_HERO_ATTR=1324；lord_skill_copper_hour_bonus=30×英雄数；lord_skill_production_rate_bonus(rid=7) 并入铜币产量；60302 内政理财不加成；单测+1（145 项全绿）。
 - 实机（21:16；pid 64741；服务端 21:15 重启）：文化发展树 60201 战时急救（图 428/r1682，260 08a9d6031000，learned total=4）→ 60301 英雄理财（图 429/r1684，260 088dd7031000，learned total=5）→ 存档 learned {'50101':1,'50201':1,'60102':1,'60201':1,'60301':1}（图 430/r1685）。
 - 存档 tick 对账（54.36s）：铜币 +6.357 → ≈421/小时 = 1+30×14 英雄，精确吻合。
-- D10 心愿勘查：2199 ChooseRecruitWish / 2205 GetWishRecruitActiveReward；OnClickWishBtn2 需 showCfg.wishControl + GetWishCfgByPoolId；无心愿配置表（仅协议 tba 命中）→ 心愿不可开、不实现不伪造；D10 心愿仍 ❌。
+- D10 心愿勘查：2199 ChooseRecruitWish / 2205 GetWishRecruitActiveReward；OnClickWishBtn2 需 showCfg.wishControl + GetWishCfgByPoolId；无心愿配置表（仅协议 tba 命中）→ 心愿不可开、不实现不伪造；D10 心愿仍 ❌。 **（R142 更正：story-1004 实际有 WishRecruitControlConfig_replace 26 行 + 26 个心愿池行 319..549；R119 只搜 dev_cfg/device_pbin 故误判；本服未接入心愿池 → 仍 ❌，见 §138）**
 - 存档：learned 5 节点、coins['15']=1000001644、铜币≈349522（421/时）、训练队列 1000 精锐剑士进行中；证据 analysis/h11_national_strategy_evidence.md §10；图 428–430；README §90；清单 §CL。
 
 ## 116. Round 120（2026-12-28）：C4 训练加速再调查——config 原值 48/240（非缺失）、守卫/取数重读、MiscConf 热更实验已回滚（145 项测试，净变更 0）
@@ -1833,3 +1833,14 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - AOEPBIN 复核：AtlasRewardData.pbin(600B md5 a261e725…) / CollectorHeroConfData.pbin(25215B md5 803f3ab6…) APK 与设备缓存一致，AOEPBIN/AES-256-GCM（64B 头，plain 520·25135/stored 536·25151/salt 16B）；密钥需官方登录服务器凭证经 PbinKeyProvider.InstallServerToken+PbinKeyDerivation（HKDF AOE-PBIN-SERVER-ROOT-v1/AOE-PBIN-AESGCM-v1、23 int32、AOE-PBIN-AAD-v1）派生，沙盒无凭证；Frida 扫 rw- 12,869MB/5,063 区间解密表头 0 命中（仅类型名与 AOEPBIN 密文）；1GB Lua 堆（mem23）无 showCfg 明文行表；UI 数字全部来自服务端 atlasTask；CollectorHeroConfData 字段为殿堂/激活配置、不含英杰池规则。D9 官方阈值/奖励仍 ⚠️；D18b 官方池已对齐、概率/保底/优先顺序仍自建 ⚠️。
 - 证据：analysis/r141_official_pool500_yingjie_and_aoepbin_evidence.md、r141_pool500_live_log.txt（22行）、r141_patch_pool500_yingjie.py、_hotfix_before_r141_pool500.pbin、r141_frida_scan.py、r141_memscan2/3.out、r141_maps.txt、mem23/arena.bin（仅本地）、图 558–559、README §112、清单 §CS Round 141。
 - 边界：官方500行无f39→概率/保底/优先顺序自建；今日上限200仅客户端展示、服务端未强制；依赖1379热更（story-1004原表无500行）；五连入口客户端隐藏仅单测；前20优先顺序自建；其余37英杰未逐一激活实机；D10/D13/D15/D16本轮未推进。
+
+## 138. Round 142（2026-12-29）：官方英杰池每日上限 200 服务端强制（实机）+ D10 心愿配置复核（纠错）
+
+- 规则：row 500 f36=200「今日招募次数上限：200」；server/hero_recruit_rules.json 新增 daily_limits.500={daily_limit:200,source,rule}；hero_recruit.DAILY_LIMITS 派生（缺表回退 {500:200}）。
+- 实现：recruit_hero 每日上限块（池19上限后、英杰券预检前）：状态 hero_recruit.dailyLimitCounts[pool]={date,count} 持久化、本地日期跨日归零；remain<=0 → 493 RECRUIT_LIMIT 不抽不扣；count>remain → 截断（daily_limit_stopped）；抽后计数同步 poolDaily[500]=当日计数（552 recruitLimit.dailyRecruitTimes 对齐）；info daily_limit_stopped/daily_limit/daily_used；492 日志 dailyStop/dailyUsed/dailyLimit。
+- 单测 test_yingjie_daily_limit_200_round142（199→单抽第200次成功、count=200、552 dailyRecruitTimes=200、再抽 RECRUIT_LIMIT；198+五连→只抽2扣2券；跨日归零；池600不受影响；存档保持）170→171 项 OK。
+- 实机：干净档+2055×5+dailyLimitCounts.500={2026-12-29,199} → 11:52:53 登录 552(8968B)+1379(73583B) → 11:53:19 单抽（第200次）492 body=17 38004001100120001808480008f4035000 → 日志 RecruitHero pool=500 x1 … newHeroes=[154] … dailyStop=False dailyUsed=200 dailyLimit=200 → 493(41B)+552(9297B)；存档 dailyLimitCounts.500={date:2026-12-29,count:200}、poolDaily.500=200、2055 5→4、英雄15→16、sp1350→1360（图560/r2109 上限前、图561/r2112 第200次后可招募4）→ 11:53:55 第201次 → 客户端仍发492 → RecruitHero rejected pool=500 x0: RECRUIT_LIMIT（493 38B hex=002408ed0310241801220d524543525549545f4c494d49542894d3bbffab3430fbd3bbffab34）→ 客户端通用弹窗「protoId: 492 errorCode: 1」（图562/r2113），存档不变 → 11:54:23 重登保持（552 recruitLimit[500] dailyRecruitTimes=200/totalRecruitTimes=1/durationToFresh=43527）→ 11:54:52 恢复干净档。
+- D10 心愿复核（纠错）：s1004_WishRecruitControlConfig_replace.pbin（1635B/26行；65535版4634B/81行）可读；story-1004 HeroRecruitGeneralPool_replace 含26个心愿池行 id 319,322,326,330,334,345,351,361,367,368,373,376,377,385,428,433,439,451,456,463,478,481,494,534,539,549；样例319心愿招募 type=4 帝国币198/928 f11=500 f15=96 f36=200；322周年心愿/326开拓心愿/368起航心愿/549新服心愿 f11=250 f36=250；Wish 行 319 {1:1,2:1,3:{1:1,2:160,3:10,4:1},4:[{1:48,2:2300222},{1:88,2:2300223},{1:148,2:2300224}],5:'0'}、368 门槛 25/50/80；协议 2199/2205。R119“无心愿配置表”不完整（只搜 dev_cfg/device_pbin）。本服 POOL_GROUP 未含319..549、未消费 Wish 表/2199/2205 → D10 心愿仍 ❌/未实现；性质更正为“官方配置与池行存在（story-1004），本服尚未接入 26 个心愿池与选心愿/领奖流程”。
+- 证据：analysis/r142_yingjie_daily_limit_and_wish_recheck_evidence.md、r142_yingjie_daily_live_log.txt（13行）、_save_before_r142_yingjie_daily.json、图560–562、README §113、清单 §CS Round 142。
+- 边界：客户端未本地化上限文案（通用 protoId:492 errorCode:1）；今日上限200为静态文案；本地日历日；五连隐藏仅单测；f40=99999总上限未强制；跨日仅单测；心愿仅复核未实现。
+- 下一批：D10 心愿池接入（26池+Wish表+2199/2205+实机）→ D9 官方奖励/阈值（AOEPBIN ⚠️）→ D13 悬项 → D15/D16。

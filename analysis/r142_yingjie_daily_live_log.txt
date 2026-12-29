@@ -1,0 +1,13 @@
+2026-12-29 11:52:53,028 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 11:52:53,038 INFO cfdg.game: client #1 sent ? S2C type=552 (8968 bytes) note=RootAttrNtf
+2026-12-29 11:52:53,042 INFO cfdg.game: client #1 sent ? S2C type=1379 (73583 bytes) note=ActivityConfigureUpdateNtf(hotfix HeroRecruitGeneralPool_replace.pbin)
+2026-12-29 11:53:19,107 INFO cfdg.game: client #1 CSHeader type=492(cmd492) seq=26 err=0 body=17 38004001100120001808480008f4035000
+2026-12-29 11:53:19,109 INFO cfdg.logic: RecruitHero pool=500 x1 free=False spentSilver=0 spentGold=0 spentItem={'item_id': 2055, 'amount': 1} spentRes={'resource_id': 0, 'amount': 0} newHeroes=[154] orange=1 pity=0 skillPoint+10 pulls=[[(1154, 1)]] continueReq=0 continueAct=1 continueStop=False limitStop=False specialHero=0 autoStageUp=[] autoDecompose=[] autoCost={} decomposeNum=0 autoSkillPoint+0 tenEpic=[] fiveLegend=[] dailyStop=False dailyUsed=200 dailyLimit=200
+2026-12-29 11:53:19,112 INFO cfdg.game: client #1 sent ? S2C type=493 (41 bytes) note=recruit pool=500 x1 hex=001308ed03101a28bdb7b9ffab343088b8b9ffab340a0e0a0508820910011084b8b9ffab34180a5001
+2026-12-29 11:53:19,113 INFO cfdg.game: client #1 sent ? S2C type=552 (9297 bytes) note=RootAttrNtf
+2026-12-29 11:53:55,450 INFO cfdg.game: client #1 CSHeader type=492(cmd492) seq=36 err=0 body=17 38004001100120001808480008f4035000
+2026-12-29 11:53:55,450 INFO cfdg.logic: RecruitHero rejected pool=500 x0: RECRUIT_LIMIT
+2026-12-29 11:53:55,451 INFO cfdg.game: client #1 sent ? S2C type=493 (38 bytes) note=RECRUIT_LIMIT hex=002408ed0310241801220d524543525549545f4c494d49542894d3bbffab3430fbd3bbffab34
+2026-12-29 11:54:23,490 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 11:54:23,500 INFO cfdg.game: client #1 sent ? S2C type=552 (9266 bytes) note=RootAttrNtf
+2026-12-29 11:54:23,504 INFO cfdg.game: client #1 sent ? S2C type=1379 (73583 bytes) note=ActivityConfigureUpdateNtf(hotfix HeroRecruitGeneralPool_replace.pbin)

@@ -2485,7 +2485,7 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             "newHeroes=%s orange=%d pity=%d skillPoint+%d pulls=%s "
             "continueReq=%d continueAct=%d continueStop=%s limitStop=%s specialHero=%d "
             "autoStageUp=%s autoDecompose=%s autoCost=%s decomposeNum=%d autoSkillPoint+%d "
-            "tenEpic=%s fiveLegend=%s",
+            "tenEpic=%s fiveLegend=%s dailyStop=%s dailyUsed=%d dailyLimit=%d",
             info["pool_id"],
             info["count"],
             info.get("is_free"),
@@ -2510,6 +2510,9 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             info.get("auto_gain", 0),
             info.get("ten_epic", []),
             info.get("five_legend", []),
+            info.get("daily_limit_stopped", False),
+            info.get("daily_used", 0),
+            info.get("daily_limit", 0),
         )
         return [
             Reply(493, info["body"], note=f"recruit pool={info['pool_id']} x{info['count']}"),

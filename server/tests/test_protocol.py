@@ -5432,6 +5432,133 @@ class EconomyTests(unittest.TestCase):
             self.assertIn(500, ex)
             self.assertNotIn(700, ex)
 
+    def test_yingjie_daily_limit_200_round142(self):
+        """Round 142：官方英杰池 500 每日上限 200（official row 500 f36=200，客户端显示
+        “今日招募次数上限：200”）——规则表驱动、达上限 RECRUIT_LIMIT 不抽不扣、超出余量按
+        余量截断、跨日自动归零、其它池不受影响、552 recruitLimit 当日计数对齐、存档保持。
+        """
+        import json
+        import tempfile
+        import time
+
+        today = time.strftime("%Y-%m-%d", time.localtime())
+        yesterday = time.strftime("%Y-%m-%d", time.localtime(time.time() - 86400))
+        self.assertEqual(hero_recruit.DAILY_LIMITS.get(500), 200)
+        self.assertEqual(
+            hero_recruit.daily_limit_state(
+                {"dailyLimitCounts": {"500": {"date": yesterday, "count": 200}}}, 500, today
+            ),
+            {"date": today, "count": 0},
+        )
+
+        def single(pool: int = 500) -> bytes:
+            return (
+                proto.vint(1, pool)
+                + proto.vint(2, 1)
+                + proto.vint(3, 2)
+                + proto.vint(4, 1)
+                + proto.vint(7, 0)
+                + proto.vint(8, 1)
+            )
+
+        def five(pool: int = 500) -> bytes:
+            return (
+                proto.vint(1, pool)
+                + proto.vint(2, 2)
+                + proto.vint(3, 2)
+                + proto.vint(4, 1)
+                + proto.vint(7, 0)
+                + proto.vint(8, 1)
+            )
+
+        def hr_limits(p) -> dict:
+            ua = proto.as_dict(player_data.build_user_attr(p))
+            hi = proto.as_dict(proto.first_bytes(ua, 25) or b"")
+            hr = proto.as_dict(proto.first_bytes(hi, 2) or b"")
+            return {
+                proto.first_varint(proto.as_dict(x), 1): proto.as_dict(x) for x in hr.get(25, [])
+            }
+
+        def new_player(tmp):
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            p = state.player
+            p.items["2055"] = 1000
+            p.hero_recruit = dict(p.hero_recruit or {})
+            return store, state, p
+
+        # ---- A) 当日 199 → 单抽第 200 次成功；再抽 RECRUIT_LIMIT（不抽不扣）----
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = new_player(tmp)
+            p.hero_recruit["dailyLimitCounts"] = {"500": {"date": today, "count": 199}}
+            r = game_logic.handle_message(state, make_frame(492, 2, single()))
+            self.assertEqual([x.msg_type for x in r], [493, 552], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (0, "recruit pool=500 x1"))
+            self.assertEqual(p.hero_recruit["dailyLimitCounts"]["500"], {"date": today, "count": 200})
+            self.assertEqual(p.items.get("2055"), 999)
+            self.assertTrue(any(int(h["id"]) == 15 for h in p.heroes))
+            limits = hr_limits(p)
+            self.assertEqual(proto.first_varint(limits[500], 2, 0), 200)  # dailyRecruitTimes=当日计数
+            # 存档保持
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            self.assertEqual(
+                saved["hero_recruit"]["dailyLimitCounts"]["500"], {"date": today, "count": 200}
+            )
+            # 第 201 次：RECRUIT_LIMIT，不抽不扣、英雄/计数不变
+            heroes_before = sorted(int(h["id"]) for h in p.heroes)
+            r2 = game_logic.handle_message(state, make_frame(492, 3, single()))
+            self.assertEqual([x.msg_type for x in r2], [493], [x.note for x in r2])
+            self.assertEqual((r2[0].error_code, r2[0].note), (1, "RECRUIT_LIMIT"))
+            self.assertEqual(p.items.get("2055"), 999)
+            self.assertEqual(sorted(int(h["id"]) for h in p.heroes), heroes_before)
+            self.assertEqual(p.hero_recruit["dailyLimitCounts"]["500"]["count"], 200)
+            self.assertEqual(p.hero_recruit["extroByPool"]["500"]["totalRecruitCnt"], 1)
+
+        # ---- B) 当日 198 + 五连请求（5 券）→ 余量 2：只抽 2 次、扣 2 券、daily_limit_stopped ----
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = new_player(tmp)
+            p.items["2055"] = 5
+            p.hero_recruit["dailyLimitCounts"] = {"500": {"date": today, "count": 198}}
+            r = game_logic.handle_message(state, make_frame(492, 2, five()))
+            self.assertEqual([x.msg_type for x in r], [493, 552], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (0, "recruit pool=500 x2"))
+            pulls = list(proto.as_dict(r[0].body).get(1, []))
+            self.assertEqual(len(pulls), 2)
+            self.assertEqual(p.items.get("2055"), 3)  # 扣 2 券（非 5 券）
+            self.assertEqual(p.hero_recruit["dailyLimitCounts"]["500"], {"date": today, "count": 200})
+            self.assertEqual(p.hero_recruit["extroByPool"]["500"]["totalRecruitCnt"], 2)
+            new_ids = [int(h["id"]) for h in p.heroes if int(h["id"]) in (15, 154)]
+            self.assertEqual(new_ids, [15, 154])
+            self.assertEqual(proto.first_varint(hr_limits(p)[500], 2, 0), 200)
+            # 当日 200 后单抽→ RECRUIT_LIMIT
+            r2 = game_logic.handle_message(state, make_frame(492, 3, single()))
+            self.assertEqual((r2[0].error_code, r2[0].note), (1, "RECRUIT_LIMIT"))
+            self.assertEqual(p.items.get("2055"), 3)
+
+        # ---- C) 跨日归零（昨天 200 → 今天可抽、计数从 1 起）；其它池不受池 500 上限影响 ----
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = new_player(tmp)
+            p.items["2055"] = 5
+            p.hero_recruit["dailyLimitCounts"] = {"500": {"date": yesterday, "count": 200}}
+            r = game_logic.handle_message(state, make_frame(492, 2, single()))
+            self.assertEqual((r[0].error_code, r[0].note), (0, "recruit pool=500 x1"))
+            self.assertEqual(p.hero_recruit["dailyLimitCounts"]["500"], {"date": today, "count": 1})
+            self.assertEqual(p.items.get("2055"), 4)
+            # 池 600 单抽（江山画令 39002）不受池 500 每日计数影响
+            p.hero_recruit["dailyLimitCounts"]["500"] = {"date": today, "count": 200}
+            body600 = (
+                proto.vint(1, 600)
+                + proto.vint(2, 1)
+                + proto.vint(7, 0)
+                + proto.vint(8, 1)
+            )
+            r600 = game_logic.handle_message(state, make_frame(492, 3, body600))
+            self.assertEqual(r600[0].error_code, 0, [x.note for x in r600])
+            self.assertEqual(p.hero_recruit["dailyLimitCounts"]["500"]["count"], 200)
+
     def test_lord_setting_502_503_persists_and_user_attr_setting_info(self):
         """Round 107（E4b/D10）：502 LordSettingInfoSet → 503 echo + 552；设置写入
         userAttr.settingInfo(45)，重登/重载保持。

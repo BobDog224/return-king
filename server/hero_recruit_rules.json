@@ -8,7 +8,9 @@
    "max_pulls": 0,
    "duration_hours": 168,
    "duration_source": "self-built（f39 无时长文本）",
-   "f39_rules": ["每5次招募必得传奇英雄"]
+   "f39_rules": [
+    "每5次招募必得传奇英雄"
+   ]
   },
   "15": {
    "five_pity_legend": true,
@@ -17,7 +19,10 @@
    "max_pulls": 0,
    "duration_hours": 120,
    "duration_source": "f39：开服持续5日",
-   "f39_rules": ["开服持续5日", "每5次招募必得传奇英雄"]
+   "f39_rules": [
+    "开服持续5日",
+    "每5次招募必得传奇英雄"
+   ]
   },
   "16": {
    "five_pity_legend": true,
@@ -26,7 +31,10 @@
    "max_pulls": 0,
    "duration_hours": 120,
    "duration_source": "f39：开服持续5日",
-   "f39_rules": ["开服持续5日", "每5次招募必得传奇英雄"]
+   "f39_rules": [
+    "开服持续5日",
+    "每5次招募必得传奇英雄"
+   ]
   },
   "19": {
    "five_pity_legend": false,
@@ -35,9 +43,29 @@
    "max_pulls": 50,
    "duration_hours": 720,
    "duration_source": "f39：服务器开启后30天内",
-   "f39_rules": ["50抽内必赠特选英雄之一（孙尚香/李广/廉颇/项楚/汉尼拔）", "服务器开启后30天内", "总计可抽取50次，抽取50次后卡池将自动隐藏"],
-   "client_rules": ["10次必赠史诗或传奇", "50次必赠特选传奇英雄"],
-   "special_hero_ids": [40, 48, 58, 7, 23]
+   "f39_rules": [
+    "50抽内必赠特选英雄之一（孙尚香/李广/廉颇/项楚/汉尼拔）",
+    "服务器开启后30天内",
+    "总计可抽取50次，抽取50次后卡池将自动隐藏"
+   ],
+   "client_rules": [
+    "10次必赠史诗或传奇",
+    "50次必赠特选传奇英雄"
+   ],
+   "special_hero_ids": [
+    40,
+    48,
+    58,
+    7,
+    23
+   ]
+  }
+ },
+ "daily_limits": {
+  "500": {
+   "daily_limit": 200,
+   "source": "story-65535 HeroRecruitGeneralPool_replace row 500 f36=200；客户端传奇英杰页显示“今日招募次数上限：200”",
+   "rule": "每自然日（本地日期）最多招募 200 次；达上限后拒绝（RECRUIT_LIMIT，不抽不扣）；超出余量按余量执行；跨日归零"
   }
  }
 }
