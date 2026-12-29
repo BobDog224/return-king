@@ -1,0 +1,51 @@
+2026-12-29 17:40:51,542 INFO cfdg.game: client #4 CSHeader type=1287(cmd1287) seq=114 err=0 body=0 
+2026-12-29 17:40:51,543 INFO cfdg.game: client #4 sent ? S2C type=682 (570 bytes) note=MilestoneNtf(recruit refresh)
+2026-12-29 17:40:51,544 INFO cfdg.game: client #4 sent ? S2C type=1288 (983 bytes) note=time-limit-recruit-pools
+2026-12-29 17:42:37,279 INFO cfdg.game: client #5 CSHeader type=100(DirGetAllSvrList) seq=1 err=0 body=169 7a2431306137653338386232616533663762373939346436333731303030313562316163316142106163366663376
+2026-12-29 17:42:37,320 INFO cfdg.game: client #5 CSHeader type=2648(DirGetStorySeasonServerList) seq=2 err=0 body=0 
+2026-12-29 17:42:37,339 INFO cfdg.game: client #5 CSHeader type=1521(DirGetPlatFriend) seq=3 err=0 body=80 0a1d636664675f393337346565343739396561306338353932303663643036222b3977716a5256355f74716b63564
+2026-12-29 17:42:37,703 INFO cfdg.game: client #6 CSHeader type=2091(PreSyncActivityConfigureFiles) seq=1 err=0 body=156 1297010a0f323032363131313652656c656173651a420a40646174615f73746f72792f646174615
+2026-12-29 17:42:38,025 INFO cfdg.game: client #7 CSHeader type=108(Login) seq=1 err=0 body=595 9003008803049801018801c626322b3977716a5256355f74716b63564b597052564951782d625f657530514e7a6264516d7a4634
+2026-12-29 17:42:38,026 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 17:42:38,033 INFO cfdg.game: client #7 sent ? S2C type=682 (570 bytes) note=MilestoneNtf(id=14, timeline=16, state=1, heroInitLevel=44)
+2026-12-29 17:42:38,036 INFO cfdg.game: client #7 sent ? S2C type=1379 (79914 bytes) note=ActivityConfigureUpdateNtf(hotfix HeroRecruitGeneralPool_replace.pbin)
+2026-12-29 17:42:39,915 INFO cfdg.game: client #7 CSHeader type=1335(ReportSceneOrientation) seq=2 err=0 body=16 1a0a4c6f67696e5363656e6508031000
+2026-12-29 17:42:39,917 INFO cfdg.game: client #7 CSHeader type=1501(NewbieClientFlow) seq=3 err=0 body=23 0a155be7bd91e7bb9c5d20e799bbe5bd95e68890e58a9f
+2026-12-29 17:42:39,918 INFO cfdg.game: client #7 CSHeader type=1574(cmd1574) seq=4 err=0 body=4 08001002
+2026-12-29 17:42:39,920 INFO cfdg.game: client #7 CSHeader type=1743(cmd1743) seq=5 err=0 body=0 
+2026-12-29 17:42:39,922 INFO cfdg.game: client #7 CSHeader type=1913(cmd1913) seq=6 err=0 body=0 
+2026-12-29 17:42:39,924 INFO cfdg.game: client #7 CSHeader type=3989(cmd3989) seq=7 err=0 body=0 
+2026-12-29 17:42:39,926 INFO cfdg.game: client #7 CSHeader type=1616(CheckWhiteList) seq=8 err=0 body=31 0a1d636664675f393337346565343739396561306338353932303663643036
+2026-12-29 17:42:39,927 INFO cfdg.game: client #7 CSHeader type=431(LoginChatStateSync) seq=9 err=0 body=0 
+2026-12-29 17:42:39,929 INFO cfdg.game: client #7 CSHeader type=2892(cmd2892) seq=10 err=0 body=2 0810
+2026-12-29 17:42:40,258 INFO cfdg.game: client #7 CSHeader type=1897(ClientLogReport) seq=11 err=0 body=90 42234865726f5265637275697447656e6572616c506f6f6c5f7265706c6163652e7062696e0a117570646174655f6
+2026-12-29 17:42:40,260 INFO cfdg.game: client #7 CSHeader type=1897(ClientLogReport) seq=12 err=0 body=92 422552656372756974506f6f6c5061636b616765436f6e6669675f7265706c6163652e7062696e0a1175706461746
+2026-12-29 17:42:40,262 INFO cfdg.game: client #7 CSHeader type=1897(ClientLogReport) seq=13 err=0 body=22 0a117570646174655f636f6e6669675f656e64420132
+2026-12-29 17:42:40,264 INFO cfdg.game: client #7 CSHeader type=1445(cmd1445) seq=14 err=0 body=4 10010801
+2026-12-29 17:42:40,265 INFO cfdg.game: client #7 CSHeader type=1897(ClientLogReport) seq=15 err=0 body=107 320b7669766f205632333634410a0a446576696365496e666f38015a0b4e657465617365583836004a0b4e657465
+2026-12-29 17:42:40,301 INFO cfdg.game: client #7 CSHeader type=1690(SyncActivityConfigureFiles) seq=24 err=0 body=440 529d010a0f323032363131313652656c656173651a450a40646174615f73746f72792f646174615f7
+2026-12-29 17:42:40,302 INFO cfdg.game: client #7 CSHeader type=1897(ClientLogReport) seq=25 err=0 body=23 0a157570646174655f636f6e6669675f72657175657374
+2026-12-29 17:42:41,085 INFO cfdg.game: client #7 CSHeader type=565(cmd565) seq=26 err=0 body=25 0a0e12013108feffffffffffffffff010a0712035b325d0802
+2026-12-29 17:42:41,088 INFO cfdg.game: client #7 CSHeader type=565(cmd565) seq=27 err=0 body=53 0a0712035b325d08020a0e12013108f9ffffffffffffffff010a0e12013108feffffffffffffffff010a0a120322322208071a0
+2026-12-29 17:42:41,090 INFO cfdg.game: client #7 CSHeader type=565(cmd565) seq=28 err=0 body=55 0a0912055b322c335d08020a0e12013108f9ffffffffffffffff010a0e12013208feffffffffffffffff010a0a1203223222080
+2026-12-29 17:42:41,091 INFO cfdg.game: client #7 CSHeader type=565(cmd565) seq=29 err=0 body=55 0a0912055b322c335d08020a0e12013208f9ffffffffffffffff010a0e12013208feffffffffffffffff010a0a1203223322080
+2026-12-29 17:42:41,093 INFO cfdg.game: client #7 CSHeader type=1501(NewbieClientFlow) seq=30 err=0 body=53 0a315be587bae7949fe5b79ee6a380e69fa55d3a20e69c89e587bae7949fe5b79eefbc8ce5898de5be80e4b88be4
+2026-12-29 17:42:41,094 INFO cfdg.game: client #7 CSHeader type=565(cmd565) seq=31 err=0 body=57 0a0b12075b322c332c345d08020a0e12013208f9ffffffffffffffff010a0e12013308feffffffffffffffff010a0a120322332
+2026-12-29 17:42:41,096 INFO cfdg.game: client #7 CSHeader type=565(cmd565) seq=32 err=0 body=57 0a0b12075b322c332c345d08020a0e12013308f9ffffffffffffffff010a0e12013308feffffffffffffffff010a0a120322342
+2026-12-29 17:42:43,852 INFO cfdg.game: client #7 CSHeader type=565(cmd565) seq=33 err=0 body=59 0a0d12095b322c332c342c355d08020a0e12013308f9ffffffffffffffff010a0e12013408feffffffffffffffff010a0a12032
+2026-12-29 17:42:43,854 INFO cfdg.game: client #7 CSHeader type=565(cmd565) seq=34 err=0 body=59 0a0d12095b322c332c342c355d08020a0e12013408f9ffffffffffffffff010a0e12013408feffffffffffffffff010a0a12032
+2026-12-29 17:42:43,856 INFO cfdg.game: client #7 CSHeader type=506(cmd506) seq=35 err=0 body=4 08341000
+2026-12-29 17:42:44,467 INFO cfdg.game: client #7 CSHeader type=2240(cmd2240) seq=36 err=0 body=5 08d804103c
+2026-12-29 17:42:44,469 INFO cfdg.game: client #7 CSHeader type=1897(ClientLogReport) seq=37 err=0 body=157 520f31302e3434303937393935373538317a0566616c73651a0d536f6c6469657232444d6f64650a0a4c61756e63
+2026-12-29 17:42:53,219 INFO cfdg.game: client #7 CSHeader type=2131(cmd2131) seq=41 err=0 body=1072 4800b2010d3033313652656c656173655631da01013060001207416e64726f6964d20104312c2031b00200580055431ff04
+2026-12-29 17:43:02,555 INFO cfdg.game: client #7 CSHeader type=2131(cmd2131) seq=42 err=0 body=1014 4800b2010d3033313652656c656173655631da01013060001207416e64726f6964d20104312c2031b00200580055431ff04
+2026-12-29 17:43:23,259 INFO cfdg.game: client #7 CSHeader type=2131(cmd2131) seq=48 err=0 body=1068 4800b2010d3033313652656c656173655631da01013060001207416e64726f6964d20104312c2031b00200580055431ff04
+2026-12-29 17:44:00,505 INFO cfdg.game: client #7 CSHeader type=1287(cmd1287) seq=55 err=0 body=0 
+2026-12-29 17:44:00,507 INFO cfdg.game: client #7 sent ? S2C type=682 (570 bytes) note=MilestoneNtf(recruit refresh)
+2026-12-29 17:44:00,508 INFO cfdg.game: client #7 sent ? S2C type=1288 (983 bytes) note=time-limit-recruit-pools
+2026-12-29 17:48:05,127 INFO cfdg.game: client #7 CSHeader type=502(cmd502) seq=100 err=0 body=4 084e1000
+2026-12-29 17:48:05,166 INFO cfdg.game: client #7 CSHeader type=2131(cmd2131) seq=101 err=0 body=1066 4800b2010d3033313652656c656173655631da01013060001207416e64726f6964d20104312c2031b00200580055431ff0
+2026-12-29 17:48:05,277 INFO cfdg.game: client #7 CSHeader type=502(cmd502) seq=102 err=0 body=4 084f1000
+2026-12-29 17:48:05,388 INFO cfdg.game: client #7 CSHeader type=502(cmd502) seq=106 err=0 body=5 0880011000
+2026-12-29 17:48:05,519 INFO cfdg.game: client #7 CSHeader type=502(cmd502) seq=110 err=0 body=5 0881011000
+2026-12-29 17:48:16,740 INFO cfdg.game: client #7 CSHeader type=1897(ClientLogReport) seq=119 err=0 body=320 9a0110302e3533343938353035353535353638720130a20110302e34393230323532323232323233371a08656d7

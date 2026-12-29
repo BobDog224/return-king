@@ -1993,3 +1993,12 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 存档未改（干净）；测试 194 OK；证据 `analysis/r157_lottery_poster_video_evidence.md`、`r157_lottery_poster_live_log*.txt`、图 711–714；文档 清单 复刻日历/§CS Round 157、README §128、本 §153。
 - 下一批：D15 第二装配槽判定源/839/觉醒 → D10 第 2/3 页海报视频 → D13 入口线索 → D17 实机入口 → D16 仅线索明确时。
 
+## 154. Round 158（2026-12-29）：D10 奖池推荐海报第 2/3 页视频补齐（story_05/heroCompose_59/60 + 重建索引；194 项测试保持）
+
+- 定位：第 2 页（“运昌隆!”，播放键 ≈(1245,594)）请求 `story_05/heroCompose_59.mp4`；第 3 页（“欢迎来到重返帝国测试服！”，播放键 ≈(1108,562)）请求 `story_05/heroCompose_60.mp4`；设备缺 `res/main/video/story_05/`。
+- 修复（设备 IFS）：push 本地 `puffer0/video/story_05/`（58/59/60，共 9,276,701B）→ 设备 `res/main/video/story_05/`（chown u0_a51/chmod 644）；删 `MainResIndexCache.txt` → 冷启动（17:42:37 起）→ 索引 2,453,471B、含 3 条 story_05/heroCompose。
+- 实机：第 2 页 17:44:29 点播放 → `Menu_HeroLotteryVideo` 视频播放成功（r2463，仅 `_low` 缺）；第 3 页 17:47:32 点播放 → 视频播放成功（r2470，仅 `_low` 缺×3）→ 17:47:44 继续 → 秦良玉英雄详情 `Menu_HeroListN`（r2471a）→ 17:47:55–17:48:05 逐层退栈 → 干净主城（r2471）。
+- 边界：设备侧修复不入镜像；`_low.mp4` 本地无仍缺（高码率可播）；`heroCompose_58` 已推未触发；`heroLottery_new_low.mp4` 仍缺；复刻日历卡片仍不可点（无选池/抽卡）。
+- 存档未改（干净）；测试 194 OK；证据 `analysis/r158_poster_pages_evidence.md`、`r158_poster_pages_live_log*.txt`、图 715–719；文档 清单 复刻日历/§CS Round 158、README §129、本 §154。
+- 下一批：D15 第二装配槽判定源/839/觉醒 → D10 复刻选池线索 → D13 入口线索 → D17 实机入口 → D16 仅线索明确时。
+

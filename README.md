@@ -1792,3 +1792,20 @@ python -m unittest discover -s server\tests -v
 - **证据/文档**：`analysis/r157_lottery_poster_video_evidence.md`、`r157_lottery_poster_live_log.txt`（4 行）、`r157_lottery_poster_live_logcat.txt`（4 行；缺失/播放关键行以当时工具输出为准）、`_r157_MainResIndexCache.bak`（仅本地）、图 711–714；清单 复刻日历/§CS Round 157、README §128、update-record §153。
 - **下一批**：D15 第二装配槽判定源（内存定位）/839/觉醒 → D10 第 2/3 页海报视频核对、复刻选池线索 → D13 入口若出现线索 → D17 实机入口 → D16 仅线索明确时。
 
+## 129. Round 158（2026-12-29）：D10 奖池推荐海报第 2/3 页视频补齐——补推 `story_05/heroCompose_59/60.mp4` + 重建 `MainResIndexCache` → 三页视频均可播（194 项测试保持）
+
+- **目标**：续 R157——海报第 1 页 `heroCompose_57.mp4` 已可播；补齐第 2/3 页并验证全部可播。
+- **第 2 页**（右箭头 (1798,545) 切页；第 2 个页码点高亮；标题“运昌隆!”）：**播放键 ≈(1245,594)**（page1 为 (1157,758)）；点击 → `Menu_HeroLotteryVideo` 请求 **`story_05/heroCompose_59.mp4`**（logcat：`video GetFullUrl can't find , story_05/heroCompose_59.mp4` 等；17:41:38）。本地 `puffer0/video/story_05/heroCompose_59.mp4`（3,493,578B）存在。
+- **第 3 页**（再切；第 3 个页码点高亮；标题“欢迎来到重返帝国测试服！祝各位领主武运昌隆”）：**播放键 ≈(1108,562)**；点击 → 请求 **`story_05/heroCompose_60.mp4`**（17:42:12）。本地 `story_05/heroCompose_60.mp4`（2,419,329B）存在。
+- **修复（仅设备 IFS；同 R148/R157 补推模式）**：
+  1. 本地 `puffer0/video/story_05/` 3 个视频（`heroCompose_58.mp4` 3,363,794B、`59` 3,493,578B、`60` 2,419,329B，共 9,276,701B）`adb push` → 设备 `.../doc/ifs/res/main/video/story_05/`，`chown -R u0_a51:u0_a51`、`chmod -R a+rX`。
+  2. 删除设备 `MainResIndexCache.txt` → **冷启动**（17:42:37 起）→ 17:43:52 核对索引重建 **2,453,471B**、`grep -c 'story_05/heroCompose' = 3`。
+- **实机（图 715–719）**：
+  - 第 2 页：17:44:29 点播放 → `Open stack UI Menu_HeroLotteryVideo`；缺失日志**仅 `story_05/heroCompose_59_low.mp4`** → **视频播放成功**（r2463：男角色 CG +“点击屏幕继续”）；点继续 (960,540) 后 17:44:44 `Open stack UI Menu_HeroListN`（英雄详情，后见廉颇 r2466a）。
+  - 第 3 页：17:47:27 切页（r2469）→ 17:47:32 点播放 → `Open stack UI Menu_HeroLotteryVideo`；缺失日志**仅 `story_05/heroCompose_60_low.mp4`（×3）**、**无 `story_05/heroCompose_60.mp4` 缺失** → **视频播放成功**（r2470：角色举剑 CG +“点击屏幕继续”）；17:47:44 点继续 → `Open stack UI Menu_HeroListN` 显示 **秦良玉**英雄详情（r2471a）。
+  - 关闭：`Menu_HeroListN`（17:47:55）→ `PopupBox_LotteryPoster`（17:47:58）→ `PopupBox_ReplicaCalendar`（17:48:01）→ `Menu_HeroLotteryMain_UGUI`（17:48:05）→ 干净主城（r2471）。
+- **边界 ⚠️**：设备侧资源修复不在仓库镜像内（换设备/重置模拟器需重做：push `story_05/` + R157 的 `heroCompose_57.mp4` → 删 `MainResIndexCache.txt` → 冷启动）；`_low.mp4` 低码率版本地 puffer 无仍缺（高码率正常播放）；`heroCompose_58.mp4` 已推但本轮未触发；`heroLottery_new_low.mp4` 仍缺；复刻日历卡片本体仍不可点（R155：无选池/抽卡入口）。
+- **存档/测试**：存档未改（干净：15 英雄/22 道具/7003=150/coins15=1000013746/无 talents/无 hero_arms/无 talent_cores/无 weaponRecruit；200063/200060 Lv1 阶1；wish_season=10087）；无代码改动，测试保持 **194 OK**。
+- **证据/文档**：`analysis/r158_poster_pages_evidence.md`、`r158_poster_pages_live_log.txt`（51 行）、`r158_poster_pages_live_logcat.txt`（4 行；缺失/播放关键行以当时工具输出为准，见证据 §2）、图 715–719；清单 复刻日历/§CS Round 158、README §129、update-record §154。
+- **下一批**：D15 第二装配槽判定源（内存定位）/839/觉醒 → D10 复刻选池线索 → D13 入口若出现线索 → D17 实机入口 → D16 仅线索明确时。
+
