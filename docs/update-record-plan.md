@@ -2231,3 +2231,13 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 干净存档恢复 + 默认重启 + 干净主城终图；证据 `analysis/r181_stone_evidence.md`、`r181_stone_live_log.txt`（15 行）、图 923–936；文档 清单 D16/§CS Round 181、README §152、本 §177。
 - 下一批：D16 剩余（合成词条语义/规则、3684 入口、获取途径、词条联动）→ 雕纹 3651/3652 → D15 判定源 → H7 其余榜 → D10 剩余。
 
+## 178. Round 182（2026-12-30）：E3 资源道具实机 ✅ / 建造·科技加速道具协议+单测 ⚠️；D16 雕纹 3651/3652 入口仍不可达 ⚠️——ItemConfData type=1/2/3/4 + type=11 f5=2/3（235 项测试）
+
+- 配置：ItemConfData 解密——type=1/2/3/4 资源道具 24 种（101/111/121/131/141/151=1/1000/10000/50000/100000/200000；食物+1、石头+2、黄金+3；f22=1）；type=11 f5=2 建造 6020–6025、f5=3 科技 6002/6030–6035、f5=4 训练 6003/6040–6045、f5=5 治疗 6050–6055；type=69 技能点 20000（f22=9999）。
+- 服务端：`server/player_data.py` +`RESOURCE_ITEM_REWARDS`/`BUILD_SPEEDUP_ITEMS`/`TECH_SPEEDUP_ITEMS`；`use_item` 资源（stock += 每份×数量，`resource_cap` clamp）、建造（build_queue 最早到期 speed_up_ms += → finish_due_queues）、科技（castle_tech_queue → advance_castle_tech）分支；NO_BUILD_QUEUE/NO_TECH_QUEUE 不扣；6050 仍 ITEM_USE_UNSUPPORTED。`test_protocol.py` +`EconomyTests.test_use_item_178_resource_build_tech_speedup_round182` → **234→235 OK**。
+- 实机（00:59–01:04，r2991–r3011；图 938–951；测试档 `_save_r182_item_test.json`）：资源道具 5 次实机——121×2（`178 seq=106 08791002`→木材 +20000→173万）、122×1（`seq=131 087a1001`→食物→186万）、123×1（`seq=140 087b1001`→石头→193万）、124×1（`seq=144 087c1001`→黄金→171万）、114×1（`seq=154 08721001`→黄金→172万）；背包条目消失、HUD/存档一致（resources 1732302/1862443/1931100/1720302）。注入队列自然到期：r3001「升级中 00:01:31」；`CityEventFinish(castle-tech) queue=18 completed=[(101,2)]`、`CityEventFinish queue=1 completed=[7]` → building7 10→11、castle_tech{'101':2}。
+- 未实机 ⚠️：6020 选中仅描述无使用按钮（r3005/r3006，与 R100 训练加速同客户端限制）；技能点 20000 无使用按钮（r3007）未实现；治疗加速不支持。
+- D16 3651/3652 入口核查 ⚠️：详情 `m_BtnCarve` 覆盖雕纹区，~70 点扫描仅触发 Exchange/无响应（r2992）；r182mem（`analysis/r182_dump_mem.py`，pid 55255，基址 `0x469ca000000`）确认 `PopupBox_EquipageCarveReplace` 未加载、`PopupBox_EquipageCarveResult` 4 chunks 无 `m_BtnChange` 绑定；结果弹窗（r2996）点卡仅关闭；属性总览（r2994）无入口 → 仍不可达、未实现。
+- 边界 ⚠️：加速道具自建规则/178 路径未实机；资源 clamp 自建、注入测试；3651/3652 未实现。收尾恢复干净存档；证据 `analysis/r182_item_evidence.md`、`r182_item_live_log.txt`（13 行）、图 938–951；文档 清单 E3/D16/§CS Round 182、README §153、本 §178。
+- 下一批：D16 剩余（3651 入口再探/官方合成词条语义、获取途径、词条联动）→ D15 判定源 → H7 其余榜 → D10 剩余。
+

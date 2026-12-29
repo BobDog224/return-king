@@ -267,7 +267,7 @@ LORD_SKILL_POINT_ITEMS: dict[int, str] = {
 #   6003=1 分钟、6040=5 分钟、6041=1 小时、6042=2 小时、6043=8 小时、6044=12 小时、6045=24 小时。
 # 自建规则：应用到最后结束的训练队列（多队时取 end_ms 最小者），把每人训练时钟提前
 # 秒数×数量并立即结算已到期的士兵（与 CityEventSpeedUp 训练分支同一机制）。
-# 建造/科技/治疗加速（6020-6025 / 6002,6030-6035 / 6050-6055）暂未实现（ITEM_USE_UNSUPPORTED）。
+# 治疗加速（6050-6055，f5=5）依赖治疗房舍（C5 未做）→ 仍 ITEM_USE_UNSUPPORTED ⚠️。
 TRAIN_SPEEDUP_ITEMS: dict[int, int] = {
     6003: 60,
     6040: 300,
@@ -276,6 +276,46 @@ TRAIN_SPEEDUP_ITEMS: dict[int, int] = {
     6043: 28800,
     6044: 43200,
     6045: 86400,
+}
+
+# 通用道具使用（E3 / UseItem 178，Round 182）：ItemConfData type=11、field5=2「建造加速」道具
+# （6020-6025；field7 时长秒：300/3600/7200/28800/43200/86400）。自建规则：作用于
+# p.build_queue 中当前剩余时间最早的活动升级事件（ready_at=end_ms-speed_up_ms > now），
+# 累加 speed_up_ms += 秒数×数量×1000，随后 finish_due_queues 立即结算已到期升级
+# （与 CityEventSpeedUp 454 建筑分支同一机制）；无活动建造队列 → NO_BUILD_QUEUE 不扣道具。
+BUILD_SPEEDUP_ITEMS: dict[int, int] = {
+    6020: 300,
+    6021: 3600,
+    6022: 7200,
+    6023: 28800,
+    6024: 43200,
+    6025: 86400,
+}
+
+# 通用道具使用（E3 / UseItem 178，Round 182）：ItemConfData type=11、field5=3「科技加速」道具
+# （6002=60s；6030-6035=300/3600/7200/28800/43200/86400）。自建规则：作用于
+# p.castle_tech_queue 中最早到期的活动研究事件，累加 speed_up_ms，随后 advance_castle_tech
+# 立即结算已到期研究（与 CityEventSpeedUp 454 科技分支同一机制）；无活动研究队列 → NO_TECH_QUEUE。
+TECH_SPEEDUP_ITEMS: dict[int, int] = {
+    6002: 60,
+    6030: 300,
+    6031: 3600,
+    6032: 7200,
+    6033: 28800,
+    6034: 43200,
+    6035: 86400,
+}
+
+# 通用道具使用（E3 / UseItem 178，Round 182）：ItemConfData type=1/2/3/4（木材/食物/石头/黄金）
+# 的 useType=1 资源道具（101-154；field7 每份资源量 1/1000/10000/50000/100000/200000）。
+# 资源 id 与存档 p.resources 对应：1=木材(101 系)、2=食物(102 系)、3=石头(103 系)、4=黄金(104 系)。
+# 自建规则：扣道具并把每份×数量累加到 p.resources[id].stock（受 resource_cap 上限 clamp，
+# 与 settle_resources 一致）；552 RootAttrNtf.resourceInfo 驱动顶部资源栏刷新。
+RESOURCE_ITEM_REWARDS: dict[int, tuple[str, int]] = {
+    101: ("1", 1), 111: ("1", 1000), 121: ("1", 10000), 131: ("1", 50000), 141: ("1", 100000), 151: ("1", 200000),
+    102: ("2", 1), 112: ("2", 1000), 122: ("2", 10000), 132: ("2", 50000), 142: ("2", 100000), 152: ("2", 200000),
+    103: ("3", 1), 113: ("3", 1000), 123: ("3", 10000), 133: ("3", 50000), 143: ("3", 100000), 153: ("3", 200000),
+    104: ("4", 1), 114: ("4", 1000), 124: ("4", 10000), 134: ("4", 50000), 144: ("4", 100000), 154: ("4", 200000),
 }
 
 # 英雄进阶（HeroStarUp 246）信物：进阶面板实机读数 —— 艳后 2★→3★ 需 1 个艳后信物、
@@ -4607,7 +4647,8 @@ def _item_info(p: Player) -> bytes:
 
 def use_item(p: Player, item_id: int, number: int) -> tuple[bool, str]:
     """通用道具使用（E3 / UseItem 178）：支持货币类（type=19）、铜币道具（type=79）、
-    领主发展方略点数（type=80）与训练加速（type=11）。
+    领主发展方略点数（type=80）、资源道具（type=1/2/3/4 木材/食物/石头/黄金）与加速道具
+    （type=11：建造/科技/训练）。
 
     - 货币类（``COIN_ITEM_REWARDS``）：扣道具，向 ``p.coins[coinType]`` 加 ``per*number``；
     - 铜币道具（``COPPER_ITEM_REWARDS``）：扣道具，向 ``p.coins[str(COIN_COPPER)]`` 加每份铜币×数量，
@@ -4616,8 +4657,15 @@ def use_item(p: Player, item_id: int, number: int) -> tuple[bool, str]:
       techSkillPoints/cultureSkillPoints/focusSkillPoints 加数量（552 lordInfo.lordSkillInfo 输出）；
     - 训练加速（``TRAIN_SPEEDUP_ITEMS``）：必须有进行中的训练队列（否则 ``NO_TRAINING_QUEUE``，
       不扣道具）；把所选队列的每人训练时钟提前 ``秒数*number`` 并立即结算到期士兵；
+    - 资源道具（``RESOURCE_ITEM_REWARDS``，Round 182）：扣道具，向对应 ``p.resources[id].stock``
+      加每份×数量（resource_cap 上限 clamp）；
+    - 建造加速（``BUILD_SPEEDUP_ITEMS``，Round 182）：必须存在活动建造升级（否则 ``NO_BUILD_QUEUE``，
+      不扣道具）；对剩余时间最早者累加 ``speed_up_ms`` 并 ``finish_due_queues`` 结算到期升级；
+    - 科技加速（``TECH_SPEEDUP_ITEMS``，Round 182）：必须存在活动城堡科技研究（否则
+      ``NO_TECH_QUEUE``，不扣道具）；对最早到期者累加 ``speed_up_ms`` 并 ``advance_castle_tech``；
     - 校验数量>0、道具足够；返回 ``(ok, detail)``，detail 为 ``coin`` / ``copper-coin`` /
-      ``lord-skill-point`` / ``train-speedup`` 或错误码。
+      ``lord-skill-point`` / ``train-speedup`` / ``resource`` / ``build-speedup`` / ``tech-speedup``
+      或错误码。治疗加速（6050-6055，需治疗房舍 C5 未做）仍不支持 ⚠️。
     调用方负责存档并回 179 + RootAttrNtf(552)。
     """
     if number <= 0:
@@ -4655,6 +4703,69 @@ def use_item(p: Player, item_id: int, number: int) -> tuple[bool, str]:
         p.lord_skill_points = lsp
         p.items[str(item_id)] = have - number
         return True, "lord-skill-point"
+    res_rule = RESOURCE_ITEM_REWARDS.get(int(item_id))
+    if res_rule is not None:
+        if have < number:
+            return False, "ITEM_NOT_ENOUGH"
+        res_key, per = res_rule
+        gain = float(int(per) * int(number))
+        res = p.resources.get(str(res_key))
+        if res is None:
+            res = {"stock": 0.0, "rate": 0.0}
+            p.resources[str(res_key)] = res
+        try:
+            cap = float(resource_cap(p))
+        except Exception:
+            cap = 0.0
+        old = float(res.get("stock", 0.0) or 0.0)
+        new = old + gain
+        if cap > 0:
+            new = min(cap, new)
+        res["stock"] = new
+        p.items[str(item_id)] = have - number
+        return True, "resource"
+    build_sec = BUILD_SPEEDUP_ITEMS.get(int(item_id))
+    if build_sec is not None:
+        if have < number:
+            return False, "ITEM_NOT_ENOUGH"
+        now = int(time.time() * 1000)
+        active = [
+            e
+            for e in (p.build_queue or [])
+            if int(e.get("end_ms", 0) or 0) - int(e.get("speed_up_ms", 0) or 0) > now
+        ]
+        if not active:
+            return False, "NO_BUILD_QUEUE"
+        entry = min(
+            active,
+            key=lambda e: int(e.get("end_ms", 0) or 0) - int(e.get("speed_up_ms", 0) or 0),
+        )
+        add_ms = int(build_sec) * 1000 * int(number)
+        entry["speed_up_ms"] = int(entry.get("speed_up_ms", 0) or 0) + add_ms
+        p.items[str(item_id)] = have - number
+        finish_due_queues(p, now)
+        return True, "build-speedup"
+    tech_sec = TECH_SPEEDUP_ITEMS.get(int(item_id))
+    if tech_sec is not None:
+        if have < number:
+            return False, "ITEM_NOT_ENOUGH"
+        now = int(time.time() * 1000)
+        active_t = [
+            e
+            for e in (p.castle_tech_queue or [])
+            if int(e.get("end_ms", 0) or 0) - int(e.get("speed_up_ms", 0) or 0) > now
+        ]
+        if not active_t:
+            return False, "NO_TECH_QUEUE"
+        entry_t = min(
+            active_t,
+            key=lambda e: int(e.get("end_ms", 0) or 0) - int(e.get("speed_up_ms", 0) or 0),
+        )
+        add_ms_t = int(tech_sec) * 1000 * int(number)
+        entry_t["speed_up_ms"] = int(entry_t.get("speed_up_ms", 0) or 0) + add_ms_t
+        p.items[str(item_id)] = have - number
+        advance_castle_tech(p, now)
+        return True, "tech-speedup"
     speed_sec = TRAIN_SPEEDUP_ITEMS.get(int(item_id))
     if speed_sec is None:
         return False, "ITEM_USE_UNSUPPORTED"

@@ -1,0 +1,13 @@
+2026-12-30 00:59:53,047 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-30 01:00:12,645 INFO cfdg.logic: CityEventFinish(castle-tech) queue=18 completed=[(101, 2)]
+2026-12-30 01:01:56,656 INFO cfdg.game: client #1 CSHeader type=178(cmd178) seq=106 err=0 body=4 08791002
+2026-12-30 01:01:56,658 INFO cfdg.logic: UseItem id=121 number=2 -> ok (resource)
+2026-12-30 01:02:42,572 INFO cfdg.logic: CityEventFinish queue=1 completed=[7]
+2026-12-30 01:03:30,577 INFO cfdg.game: client #1 CSHeader type=178(cmd178) seq=131 err=0 body=4 087a1001
+2026-12-30 01:03:30,579 INFO cfdg.logic: UseItem id=122 number=1 -> ok (resource)
+2026-12-30 01:03:51,628 INFO cfdg.game: client #1 CSHeader type=178(cmd178) seq=140 err=0 body=4 087b1001
+2026-12-30 01:03:51,630 INFO cfdg.logic: UseItem id=123 number=1 -> ok (resource)
+2026-12-30 01:04:05,693 INFO cfdg.game: client #1 CSHeader type=178(cmd178) seq=144 err=0 body=4 087c1001
+2026-12-30 01:04:05,695 INFO cfdg.logic: UseItem id=124 number=1 -> ok (resource)
+2026-12-30 01:04:29,553 INFO cfdg.game: client #1 CSHeader type=178(cmd178) seq=154 err=0 body=4 08721001
+2026-12-30 01:04:29,555 INFO cfdg.logic: UseItem id=114 number=1 -> ok (resource)

@@ -2208,3 +2208,17 @@ python -m unittest discover -s server\tests -v
 - **证据/文档**：`analysis/r181_stone_evidence.md`、`r181_stone_live_log.txt`（15 行，00:32:49–00:41:39）、`r181_dump_mem.py`、图 923–936；清单 D16/§CS Round 181、README §152、update-record §177。
 - **下一批**：D16 剩余（官方合成词条语义对照/结果词条规则、3684 入口、获取途径、词条联动）→ 雕纹 3651/3652 → D15 判定源 → H7 其余榜 → D10 剩余。
 
+## 153. Round 182（2026-12-30）：E3 通用道具扩展【资源道具（木材/食物/石头/黄金 ×6 档）实机 ✅；建造/科技加速道具协议+单测 ⚠️】＋ D16 雕纹 3651/3652 入口核查（仍不可达 ⚠️）——ItemConfData type=1/2/3/4 + type=11 f5=2/3（234→235 项测试）
+
+- **目标**：E3 剩余类型（资源/建造加速/科技加速/技能点）实机扩展；D16 雕纹 `ChooseCurveProperty 3651/3652` 入口再探。**结果：资源道具 24 种实机 ✅（5 次使用，HUD/存档更新）；建造/科技加速与技能点道具因客户端背包无「使用」按钮未实机 ⚠️（服务端+单测已实现加速）；3651/3652 入口仍不可达 ⚠️（r182mem 确认无绑定）；235 测试通过**。
+- **配置（`analysis/decrypted_pbin/ItemConfData.pbin`）**：type=1/2/3/4 资源道具（木材 101/111/121/131/141/151、食物 102/112/122/132/142/152、石头 103/113/123/133/143/153、黄金 104/114/124/134/144/154；每份 1/1000/10000/50000/100000/200000，f22=1）；type=11 加速 f5=2 建造（6020–6025=300/3600/7200/28800/43200/86400s）、f5=3 科技（6002=60s；6030–6035 同档）、f5=4 训练（6003/6040–6045，R100）、f5=5 治疗（6050–6055，需 C5）；type=69 技能点 20000（f22=9999）。
+- **服务端改动**：`server/player_data.py` 新增 `RESOURCE_ITEM_REWARDS`（24 项→(资源key,每份量)）、`BUILD_SPEEDUP_ITEMS`、`TECH_SPEEDUP_ITEMS`；`use_item` 增资源（`p.resources[key].stock += 每份×数量`，`resource_cap` clamp）、建造（`build_queue` 最早到期事件 `speed_up_ms += 秒×数量×1000` → `finish_due_queues`）、科技（`castle_tech_queue` → `advance_castle_tech`）分支；无队列 NO_BUILD_QUEUE/NO_TECH_QUEUE 不扣道具；6050 仍 ITEM_USE_UNSUPPORTED。`test_protocol.py` 新增 `test_use_item_178_resource_build_tech_speedup_round182`（资源 5 项+clamp+不足；建造完成/无队列/未完成累加；科技完成/无队列；治疗不支持；落盘）→ **234→235 OK**。
+- **实机（00:59–01:04，r2991–r3011；图 938–951；测试档 `_save_r182_item_test.json` 注入 121×2/122/123/124/114/6020×2/6021/6002×2/6030/6050 + 活动 build_queue(building7→11)/castle_tech_queue(tech101→2)）**：
+  - 资源道具：r3003 选「1万木材×2」（使用数量 2/2）→ 使用 → 确认 → **`178 seq=106 body=4 08791002`**（{1:121,2:2}）→ `UseItem id=121 number=2 -> ok (resource)` → 552+179；HUD 木材 171万→173万（r3004）、items 121→0；随后 122 食物（`178 seq=131 087a1001`）→186万、123 石头（`seq=140 087b1001`）→193万、124 黄金（`seq=144 087c1001`）→171万、114 黄金（`seq=154 08721001`）→172万（r3010/r3011）；存档 resources 1=1732302/2=1862443/3=1931100/4=1720302、items 均 0。
+  - 注入队列自然到期：r3001 主城「升级中 00:01:31」；`CityEventFinish(castle-tech) queue=18 completed=[(101,2)]`（01:00:12）、`CityEventFinish queue=1 completed=[7]`（01:02:42）→ building7 10→11、castle_tech{'101':2}、队列清空。
+  - 加速道具 ⚠️：选 6020「5分钟 建造加速×2」右栏仅描述（r3005），无使用数量/使用按钮（r3006）；技能点道具 20000 同样无使用按钮（r3007）→ 178 路径未实机。
+  - 3651/3652 ⚠️：详情雕纹区 4 槽（r2991）；点图标/名字/数值/红点/标题约 70 点自动扫描：几乎全部打开 `PopupBox_EquipageCarveExchange`（r2992），个别点无响应；免费继承 3698 → 雕纹结束结果弹窗 r2996（4 卡，点卡仅关闭）；属性总览展开无更换入口（r2994）。r182mem（`analysis/r182_dump_mem.py`，pid 55255，基址 `0x469ca000000`）：`PopupBox_EquipageCarveReplace` 未加载；`PopupBox_EquipageCarveResult` 仅 4 chunks（`m_BtnChange` 只 SetVisible，无 OnClick 绑定/无 Replace 引用）→ **入口不可达，未实现**。
+- **边界 ⚠️**：建造/科技加速 178 已实现+单测但实机背包无入口（与 R100 训练加速同客户端限制；队列面板走 454）；技能点道具未实现；治疗加速不支持；资源加算/上限 clamp 自建、测试为注入；3651/3652 未实现；既有口径保持。
+- **证据/文档**：`analysis/r182_item_evidence.md`、`r182_item_live_log.txt`（13 行，00:59:53–01:04:29）、`r182_dump_mem.py`、图 938–951；清单 E3/D16/§CS Round 182、README §153、update-record §178。
+- **下一批**：D16 剩余（3651 入口再探/官方合成词条语义、获取途径、词条联动）→ D15 判定源 → H7 其余榜 → D10 剩余。
+

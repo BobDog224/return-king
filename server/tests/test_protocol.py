@@ -3690,6 +3690,138 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual(int(p.soldier_train_queue[0]["speed_up_ms"]), 0)
             self.assertEqual(p.items.get("6003"), 1)
 
+    def test_use_item_178_resource_build_tech_speedup_round182(self):
+        """Round 182（E3 道具扩展）：ItemConfData type=1/2/3/4 资源道具（101–154；field7 每份
+        1/1000/10000/50000/100000/200000）与 type=11 field5=2/3 建造/科技加速道具（6020–6025 /
+        6002,6030–6035；field7 秒数）。
+
+        自建规则 ⚠️：资源道具 → 对应 p.resources[id].stock 加每份×数量（resource_cap clamp）；
+        建造加速 → 作用于 p.build_queue 剩余最早的活动升级，累加 speed_up_ms 后
+        finish_due_queues 立即结算；科技加速 → p.castle_tech_queue 同理 advance_castle_tech；
+        无活动队列 → NO_BUILD_QUEUE / NO_TECH_QUEUE 不扣道具；治疗加速 6050（需治疗房舍 C5）
+        仍 ITEM_USE_UNSUPPORTED。
+        """
+        import tempfile
+        import time as _time
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            p = state.player
+            now_ms = int(_time.time() * 1000)
+
+            # --- 资源道具：121 木材 10000 ×2、122 食物 10000 ×1、123 石头 10000 触发上限 clamp ---
+            p.resources["1"]["stock"] = 1000.0
+            p.resources["2"]["stock"] = 2000.0
+            p.resources["4"]["stock"] = 3000.0
+            cap = float(player_data.resource_cap(p))
+            p.resources["3"]["stock"] = cap - 5000.0
+            p.items.update({"121": 2, "122": 1, "123": 1, "124": 1, "114": 1})
+            r = game_logic.handle_message(state, make_frame(178, 2, proto.vint(1, 121) + proto.vint(2, 2)))
+            self.assertEqual([x.msg_type for x in r], [552, 179], [x.note for x in r])
+            self.assertEqual(r[1].note, "use-item-resource")
+            self.assertAlmostEqual(float(p.resources["1"]["stock"]), 21000.0, places=3)
+            self.assertEqual(int(p.items["121"]), 0)
+            r = game_logic.handle_message(state, make_frame(178, 3, proto.vint(1, 122) + proto.vint(2, 1)))
+            self.assertEqual(r[1].note, "use-item-resource")
+            self.assertAlmostEqual(float(p.resources["2"]["stock"]), 12000.0, places=3)
+            r = game_logic.handle_message(state, make_frame(178, 4, proto.vint(1, 123) + proto.vint(2, 1)))
+            self.assertEqual(r[1].note, "use-item-resource")
+            self.assertAlmostEqual(float(p.resources["3"]["stock"]), cap, places=3)  # clamp 到上限
+            r = game_logic.handle_message(state, make_frame(178, 5, proto.vint(1, 124) + proto.vint(2, 1)))
+            self.assertEqual(r[1].note, "use-item-resource")
+            self.assertAlmostEqual(float(p.resources["4"]["stock"]), 13000.0, places=3)
+            r = game_logic.handle_message(state, make_frame(178, 6, proto.vint(1, 114) + proto.vint(2, 1)))
+            self.assertEqual(r[1].note, "use-item-resource")
+            self.assertAlmostEqual(float(p.resources["4"]["stock"]), 14000.0, places=3)  # 114=黄金 1000
+            # 数量不足 → ITEM_NOT_ENOUGH 不改库存
+            r = game_logic.handle_message(state, make_frame(178, 7, proto.vint(1, 121) + proto.vint(2, 1)))
+            self.assertEqual((r[0].error_code, r[0].note), (1, "ITEM_NOT_ENOUGH"))
+            self.assertAlmostEqual(float(p.resources["1"]["stock"]), 21000.0, places=3)
+
+            # --- 建造加速：6020(300s) 用在进行中升级（剩余 120s）→ 立即完成，建筑 10→11 ---
+            p.buildings = [{"id": 7, "type": 206, "level": 10, "x": 0.0, "y": 0.0, "z": 0.0}]
+            p.build_queue = [
+                {
+                    "queue_id": 1,
+                    "building_id": 7,
+                    "start_ms": now_ms,
+                    "end_ms": now_ms + 120000,
+                    "speed_up_ms": 0,
+                    "target_level": 11,
+                    "cost": {},
+                }
+            ]
+            p.items["6020"] = 1
+            p.items["6021"] = 1
+            r = game_logic.handle_message(state, make_frame(178, 8, proto.vint(1, 6020) + proto.vint(2, 1)))
+            self.assertEqual([x.msg_type for x in r], [552, 179], [x.note for x in r])
+            self.assertEqual(r[1].note, "use-item-build-speedup")
+            self.assertEqual(int(p.items["6020"]), 0)
+            self.assertEqual(p.build_queue, [])
+            self.assertEqual(int(p.buildings[0]["level"]), 11)
+            # 无活动建造队列 → NO_BUILD_QUEUE 不扣道具
+            r = game_logic.handle_message(state, make_frame(178, 9, proto.vint(1, 6021) + proto.vint(2, 1)))
+            self.assertEqual((r[0].note, r[0].error_code), ("NO_BUILD_QUEUE", 1))
+            self.assertEqual(int(p.items["6021"]), 1)
+            # 未完成（剩余 > 加速量）：speed_up_ms 累加、队列保留
+            p.build_queue = [
+                {
+                    "queue_id": 2,
+                    "building_id": 7,
+                    "start_ms": now_ms,
+                    "end_ms": now_ms + 7200000,
+                    "speed_up_ms": 0,
+                    "target_level": 12,
+                    "cost": {},
+                }
+            ]
+            p.items["6021"] = 1
+            r = game_logic.handle_message(state, make_frame(178, 10, proto.vint(1, 6021) + proto.vint(2, 1)))
+            self.assertEqual(r[1].note, "use-item-build-speedup")
+            self.assertEqual(int(p.build_queue[0]["speed_up_ms"]), 3600000)
+            self.assertEqual(int(p.buildings[0]["level"]), 11)
+
+            # --- 科技加速：6002(60s) 用在剩余 30s 研究 → 立即完成 castle_tech[101]=2 ---
+            p.castle_tech_queue = [
+                {
+                    "id": 18,
+                    "queue_type": 18,
+                    "tech_id": 101,
+                    "building_id": 1,
+                    "level": 2,
+                    "start_ms": now_ms,
+                    "end_ms": now_ms + 30000,
+                    "speed_up_ms": 0,
+                    "cost": {},
+                }
+            ]
+            p.items["6002"] = 1
+            p.items["6030"] = 1
+            r = game_logic.handle_message(state, make_frame(178, 11, proto.vint(1, 6002) + proto.vint(2, 1)))
+            self.assertEqual([x.msg_type for x in r], [552, 179], [x.note for x in r])
+            self.assertEqual(r[1].note, "use-item-tech-speedup")
+            self.assertEqual(int(p.items["6002"]), 0)
+            self.assertEqual(p.castle_tech_queue, [])
+            self.assertEqual(int(p.castle_tech.get("101", 0)), 2)
+            r = game_logic.handle_message(state, make_frame(178, 12, proto.vint(1, 6030) + proto.vint(2, 1)))
+            self.assertEqual((r[0].note, r[0].error_code), ("NO_TECH_QUEUE", 1))
+            self.assertEqual(int(p.items["6030"]), 1)
+
+            # 治疗加速 6050 仍不支持；已实现项落盘
+            p.items["6050"] = 1
+            r = game_logic.handle_message(state, make_frame(178, 13, proto.vint(1, 6050) + proto.vint(2, 1)))
+            self.assertEqual((r[0].note, r[0].error_code), ("ITEM_USE_UNSUPPORTED", 1))
+            self.assertEqual(int(p.items["6050"]), 1)
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            self.assertEqual(int(saved["items"].get("6020", 0) or 0), 0)
+            self.assertEqual(int(saved["buildings"][0]["level"]), 11)
+            self.assertEqual(int(saved["castle_tech"].get("101", 0)), 2)
+            self.assertAlmostEqual(float(saved["resources"]["1"]["stock"]), 21000.0, places=1)
+
     def test_yingjie_pool_700_recruit_uses_ticket_and_activates_collector(self):
         """Round 99（D18）：自建英杰招募池 700（type=8 HRPT_YingJieRecruit）。
         单抽消耗传奇英杰招募券 2055×1，招募首位未拥有传奇英杰（女帝 id=15，5★），
