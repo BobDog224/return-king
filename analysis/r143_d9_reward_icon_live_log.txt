@@ -1,0 +1,12 @@
+2026-12-29 12:02:10,449 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 12:02:10,459 INFO cfdg.game: client #1 sent ? S2C type=552 (8977 bytes) note=RootAttrNtf
+2026-12-29 12:02:54,889 INFO cfdg.game: client #1 CSHeader type=1466(cmd1466) seq=28 err=0 body=2 0803
+2026-12-29 12:02:54,891 INFO cfdg.logic: GrantAtlasReward id=3 granted=[{'id': 23002, 'n': 1}]
+2026-12-29 12:02:54,894 INFO cfdg.game: client #1 sent ? S2C type=552 (8979 bytes) note=RootAttrNtf
+2026-12-29 12:02:54,895 INFO cfdg.game: client #1 sent ? S2C type=1467 (31 bytes) note=grant-atlas-reward id=3 hex=001308bb0b101c28f5c9dcffab3430aecadcffab340a080a0608dab3011001
+2026-12-29 12:03:09,705 INFO cfdg.game: client #1 CSHeader type=1466(cmd1466) seq=37 err=0 body=2 080e
+2026-12-29 12:03:09,707 INFO cfdg.logic: GrantAtlasReward id=14 granted=[{'id': 23001, 'n': 2}]
+2026-12-29 12:03:09,711 INFO cfdg.game: client #1 sent ? S2C type=552 (8981 bytes) note=RootAttrNtf
+2026-12-29 12:03:09,712 INFO cfdg.game: client #1 sent ? S2C type=1467 (31 bytes) note=grant-atlas-reward id=14 hex=001308bb0b102528b9bdddffab34308fbeddffab340a080a0608d9b3011002
+2026-12-29 12:03:38,899 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 12:03:38,909 INFO cfdg.game: client #1 sent ? S2C type=552 (8981 bytes) note=RootAttrNtf

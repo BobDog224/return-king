@@ -61,9 +61,9 @@
   - `_hero_info` 追加 `proto_HeroInfo.atlasTask(21)`；`hero_atlas_counts` 用 `server/hero_collect_data.py`
     （`HERO_QUALITY` 来自 HeroRecruitGeneralConfig；`SKILL_QUALITY` 来自 ItemConfData 技能信物 field17）。
 - 最终实机（18:04，干净存档、默认规则）：
-  - 领取 id=1：日志 `CSHeader type=1466 body=2 0801` → `GrantAtlasReward id=1 granted=[{'id': 30137, 'n': 1}]`
+  - 领取 id=1（历史 R103；R143 后为 23002×1）：日志 `CSHeader type=1466 body=2 0801` → `GrantAtlasReward id=1 granted=[{'id': 30137, 'n': 1}]`
     → 552（7376B）+ 1467；客户端 `PopupBox_GetItem2`「恭喜获得」显示 帝国金币×1（r1251）；确认后该行绿勾变灰（r1253）。
-  - 领取 id=13：`080d` → `GrantAtlasReward id=13 granted=[{'id': 30136, 'n': 2}]` → 弹窗 霸主金币×2（r1252）；
+  - 领取 id=13（历史 R103；R143 后为 23001×2）：`080d` → `GrantAtlasReward id=13 granted=[{'id': 30136, 'n': 2}]` → 弹窗 霸主金币×2（r1252）；
     确认后该行绿勾变灰（r1253）；其余可领行仍高亮、进度豪礼页签红点保留（因还有可领行）。
   - 存档：`hero_atlas_tasks` 17 行，claimed=[1,13]；`items['30137']=1`、`items['30136']=2`。
   - 重登（18:06，冷启动）：进度豪礼页签 id1/id13 仍绿勾已领取，其余行可领状态保持（r1254）。
@@ -100,3 +100,9 @@
 - UI：`HeroCollectData.lua`（L20–107）+ `Menu_HeroCollect.lua`（L242–292/L610–640）反汇编确认列表 cur/num、顶部 26/10、3/19、行标签 1..5/1,2,3,5,8 全部取自服务端 `userAttr.heroInfo.atlasTask`；官方 `AtlasRewardData.num` 不显示；奖励图标来自官方 `rewardId` 但点图标即发 1466 领取（本次 11:38:33 误触 `GrantAtlasReward id=3 granted=[{'id': 30137,'n':1}]`，自建 30137 图标与官方金/紫胡须头像币不一致，已恢复干净档）。
 - 结论：官方 `AtlasRewardData.num/rewardId` 仍不可读 → D9 官方对照保持 ⚠️（自建 30137×1/30136×2 与档位保持）；`CollectorHeroConfData` 字段为殿堂/激活配置（见 `ResHero.pb` CollectorHeroConf schema），不含英杰池规则；D18b 官方池已由 story-65535 表取到（R141）。
 - 证据：`analysis/r141_official_pool500_yingjie_and_aoepbin_evidence.md`、`r141_frida_scan.py`、`r141_memscan2/3.out`、`r141_maps.txt`、`mem23/arena.bin`（仅本地）。
+
+## R143 更新（2026-12-29）：图鉴领奖奖励按图标旁证对齐为 23002×1 / 23001×2（实机）
+
+- 官方图鉴豪礼行图标（金/紫“胡须头像币”×1/×2，r2097/r2124）与 ItemConfData **23002 通用传说信物**（q5，金，icon 23002）/ **23001 通用史诗信物**（q4，紫，icon 23001）背包图标一致（图 566/r2121、567/r2122）；原自建 30137 帝国金币/30136 霸主金币 图标（金卷纹/另一紫币）不匹配。官方 `AtlasRewardData` 仍不可读（AOEPBIN），奖励道具身份为**图标旁证**（非直读 rewardId）；档位阈值 num 仍自建 → **D9 官方对照仍 ⚠️**。
+- 服务端 `player_data.ATLAS_TASK_REWARDS` 改 `{1..10:[(23002,1)]},{13..19:[(23001,2)]}`；`claim_hero_atlas_reward` 文档更新；单测 `test_hero_atlas_task_1466_grants_reward` 更新（id1→[(23002,1)]；新增 id13→[(23001,2)]；171 项 OK）。
+- 实机（r143_d9_reward_icon_live_log.txt 12 行；图 563–567）：12:02:54 领取 id=3 → `GrantAtlasReward id=3 granted=[{'id': 23002, 'n': 1}]` → 弹窗金胡须头像币×1（图 564/r2125，与行图标一致）→ 12:03:09 领取 id=14 → `GrantAtlasReward id=14 granted=[{'id': 23001, 'n': 2}]` → 弹窗紫胡须头像币×2（图 565/r2126）→ 存档 hasReward id1/2/3/13/14=true、23001 2→4、23002 1→2、旧 30136=30137=2 未动 → 12:03:38 重登保持（552 8981B，atlasTask id3/id14 hasReward=1）→ 12:04:08 恢复干净档。详 `analysis/r143_checklist_corrections_d9_reward_icon_evidence.md`。

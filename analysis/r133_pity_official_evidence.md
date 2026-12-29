@@ -1,6 +1,6 @@
 # Round 133（2026-12-29）：抽卡线——官方 `extroInfo` 保底计数对照与对齐（D8/D6）
 
-> 结论：**保底计数字段（beforeOrange/nextOrange/beforePurple/nextPurple）已按官方 552 抓包语义与默认值对齐（数据/协议层，单测 + 实机 552 读数）；可见池 600/700 的 UI 不显示 next 提示（客户端为规则文本模式），故本轮无 UI 文案变化；抽卡保底/概率规则仍为自建（如实标注），D8/D6 仍 ⚠️。**
+> 结论：**保底计数字段（beforeOrange/nextOrange/beforePurple/nextPurple）已按官方 552 抓包语义与默认值对齐（数据/协议层，单测 + 实机 552 读数）；可见池 600/500（R141 前 700） 的 UI 不显示 next 提示（客户端为规则文本模式），故本轮无 UI 文案变化；抽卡保底/概率规则仍为自建（如实标注），D8/D6 仍 ⚠️。**
 > 证据：`analysis/official_rootattr_big/552_004.json`（官方 552，extroInfo 320 条）、`analysis/r133_official_extroinfo.json`、`analysis/r133_official_pool_rules.txt`、`analysis/r133_pity_live_log.txt`（5 行）、图 545/r2061。
 
 ## 1. 官方 552 `heroRecruit.extroInfo` 观测（共 320 条，每池一条）
@@ -21,7 +21,7 @@
 ## 2. 客户端使用（mem16 反汇编，`Menu_HeroLotteryMain_UGUI.lua.bytes` L2369 区块）
 - `GetHeroLotteryExtroInfoByPoolId(showCfg.id)` 取该池 extro；`showTips == ShowNext`（或 `ZY` 变体）时：
   `nextPurple` → `m_LabHintNum1`、`nextOrange` → `m_LabHintNum2`（配合 `m_PanHint1/2` 的“再抽 N 次必得”提示）；`showTips` 为其它模式时用池配置规则文本 f39。
-- 实机当前可见池 600「万里江山」/700「英杰招募」底部为规则文本（“每次普通招募必赠史诗或传奇 每5次普通招募必赠传奇”，图 r2058/r2059），未走 ShowNext → 计数字段在可见池 UI 上不显示；使用 ShowNext 的池（2/4/5…）在当前配置中被隐藏，未获得 UI 实机画面（如实标注：本轮计数对齐为**数据/协议层**，非 UI 实机验证）。
+- 实机当前可见池 600「万里江山」/500「传奇英杰」（R141 前为 700「英杰招募」）底部为规则文本（“每次普通招募必赠史诗或传奇 每5次普通招募必赠传奇”，图 r2058/r2059），未走 ShowNext → 计数字段在可见池 UI 上不显示；使用 ShowNext 的池（2/4/5…）在当前配置中被隐藏，未获得 UI 实机画面（如实标注：本轮计数对齐为**数据/协议层**，非 UI 实机验证）。
 
 ## 3. 官方卡池规则文本（`HeroRecruitGeneralPool_replace.pbin` f39，节选；全文 `analysis/r133_official_pool_rules.txt`）
 - 池 600：`1. 每5次招募必得传奇英雄。`（f18=10, f28=2）
@@ -47,5 +47,5 @@
 ## 6. 边界与下一批
 - 保底计数字段对齐官方 552 语义/默认值；**抽卡保底/概率规则未改**（5 抽必得英雄 / 10 抽 featured / 池 600 可出技能卡/信物 仍为自建，与官方“每5次必得传奇英雄”“每次必赠史诗或传奇”“池 19 50 抽特选”不一致 → 官方对照 ⚠️）。
 - 官方 `rareGroup`（rareId/beforeSuper/intoCount/sycleCount/triggerCnt/lastReward/smallSeqGet）、`newOrangeIdSet`、`wishControl` 结构未下发（客户端保底分档 UI 未验证）；`D8c` 概率详情仍为外链环境边界（R105 结论不变）。
-- 连续招募：已定位 `Menu_HeroLotteryMain_UGUI` L2646 `CheckLotteryCnt(HRT_Continue)` → `PopupBox_HeroLotteryContinuous(lotteryId)`；`HeroLotteryUtil` L825 用 `HRT_Continue/HRPT_Advanced/coinCost3/HeroLotteryPayMode.Three` 计算费用；可见池 600/700 仅显示普通招募 + 快速招募开关 → 连续招募按钮推测仅 `HRPT_Advanced` 池（1/2/3/5/6/7/9/17 等，当前隐藏）显示；下一轮继续验证入口可见条件并实现 `continueRecruitNum`/`HRT_Continue` 协议与单测。
+- 连续招募：已定位 `Menu_HeroLotteryMain_UGUI` L2646 `CheckLotteryCnt(HRT_Continue)` → `PopupBox_HeroLotteryContinuous(lotteryId)`；`HeroLotteryUtil` L825 用 `HRT_Continue/HRPT_Advanced/coinCost3/HeroLotteryPayMode.Three` 计算费用；可见池 600/500（R141 前 700） 仅显示普通招募 + 快速招募开关 → 连续招募按钮推测仅 `HRPT_Advanced` 池（1/2/3/5/6/7/9/17 等，当前隐藏）显示；下一轮继续验证入口可见条件并实现 `continueRecruitNum`/`HRT_Continue` 协议与单测。
 - 下一批：连续招募入口验证与实现 → D6/D7 限定/赛季池官方内容核对 → D9 招募豪礼/图鉴（AtlasRewardData AOEPBIN 阻塞）、D18b 英杰池（CollectorHeroConfData AOEPBIN 阻塞）复核 → D13 悬项 → D15/D16。

@@ -3879,7 +3879,8 @@ class EconomyTests(unittest.TestCase):
 
     def test_hero_atlas_task_1466_grants_reward(self):
         """Round 103（D9）：招募豪礼/英雄图鉴 1466 GrantAtlasReward_C2S{1:id} → 1467
-        {1:ItemArray}。完成且未领取 → 置 hasReward、发奖（自建映射）、552 带 atlasTask；
+        {1:ItemArray}。完成且未领取 → 置 hasReward、发奖（R143 按图标旁证对齐：传说 23002×1 /
+        史诗 23001×2）、552 带 atlasTask；
         重复领取/未完成/未知 id 被拒；存档重登保持；cur=已拥有英雄+技能合并计数。"""
         import tempfile
         import json
@@ -3901,7 +3902,7 @@ class EconomyTests(unittest.TestCase):
                 self.assertEqual(row["num"], int(d["num"]))
                 self.assertFalse(row["hasReward"])
 
-            before = player_data.item_count(p, 30137)
+            before = player_data.item_count(p, 23002)
             r = game_logic.handle_message(state, make_frame(1466, 2, proto.vint(1, 1)))
             self.assertEqual([x.msg_type for x in r], [552, 1467], [x.note for x in r])
             self.assertEqual((r[0].error_code, r[0].note), (0, "RootAttrNtf"))
@@ -3912,8 +3913,8 @@ class EconomyTests(unittest.TestCase):
                 (proto.first_varint(proto.as_dict(x), 1), proto.first_varint(proto.as_dict(x), 2))
                 for x in arr.get(1, [])
             ]
-            self.assertEqual(got, [(30137, 1)])  # 自建奖励：帝国金币×1
-            self.assertEqual(player_data.item_count(p, 30137), before + 1)
+            self.assertEqual(got, [(23002, 1)])  # 通用传说信物×1（R143 图标旁证对齐；旧自建 30137）
+            self.assertEqual(player_data.item_count(p, 23002), before + 1)
             # 552 RootAttrNtf 中 heroInfo.atlasTask 的 id=1 hasReward(4)=true
             ra = proto.as_dict(r[0].body)
             root = proto.as_dict(proto.first_bytes(ra, 1) or b"")
@@ -3926,25 +3927,36 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual(proto.first_varint(tasks_sent[1], 4, 0), 1)  # hasReward
             self.assertEqual(proto.first_varint(tasks_sent[1], 2, 0), counts.get(5, 0))  # cur
             self.assertEqual(proto.first_varint(tasks_sent[19], 3, 0), 19)  # num
+            # Round 143：史诗档 id=13 领取 → 23001 通用史诗信物×2（紫胡须头像币图标一致）
+            before_epic = player_data.item_count(p, 23001)
+            r13 = game_logic.handle_message(state, make_frame(1466, 6, proto.vint(1, 13)))
+            self.assertEqual([x.msg_type for x in r13], [552, 1467], [x.note for x in r13])
+            arr13 = proto.as_dict(proto.first_bytes(proto.as_dict(r13[1].body), 1) or b"")
+            got13 = [
+                (proto.first_varint(proto.as_dict(x), 1), proto.first_varint(proto.as_dict(x), 2))
+                for x in arr13.get(1, [])
+            ]
+            self.assertEqual(got13, [(23001, 2)])
+            self.assertEqual(player_data.item_count(p, 23001), before_epic + 2)
 
             # 重复领取 → 拒绝且不再发奖
             r = game_logic.handle_message(state, make_frame(1466, 3, proto.vint(1, 1)))
             self.assertEqual([x.msg_type for x in r], [1467])
             self.assertEqual((r[0].error_code, r[0].note), (1, "ATLAS_TASK_CLAIMED"))
-            self.assertEqual(player_data.item_count(p, 30137), before + 1)
+            self.assertEqual(player_data.item_count(p, 23002), before + 1)
             # 未完成（id=17 需 19，史诗计数不足）→ 拒绝
             r = game_logic.handle_message(state, make_frame(1466, 4, proto.vint(1, 17)))
             self.assertEqual((r[0].error_code, r[0].note), (1, "ATLAS_TASK_NOT_COMPLETE"))
             # 未知 id → 拒绝
             r = game_logic.handle_message(state, make_frame(1466, 5, proto.vint(1, 999)))
             self.assertEqual((r[0].error_code, r[0].note), (1, "ATLAS_TASK_UNKNOWN"))
-            # 存档保持：重读 JSON，id=1 hasReward=true，7003 +1
+            # 存档保持：重读 JSON，id=1 hasReward=true，23002 +1
             saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
             p2 = player_data.Player(**saved)
             t2 = {int(t["id"]): t for t in p2.hero_atlas_tasks}
             self.assertTrue(t2[1]["hasReward"])
             self.assertFalse(t2[2]["hasReward"])
-            self.assertEqual(player_data.item_count(p2, 30137), before + 1)
+            self.assertEqual(player_data.item_count(p2, 23002), before + 1)
 
     def test_trans_sacred_to_skill_point_1211(self):
         """Round 104（E4）：信物兑换技能点 1211 TransSacredObject2SkillPoint_C2S →

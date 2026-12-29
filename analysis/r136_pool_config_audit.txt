@@ -13,8 +13,10 @@ pool 10 不屈雄心 | type=4 | cost(f8)={1: 15, 3: 198, 4: 928} | featured(f16)
 pool 11 东洲龙影 | type=4 | cost(f8)={1: 15, 3: 198, 4: 928} | featured(f16)+1000=1014 | duration self=default 720 | f39=
 pool 12 神机妙策 | type=4 | cost(f8)={1: 15, 3: 198, 4: 928} | featured(f16)+1000=1011 | duration self=default 720 | f39=
 pool 13 征云武书 | type=4 | cost(f8)={1: 15, 3: 198, 4: 928} | featured(f16)+1000=1012 | duration self=default 720 | f39=
-pool 15 潜龙出渊 | type=4 | cost(f8)={1: 1, 3: 198, 4: 928} | featured(f16)+1000=1027 | duration self=120 | f39=1. 潜龙出渊奖池开服持续5日； / 2. 每5次招募必得传奇英雄。
-pool 16 潜龙出渊 | type=4 | cost(f8)={1: 1, 3: 198, 4: 928} | featured(f16)+1000=1027 | duration self=120 | f39=1. 潜龙出渊奖池开服持续5日； / 2. 每5次招募必得传奇英雄。
+pool 15 潜龙出渊 | type=4 | cost(f8)={1: 1, 3: 198, 4: 928} | featured(f16)+1000=1027 | duration self=120 | f39=1. 潜龙出渊奖池开服持续5日；
+ / 2. 每5次招募必得传奇英雄。
+pool 16 潜龙出渊 | type=4 | cost(f8)={1: 1, 3: 198, 4: 928} | featured(f16)+1000=1027 | duration self=120 | f39=1. 潜龙出渊奖池开服持续5日；
+ / 2. 每5次招募必得传奇英雄。
 pool 17 玲珑红颜 | type=4 | cost(f8)={1: 15, 3: 198, 4: 928} | featured(f16)+1000=1007 | duration self=default 720 | f39=
 pool 18 九州元功 | type=4 | cost(f8)={1: 15, 3: 198, 4: 928} | featured(f16)+1000=1006 | duration self=default 720 | f39=
 pool 19 新人特选 | type=4 | cost(f8)={1: 1, 3: 198, 4: 800} | featured(f16)+1000=1012 | duration self=720 | f39=在50抽内，必赠以下特选英雄中的一个： / 孙尚香、李广、廉颇、项楚、汉尼拔。 / 奖池持续时间为服务器开启后30天内。 / 新人特选奖池总计可抽取50次，抽取50次后卡池将自动隐藏。
@@ -24,4 +26,4 @@ pool 203 群雄卡包 | type=3 | cost(f8)={1: 15, 3: 398, 4: 2000} | featured(f1
 pool 414 雄绝千军 | type=4 | cost(f8)={1: 15, 3: 198, 4: 928} | featured(f16)+1000=1039 | duration self=default 720 | f39=
 pool 512 决胜千里 | type=4 | cost(f8)={1: 15, 3: 198, 4: 928} | featured(f16)+1000=1044 | duration self=default 720 | f39=
 pool 600 万里江山 | type=4 | cost(f8)={3: 1, 4: 5, 5: 39002} | featured(f16)+1000=1052 | duration self=168 | f39=1. 每5次招募必得传奇英雄。
-700 英杰招募: NOT IN OFFICIAL (self-built)
+500 传奇英杰: official row in story-65535 HeroRecruitGeneralPool_replace row 500 (R141 aligned; old self-built 700 removed)

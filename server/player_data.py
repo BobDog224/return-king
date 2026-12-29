@@ -3486,13 +3486,14 @@ ATLAS_TASK_DEFS: tuple[dict[str, Any], ...] = (
     {"id": 19, "quality": 4, "num": 19},
 )
 
-# 自建奖励映射：id -> [(itemId, num)]。官方 rewardId 无法读取（AOEPBIN），奖励内容为自建：
-# 传说档 帝国金币(30137, 品质5)×1；史诗档 霸主金币(30136, 品质4)×2（数量与列表显示一致）。
-# 注：客户端列表图标来自官方 showCfg.rewardId（胡须头像金币），与自建发放的道具图标不一致，
-# 待官方 AtlasRewardData 可解后再校正为官方奖励。
+# 奖励映射（Round 143 依据图标旁证对齐）：id -> [(itemId, num)]。官方 AtlasRewardData.rewardId
+# 仍不可读（AOEPBIN），但官方图鉴豪礼行图标（金/紫“胡须头像币”，数量 1/2）与 ItemConfData 的
+# 23002「通用传说信物」(q5，金) / 23001「通用史诗信物」(q4，紫) 背包图标一致（r2097 官方行 vs
+# r2121/r2122 背包详情）；原自建 30137 帝国金币 / 30136 霸主金币 图标（金卷纹/另一紫币）不匹配。
+# 故传说档 23002×1、史诗档 23001×2；档位阈值 num 仍为自建（官方 num 不可读）→ D9 官方对照仍 ⚠️。
 ATLAS_TASK_REWARDS: dict[int, list[tuple[int, int]]] = {
-    **{i: [(30137, 1)] for i in range(1, 11)},
-    **{i: [(30136, 2)] for i in range(13, 20)},
+    **{i: [(23002, 1)] for i in range(1, 11)},
+    **{i: [(23001, 2)] for i in range(13, 20)},
 }
 
 
@@ -3562,7 +3563,8 @@ def _hero_atlas_tasks(p: Player) -> list[dict[str, Any]]:
 def claim_hero_atlas_reward(p: Player, task_id: int) -> tuple[bool, str, dict[str, Any]]:
     """领取招募豪礼/图鉴奖励（1466 GrantAtlasReward_C2S）。
 
-    校验行存在、未领取、cur>=num；置 hasReward=true 并按自建映射发奖（add_item）。
+    校验行存在、未领取、cur>=num；置 hasReward=true 并按奖励映射发奖（add_item；R143 对齐
+    23002 通用传说信物×1 / 23001 通用史诗信物×2）。
     """
     rows = ensure_hero_atlas_tasks(p)
     row = next((t for t in rows if int(t.get("id", 0)) == int(task_id)), None)

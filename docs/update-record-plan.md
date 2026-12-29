@@ -1457,15 +1457,15 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 
 - 定位 `proto_Hero.isCollectorHero(34)`；沙箱为孙武(14)/兰陵王(27) 写 flag 后重登，传奇殿堂兰陵王锁定条消失（图 323/r1142），验证后清除注入（r1153）。
 - 「前往招募」→ `OpenHeroMainLotter(HRPT_YingJieRecruit=8)`，story-1004 无 type=8 池回退普通点将台（r1150）；枚举传奇战将 20 位与英杰详情（r1131/r1135）。（**R141 更正**：官方 type=8 池在 story-65535 replace 表 row 500「传奇英杰」，R141 已并入热更并实机，见 §137）
-- 自建 type=8 池 700 尝试：热更追加行 + 服务端券/抽卡/激活（1288 301→314B）；客户端报 `lotteryCfg 700 sceneId Error`（CfgCheck 缺 sceneId/scenePathId 辅助配置）→ 已回退热更表与池代码，重登无报错（r1153）。
+- 自建 type=8 池 700 尝试（历史 R98；R141 已改官方 500，700 已移除）：热更追加行 + 服务端券/抽卡/激活（1288 301→314B）；客户端报 `lotteryCfg 700 sceneId Error`（CfgCheck 缺 sceneId/scenePathId 辅助配置）→ 已回退热更表与池代码，重登无报错（r1153）。
 - 保留：`_hero_entry` field34、`activate_collector_hero`（+10 属性点/幂等）、`1812→1813+552`（仅单测）；新增 2 项测试 → 129 项全绿。
 - 普通万里江山单抽：39002×1、技能点 +10、技能卡“攻城战术”（r1152），未触发 1812。D18 仍 ⚠️；证据 `analysis/d18_collector_evidence.md`；图 321–325。
 
 ## 95. Round 99（2026-12-28）：D18 核心闭环——英杰招募+激活实机
 
-- 修复自建英杰池行 700：field16 改沿用 600 的 52 → CfgCheck 通过；点将台“前往招募”自动选中「英杰招募」（r1160/r1161，图 326）。
-- 服务端 700 池：2055 券单抽 1/五连 5；优先未拥有英杰（女帝 15 首位）；新英雄 5★、is_collector_hero=True、attr_point+10；券不足拒绝不抽不扣。
-- 实机 16:58:22 单抽：`492 pool=700 x1 spentItem 2055×1` → 493(41B)+552(7181B) → `PopupBox_NewHeroN`+`Menu_HeroLotteryVideo`（r1162）→ r1163“获得英雄女帝 / 女帝已激活传奇英杰状态”；r1164 券 0；r1166 传奇殿堂女帝去锁红星，陆逊/亚历山大仍锁；16:59:32 重登 r1167 保持；存档 hero15{1级,5★,attr 10,is_collector_hero:true}、2055 消耗、skill_points=310。
+- 修复自建英杰池行 700：field16 改沿用 600 的 52 → CfgCheck 通过；点将台“前往招募”自动选中「英杰招募」（r1160/r1161，图 326）。（历史 R98/R99；R141 已改官方 500）
+- 服务端 700 池：2055 券单抽 1/五连 5；优先未拥有英杰（女帝 15 首位）；新英雄 5★、is_collector_hero=True、attr_point+10；券不足拒绝不抽不扣。（历史 R98/R99；R141 已改官方 500）
+- 实机 16:58:22 单抽：`492 pool=700 x1 spentItem 2055×1` → 493(41B)+552(7181B) → `PopupBox_NewHeroN`+`Menu_HeroLotteryVideo`（r1162）→ r1163“获得英雄女帝 / 女帝已激活传奇英杰状态”；r1164 券 0；r1166 传奇殿堂女帝去锁红星，陆逊/亚历山大仍锁；16:59:32 重登 r1167 保持；存档 hero15{1级,5★,attr 10,is_collector_hero:true}、2055 消耗、skill_points=310。（历史 R98/R99；R141 已改官方 500）
 - 测试：新增 2 项 + 数量断言更新 → 131 项全绿；D18 核心标 ✅（自建池/美术沿用 600/仅单抽实机/五连未实机/战技页签空/秘宝仅 +10 属性点/1812 仅单测等边界保留）。
 - 证据 `analysis/d18_collector_evidence.md` §6；截图 326–330。
 
@@ -1478,7 +1478,7 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 
 ## 97. Round 101（2026-12-28）：D18 口径纠正（D18a/D18b，功能✅/官方对照⚠️）+ 五连/1812 边界
 
-- D18 拆分：D18a 兑换 1804/1805 ✅；D18b 英杰招募/激活 功能实机 ✅ / 官方等价 ⚠️（自建池 700/field16 复用 600 场景海报与美术/优先未拥有/单抽1五连5/激活+10 属性点均自建，官方池规则未知）；D18 总状态「功能 ✅ / 官方对照 ⚠️」。
+- D18 拆分：D18a 兑换 1804/1805 ✅；D18b 英杰招募/激活 功能实机 ✅ / 官方等价 ⚠️（**R141 已改官方 500「传奇英杰」**：type=8、名称传奇英杰、2055券 1/5、featured 26 赵云、57 英杰、移除 700、依赖 1379 热更；**概率/保底/优先顺序自建**；每日上限 200 已服务端强制 R142；官方 500 行无 f39）；D18 总状态「功能 ✅ / 官方对照 ⚠️」。
 - 五连：客户端 `Menu_HeroLotteryMain_UGUI` L103-114 对 `HRPT_YingJieRecruit` 隐藏 `m_BtnLotteryRight` → 无实机入口；新增五连协议级单测（5 券→5 抽，首抽女帝，5 英杰 5★/激活/属性+10，技能点+50，存档保持）→ 仅单测。
 - 1812：mem14/mem16 无 `ActiveCollectorHero` Lua 调用点，实机未发；激活由 492+552 field34 完成；1812/1813 仅单测。
 - 英杰秘宝仅 +10 属性点（+3% 伤害治疗/+1% 减伤未接战斗）；传奇/神策战技页签空。
@@ -1496,7 +1496,7 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 根因：`Menu_HeroCollect` L260/L625 `GetHeroCollectNetInfo(id)` → `HeroCollectData` 0x3c0e0e4da80 = `userAttr.heroInfo.atlasTask:Get()[id]`；补 `proto_HeroInfo.atlasTask(21)` 后不再报 nil。
 - 反推：17 行（传说 id 1–10 / 史诗 id 13–19）；顶部 x/max 的 max=max(num)；cur=已拥有英雄+技能按品质合并计数（现有 23 / 3）。
 - 服务端：`hero_collect_data.py`（品质映射）、`player_data.py`（atlasTask 下发/自建阈值与奖励/领奖校验）、`game_logic.py` 1466→1467+552；实机 id1（0801）、id13（080d）领奖弹窗、绿勾、重登保持（图 336–343）。
-- 自建边界：官方 AtlasRewardData AOEPBIN 不可读 → 阈值 1..10 / 1,2,3,5,8,12,19、奖励 30137×1 / 30136×2 自建；列表图标与发放道具不一致；VIP 招募权益未接；D9 = 功能实机 ✅ / 官方对照 ⚠️。
+- 自建边界：官方 AtlasRewardData AOEPBIN 不可读 → 阈值 1..10 / 1,2,3,5,8,12,19、奖励 30137×1 / 30136×2 当时自建；列表图标与发放道具不一致；VIP 招募权益未接；D9 = 功能实机 ✅ / 官方对照 ⚠️。（**R143 更新**：奖励已按图标旁证对齐 23002 通用传说信物×1 / 23001 通用史诗信物×2；阈值仍自建 ⚠️；见 §139）
 - 测试 134 项全绿（新增 test_hero_atlas_task_1466_grants_reward）；证据 analysis/d9_herocollect_evidence.md；README §74；清单 §BV。
 
 
@@ -1755,7 +1755,7 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 
 - 官方 552 (`official_rootattr_big/552_004.json`) heroRecruit.extroInfo 320 条：默认 before 0/next 橙 25/紫 5；池 2 before=1/next=24；池 4 橙 50（before0/next50）、紫 2/3；池 202 抽到英雄后 before0/next25。语义：before=已累计未出橙/紫，next=距下次必得还差，before+next=阈值。
 - 官方 f39 规则文本：600“每5次招募必得传奇英雄”；15/16“开服持续5日；每5次招募必得传奇英雄”；19“50抽内必赠5选1特选英雄、总计50次”。
-- 客户端：Menu_HeroLotteryMain L2369 仅 showTips==ShowNext/ZY 时显示 nextPurple/nextOrange 为“再抽N次必得”；可见池 600/700 为规则文本模式 → 计数对齐为数据/协议层（UI 未实机）。
+- 客户端：Menu_HeroLotteryMain L2369 仅 showTips==ShowNext/ZY 时显示 nextPurple/nextOrange 为“再抽N次必得”；可见池 600/500（R141 前 700） 为规则文本模式 → 计数对齐为数据/协议层（UI 未实机）。
 - 服务端：hero_recruit `_pity_cycle`（橙 25/池4=50、紫 5）、extro before=since%P/next=P-before；player_data 552 默认 0/25/5、当前池按 since 重算归一；1288 explicit 默认 25/5。
 - 实机：10:51:47 池 600 单抽 20056（未出英雄）→ 552 池 600 beforeO 3/nextO 22、beforeP 3/nextP 2；池 4 nextO 50；池 201 旧档 9/8 归一 0/25。
 - 测试：162→163 项 OK（+test_recruit_pity_counters_official_alignment_round133；显式 default (600,10,10)→(600,25,5)）。
@@ -1765,7 +1765,7 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 
 ## 130. Round 134（2026-12-29）：D10 连续招募协议——`continueRecruitNum` 货币/道具不足自动停止（协议+单测；未实机）
 
-- 入口线索：Menu_HeroLotteryMain L2646 CheckLotteryCnt(HRT_Continue)→PopupBox_HeroLotteryContinuous；HeroLotteryUtil L825 HRT_Continue/HRPT_Advanced/coinCost3/Three；可见池 600/700 仅普通招募+快速招募（图 546/r2059）→ 未实机。
+- 入口线索：Menu_HeroLotteryMain L2646 CheckLotteryCnt(HRT_Continue)→PopupBox_HeroLotteryContinuous；HeroLotteryUtil L825 HRT_Continue/HRPT_Advanced/coinCost3/Three；可见池 600/500（R141 前 700） 仅普通招募+快速招募（图 546/r2059）→ 未实机。
 - 服务端：_affordable_count 按 pool_cost（5连+单抽价）算可支付次数；recruit_type 4/6 或 continueNum>1 → min(30,continueNum)；不足只抽可支付次数并置 continue_stopped；0 次回 493 error（ITEM/RESOURCE/COIN_NOT_ENOUGH）不抽不扣；日志 continueReq/continueAct/continueStop。
 - 单测：test_continue_recruit_auto_stop_round134（池1 1200→2抽/1000；300→RESOURCE_NOT_ENOUGH；池2 1000/6→5抽/928→72；0→COIN_NOT_ENOUGH；池600 券2→2抽；券0→ITEM_NOT_ENOUGH；存档保持）；163→164 项 OK。
 - 实机：仅重启重连（10:55:39 Login_C2S，干净存档）；连续招募未实机（入口不可见、弹窗脚本未加载）。
@@ -1827,7 +1827,7 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 ## 137. Round 141（2026-12-29）：官方英杰池 500 纠错/对齐（D18b，实机）+ AOEPBIN 阻塞复核（D9/D18b）
 
 - 官方配置发现：pbin_story/data_story_65535/HeroRecruitGeneralPool_replace.pbin（330行）row 500 = {1:500,2:8,8:{3:1,4:5,5:2055},11:1000,12:传奇英杰,13:每次普通招募获得10点技能点，并赠送随机英雄或技能,15:4997,16:26,18:10,19:ui_n_menuhero,20:legend,28:3,36:200,38:1,40:99999,50:1026}；HeroRecruitGeneralConfig_replace(65535) 57 行传奇英杰（heroId 1–56+154）。story-1004 replace(115行) 无该行 → 此前“官方无 type=8 池”误判。
-- 实现：analysis/r141_patch_pool500_yingjie.py 把官方 500 行原样并入 server/hotfix/HeroRecruitGeneralPool_replace.pbin 并删旧 700 行（119行/88664B/md5 9301dd1d5f3612e75751267a6407da42；改前备份 _hotfix_before_r141_pool500.pbin）；hero_recruit YINGJIE_POOL_ID=500、POOL_GROUP[500]=1026（featured 26 赵云）、POOL_NAMES[500]=传奇英杰、POOL_COST_CFG[500]={item:2055,single:1,five:5}、MISSING_GROUP_POOL_IDS 700→500、YINGJIE_HERO_IDS=官方 57 名（前20实机枚举优先+其余37官方表序）；抽取/激活逻辑不变。
+- 实现：analysis/r141_patch_pool500_yingjie.py 把官方 500 行原样并入 server/hotfix/HeroRecruitGeneralPool_replace.pbin 并删旧 700 行（119行/88664B/md5 9301dd1d5f3612e75751267a6407da42；改前备份 _hotfix_before_r141_pool500.pbin）；hero_recruit YINGJIE_POOL_ID=500、POOL_GROUP[500]=1026（featured 26 赵云）、POOL_NAMES[500]=传奇英杰、POOL_COST_CFG[500]={item:2055,single:1,five:5}、MISSING_GROUP_POOL_IDS 700→500、YINGJIE_HERO_IDS=官方 57 名（前20实机枚举优先+其余37官方表序）；抽取/激活逻辑不变。（历史 R98/R99；R141 已改官方 500）
 - 单测 test_yingjie_official_pool500_config_round141（常量/57名单；热更表 row500 逐字段、700已删、600/201保留；单抽女帝1015+2055 5→4+is_collector_hero+attr_point=10；1288/1481 含500不含700；1337 含2000026/2000015；552 extroInfo 含500）；旧 yingjie 测试 note/列表/预览改 500；169→170 项 OK。
 - 实机：恢复干净档+注入2055×5 → 11:45:45 登录 552(8961B)+1379(73583B) → 设备 overlay md5 9301dd1d… 一致 → 回主城重进招募 11:46:39 1287→1288(315B) → 左侧「传奇英杰 可招募 5」/按钮「英杰招募 1（券）」/官方文案「每次传奇英杰招募必赠传奇英雄并激活该英雄的传奇英杰状态」/「今日招募次数上限：200」（图558/r2104）；券0时客户端弹「传奇英杰招募券不足」（r2103，未发492）；11:47:38 492 body=17 38004001100120001808480008f4035000 → 日志 RecruitHero pool=500 x1 spentItem={'item_id':2055,'amount':1} newHeroes=[154] orange=1 pity=0 skillPoint+10 pulls=[[(1154,1)]] → 493(41B) → 552(9296B) → 新英雄/视频页「获得英雄陆逊/陆逊已激活传奇英杰状态/陆逊5★英杰」（图559/r2106）；存档 extroByPool.500={gained1,total1,since0,sinceP0,pity0}、2055 5→4、英雄15→16、陆逊 is_collector_hero=true/attr_point=10/star5、sp 1350→1360；552 池500 0/25、0/5、gained1、idx1（600 fresh、201 保持 2/23）；11:48:19 重登保持；11:48:51 恢复干净档。
 - AOEPBIN 复核：AtlasRewardData.pbin(600B md5 a261e725…) / CollectorHeroConfData.pbin(25215B md5 803f3ab6…) APK 与设备缓存一致，AOEPBIN/AES-256-GCM（64B 头，plain 520·25135/stored 536·25151/salt 16B）；密钥需官方登录服务器凭证经 PbinKeyProvider.InstallServerToken+PbinKeyDerivation（HKDF AOE-PBIN-SERVER-ROOT-v1/AOE-PBIN-AESGCM-v1、23 int32、AOE-PBIN-AAD-v1）派生，沙盒无凭证；Frida 扫 rw- 12,869MB/5,063 区间解密表头 0 命中（仅类型名与 AOEPBIN 密文）；1GB Lua 堆（mem23）无 showCfg 明文行表；UI 数字全部来自服务端 atlasTask；CollectorHeroConfData 字段为殿堂/激活配置、不含英杰池规则。D9 官方阈值/奖励仍 ⚠️；D18b 官方池已对齐、概率/保底/优先顺序仍自建 ⚠️。
@@ -1844,3 +1844,13 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 证据：analysis/r142_yingjie_daily_limit_and_wish_recheck_evidence.md、r142_yingjie_daily_live_log.txt（13行）、_save_before_r142_yingjie_daily.json、图560–562、README §113、清单 §CS Round 142。
 - 边界：客户端未本地化上限文案（通用 protoId:492 errorCode:1）；今日上限200为静态文案；本地日历日；五连隐藏仅单测；f40=99999总上限未强制；跨日仅单测；心愿仅复核未实现。
 - 下一批：D10 心愿池接入（26池+Wish表+2199/2205+实机）→ D9 官方奖励/阈值（AOEPBIN ⚠️）→ D13 悬项 → D15/D16。
+
+## 139. Round 143（2026-12-29）：清单/D18b 状态列与旧句修正（700/type=8）+ D9 图鉴领奖奖励按图标旁证对齐（实机）
+
+- 状态列修正：D18 状态列「英杰池 700 为自建方案」、D18b「自建英杰池 700」→ 官方 500「传奇英杰」事实（type=8、名称传奇英杰、2055 券 1/5、featured 26 赵云、57 英杰、每日上限 200 已服务端强制(R142；R141 时仅客户端展示)；概率/保底/优先顺序自建；700 已移除、依赖 1379 热更）；D18/D18b 正文 R99 段/自建 700 描述加历史标记并补官方 500 事实。
+- 旧句清理：清单/README/update-record 中 `可见池 600/700`→`600/500（R141 前 700）`、`hotfix=replace+{201,202,203,700}`→`{201,202,203,500}`、`700 英杰招募官方无行（自建）`→`500 传奇英杰官方行在 story-65535`、`700 英杰招募：…`→`500 传奇英杰（R141 前自建 700；…）`；R98/R99 历史段逐条加「历史/R141 已改官方 500」；d18 证据顶部加当前状态横幅；d8c/r133/r134/r136 证据同步修正；保留的「官方无 type=8」仅纠错语境。收尾一致性 grep 加入 700/type=8/英杰池。
+- D9 奖励对齐（图标旁证）：官方图鉴豪礼行图标（金/紫“胡须头像币”×1/×2，r2097/r2124）与 ItemConfData 23002 通用传说信物(q5,金)/23001 通用史诗信物(q4,紫) 背包图标一致（r2121/r2122）；原自建 30137/30136 图标不一致。player_data.ATLAS_TASK_REWARDS 改 {1..10:[(23002,1)]},{13..19:[(23001,2)]}；单测 test_hero_atlas_task_1466_grants_reward 更新（id1→[(23002,1)]；新增 id13→[(23001,2)]）；171 项 OK。
+- 实机（图 563–567；r143_d9_reward_icon_live_log.txt 12 行）：进度豪礼页（图563/r2124）→ 12:02:54 领取 id=3（1466 body=2 0803）→ 日志 GrantAtlasReward id=3 granted=[{'id': 23002, 'n': 1}] → 弹窗金胡须头像币×1（图564/r2125）→ 12:03:09 领取 id=14（080e）→ GrantAtlasReward id=14 granted=[{'id': 23001, 'n': 2}] → 弹窗紫胡须头像币×2（图565/r2126）→ 存档 hasReward id1/2/3/13/14=true、items 23001 2→4、23002 1→2、旧 30136=30137=2 未动 → 12:03:38 重登保持（552 8981B、atlasTask id3/id14 hasReward=1、17 行）→ 12:04:08 恢复干净档（15 英雄/无 23001/23002/30136=30137=2/claimed 仅 1,2,13/金币 1000000019）。
+- 边界：奖励道具为图标旁证（非 AtlasRewardData 直读；官方 rewardId 数值仍未知）；档位阈值 num 仍自建 → D9 官方对照仍 ⚠️；图 566/567 为注入态（已恢复干净档）。R142 英杰每日上限 200 已完成实机（§138；即监督“下一批”项）。
+- 证据：analysis/r143_checklist_corrections_d9_reward_icon_evidence.md、r143_d9_reward_icon_live_log.txt（12 行）、图 563–567、README §114、清单 §CS Round 143。
+- 下一批：D10 心愿池接入（26 池 319..549+WishRecruitControlConfig+2199/2205+实机）；奖池推荐/复刻日历；D13 悬项；D15/D16。
