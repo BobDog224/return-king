@@ -4859,6 +4859,125 @@ class EconomyTests(unittest.TestCase):
             states = p.hero_recruit["extroByPool"]
             self.assertEqual((states["201"]["sinceOrange"], states["201"]["sincePurple"]), (2, 2))
 
+    def test_pool19_newbie_special_guarantee_round138(self):
+        """Round 138：池 19「新人特选」官方 f39 —— 总计可抽 50 次（50 次后卡池隐藏/拒抽 RECRUIT_LIMIT）；
+        50 抽内必赠特选英雄之一（孙尚香40/李广48/廉颇58/项楚7/汉尼拔23；未拥有优先→新英雄卡；已有→信物）。
+        """
+        import tempfile
+        from unittest import mock
+
+        def body(pool: int, rtype: int = 1, cont: int = 0) -> bytes:
+            return (
+                proto.vint(1, pool)
+                + proto.vint(2, rtype)
+                + proto.vint(6, cont)
+                + proto.vint(7, 0)
+                + proto.vint(8, 0)
+            )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state,
+                make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)),
+            )
+            p = state.player
+            p.coins["1"] = 10_000_000  # 池 19 金币（198/单抽、800/5连）
+            p.hero_recruit = dict(p.hero_recruit or {})
+            p.hero_recruit["extroByPool"] = {
+                "19": {
+                    "gainedOrange": 0,
+                    "totalRecruitCnt": 48,
+                    "sinceOrange": 48,
+                    "sincePurple": 0,
+                    "pityOrange": 0,
+                    "specialGranted": False,
+                }
+            }
+            # 5 连请求：余量仅 2 → 只抽 2 次；第 50 抽（本批最后一抽）强制特选英雄
+            with mock.patch.object(hero_recruit, "_draw_one", return_value=[(20053, 1)]):
+                r = game_logic.handle_message(state, make_frame(492, 2, body(19, 2, 0)))
+            self.assertEqual([x.msg_type for x in r], [493, 552], [x.note for x in r])
+            self.assertEqual(r[0].error_code, 0)
+            s = proto.as_dict(r[0].body)
+            pulls = s.get(1, [])
+            self.assertEqual(len(pulls), 2)  # 50 抽上限自动截断 5→2
+            last_items = [
+                proto.first_varint(proto.as_dict(x), 1)
+                for x in proto.as_dict(list(pulls)[1]).get(1, [])
+            ]
+            self.assertIn(1040, last_items)  # 孙尚香英雄卡（未拥有优先，列表首位）
+            self.assertTrue(any(int(h["id"]) == 40 for h in p.heroes))  # 新英雄已激活
+            st = p.hero_recruit["extroByPool"]["19"]
+            self.assertEqual(st["totalRecruitCnt"], 50)
+            self.assertTrue(st["specialGranted"])
+            self.assertEqual(st["sinceOrange"], 0)  # 第 50 抽得到特选英雄卡 → 橙累计重置
+            self.assertEqual(st["gainedOrange"], 1)
+            self.assertEqual(int(p.coins["1"]), 10_000_000 - 198 * 2)  # 2 单抽价
+            # 552 extroInfo：池 19 由自身状态派生（50%25=0 → before 0/next 25；gained 1；recruitIndex 50）
+            ua = proto.as_dict(player_data.build_user_attr(p))
+            hi = proto.as_dict(proto.first_bytes(ua, 25) or b"")
+            hr = proto.as_dict(proto.first_bytes(hi, 2) or b"")
+            ex = {proto.first_varint(proto.as_dict(x), 1): proto.as_dict(x) for x in hr.get(26, [])}
+            self.assertEqual(proto.first_varint(ex[19], 2, 0), 1)  # gainedOrange
+            self.assertEqual(proto.first_varint(ex[19], 3, 0), 50)  # recruitIndex
+            self.assertEqual(proto.first_varint(ex[19], 4, 0), 0)  # beforeOrange
+            self.assertEqual(proto.first_varint(ex[19], 7, 0), 25)  # nextOrange
+            self.assertEqual(proto.first_varint(ex[600], 3, 0), 0)  # 其它池不受影响
+            # 已达 50 抽上限：再抽 → 493 error RECRUIT_LIMIT，不抽不扣、计数不变
+            bal = int(p.coins["1"])
+            with mock.patch.object(hero_recruit, "_draw_one", return_value=[(20053, 1)]):
+                r = game_logic.handle_message(state, make_frame(492, 3, body(19, 1, 0)))
+            self.assertEqual([x.msg_type for x in r], [493], [x.note for x in r])
+            self.assertEqual((r[0].error_code, r[0].note), (1, "RECRUIT_LIMIT"))
+            self.assertEqual(int(p.coins["1"]), bal)
+            self.assertEqual(p.hero_recruit["extroByPool"]["19"]["totalRecruitCnt"], 50)
+            # 存档保持
+            import json
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            st2 = saved["hero_recruit"]["extroByPool"]["19"]
+            self.assertEqual(st2["totalRecruitCnt"], 50)
+            self.assertTrue(st2["specialGranted"])
+
+        # --- 第 49 抽后单抽 1 次：第 50 抽必赠特选英雄；已拥有孙尚香(40)/项楚(7) → 选未拥有首个（李广 48）---
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state,
+                make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387)),
+            )
+            p = state.player
+            p.coins["1"] = 10_000_000
+            hero_recruit.ensure_hero(p, 7)  # 项楚已拥有 → 跳过
+            hero_recruit.ensure_hero(p, 40)  # 孙尚香已拥有 → 跳过
+            self.assertTrue(any(int(h["id"]) == 7 for h in p.heroes))
+            p.hero_recruit = dict(p.hero_recruit or {})
+            p.hero_recruit["extroByPool"] = {
+                "19": {
+                    "gainedOrange": 0,
+                    "totalRecruitCnt": 49,
+                    "sinceOrange": 49,
+                    "sincePurple": 0,
+                    "pityOrange": 0,
+                    "specialGranted": False,
+                }
+            }
+            with mock.patch.object(hero_recruit, "_draw_one", return_value=[(20053, 1)]):
+                r = game_logic.handle_message(state, make_frame(492, 4, body(19, 1, 0)))
+            self.assertEqual([x.msg_type for x in r], [493, 552], [x.note for x in r])
+            s = proto.as_dict(r[0].body)
+            last_items = [
+                proto.first_varint(proto.as_dict(x), 1)
+                for x in proto.as_dict(list(s.get(1, []))[0]).get(1, [])
+            ]
+            self.assertIn(1048, last_items)  # 李广卡（未拥有优先；孙尚香/项楚已拥有被跳过）
+            self.assertTrue(any(int(h["id"]) == 48 for h in p.heroes))
+            st = p.hero_recruit["extroByPool"]["19"]
+            self.assertEqual(st["totalRecruitCnt"], 50)
+            self.assertTrue(st["specialGranted"])
+
     def test_lord_setting_502_503_persists_and_user_attr_setting_info(self):
         """Round 107（E4b/D10）：502 LordSettingInfoSet → 503 echo + 552；设置写入
         userAttr.settingInfo(45)，重登/重载保持。

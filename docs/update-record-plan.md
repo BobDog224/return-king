@@ -1796,3 +1796,12 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 实机：注入 A=600 since2、B=15 fresh → 11:05:01 登录 552 A 2/23、2/3；B 0/25、0/5 → 11:05:20 A 池单抽 20058（orange=0,pity=3）→ 抽后 552 A 3/22、3/2；B 仍 0/25、0/5；存档 extroByPool.600 since3/total43/pity3、15 不变 → 11:05:49 重登保持 → 恢复干净存档 11:06:10。
 - 证据：analysis/r137_perpool_extro_evidence.md、r137_perpool_live_log.txt、r137_552_login_pre_hex.txt、r137_552_after_pull_hex.txt、图 550–551、README §108、清单 §CS Round 137。
 - 边界：每池 gained/recruitIndex 语义自建；552 仅 25 池（官方 320 条）；抽卡保底/概率仍自建。
+
+## 134. Round 138（2026-12-29）：池 19「新人特选」官方 f39 规则——50 抽上限 + 第 50 抽必赠特选英雄（实机）
+
+- 规则：50 抽内必赠特选英雄之一（孙尚香/李广/廉颇/项楚/汉尼拔）；总计可抽 50 次。
+- 实现：NEWBIE_SPECIAL_POOL_ID=19/MAX_PULLS=50/HERO_IDS=(40,48,58,7,23)；recruit_hero 按池 19 累计截断 + 达 50 抽 RECRUIT_LIMIT；第 50 抽强制特选英雄卡（未拥有优先→卡 1040/1048/1058/1007/1023；已有→信物）；specialGranted；日志 limitStop/specialHero。
+- 单测 test_pool19_newbie_special_guarantee_round138（total48 五连→2 抽+孙尚香 1040；再抽 RECRUIT_LIMIT；total49 单抽且孙/项已拥有→李广 1048）；166→167 项 OK。
+- 实机：注入 total=48 → 新人特选「招募5次」→ 金币确认 → 11:10:17 日志 `RecruitHero pool=19 x2 … newHeroes=[40] orange=1 pulls=[[(20057,1)],[(1040,1)]] limitStop=True specialHero=40` → 结果页 2 张含孙尚香（新 5★，图 552/r2078）；存档 extroByPool.19 total50/specialGranted true/gained1；金币 −396；552 池 19 gained1/idx50/before0/next25 → 11:11:11 再抽 RECRUIT_LIMIT（图 553/r2079），存档不变 → 11:11:46 重登保持 → 恢复干净存档 11:11:59。
+- 证据：analysis/r138_pool19_special_evidence.md、r138_pool19_live_log.txt（9 行）、图 552–553、README §109、清单 §CS Round 138。
+- 边界：第 50 抽触发；候选/未拥有优先自建；每5次必得传奇（600/15/16）与 10次必赠史诗或传奇未重做。

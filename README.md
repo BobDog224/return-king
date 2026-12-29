@@ -1507,3 +1507,13 @@ python -m unittest discover -s server\tests -v
 - **边界**：gainedOrange/recruitIndex 每池语义为自建解释；552 仅下发 `POOL_GROUP` 25 池（官方 320 条）；抽卡保底/概率仍自建（每 5 次必得传奇/池 19 50 抽特选/每次必赠史诗或传奇未重做）；R136 已修池 19 时长 30 天（720h）。
 - **证据**：`analysis/r137_perpool_extro_evidence.md`、`analysis/r137_perpool_live_log.txt`、`analysis/r137_552_login_pre_hex.txt`、`analysis/r137_552_after_pull_hex.txt`、图 550–551、清单 §CS Round 137。
 - **下一批**：按官方 f39/保底规则实现池 19「50 抽内必得特选（5 选 1）」与「每 5 次必得传奇英雄」保底 → D9/D18b（AOEPBIN 阻塞复核）→ D13 悬项 → D15/D16。
+
+## 109. Round 138（2026-12-29）：池 19「新人特选」官方 f39 规则实现——50 抽上限 + 第 50 抽必赠特选英雄（实机）
+
+- **官方 f39**：50 抽内必赠特选英雄之一（孙尚香/李广/廉颇/项楚/汉尼拔）；总计可抽 50 次，抽满后卡池自动隐藏（客户端页面显示「特选英雄 50次内必得 / 剩余次数 50/50 / 招募5次 800 -20% / 10次必赠史诗或传奇 / 50次必赠特选传奇英雄」）。
+- **服务端**：`NEWBIE_SPECIAL_POOL_ID=19`、`NEWBIE_SPECIAL_MAX_PULLS=50`、`NEWBIE_SPECIAL_HERO_IDS=(40,48,58,7,23)`；`recruit_hero`：按池 19 独立累计截断（`count>remain` → 只抽 remain、`limit_stop=True`）；`remain<=0` → 493 error `RECRUIT_LIMIT`（不抽不扣）；第 50 抽强制特选英雄卡（`_grant_hero_card_item`：未拥有优先→`ensure_hero`+卡道具 1040/1048/1058/1007/1023；已有→信物）；`specialGranted` 每池一次；`_fresh_pool_state`/状态写入/info/日志（`limitStop/specialHero`）同步。
+- **单测（166→167 项 OK）**：`test_pool19_newbie_special_guarantee_round138`：total=48 五连（800 金币）→ 截断为 2 抽、末抽 1040 孙尚香、`newHeroes=[40]`、`extroByPool.19={total50,specialGranted true,gained1,since0}`、金币 −396、552 池 19 `gained1/idx50/before0/next25`、池 600 不变；再抽 → `RECRUIT_LIMIT`；total=49 单抽且孙尚香/项楚已拥有 → 强制李广 1048。
+- **实机（图 552–553；`analysis/r138_pool19_live_log.txt` 9 行）**：备份 `_save_before_r138_pool19.json`，注入池 19 total=48 → 11:09:20 重连 → 新人特选 →「招募5次」→ 金币确认（800）→ 11:10:17 `492 body=16 38004001100220001804480008135000` → 日志 `RecruitHero pool=19 x2 … spentGold=396 newHeroes=[40] orange=1 pity=0 skillPoint+20 pulls=[[(20057,1)],[(1040,1)]] continueAct=2 limitStop=True specialHero=40` → 结果页 **2 张：谋略训练 + 孙尚香（新 5★）**（图 552/r2078）；存档 `extroByPool.19={gained1,total50,since0,specialGranted true}`、英雄 15→16、金币 1000000019→999999623 → 11:11:11 再抽 → `RecruitHero rejected pool=19 x0: RECRUIT_LIMIT` → 493 error（图 553/r2079），存档不变 → 11:11:46 重登保持 → 恢复干净存档 11:11:59 重连。
+- **边界**：第 50 抽触发（“不晚于 50 抽”）；候选/未拥有优先为自建；「每5次招募必得传奇英雄」（600/15/16）与「10次必赠史诗或传奇」未按官方重做（自建 5 抽/10 抽保底）；客户端“剩余次数 50/50”为客户端展示。
+- **证据**：`analysis/r138_pool19_special_evidence.md`、`analysis/r138_pool19_live_log.txt`、图 552–553、清单 §CS Round 138。
+- **下一批**：实现「每5次招募必得传奇英雄」（600/15/16，必得 5★）与「10次必赠史诗或传奇」口径核对 → D9/D18b（AOEPBIN 阻塞复核）→ D13 悬项 → D15/D16。

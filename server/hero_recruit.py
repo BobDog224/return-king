@@ -66,8 +66,20 @@ def _pity_cycle(pool_id: int) -> tuple[int, int]:
 
 
 def _fresh_pool_state() -> dict[str, Any]:
-    """Round 137：单池保底/累计状态（每池独立 sinceOrange/sincePurple/pityOrange/totalRecruitCnt/gainedOrange）。"""
-    return {"gainedOrange": 0, "totalRecruitCnt": 0, "sinceOrange": 0, "sincePurple": 0, "pityOrange": 0}
+    """Round 137：单池保底/累计状态（每池独立 sinceOrange/sincePurple/pityOrange/totalRecruitCnt/gainedOrange）。
+    Round 138：specialGranted —— 池 19 的“50 抽内必赠特选英雄”是否已发放。"""
+    return {"gainedOrange": 0, "totalRecruitCnt": 0, "sinceOrange": 0, "sincePurple": 0, "pityOrange": 0, "specialGranted": False}
+
+
+def _grant_hero_card_item(p: Any, hero_id: int) -> tuple[int, int]:
+    """Round 138：发放指定英雄卡（未拥有→对应英雄卡道具 id 并解锁英雄；已拥有→信物 19000+heroId）。"""
+    hero_id = int(hero_id)
+    if any(int(h.get("id", 0)) == hero_id for h in p.heroes):
+        return (19000 + hero_id, 1)
+    ensure_hero(p, hero_id)
+    cards = player_data.HERO_CARD_ITEMS.get(hero_id) or []
+    cid = int(cards[0]) if cards else (1000 + hero_id)
+    return (cid, 1)
 
 
 def get_extro_states(rec: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -246,6 +258,12 @@ RECRUIT_HERO_IDS: tuple[int, ...] = tuple(
     dict.fromkeys(FEATURED_HEROES + (41, 201, 4, 14, 16, 18))
 )
 MAX_RECRUIT_COUNT = 30
+# Round 138（池 19「新人特选」官方 f39 规则）：奖池“在50抽内，必赠以下特选英雄中的一个：孙尚香、李广、
+# 廉颇、项楚、汉尼拔”“总计可抽取50次，抽取50次后卡池将自动隐藏”。服务端以池独立累计 totalRecruitCnt 计：
+# 第 50 抽必赠 5 选 1 特选英雄卡（未拥有优先→新英雄；已有→信物），达到 50 抽后拒绝再抽（RECRUIT_LIMIT）。
+NEWBIE_SPECIAL_POOL_ID = 19
+NEWBIE_SPECIAL_MAX_PULLS = 50
+NEWBIE_SPECIAL_HERO_IDS: tuple[int, ...] = (40, 48, 58, 7, 23)  # 孙尚香/李广/廉颇/项楚/汉尼拔
 
 
 def _featured_hero(pool_id: int) -> int:
@@ -729,6 +747,37 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
                     "continue_stopped": True,
                 }
             count = _afford
+    # Round 138（池 19 官方 f39）：总计可抽 50 次；达到上限拒绝（RECRUIT_LIMIT 不抽不扣），超出余量按余量执行。
+    _newbie_cap_stopped = False
+    if int(pool_id) == NEWBIE_SPECIAL_POOL_ID:
+        _cap_rec = p.hero_recruit if isinstance(p.hero_recruit, dict) else {}
+        _cap_state = get_extro_states(_cap_rec).setdefault(str(int(pool_id)), _fresh_pool_state())
+        _nb_before = int(_cap_state.get("totalRecruitCnt", 0) or 0)
+        _nb_remain = max(0, NEWBIE_SPECIAL_MAX_PULLS - _nb_before)
+        if _nb_remain <= 0:
+            return {
+                "error": "RECRUIT_LIMIT",
+                "pool_id": int(pool_id),
+                "count": 0,
+                "body": b"",
+                "pulls": [],
+                "new_heroes": [],
+                "gained_skill_point": 0,
+                "pay_mode": int(pay_mode or 0),
+                "is_free": is_free,
+                "spent_coin": {"coin_id": 0, "amount": 0},
+                "spent_resource": {"resource_id": 0, "amount": 0},
+                "spent_item": {"item_id": 0, "amount": 0},
+                "spent_silver": 0,
+                "spent_gold": 0,
+                "gain_orange": 0,
+                "pity": 0,
+                "continue_requested": continue_requested,
+                "continue_stopped": True,
+            }
+        if count > _nb_remain:
+            count = _nb_remain
+            _newbie_cap_stopped = True
     if int(pool_id) == YINGJIE_POOL_ID:
         # 英杰招募：必须先有足够传奇英杰招募券（2055），不足则拒绝且不抽卡/不扣券。
         need = pool_cost(pool_id, count)
@@ -782,6 +831,19 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
             # 之前用 _ensure_card(p, featured) 在 featured 已拥有时会改送“其它未拥有英雄”，
             # 等于 10 连 featured 保底失效（测试偶发失败暴露）。
             pulls[0] = [_apply_hero_card(p, featured)]
+    # Round 138（池 19 官方 f39）：第 50 抽必赠特选英雄之一（未拥有优先；已有→信物；每池仅一次）。
+    _newbie_special_hero = 0
+    if int(pool_id) == NEWBIE_SPECIAL_POOL_ID:
+        _nb_total_after = int(_pity_state.get("totalRecruitCnt", 0) or 0) + int(count)
+        if _nb_total_after >= NEWBIE_SPECIAL_MAX_PULLS and not bool(_pity_state.get("specialGranted", False)):
+            _cands = [
+                h for h in NEWBIE_SPECIAL_HERO_IDS
+                if not any(int(x.get("id", 0)) == h for x in p.heroes)
+            ]
+            _pick = _cands[0] if _cands else NEWBIE_SPECIAL_HERO_IDS[0]
+            pulls[-1] = [_grant_hero_card_item(p, _pick)]
+            _newbie_special_hero = int(_pick)
+            _pity_state["specialGranted"] = True
     # recompute new heroes after guarantees (cards may have added heroes)
     new_heroes = [int(h.get("id", 0)) for h in p.heroes if int(h.get("id", 0)) not in before]
     orange_gained = sum(1 for pull in pulls for iid, _n in pull if _is_card(iid))
@@ -907,6 +969,7 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
         "sinceOrange": int(after_orange),
         "sincePurple": int(after_purple),
         "pityOrange": int(pity_after),
+        "specialGranted": bool(_pity_state.get("specialGranted", False)),
     }
     rec["extroByPool"] = states
     rec["extro"] = extro  # 兼容镜像：最近一次抽卡池记录（权威状态为 extroByPool）
@@ -973,6 +1036,8 @@ def recruit_hero(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
         "auto_stage_info": stage_res["info"],
         "continue_requested": continue_requested,
         "continue_stopped": continue_stopped,
+        "special_hero": int(_newbie_special_hero),
+        "limit_stopped": bool(_newbie_cap_stopped),
     }
 
 
