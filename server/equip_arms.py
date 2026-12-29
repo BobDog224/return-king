@@ -153,3 +153,69 @@ def unequip(p: Any, hero_id: int) -> dict[str, Any]:
             removed += 1
     h.pop("last_equip_arm_id", None)
     return {"ok": True, "error": "", "body": b"", "hero_id": hero_id, "removed": removed}
+
+
+def _item_array(mapping: dict[int, int]) -> bytes:
+    """ItemArray {1: repeated ItemInfo{1:itemId, 2:itemNum}}。"""
+    out = bytearray()
+    for iid, num in mapping.items():
+        if int(iid) > 0 and int(num) > 0:
+            out += proto.message(1, proto.vint(1, int(iid)) + proto.vint(2, int(num)))
+    return bytes(out)
+
+
+def reset_arm(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
+    """处理 3659 ResetArms_C2S（R161 实抓 `0802` = {1: armsId=2}）→ 3660。
+
+    客户端：装备详情左下重置图标 → PopupBox_EquipageResetRight（按 refiningInfo/curveInfo/stoneInfo
+    显示“培养消耗”）→「重置」→ 确认弹窗 → 3659；成功弹 PopupBox_EquipageResetSucc（显示返还道具）。
+    自建规则 ⚠️（官方返还公式在 AOEPBIN/配置未完全还原）：
+      - itemRetRefining = refiningInfo.usingCoreInfo[].coreItemInfo[]（精炼已消耗，原样返还）
+      - itemRet = curveInfo.totalCurveCosts[]（雕纹材料返还；符文石仅卸下）
+      - 重置后清空 refiningInfo / curveInfo / attrGroup / stoneInfo；返还道具加回背包 p.items
+      - 冷却/次数（赛季前 2 次免费等）未实现；不校验冷却。
+    """
+    arms_id = int(proto.first_varint(fields, 1, 0) or 0)
+    arm = _arm_by_uid(p, arms_id)
+    if arm is None:
+        return _fail("ARM_NOT_FOUND", arms_id=arms_id)
+    ret_general: dict[int, int] = {}
+    ret_refining: dict[int, int] = {}
+
+    def _add(book: dict[int, int], iid: int, num: int) -> None:
+        if iid > 0 and num > 0:
+            book[iid] = book.get(iid, 0) + num
+
+    ri = arm.get("refiningInfo") if isinstance(arm.get("refiningInfo"), dict) else {}
+    for u in ri.get("usingCoreInfo") or []:
+        if not isinstance(u, dict):
+            continue
+        for c in u.get("coreItemInfo") or []:
+            if isinstance(c, dict):
+                _add(ret_refining, int(c.get("itemId", 0) or 0), int(c.get("num", 0) or 0))
+    ci = arm.get("curveInfo") if isinstance(arm.get("curveInfo"), dict) else {}
+    for g in ci.get("totalCurveCosts") or []:
+        if isinstance(g, dict):
+            _add(ret_general, int(g.get("itemId", 0) or 0), int(g.get("num", 0) or 0))
+
+    for key in ("refiningInfo", "curveInfo", "attrGroup", "stoneInfo"):
+        arm.pop(key, None)
+    # 返还道具入背包（p.items 为目标 id 计数）
+    items = getattr(p, "items", None)
+    if isinstance(items, dict):
+        for iid, num in list(ret_general.items()) + list(ret_refining.items()):
+            items[iid] = int(items.get(iid, 0) or 0) + num
+    body = b""
+    if ret_general:
+        body += proto.message(1, _item_array(ret_general))
+    if ret_refining:
+        body += proto.message(2, _item_array(ret_refining))
+    return {
+        "ok": True,
+        "error": "",
+        "body": body,
+        "arms_id": arms_id,
+        "confId": int(arm.get("confId", 0) or 0),
+        "itemRet": ret_general,
+        "itemRetRefining": ret_refining,
+    }

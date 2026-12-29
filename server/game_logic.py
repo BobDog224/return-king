@@ -3276,6 +3276,28 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf(equip arms)"),
         ]
 
+    if t == 3659:  # ResetArms_C2S {1: armsId} -> 3660 {1: itemRet, 2: itemRetRefining}
+        # Round 161（D16）：装备详情左下重置图标 → PopupBox_EquipageResetRight →「重置」→ 确认 → 实抓
+        # 3659 body `0802` = {1: armsId=2}；成功弹 PopupBox_EquipageResetSucc（显示返还道具）。
+        # 自建：itemRetRefining=usingCoreInfo.coreItemInfo；itemRet=curveInfo.totalCurveCosts；清空培养字段并返还入包。
+        player = _ensure_player(state)
+        info = equip_arms.reset_arm(player, proto.as_dict(body))
+        if not info.get("ok"):
+            log.info("ResetArms rejected armsId=%s: %s", info.get("arms_id"), info.get("error"))
+            return [Reply(3660, b"", note=str(info.get("error") or "reset-rejected"), error_code=1, error_msg=str(info.get("error") or ""))]
+        state.store.save(player)
+        log.info(
+            "ResetArms ok armsId=%s confId=%s itemRet=%s itemRetRefining=%s",
+            info.get("arms_id"),
+            info.get("confId"),
+            info.get("itemRet"),
+            info.get("itemRetRefining"),
+        )
+        return [
+            Reply(3660, info["body"], note=f"reset-arms uid={info.get('arms_id')}"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf(reset arms)"),
+        ]
+
     if t == 3989:  # GetShowTimeArms_C2S (空) -> 3990 {1: repeated int32 armsId}
         # Round 151（D16）：装备列表/详情/锻造场景的 3D 展示轮询 GetShowTimeArms。
         # 实机：R150 窗口客户端发 3989 共 180 次（每次开装备列表/详情/锻造台时轮询），服务端原回

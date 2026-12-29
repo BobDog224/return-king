@@ -9288,6 +9288,52 @@ class Round159EquipArmsTests(unittest.TestCase):
             self.assertEqual(r[0].error_code, 0)
             self.assertEqual(int(p.hero_arms[1]["equippedHeroId"]), 18)
 
+    def test_reset_arms_round161(self):
+        """Round 161：装备重置 3659（实抓 body `0802` = {1: armsId=2}）→ 3660 itemRet/itemRetRefining + 清空培养字段。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            self._prep(p)
+            p.hero_arms[1]["refiningInfo"] = {
+                "curNodeId": 101,
+                "unlockedNodeId": [101],
+                "usingCoreInfo": [{"nodeId": 101, "coreItemInfo": [{"itemId": 25034, "num": 1}]}],
+            }
+            p.hero_arms[1]["curveInfo"] = {"totalCurveCosts": [{"itemId": 25035, "num": 2}]}
+            p.hero_arms[1]["attrGroup"] = [{"attGroupId": 1, "attId": 1}]
+            before34 = int(p.items.get(25034, 0) or 0)
+            before35 = int(p.items.get(25035, 0) or 0)
+            r = game_logic.handle_message(state, make_frame(3659, 30, proto.vint(1, 2)))
+            self.assertEqual([x.msg_type for x in r], [3660, 552])
+            self.assertEqual(r[0].error_code, 0)
+            b = proto.as_dict(r[0].body)
+            ret = proto.as_dict(proto.first_bytes(b, 1))
+            ref = proto.as_dict(proto.first_bytes(b, 2))
+
+            def items_of(arr):
+                out = {}
+                for raw in arr.get(1, []):
+                    m = proto.as_dict(bytes(raw))
+                    out[int(proto.first_varint(m, 1))] = int(proto.first_varint(m, 2))
+                return out
+
+            self.assertEqual(items_of(ret), {25035: 2})
+            self.assertEqual(items_of(ref), {25034: 1})
+            arm = p.hero_arms[1]
+            for k in ("refiningInfo", "curveInfo", "attrGroup", "stoneInfo"):
+                self.assertNotIn(k, arm, k)
+            self.assertEqual(int(p.items.get(25034, 0) or 0), before34 + 1)
+            self.assertEqual(int(p.items.get(25035, 0) or 0), before35 + 2)
+            # 552 下发：uid2 不再带 refiningInfo(7)/attrGroup(6)
+            am = self._arm_map(p)
+            self.assertNotIn(7, am[2])
+            self.assertNotIn(6, am[2])
+            reloaded = store.reload(int(p.uid))
+            self.assertNotIn("refiningInfo", reloaded.hero_arms[1])
+            # 未知装备 → 仅 3660 errorCode=1，不改存档
+            r = game_logic.handle_message(state, make_frame(3659, 31, proto.vint(1, 999)))
+            self.assertEqual([x.msg_type for x in r], [3660])
+            self.assertEqual(r[0].error_code, 1)
+
 
 class Round152ReplicaCalendarPoolTests(unittest.TestCase):
     """Round 152（D10 复刻日历/奖池推荐）：热更表补齐复刻日历时间线引用的 4 个缺失官方池行。

@@ -5568,6 +5568,46 @@ def _hero_arms_info(p: Player) -> bytes:
         eq = int(a.get("equippedHeroId", 0) or 0)
         if eq > 0:
             entry += proto.vint(3, eq)
+        # Round 161（D16 精炼/重置）：proto_HeroArms.refiningInfo(7) proto_RefiningInfo
+        # {1:curNodeId, 2:unlockedNodeId, 4:isFullRefining}。实机装备详情「重置」按
+        # refiningInfo.curNodeId 判定“已培养”并计算返还（PopupBox_EquipageResetRight）。
+        # 6: attrGroup repeated proto_CurveGroupAttr{1:attGroupId, 2:attId}（雕纹属性组；
+        # 重置确认回调 PopupBox_EquipageResetRight.OnClickSure 迭代 arm.attrGroup → 缺失会 Lua nil 报错）。
+        _ag = a.get("attrGroup")
+        if isinstance(_ag, list):
+            for _g in _ag:
+                if isinstance(_g, dict):
+                    entry += proto.message(
+                        6,
+                        proto.vint(1, int(_g.get("attGroupId", 0) or 0))
+                        + proto.vint(2, int(_g.get("attId", 0) or 0)),
+                    )
+        _ri = a.get("refiningInfo")
+        if isinstance(_ri, dict):
+            _m = proto.vint(1, int(_ri.get("curNodeId", 0) or 0))
+            for _n in _ri.get("unlockedNodeId") or []:
+                try:
+                    _ni = int(_n)
+                except Exception:
+                    continue
+                if _ni > 0:
+                    _m += proto.vint(2, _ni)
+            if _ri.get("isFullRefining"):
+                _m += proto.boolean(4, True)
+            # 3: usingCoreInfo repeated {1: nodeId, 2: coreItemInfo[{1: itemId, 2: num}]}（精炼已消耗核心，重置返还依据）
+            for _u in _ri.get("usingCoreInfo") or []:
+                if not isinstance(_u, dict):
+                    continue
+                _um = proto.vint(1, int(_u.get("nodeId", 0) or 0))
+                for _c in _u.get("coreItemInfo") or []:
+                    if isinstance(_c, dict):
+                        _um += proto.message(
+                            2,
+                            proto.vint(1, int(_c.get("itemId", 0) or 0))
+                            + proto.vint(2, int(_c.get("num", 0) or 0)),
+                        )
+                _m += proto.message(3, _um)
+            entry += proto.message(7, _m)
         out += proto.message(1, entry)
     return bytes(out)
 
