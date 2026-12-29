@@ -1,4 +1,4 @@
-﻿"""Unit tests for the wire layer, message builders and game dispatcher."""
+"""Unit tests for the wire layer, message builders and game dispatcher."""
 
 from __future__ import annotations
 
@@ -9229,7 +9229,7 @@ class Round159EquipArmsTests(unittest.TestCase):
             hm = self._hero_map(p)
             for f in (48, 68, 74):
                 self.assertEqual([int(x) for x in hm[18].get(f, [])], [2], (f, hm[18].get(f)))
-            self.assertNotIn(74, hm[14])
+            self.assertEqual([int(x) for x in hm[14].get(74, [])], [0])
 
     def test_equip_arms_replace_move_and_reject_round159(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -9249,8 +9249,8 @@ class Round159EquipArmsTests(unittest.TestCase):
             self.assertEqual(int(p.hero_arms[2]["equippedHeroId"]), 14)
             hm = self._hero_map(p)
             self.assertEqual([int(x) for x in hm[14].get(74, [])], [3])
-            self.assertNotIn(74, hm[18])
-            self.assertNotIn(68, hm[18])
+            self.assertEqual([int(x) for x in hm[18].get(74, [])], [0])
+            self.assertEqual([int(x) for x in hm[18].get(68, [])], [0])
             # 拒绝：未知英雄 / 未知装备 / 等级不足（10 < 30）→ 仅 3621 errorCode=1，不改存档
             for hero_id, uid, code in ((999, 3, "HERO_NOT_FOUND"), (14, 999, "ARM_NOT_FOUND"), (4, 1, "HERO_LEVEL_LOCKED")):
                 r = self._equip(state, hero_id, uid)
@@ -9260,6 +9260,33 @@ class Round159EquipArmsTests(unittest.TestCase):
             self.assertEqual(int(p.hero_arms[2]["equippedHeroId"]), 14)
             self.assertEqual(int(p.hero_arms[0]["equippedHeroId"]), 0)
             self.assertNotIn("last_equip_arm_id", next(h for h in p.heroes if int(h["id"]) == 4))
+
+    def test_equip_arms_unequip_round160(self):
+        """Round 160：卸下装备同样走 3620 —— 实抓「卸下」body `10000812` = {1:heroId=18, 2:uniqueId=0}。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            self._prep(p)
+            self._equip(state, 18, 2)
+            r = game_logic.handle_message(state, make_frame(3620, 11, proto.vint(1, 18) + proto.vint(2, 0)))
+            self.assertEqual([x.msg_type for x in r], [3621, 552])
+            self.assertEqual(r[0].error_code, 0)
+            self.assertEqual(r[0].body, b"")
+            self.assertEqual(int(p.hero_arms[1]["equippedHeroId"]), 0)
+            self.assertNotIn("last_equip_arm_id", next(h for h in p.heroes if int(h["id"]) == 18))
+            hm = self._hero_map(p)
+            for f in (48, 68, 74):
+                self.assertEqual([int(x) for x in hm[18].get(f, [])], [0], f)
+            am = self._arm_map(p)
+            self.assertNotIn(3, am[2])
+            # 卸下后可再次穿戴
+            r = self._equip(state, 18, 2)
+            self.assertEqual([x.msg_type for x in r], [3621, 552])
+            self.assertEqual(int(p.hero_arms[1]["equippedHeroId"]), 18)
+            # 未穿戴英雄再卸下：成功且无副作用
+            r = game_logic.handle_message(state, make_frame(3620, 12, proto.vint(1, 14) + proto.vint(2, 0)))
+            self.assertEqual([x.msg_type for x in r], [3621, 552])
+            self.assertEqual(r[0].error_code, 0)
+            self.assertEqual(int(p.hero_arms[1]["equippedHeroId"]), 18)
 
 
 class Round152ReplicaCalendarPoolTests(unittest.TestCase):

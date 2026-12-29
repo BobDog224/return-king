@@ -8,6 +8,8 @@
   选中 30 级英雄（曹操 18）点装备槽 → `Menu_Equipage`（英雄上下文）→ 右下出现 **「详情」+「装配」**。
 - 实抓（18:04:01）：点「装配」→ `CSHeader type=3620 EquipArms_C2S body=10020812`
   = `{1: heroId=18(曹操), 2: uniqueId=2(百里剑)}`（`teamType`/`heroIndex` 未传）。
+- 实抓（R160，18:14:11）：已装备时按钮变「卸下」→ 同样发 3620 `body=10000812`
+  = `{1: heroId=18, 2: uniqueId=0}` → **uniqueId=0 表示卸下**；服务端清 `equippedHeroId`/`lastEquipArmId`。
 - 协议（`analysis/apk_net_pb/cs_hero_arms.pb`）：
   - `EquipArms_C2S_Msg {1: int32 heroId, 2: int64 uniqueId, 3: enum RaidPresetTeamType teamType, 4: int32 heroIndex}`
   - `EquipArms_S2C_Msg` 无字段（空 ack + errorCode）→ 3621。
@@ -72,14 +74,35 @@ def equip(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
     h = _hero_by_id(p, hero_id)
     if h is None:
         return _fail("HERO_NOT_FOUND", **base)
-    arm = _arm_by_uid(p, uid)
-    if arm is None:
-        return _fail("ARM_NOT_FOUND", **base)
     lv = int(h.get("level", 1) or 1)
     if lv < EQUIP_UNLOCK_LEVEL:
         return _fail("HERO_LEVEL_LOCKED", level=lv, **base)
 
     arms = getattr(p, "hero_arms", None) or []
+    # Round 160：卸下 —— 客户端「卸下」按钮同样发 3620，实抓 `10000812` = {1:heroId=18, 2:uniqueId=0}。
+    # uniqueId=0 表示卸下该英雄当前装备（清 equippedHeroId / lastEquipArmId，回 3621 + 552）。
+    if uid == 0:
+        removed = 0
+        for a in arms:
+            if isinstance(a, dict) and int(a.get("equippedHeroId", 0) or 0) == hero_id:
+                a["equippedHeroId"] = 0
+                removed += 1
+        h.pop("last_equip_arm_id", None)
+        return {
+            "ok": True,
+            "error": "",
+            "body": b"",
+            "confId": 0,
+            "level": lv,
+            "prev_arm_uid": 0,
+            "prev_hero_id": 0,
+            "removed": removed,
+            "unequip": True,
+            **base,
+        }
+    arm = _arm_by_uid(p, uid)
+    if arm is None:
+        return _fail("ARM_NOT_FOUND", **base)
     # 1) 该英雄原有装备自动卸下（每名英雄仅一件）
     prev_arm_uid = 0
     for a in arms:
@@ -108,6 +131,8 @@ def equip(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
         "level": lv,
         "prev_arm_uid": prev_arm_uid,
         "prev_hero_id": prev_hero_id,
+        "removed": 0,
+        "unequip": False,
         **base,
     }
 

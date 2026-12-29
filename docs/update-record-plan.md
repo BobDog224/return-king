@@ -2013,3 +2013,14 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 存档恢复干净（15 英雄/22 道具/7003=150/coins15=1000013746/hero_arms=[]/无 talents）；证据 `analysis/r159_equip_arms_evidence.md`、`r159_equip_arms_live_log*.txt`、图 720–725；文档 清单 D16/§CS Round 159、README §130、本 §155。
 - 下一批：D16 续 → D15 第二装配槽判定源/839/觉醒 → D13 入口 → D17 实机入口 → D10 复刻选池线索。
 
+## 156. Round 160（2026-12-29）：D16 装备卸下实机闭环（3620 uniqueId=0 + 552 显式 0 修复；197 项测试）
+
+- 实抓：已装备态英雄页装备槽→`Menu_Equipage`（英雄上下文）按钮变红色「卸下」；点 (1700,785) → `CSHeader type=3620 body=4 10000812` = {1:heroId=18, 2:uniqueId=0} → uniqueId=0 即卸下。
+- 修复前 ARM_NOT_FOUND → 客户端 `protoId: 3620 errorCode: 1`（r2516）；服务端 `equip_arms.equip` 增 uid==0 分支（清 equippedHeroId、pop last_equip_arm_id、removed/unequip）；`game_logic` 日志追加 removed/unequip。
+- 实机 18:15:26 `EquipArms ok hero=18 uid=0 confId=0 ... removed=1 unequip=True` → 3621+552；存档全 0；列表重开按钮回「装配」、卡片头像消失（r2519）。
+- 552 合并语义修复：`_hero_entry` 始终显式发 proto_Hero 48/68/74（无装备=0）；修复前 r2518 英雄页仍显示百里剑，修复后重连 r2520 恢复空槽「剑+」。
+- 单测 `Round159EquipArmsTests` +1（197 OK）；附带勘查 `PopupBox_EquipageResetRight`=装备重置界面（无培养时“尚未进行任何培养”，未触发 3659）。
+- 边界：同会话即时刷新未单独验证；重连后首次点装备槽偶发未响应；改绑/换装仅单测；3618/3659/3655/3607/精炼/符文石/雕纹未实现。
+- 存档恢复干净（15 英雄/22 道具/7003=150/coins15=1000013746/hero_arms=[]/无 talents）；证据 `analysis/r160_equip_unequip_evidence.md`、`r160_equip_unequip_live_log*.txt`、图 726–731；文档 清单 D16/§CS Round 160、README §131、本 §156。
+- 下一批：D16 续 → D15 第二装配槽判定源/839/觉醒 → D13 入口 → D17 实机入口 → D10 复刻选池线索。
+

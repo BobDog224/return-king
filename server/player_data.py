@@ -3577,10 +3577,12 @@ def _hero_entry(h: dict[str, Any], p: Player | None = None) -> bytes:
                 if int(_a.get("equippedHeroId", 0) or 0) == _hid and int(_a.get("uniqueId", 0) or 0) > 0:
                     _arm_uid = int(_a.get("uniqueId"))
                     break
-        if _arm_uid > 0:
-            out += proto.vint(48, _arm_uid)  # equippedWeaponUniqueId
-            out += proto.vint(68, _arm_uid)  # armsUniqueId
-            out += proto.vint(74, _arm_uid)  # lastEquipArmId
+        # Round 160：卸下（3620 uniqueId=0）后必须**显式发 0**——552 对 optional 字段是合并语义
+        # （缺省不清旧值）：实机卸下后 552 未带 74 时，英雄页装备槽仍显示百里剑（r2518）；
+        # 改发 48/68/74=0 以清客户端旧值（未穿戴英雄同样发 0，等价于无装备）。
+        out += proto.vint(48, _arm_uid)  # equippedWeaponUniqueId
+        out += proto.vint(68, _arm_uid)  # armsUniqueId
+        out += proto.vint(74, _arm_uid)  # lastEquipArmId
     return bytes(out)
 
 

@@ -3260,7 +3260,7 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             return [Reply(3621, b"", note=str(info.get("error") or "equip-rejected"), error_code=1, error_msg=str(info.get("error") or ""))]
         state.store.save(player)
         log.info(
-            "EquipArms ok hero=%s uid=%s confId=%s teamType=%s heroIndex=%s prevArm=%s prevHero=%s",
+            "EquipArms ok hero=%s uid=%s confId=%s teamType=%s heroIndex=%s prevArm=%s prevHero=%s removed=%s unequip=%s",
             info.get("hero_id"),
             info.get("unique_id"),
             info.get("confId"),
@@ -3268,6 +3268,8 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             info.get("hero_index"),
             info.get("prev_arm_uid"),
             info.get("prev_hero_id"),
+            info.get("removed"),
+            bool(info.get("unequip")),
         )
         return [
             Reply(3621, b"", note=f"equip-arms hero={info.get('hero_id')} uid={info.get('unique_id')}"),

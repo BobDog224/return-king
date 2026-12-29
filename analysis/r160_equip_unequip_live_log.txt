@@ -1,0 +1,11 @@
+2026-12-29 18:11:30,651 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 18:13:12,837 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 18:14:11,037 INFO cfdg.game: client #1 CSHeader type=3620(cmd3620) seq=35 err=0 body=4 10000812
+2026-12-29 18:14:11,038 INFO cfdg.logic: EquipArms rejected hero=18 uid=0: ARM_NOT_FOUND
+2026-12-29 18:14:11,039 INFO cfdg.game: client #1 sent ? S2C type=3621 (38 bytes) note=ARM_NOT_FOUND hex=002408a51c10231801220d41524d5f4e4f545f464f554e4428a29aac8aac3430de9aac8aac34
+2026-12-29 18:14:58,836 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 18:15:26,708 INFO cfdg.game: client #1 CSHeader type=3620(cmd3620) seq=25 err=0 body=4 10000812
+2026-12-29 18:15:26,710 INFO cfdg.logic: EquipArms ok hero=18 uid=0 confId=0 teamType=0 heroIndex=0 prevArm=0 prevHero=0 removed=1 unequip=True
+2026-12-29 18:15:26,717 INFO cfdg.game: client #1 sent ? S2C type=3621 (21 bytes) note=equip-arms hero=18 uid=0 hex=001308a51c101928b1e9b08aac3430fde9b08aac34
+2026-12-29 18:16:37,259 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 18:18:20,177 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
