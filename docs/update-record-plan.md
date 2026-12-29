@@ -1984,3 +1984,12 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 证据 `analysis/r156_slot2_category_evidence.md`、`r156_slot2_live_log.txt`（5 行）、图 707–710；文档 清单 D15/§CS Round 156、README §127、本 §152。
 - 下一批：D10 海报内容定位 → D15 第二装配槽判定源/839/觉醒 → D13 入口线索 → D17 实机入口 → D16 仅线索明确时。
 
+## 153. Round 157（2026-12-29）：D10 奖池推荐海报视频修复（补推 heroCompose_57.mp4 + 重建 MainResIndexCache；194 项测试保持）
+
+- 根因：PopupBox_LotteryPoster 为视频海报；点播放 → Menu_HeroLotteryVideo 请求 heroCompose_57.mp4；设备 res/main/video 缺 → `video GetFullUrl can't find`，海报深色占位。
+- 修复（设备 IFS）：push 本地 puffer0/video/heroCompose_57.mp4（2,712,105B）→ 设备 res/main/video/（chown u0_a51/chmod 644）；备份并删设备 MainResIndexCache.txt → 冷启动重建（2,453,342B 含 heroCompose_57）。
+- 实机：修复前 r2448 深色海报 + 缺失日志；冷启动后 17:38:27 复刻日历→奖池推荐→点播放 → **视频播放成功**（r2453 白发角色 CG + 点击屏幕继续）→ 回海报（r2454）→ 主城（r2456）。
+- 边界：设备侧修复不入镜像；heroLottery_new_low.mp4 仍缺；第 2/3 页视频未逐一核对；复刻日历卡片仍不可点（无选池/抽卡）。
+- 存档未改（干净）；测试 194 OK；证据 `analysis/r157_lottery_poster_video_evidence.md`、`r157_lottery_poster_live_log*.txt`、图 711–714；文档 清单 复刻日历/§CS Round 157、README §128、本 §153。
+- 下一批：D15 第二装配槽判定源/839/觉醒 → D10 第 2/3 页海报视频 → D13 入口线索 → D17 实机入口 → D16 仅线索明确时。
+

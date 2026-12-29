@@ -1,0 +1,4 @@
+2026-12-29 17:34:30,681 INFO cfdg.game: client #1 sent ? S2C type=1288 (983 bytes) note=time-limit-recruit-pools
+2026-12-29 17:35:59,209 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 17:35:59,222 INFO cfdg.game: client #4 sent ? S2C type=1379 (79914 bytes) note=ActivityConfigureUpdateNtf(hotfix HeroRecruitGeneralPool_replace.pbin)
+2026-12-29 17:38:04,512 INFO cfdg.game: client #4 sent ? S2C type=1288 (983 bytes) note=time-limit-recruit-pools

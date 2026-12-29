@@ -1,0 +1,4 @@
+12-29 17:39:21.131 W/Unity   (10459): [T:206.6][f:5596]LUA: Close stack UI, UIName: Menu_HeroSkillDetail 
+12-29 17:39:23.132 W/Unity   (10459): [T:208.6][f:5656]LUA: Close stack UI, UIName: PopupBox_LotteryPoster 
+12-29 17:39:25.148 W/Unity   (10459): [T:210.6][f:5715]LUA: Close stack UI, UIName: PopupBox_ReplicaCalendar 
+12-29 17:39:28.331 W/Unity   (10459): [T:213.8][f:5810]LUA: Close stack UI, UIName: Menu_HeroLotteryMain_UGUI 

@@ -2,7 +2,7 @@
 
 > 权威验收清单 · 目标 `goal-aebfb24c-a975-4b9d-9d57-ec80bd1955fd`（active，自动续行）
 > 规格来源：官方正版 1.28.0.66 客户端、真实抓包（`analysis/official_*`）、可读官方配置表（`analysis/decrypted_pbin`）、
-> 更新记录与客户端 UI 实测。最后核对：**Round 156（2026-12-29）**：**D15 第二装配槽口径——`proto_HeroSkill.category(5)` 补发（1 主将/2 固有/3 装配）+ 孙武天赋 I–IV/兵者诡道 Lv10/阶10 实机复核**——在 552 `hero.skill(7)` 与 `heroInfo.skill(13)` 补发 category；单测 193→**194 OK**（Round156HeroSkillCategoryTests）。实机 `PopupBox_ItemGetWay`「解锁技能槽位」：孙武初始=20级已达成/兵者诡道前往/天赋II前往（r2443）；注入天赋 I–IV → 天赋II **已达成**、兵者诡道仍前往（r2444）；再补 200063 Lv10+阶10+category=2 → 仍前往（r2446）；本地核对 552 中 200063 `{level:10,stage:10,category:2}` 已正确下发 → **客户端“固有技能等级达到10级”判定源仍未明，第二装配槽实机未闭环 ⚠️**（R147 注入对象本身正确：孙武固有=兵者诡道=200063、腓力四世=200060）。存档已恢复干净（15 英雄/22 道具/7003=150/coins15=1000013746/无 talents/无 hero_arms）。**下一批：D10 海报内容定位 → D15 第二装配槽判定源（内存定位）/839/觉醒 → D13 入口线索 → D17 实机入口 → D16 仅线索明确时。**
+> 更新记录与客户端 UI 实测。最后核对：**Round 157（2026-12-29）**：**D10 奖池推荐海报视频修复——`PopupBox_LotteryPoster` 为视频海报，补推 `heroCompose_57.mp4` + 重建 `MainResIndexCache` → 实机视频播放成功**——点海报中央播放键 → `Menu_HeroLotteryVideo` 请求 `heroCompose_57.mp4`（logcat：`video GetFullUrl can't find , heroCompose_57.mp4`）；设备 `res/main/video/` 缺该视频 → 海报深色占位。从本地 `analysis/puffer/dynamic/puffer0/video/heroCompose_57.mp4`（2,712,105B）补推到设备 `res/main/video/`（chown u0_a51/chmod 644），备份并删除设备 `MainResIndexCache.txt` 后**冷启动**（索引重建 2,453,342B，含 heroCompose_57）→ 再点播放：**白发角色 CG 视频正常播放**（r2453，底部“点击屏幕继续”），结束后回海报轮播（r2454）。边界：设备侧资源修复（不在仓库镜像；换设备需重做）；`heroLottery_new_low.mp4`（招募页背景 low）本地无仍缺；第 2/3 页视频未逐一核对；复刻日历卡片本体仍不可点（无选池/抽卡入口）。存档未改（干净）。测试保持 **194 OK**。**下一批：D15 第二装配槽判定源（内存定位）/839/觉醒 → D10 第 2/3 页海报视频核对 → D13 入口线索 → D17 实机入口 → D16 仅线索明确时。**
 >
 > 状态图例：✅ 实机验收通过（有截图/日志证据） · 🧪 自动化测试通过/后台已实现但缺实机 · ⚠️ 部分完成/有已知缺口 ·
 > ❌ 未实现或实机不可用 · 🧱 外部硬阻塞。**只有全部 ✅ 才可把目标标记 complete。**
@@ -173,7 +173,7 @@
 | 序章/章节任务 | 左侧任务面板；主线/领奖 | ⚠️ | 可领奖/推进（图 213 序章）；真实条件链未接（H1） |
 | 特权 / 社区 / 尊享 / 攻略 | 顶部左侧四个入口 | ❌ | 截图可见，未进入验证、无对应实现（H4/H8/其它） |
 | 活动 / 新君专属 / 商城 | 顶部右侧三个入口 | ❌ | 截图可见；活动中心/商城/新君活动未实现（H4/H8） |
-| 复刻日历 | 招募页左下；复刻池/自选池 | ⚠️（R152：弹窗+6 卡（411/412/413/511/512/513）+奖池预览（1338→1337）+奖池推荐 `PopupBox_LotteryPoster` 可开；海报内容偏暗待核实、复刻选池/复刻抽卡未做；R155：卡片本体点击无反应/无 C2S、海报深色模糊待定位） | **Round 152 实机**：`PopupBox_ReplicaCalendar` 由官方 `RecruitTimeLinePreview` 驱动（row1 [511,512,513] 绝对档期、row2 [411,412,413] 相对档期）；热更表 138→142 行补齐 411/413/511/513（官方 65535 原始行）→ 缺失卡「奖池推荐」`lotteryCfg nil` 修复、`PopupBox_LotteryPoster` 打开（r2424/r2426）；「奖池预览」1338→1337 pool 511 正常（r2419）；详见 §CS Round 152 |；R155 复核：6 卡可显示、点卡片无反应、奖池推荐 Poster 深色模糊（无资源报错日志）
+| 复刻日历 | 招募页左下；复刻池/自选池 | ⚠️（R152：弹窗+6 卡（411/412/413/511/512/513）+奖池预览（1338→1337）+奖池推荐 `PopupBox_LotteryPoster` 可开；海报内容偏暗待核实、复刻选池/复刻抽卡未做；R155：卡片本体点击无反应/无 C2S、海报深色模糊待定位；R157：奖池推荐为视频海报，补推 heroCompose_57.mp4+重建索引后视频播放成功） | **Round 152 实机**：`PopupBox_ReplicaCalendar` 由官方 `RecruitTimeLinePreview` 驱动（row1 [511,512,513] 绝对档期、row2 [411,412,413] 相对档期）；热更表 138→142 行补齐 411/413/511/513（官方 65535 原始行）→ 缺失卡「奖池推荐」`lotteryCfg nil` 修复、`PopupBox_LotteryPoster` 打开（r2424/r2426）；「奖池预览」1338→1337 pool 511 正常（r2419）；详见 §CS Round 152 |；R155 复核：6 卡可显示、点卡片无反应、奖池推荐 Poster 深色模糊（无资源报错日志）；R157：PopupBox_LotteryPoster 为视频海报（点播放→Menu_HeroLotteryVideo 请求 heroCompose_57.mp4）；补推 puffer0/video/heroCompose_57.mp4 到设备 res/main/video + 删 MainResIndexCache 冷启动 → 视频播放成功（r2453）
 | 招募豪礼 | 招募页左下宝箱；Menu_HeroCollect | 功能实机 ✅ / 官方对照 ⚠️ | R103：补 heroInfo.atlasTask(21) 17 行后页面正常；进度豪礼 17 行渲染+1466 领奖+弹窗+重登保持（图 336–343；D9）；阈值/奖励自建、官方 rewardId 未知 |
 | 奖池预览 | 招募页右上；1337/1480/1802 | ❌ | 报 `Menu_HeroLotteryMain_UGUI.lua:2679 nil field 'milestoneInfo'`（D8，未解） |
 | 赛季卡包（问鼎/割据/群雄） | 招募页左侧列表；recruitSeason(31)+1288 field5+2644/2645 | ⚠️ | 见 D7：3 条赛季卡包（图 153）、398 实扣、计数修正（图 154）；选中态重复（已修）、高级招募 5 连实机已通（图 211–213）、10 连/选池确定未通；1379 热更替代手工表补丁 |
@@ -1927,4 +1927,15 @@
 - **边界**：本轮为口径排查+字段修正+单测，无实机功能闭环；无 1018/1213 请求（注入态直接改存档）；第二装配槽判定源待内存定位（Menu_HeroListN/PopupBox_ItemGetWay Lua 常量）。
 - **证据/文档**：`analysis/r156_slot2_category_evidence.md`、`r156_slot2_live_log.txt`（5 行 Login_C2S）、图 707–710；清单 D15/本 §CS Round 156、README §127、update-record §152。
 - **下一批**：D10 `PopupBox_LotteryPoster` 内容定位 → D15 第二装配槽判定源/839/觉醒 → D13 入口若出现线索 → D17 实机入口 → D16 仅线索明确时。
+
+## CS. Round 157（2026-12-29）：D10 奖池推荐海报视频修复——补推 `heroCompose_57.mp4` + 重建 `MainResIndexCache` → 实机视频播放成功（194 项测试保持）
+
+- **目标**：定位 R155 遗留 `PopupBox_LotteryPoster` 深色模糊原因。
+- **根因**：海报为**视频海报**（`pan_lotterypostercell*` 含 `btn_n__bofang_001` 播放键）；点播放 → `Menu_HeroLotteryVideo` 请求 `heroCompose_57.mp4`（logcat `video GetFullUrl can't find , heroCompose_57.mp4`；并试 `_low` 与 story_16001/15001/10002/… 子目录）；设备 `res/main/video/` 缺该视频 → 深色占位。
+- **修复（设备 IFS，同 R148 补推模式）**：push 本地 `analysis/puffer/dynamic/puffer0/video/heroCompose_57.mp4`（2,712,105B；puffer0/video 共 110 个 heroCompose）→ 设备 `res/main/video/`（chown u0_a51/chmod 644）；备份 `analysis/_r157_MainResIndexCache.bak` 后删除设备 `MainResIndexCache.txt` → **冷启动**（17:35:59 登录；17:37:13 索引重建 2,453,342B、含 heroCompose_57）。
+- **实机（图 711–714）**：修复前 17:34:31–17:35:24 海报深色（r2448）+ 点击播放 `Menu_HeroLotteryVideo` 缺失日志；冷启动后 17:38:27 复刻日历→奖池推荐→点播放 → **视频播放成功**（r2453：白发角色 CG + “点击屏幕继续”）；播放结束回海报（r2454）；关闭顺序 LotteryPoster→ReplicaCalendar→HeroLotteryMain（17:39:23/25/28）→ 主城（r2456）。
+- **边界 ⚠️**：设备侧修复不在仓库镜像（换设备需重做）；`heroLottery_new_low.mp4`（招募页背景 low）本地无仍缺；第 2/3 页视频未逐一核对；`heroCompose_57` 归属英雄未核对；复刻日历卡片本体仍不可点（无选池/抽卡入口）。
+- **存档/测试**：存档未改（干净：15 英雄/22 道具/7003=150/coins15=1000013746/无 talents/无 hero_arms/无 talent_cores/无 weaponRecruit；wish_season=10087）；无代码改动，测试保持 **194 OK**。
+- **证据/文档**：`analysis/r157_lottery_poster_video_evidence.md`、`r157_lottery_poster_live_log.txt`（4 行）、`r157_lottery_poster_live_logcat.txt`（4 行）、图 711–714；清单 复刻日历/本 §CS Round 157、README §128、update-record §153。
+- **下一批**：D15 第二装配槽判定源（内存定位）/839/觉醒 → D10 第 2/3 页海报视频核对 → D13 入口若出现线索 → D17 实机入口 → D16 仅线索明确时。
 
