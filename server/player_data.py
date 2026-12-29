@@ -886,7 +886,15 @@ class Player:
 
 
 class PlayerStore:
-    """JSON file per account under data/players (simple, inspectable saves)."""
+    """JSON file per account under data/players (simple, inspectable saves).
+
+    Round 183（I5 稳定性/存档损坏恢复）：
+    - 原子写：先写 ``player-<uid>.json.tmp`` 并 fsync，再 ``os.replace`` 覆盖主档；
+    - 备份轮转：每次 save 时若现有主档仍是合法 JSON，则把它作为上一份好档写入
+      ``player-<uid>.bak.json``（损坏的主档不会覆盖 .bak）；
+    - 损坏恢复：load 失败时先把损坏主档隔离为 ``player-<uid>.corrupt-<ts>.json``，再尝试
+      用 ``.bak`` 回滚（回滚后立即重写主档）；仅当 .bak 也不可用时才创建新角色（保留旧行为）。
+    """
 
     def __init__(self, data_dir: str | Path) -> None:
         self.dir = Path(data_dir) / "players"
@@ -896,34 +904,80 @@ class PlayerStore:
     def _path(self, uid: int) -> Path:
         return self.dir / f"player-{uid}.json"
 
+    def _bak_path(self, uid: int) -> Path:
+        return self.dir / f"player-{uid}.bak.json"
+
+    @staticmethod
+    def _read_player_file(path: Path) -> "Player":
+        """读取并校验一份存档；根节点必须是对象且字段可被 Player 接受。"""
+        # utf-8-sig：容忍手工编辑/外部工具写入的 UTF-8 BOM（不把 BOM 误判为损坏）。
+        data = json.loads(path.read_text("utf-8-sig"))
+        if not isinstance(data, dict):
+            raise ValueError("save root is not a JSON object")
+        return Player(**data)
+
+    @staticmethod
+    def _quarantine(path: Path, exc: Exception, action: str) -> None:
+        """把无法读取的主档复制为时间戳备份；不到万不得已不丢弃任何字节。"""
+        ts = int(time.time() * 1000)
+        backup = path.with_name(f"{path.stem}.corrupt-{ts}.json")
+        n = 1
+        while backup.exists():
+            backup = path.with_name(f"{path.stem}.corrupt-{ts}-{n}.json")
+            n += 1
+        try:
+            backup.write_bytes(path.read_bytes())
+            print(
+                f"[player_store] failed to load {path.name} ({exc}); "
+                f"corrupt copy saved to {backup.name}; {action}",
+                flush=True,
+            )
+        except OSError:
+            print(f"[player_store] failed to load {path.name} ({exc}); backup failed; {action}", flush=True)
+
     def get_or_create(self, uid: int, openid: str, name: str = "本地领主") -> Player:
         player = self._cache.get(uid)
         if player is not None:
             return player
         path = self._path(uid)
+        bak = self._bak_path(uid)
+        player: Player | None = None
         if path.is_file():
             try:
-                data = json.loads(path.read_text("utf-8"))
-                player = Player(**data)
+                player = self._read_player_file(path)
             except Exception as exc:
-                # Never silently discard an unreadable save (e.g. an unknown
-                # field written by a manual edit): keep a timestamped backup
-                # next to it before falling back to a fresh player.
-                backup = path.with_name(f"{path.stem}.corrupt-{int(time.time())}.json")
-                try:
-                    backup.write_bytes(path.read_bytes())
+                # Never silently discard an unreadable save: quarantine it, then try to roll
+                # back to the last known-good .bak before falling back to a fresh player.
+                self._quarantine(path, exc, "trying backup")
+                if bak.is_file():
+                    try:
+                        player = self._read_player_file(bak)
+                        print(
+                            f"[player_store] recovered {path.name} from {bak.name} "
+                            f"(uid={uid}, heroes={len(player.heroes)})",
+                            flush=True,
+                        )
+                    except Exception as exc2:
+                        print(
+                            f"[player_store] backup {bak.name} also unreadable ({exc2}); creating a fresh player",
+                            flush=True,
+                        )
+                else:
                     print(
-                        f"[player_store] failed to load {path.name} ({exc}); "
-                        f"backup saved to {backup.name}; creating a fresh player",
+                        f"[player_store] no backup for {path.name}; creating a fresh player",
                         flush=True,
                     )
-                except OSError:
-                    print(
-                        f"[player_store] failed to load {path.name} ({exc}); backup failed",
-                        flush=True,
-                    )
-                player = Player(uid=uid, openid=openid, name=name)
-        else:
+        elif bak.is_file():
+            # Main file missing but a known-good backup exists (e.g. manual delete / interrupted copy).
+            try:
+                player = self._read_player_file(bak)
+                print(
+                    f"[player_store] {path.name} missing; recovered from {bak.name} (uid={uid})",
+                    flush=True,
+                )
+            except Exception as exc:
+                print(f"[player_store] {path.name} missing and backup unreadable ({exc})", flush=True)
+        if player is None:
             player = Player(uid=uid, openid=openid, name=name)
         player.uid = uid
         player.openid = openid
@@ -935,9 +989,23 @@ class PlayerStore:
 
     def save(self, player: Player) -> None:
         path = self._path(player.uid)
+        bak = self._bak_path(player.uid)
+        # Rotate the previous main save into .bak only when it is still valid JSON, so a
+        # corrupt main file can never overwrite the last known-good backup.
+        if path.is_file():
+            try:
+                old = path.read_text("utf-8-sig")
+                json.loads(old)
+                bak.write_text(old, "utf-8")
+            except Exception:
+                pass
         tmp = path.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(asdict(player), ensure_ascii=False, indent=1), "utf-8")
-        tmp.replace(path)
+        payload = json.dumps(asdict(player), ensure_ascii=False, indent=1)
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.write(payload)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
 
     def reload(self, uid: int) -> Player | None:
         """Drop the cached object and re-read the save file from disk."""
@@ -946,7 +1014,7 @@ class PlayerStore:
         if not path.is_file():
             return None
         try:
-            player = Player(**json.loads(path.read_text("utf-8")))
+            player = self._read_player_file(path)
         except Exception:
             return None
         if migrate_hero_exp(player):

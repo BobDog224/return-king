@@ -1,0 +1,24 @@
+2026-12-30 01:10:01,182 INFO cfdg: CFDG local backend starting: HTTP=127.0.0.1:19282 game=127.0.0.1:12101 data=D:\Codes\重返帝国测试服\server\data
+2026-12-30 01:10:10,864 INFO cfdg.game: game client #1 connected from ('127.0.0.1', 14477)
+2026-12-30 01:10:10,995 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-30 01:10:11,011 INFO cfdg.game: client #1 sent ? S2C type=552 (11409 bytes) note=RootAttrNtf
+2026-12-30 01:10:41,819 INFO cfdg: CFDG local backend starting: HTTP=127.0.0.1:19282 game=127.0.0.1:12101 data=D:\Codes\重返帝国测试服\server\data
+2026-12-30 01:10:51,420 INFO cfdg.game: game client #1 connected from ('127.0.0.1', 6661)
+2026-12-30 01:10:51,542 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-30 01:10:51,559 INFO cfdg.game: client #1 sent ? S2C type=552 (11409 bytes) note=RootAttrNtf
+2026-12-30 01:11:46,843 INFO cfdg: CFDG local backend starting: HTTP=127.0.0.1:19282 game=127.0.0.1:12101 data=D:\Codes\重返帝国测试服\server\data
+2026-12-30 01:11:56,394 INFO cfdg.game: game client #1 connected from ('127.0.0.1', 8515)
+2026-12-30 01:11:56,526 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-30 01:11:56,544 INFO cfdg.game: client #1 sent ? S2C type=552 (11409 bytes) note=RootAttrNtf
+2026-12-30 01:13:08,055 INFO cfdg: CFDG local backend starting: HTTP=127.0.0.1:19282 game=127.0.0.1:12101 data=D:\Codes\重返帝国测试服\server\data
+2026-12-30 01:13:21,216 INFO cfdg: CFDG local backend starting: HTTP=127.0.0.1:19282 game=127.0.0.1:12101 data=D:\Codes\重返帝国测试服\server\data
+2026-12-30 01:13:34,347 INFO cfdg: CFDG local backend starting: HTTP=127.0.0.1:19282 game=127.0.0.1:12101 data=D:\Codes\重返帝国测试服\server\data
+2026-12-30 01:13:43,239 INFO cfdg.game: game client #1 connected from ('127.0.0.1', 11445)
+2026-12-30 01:13:43,381 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-30 01:13:43,401 INFO cfdg.game: client #1 sent ? S2C type=552 (11409 bytes) note=RootAttrNtf
+2026-12-30 01:14:11,102 INFO cfdg: CFDG local backend starting: HTTP=127.0.0.1:19282 game=127.0.0.1:12101 data=D:\Codes\重返帝国测试服\server\data
+2026-12-30 01:14:20,673 INFO cfdg.game: game client #1 connected from ('127.0.0.1', 6662)
+2026-12-30 01:14:20,795 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-30 01:14:20,817 INFO cfdg.game: client #1 sent ? S2C type=552 (11409 bytes) note=RootAttrNtf
+[player_store] failed to load player-7116277387.json (Expecting property name enclosed in double quotes: line 1 column 46 (char 45)); corrupt copy saved to player-7116277387.corrupt-1798564460796.json; trying backup
+[player_store] recovered player-7116277387.json from player-7116277387.bak.json (uid=7116277387, heroes=15)

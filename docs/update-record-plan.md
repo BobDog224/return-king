@@ -2241,3 +2241,13 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 边界 ⚠️：加速道具自建规则/178 路径未实机；资源 clamp 自建、注入测试；3651/3652 未实现。收尾恢复干净存档；证据 `analysis/r182_item_evidence.md`、`r182_item_live_log.txt`（13 行）、图 938–951；文档 清单 E3/D16/§CS Round 182、README §153、本 §178。
 - 下一批：D16 剩余（3651 入口再探/官方合成词条语义、获取途径、词条联动）→ D15 判定源 → H7 其余榜 → D10 剩余。
 
+## 179. Round 183（2026-12-30）：I5 稳定性/存档损坏恢复【`.bak` 轮转 + 损坏隔离 + 自动回滚 + 原子写/fsync 实机 ✅；长稳仅分钟级 ⚠️】——`PlayerStore`（238 项测试）
+
+- 背景：旧 `PlayerStore` 主档损坏只做 `.corrupt-*` 备份后新建角色（丢进度）；本轮加 `.bak` 轮转与自动回滚。
+- 服务端（`server/player_data.py::PlayerStore`）：`_bak_path/_read_player_file(utf-8-sig)/_quarantine(ms+去重)`；`save()` 仅当旧主档合法才轮转入 `.bak`，`.json.tmp`+`flush`+`fsync`+`os.replace` 原子替换；`get_or_create()` 损坏 → 隔离 → `.bak` 回滚（重写主档）→ 否则新建；主档缺失但 `.bak` 合法 → 恢复；`reload()` 损坏返回 None。
+- 单测：`Round183StabilityTests` +3（轮转/损坏回滚/双坏新建/缺失恢复；30 次 save+reload；BOM 容忍）→ **235→238 OK**。
+- 实机（01:10–01:15，r3013–r3017；图 953–956）：01:10:10 登录生成 `.bak`(15149B)+主档(15222B)；损坏#1 BOM 40B → `corrupt-1798564251542.json` + `recovered … heroes=15` → r3014；损坏#2 截断 54B → `corrupt-1798564316527.json` + `.bak` 回滚 → r3015；损坏#3 截断 45B → `corrupt-1798564460796.json` + `.bak` 回滚（stdout 留存 `analysis/r183_recovery_stdout.log`）→ r3016；30s RSS 58.6/58.6/58.5MB；3 次重启循环 RSS 57.5/57.5/57.0MB、主档 15221B 合法、tmp 0、客户端 01:13:43 重连成功；收尾恢复干净档（主档与 `.bak` 均 15222B 干净）、清 `.corrupt-*` → r3017。
+- 边界 ⚠️：长稳仅分钟级；`.bak` 仅上一份合法档；`reload()` 不回滚；人工写坏模拟；I5 仍 ⚠️。
+- 证据 `analysis/r183_stability_evidence.md`、`r183_stability_live_log.txt`（24 行）、`r183_recovery_stdout.log`、图 953–956；文档 清单 I5/§CS Round 183、README §154、本 §179。
+- 下一批：D16 剩余（3651 入口再探/官方合成词条语义、获取途径、词条联动）→ D15 判定源 → H7 其余榜 → D10 剩余；I5 可补小时级长稳。
+

@@ -2222,3 +2222,19 @@ python -m unittest discover -s server\tests -v
 - **证据/文档**：`analysis/r182_item_evidence.md`、`r182_item_live_log.txt`（13 行，00:59:53–01:04:29）、`r182_dump_mem.py`、图 938–951；清单 E3/D16/§CS Round 182、README §153、update-record §178。
 - **下一批**：D16 剩余（3651 入口再探/官方合成词条语义、获取途径、词条联动）→ D15 判定源 → H7 其余榜 → D10 剩余。
 
+## 154. Round 183（2026-12-30）：I5 稳定性/存档损坏恢复【`.bak` 轮转 + 损坏隔离 + 自动回滚 + 原子写/fsync 实机 ✅；长稳仅分钟级 ⚠️】——`PlayerStore` 存档健壮性（235→238 项测试）
+
+- **目标**：I5「稳定性/长时间运行/内存/存档损坏恢复」——原实现损坏主档只做 `.corrupt-*` 备份后新建角色（丢进度）；本轮加 `.bak` 轮转与自动回滚、原子写 + fsync、BOM 容忍，并做损坏恢复/短时长稳/重启循环实机。**结果：3 次损坏恢复实机 ✅、30s RSS 稳定 + 3 次重启循环 ✅；小时级长稳未做 ⚠️；238 测试通过**。
+- **服务端改动**（`server/player_data.py::PlayerStore`）：`_bak_path`、`_read_player_file`（`utf-8-sig` + 根节点对象校验）、`_quarantine`（毫秒时间戳 + 冲突去重）；`save()`：仅当旧主档仍为合法 JSON 才轮转进 `.bak.json`（损坏主档不覆盖备份），随后 `.json.tmp` + `flush` + `fsync` + `os.replace` 原子替换；`get_or_create()`：主档损坏 → 隔离 → 尝试 `.bak` 回滚（打印 `recovered …`，回滚后重写主档）→ `.bak` 不可用才新建角色；主档缺失但 `.bak` 合法 → 从 `.bak` 恢复；`reload()` 改用 `_read_player_file`（损坏返回 None、不改主档）。
+- **单测**（`Round183StabilityTests` +3 → **235→238 OK**）：轮转（两次 save 后 `.bak`=上一份/主档=最新、无 tmp）、主档损坏隔离+`.bak` 回滚（内容原样保留、主档重写、`.bak` 保留）、双坏新建角色+至少 2 份隔离、主档缺失从 `.bak` 恢复；30 次连续 save（主档逐次一致/`.bak`=29/无 tmp）+ `reload` 合法/损坏；BOM 容忍（不触发隔离）。
+- **实机（01:10–01:15，r3013–r3017；图 953–956）**：
+  - 01:10:10 干净档登录：`players/` 出现 `player-7116277387.bak.json`(15149B) + 主档 15222B；Login 552 正常（r3013）。
+  - 损坏#1（BOM 40B）：`[player_store] failed to load … corrupt copy saved to player-7116277387.corrupt-1798564251542.json; trying backup` → `recovered … from player-7116277387.bak.json (uid=7116277387, heroes=15)` → Login+552 → r3014 干净主城。
+  - 损坏#2（截断 54B）：`corrupt-1798564316527.json` 隔离 → `.bak` 回滚 heroes=15 → 主档重写 15222B → r3015。
+  - 损坏#3（截断 45B）：`corrupt-1798564460796.json` 隔离 → `.bak` 回滚 heroes=15（stdout 两行留存 `analysis/r183_recovery_stdout.log`）→ r3016。
+  - 长稳：30s 空闲 RSS 58.6/58.6/58.5MB（主档 15221B、tmp 0）；3 次停止→启动循环 RSS 57.5/57.5/57.0MB、主档 15221B 合法、15 英雄/22 道具/coins15=1000013746 不变、客户端 01:13:43 重连成功。
+  - 收尾：恢复 `_save_before_r173.json` → 主档与 `.bak` 均 15222B 干净档（15 英雄/22 道具/7003=150/coins15/coins1/coins2=375085/sp=1350/poolTotal 一致/total=42/arms=[]/stones=[]），清理测试 `.corrupt-*` → r3017 干净主城。
+- **边界 ⚠️**：长稳仅分钟级采样（未做小时/天级与内存曲线）；`.bak` 仅上一份合法档（连续坏写/双坏退化新角色并保留 `.corrupt-*`）；`reload()` 不自动回滚；损坏为人工写坏（BOM/截断）模拟；I5 仍 ⚠️（改善未全绿）。
+- **证据/文档**：`analysis/r183_stability_evidence.md`、`r183_stability_live_log.txt`（24 行，01:10:01–01:14:20）、`r183_recovery_stdout.log`、图 953–956；清单 I5/§CS Round 183、README §154、update-record §179。
+- **下一批**：D16 剩余（3651 入口再探/官方合成词条语义、获取途径、词条联动）→ D15 判定源 → H7 其余榜 → D10 剩余；I5 可补小时级长稳。
+

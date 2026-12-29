@@ -11967,5 +11967,103 @@ class Round179StoneTests(unittest.TestCase):
             self.assertEqual(sorted(s["id"] for s in p.stones), [6, 9, 11, 12, 13, 14])
 
 
+class Round183StabilityTests(unittest.TestCase):
+    """Round 183（I5 稳定性/存档损坏恢复）：PlayerStore .bak 轮转、损坏自动回滚、原子写与连续保存。
+
+    规则（Round 183 自建）：
+    - save：仅当现有主档仍为合法 JSON 时才轮转为 ``.bak.json``（损坏主档不覆盖备份），
+      随后写 ``.json.tmp`` + fsync + ``os.replace`` 原子替换主档；
+    - load：主档损坏 → 隔离为 ``.corrupt-<ts>.json`` → 尝试 ``.bak`` 回滚（回滚后重写主档）；
+      .bak 也不可用 → 创建新角色（保留旧行为）；主档缺失但 .bak 合法 → 从 .bak 恢复；
+    - 无论哪种路径都不残留 ``.json.tmp``。
+    """
+
+    UID = 7116277387
+
+    def _paths(self, store):
+        return (
+            store.dir / f"player-{self.UID}.json",
+            store.dir / f"player-{self.UID}.bak.json",
+        )
+
+    def test_backup_rotation_and_corruption_recovery_round183(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            p = store.get_or_create(self.UID, "cfdg_x")
+            p.items["7003"] = 5
+            store.save(p)
+            main, bak = self._paths(store)
+            self.assertTrue(main.is_file())
+            p.items["7003"] = 6
+            store.save(p)  # 轮转：上一份合法主档（7003=5）进入 .bak
+            self.assertTrue(bak.is_file())
+            self.assertEqual(json.loads(bak.read_text("utf-8"))["items"]["7003"], 5)
+            self.assertEqual(json.loads(main.read_text("utf-8"))["items"]["7003"], 6)
+            self.assertEqual(list(store.dir.glob("*.tmp")), [])
+
+            # 主档损坏 → 隔离 + 从 .bak 回滚（回到 7003=5），主档被重写为合法 JSON，.bak 保留
+            main.write_text("{broken json", encoding="utf-8")
+            store2 = player_data.PlayerStore(tmp)
+            p2 = store2.get_or_create(self.UID, "cfdg_x")
+            self.assertEqual(p2.items["7003"], 5)
+            self.assertEqual(json.loads(main.read_text("utf-8"))["items"]["7003"], 5)
+            corrupt = list(store.dir.glob(f"player-{self.UID}.corrupt-*.json"))
+            self.assertEqual(len(corrupt), 1)
+            self.assertEqual(corrupt[0].read_text("utf-8"), "{broken json")
+            self.assertTrue(bak.is_file())
+            self.assertEqual(json.loads(bak.read_text("utf-8"))["items"]["7003"], 5)
+            self.assertEqual(list(store.dir.glob("*.tmp")), [])
+
+            # 主档与 .bak 都损坏（主档非对象 JSON）→ 隔离后新建角色；主档被重写为合法 JSON
+            main.write_text("[]", encoding="utf-8")
+            bak.write_text("{also bad", encoding="utf-8")
+            store3 = player_data.PlayerStore(tmp)
+            p3 = store3.get_or_create(self.UID, "cfdg_x")
+            self.assertIsNone(p3.items.get("7003"))
+            self.assertEqual(json.loads(main.read_text("utf-8"))["openid"], "cfdg_x")
+            self.assertGreaterEqual(len(list(store.dir.glob(f"player-{self.UID}.corrupt-*.json"))), 2)
+
+            # 主档缺失但 .bak 合法 → 从 .bak 恢复
+            p3.items["7003"] = 9
+            store3.save(p3)  # main = 9（new player），bak 仍为之前坏档（不合法不会轮转... 此处直接覆盖 bak 使其合法）
+            bak.write_text(main.read_text("utf-8"), encoding="utf-8")
+            main.unlink()
+            store4 = player_data.PlayerStore(tmp)
+            p4 = store4.get_or_create(self.UID, "cfdg_x")
+            self.assertEqual(p4.items.get("7003"), 9)
+            self.assertTrue(main.is_file())
+
+    def test_rapid_save_loop_and_reload_round183(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            p = store.get_or_create(self.UID, "cfdg_x")
+            main, bak = self._paths(store)
+            for i in range(1, 31):
+                p.items["7003"] = i
+                store.save(p)
+                self.assertEqual(json.loads(main.read_text("utf-8"))["items"]["7003"], i)
+            self.assertEqual(json.loads(bak.read_text("utf-8"))["items"]["7003"], 29)
+            self.assertEqual(list(store.dir.glob("*.tmp")), [])
+            # reload：合法主档 → 读回；损坏主档 → None（不崩溃、不改主档）
+            self.assertEqual(store.reload(self.UID).items["7003"], 30)
+            main.write_text("{oops", encoding="utf-8")
+            self.assertIsNone(store.reload(self.UID))
+            self.assertEqual(main.read_text("utf-8"), "{oops")
+
+    def test_bom_tolerance_round183(self):
+        """带 UTF-8 BOM 的合法存档应正常读取（utf-8-sig），不被误判为损坏/不触发隔离。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            p = store.get_or_create(self.UID, "cfdg_x")
+            p.items["7003"] = 11
+            store.save(p)
+            main, _bak = self._paths(store)
+            main.write_bytes(b"\xef\xbb\xbf" + main.read_bytes())
+            store2 = player_data.PlayerStore(tmp)
+            p2 = store2.get_or_create(self.UID, "cfdg_x")
+            self.assertEqual(p2.items["7003"], 11)
+            self.assertEqual(list(store.dir.glob("*.corrupt-*.json")), [])
+
+
 if __name__ == "__main__":
     unittest.main()
