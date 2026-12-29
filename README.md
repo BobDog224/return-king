@@ -1214,7 +1214,7 @@ python -m unittest discover -s server\tests -v
   - E4a 信物兑换（1211/1212，含全部放入）：功能实机 ✅ / 官方对照 ⚠️；
   - E4b 招募自动分解（492/493 + 502/552）：功能实机 ✅ / 官方对照 ⚠️（消耗 50/5 为官方 MiscConf 值，技能点公式自建）；
   - E4c 手动分解技能卡（1211 技能卡 2000n；1022/1023 协议）：1211 路径功能实机 ✅；1022/1023 仅协议+单测、未实机；
-  - E4d 自动进阶（492 field9/10）：❌ 未做。
+  - E4d 自动进阶（492 field9/10 → 493 field12）：**功能实机 ✅ / 官方对照 ⚠️**（Round 131 已实机：三星/四星单抽、已进阶 1阶▶2阶/3阶▶4阶；连续招募跳过仅单测、卡/信物等价 1 信物与 rewardId=0 为自建；原“❌ 未做”记录作废）。
 - **全部放入批量实机（19:50–19:51）**：背包信物 7/800 → 全部放入 → 可获得 290、帝国币 35（双倍→580）、铜币 350（图 373/r1493）→ 高品确认（图 374）→ 35 帝国币确认（图 375）→ 1211 body 42 字节 5 个 SacredObject（22008×1、22001×2、19003×1、22054×1、22048×2，coin=15）→ `count=7 cost=35 gain=580 skillPoints=1230`；信物背包 0/800（图 376/r1496）；存档 `skill_points=1230`、`coins['15']=1000002044`、`coins['2']=297512`；7 件扣清。
 - **D17 调查（未实现，不占位）**：协议 1333/1334、1900/1899、1040/1041、1948/1949、2936/2937；规则文本（等级保留、返还养成信物、新手 100%/其他 80% 技能点、冷却 2h→2h→2h→12h→1天→2天→5天；技能重置返还进阶信物恢复 0 阶、冷却 2h→2h→1天）；入口在 `PopupBox_HeroHistoryN_UGUI`（↺ 英雄简介 m_BtnReset→OnClickResetBtn→PopupBox_Hero_Reset；实机“尚未消耗任何信物”无重置按钮，依赖培养消耗记录，图 377/r1481）、`Menu_HeroSkillDetail`/`PopupBox_HeroSkillLevelUp`（图 378/r1482）；下轮补“培养消耗记录 + resetInfo/GetResetCdTime + 1333/1900 返还与冷却”。
 - **测试**：本轮无逻辑/测试变更 → **138 项全绿**。证据 `analysis/e4_status_split_and_batch_resolve_evidence.md`；图 373–378；清单 §CB。
@@ -1427,9 +1427,9 @@ python -m unittest discover -s server\tests -v
 - **干净复验（孙武 巨石冲击 200002，09:48:23–09:48:43）**：1350→1290(-60)→1170(-120)→810(-360)→210(-600)，界面下一档 120/360/600/840 同步；210<840 点「强化」→ 打开 `PopupBox_HeroSkillResolve` 兑换技能点且不发 1024（图 503/r1950）；09:49:16 重启+重连后仍 Lv5▶6、技能点 210、费用 840（图 500/r1951）；铜钱不因强化变化。
 - **D5 第三槽修复**：根因 `proto_Hero.heroSkillSlot(21)` 未下发——客户端 `HeroDataCtrl` 按 `heroSkillSlot[index - slotIdOffset(2)]` 取装配槽技能（mem16 L121-224/2887-2993/3166-3191）；`_hero_entry` 写 extras + 空时 `2021` 清除。实机：1018 曹操持久战 `20e29a0c280008121000` → 第三槽显示持久战（图 496/r1929）；1018 孙武巨石冲击 `20c29a0c2800080e1000` → 第三槽显示（图 499/r1943、r1956）；1020 一键拆卸后回 `+` 且重连保持（图 502/r1958、r1954）。
 - **D17 一键拆卸（技能点 100% 返还）**：技能页「一键拆卸」→ `PopupBox_Hero_Reset`（文案“新手期间…返还100%技能点…可返还技能点数：1140”，图 501/r1957）→ 1020 oneKey `body=1801100e2800` → 服务端 `HeroUnloadSkill ... refund=1140 skillPoints=1350`；存档 200002 Lv5→1、技能点 210→1350、孙武技能回基础、第三槽 `+`（图 502/r1958）。实现 `hero_skill_spent_points`（Lv5=60+120+360+600=1140）+ `unequip_hero_skill(one_key=True)` 返还并重置等级；单卸不返还。技能点返还入口是 1020 一键拆卸（非 1333）。
-- **新发现未实现**：5999 `ExchangeHeroEquipSkillLocation`（技能页圆形箭头 `m_BtnChange`/`OnClickSwitchBtn`，`body=08121000` teamType=0；服务端 generic-empty 6000）。
+- **当时新发现未实现（R132 已实机实现，见 D5/§CS Round 132）**：5999 `ExchangeHeroEquipSkillLocation`（技能页圆形箭头 `m_BtnChange`/`OnClickSwitchBtn`，`body=08121000` teamType=0；服务端 generic-empty 6000）。
 - **测试（154 项 OK）**：`test_hero_equip_skill_protocol` 增 21/2021、`hero_skill_spent_points(1/5)=0/1140`、oneKey 返还 180/重置等级；1024 用例改 60 技能点/铜钱不变/费用表断言；`run-tests.cmd` All tests passed。
-- **边界（如实）**：`HeroSkillQualityConf`/`HeroTalentConfData` AOEPBIN 不可读（4★ 费用 UI 还原、8–10 外推、其它品质未对照）；`oneKeyLv>0`、单技能 1020、1842 批量仅单测；5999 未实现；一键拆卸非新手期禁用/80% 未建模（当前 oneKey 一律 100%），阶/信物不重置；`GetSkillLevelInMax`/天赋上限依赖保留说明。
+- **边界（如实）**：`HeroSkillQualityConf`/`HeroTalentConfData` AOEPBIN 不可读（4★ 费用 UI 还原、8–10 外推、其它品质未对照）；`oneKeyLv>0`、单技能 1020、1842 批量仅单测；5999 当时未实现（**R132 已实机实现，见 D5/§CS Round 132**）；一键拆卸非新手期禁用/80% 未建模（当前 oneKey 一律 100%），阶/信物不重置；`GetSkillLevelInMax`/天赋上限依赖保留说明。
 - **证据**：`analysis/r130_d12_d5_d17_evidence.md`、`analysis/r130_skill_evidence_server_log.txt`（47 行）、图 491–504、清单 §CS。
 - **下一批**：技能效果按 `CombatHeroSkillConf_24_merge` 接入（12 技能/7 级效果；本轮已勘查：f2 描述+f7 效果数组，字段为嵌套参数/条件，需专项设计）→ 抽卡 D6–D10/D18b → D13 悬项（1031/244 入口、属性点差异）→ D15 天赋（AOEPBIN）/D16 装备 → D17 剩余（1346、1948/2936/1219/1905、5999）。
 
@@ -1454,4 +1454,5 @@ python -m unittest discover -s server\tests -v
 - **测试（155→162 项 OK）**：新增 `test_skill_level_cost_by_quality_1024_1025`、`test_hero_skill_merge.py`（5 项：数据/渲染/占位符/套件/同种子战斗对照）、`test_exchange_hero_equip_skill_location_5999`；更新 1024 用例（200016 为 5★ → 80 点）与 D17 返还（5★ Lv3 = 240）。测试种子后恢复干净存档，10:43:02 重连。
 - **边界（如实）**：①D12：Q4 全 9 档实机；Q3/Q5/Q2 前段实测、后段公式外推；`HeroSkillQualityConf` AOEPBIN 不可读、其它品质未对照、官方对照 ⚠️。②技能效果：7/12 仅数据；5 个只映射主伤害/无视防御/触发概率，附加效果（暴击率提升、连击、再次释放、减伤等）未建模；`stageAddNonLinear`/阶未验证；真实行军战斗与战报字段未接入（战报技能统计仍自建分配；本轮落点为服务端渲染器与模拟器 battle/timeline/报告 JSON）。③5999：其它 teamType 枚举与备用槽官方写入来源未验证（本服以存档 `skill_slot_backup` 自建）。④D17 仍未完成（新手期条件/非新手期 80%/禁用未建模）。⑤D5：1020 单技能卸下、1842 批量仅单测。
 - **证据**：`analysis/r132_skill_cost_merge_5999_evidence.md`、`analysis/r132_skill_cost_server_log.txt`（92 行）、`analysis/r132_skill_merge_describe_log.txt`、`analysis/r132_skill_merge_battle_log.txt`、`analysis/r132_5999_server_log.txt`（8 行）、`analysis/r132_merge_battle_*.json`、图 511–544、清单 §CS Round 132。
+- **文档一致性修正（R131 验收意见）**：D10 行（R131 已实机）与 E4d/E4 总行、README §80 旧 E4d 记录统一为 E4d = 功能实机✅ / 官方对照⚠️；清单两处 E4d 行同步，不再出现“自动进阶 ❌ 未做”；每轮收尾跑全库一致性 grep。
 - **下一批**：抽卡线 D6/D7/D8/D9/D10/D18b 官方对照与实机（限定卡池、概率/保底计数、心愿配置缺失复核、招募豪礼、英杰池）→ D13 悬项（1031/244 入口、属性点 +0/+20）→ D15/D16 天赋装备（AOEPBIN）→ D17 剩余与 5999 其它 teamType。

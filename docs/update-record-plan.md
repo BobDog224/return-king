@@ -1544,7 +1544,7 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 
 ## 105. Round 109（2026-12-28）：E4 状态拆分纠正（监督意见）+ 全部放入批量 1211 实机 + D17 重置入口调查；138 项测试
 
-- E4 拆分（清单 E4 总 + E4a/E4b/E4c/E4d）：E4 总状态改为“⚠️ 部分功能✅ / 未完成项⚠️”；E4a 信物兑换 功能实机✅/官方对照⚠️；E4b 自动分解 功能实机✅/官方对照⚠️；E4c 手动分解技能卡（1211）实机✅、1022/1023 仅协议+单测未实机；E4d 自动进阶 ❌ 未做。剩余项：E4d 自动进阶、1022/1023 真实请求、连续招募自动停止、多卡 index 逐卡核对、自建规则与官方表校对。
+- E4 拆分（清单 E4 总 + E4a/E4b/E4c/E4d）：E4 总状态改为“⚠️ 部分功能✅ / 未完成项⚠️”；E4a 信物兑换 功能实机✅/官方对照⚠️；E4b 自动分解 功能实机✅/官方对照⚠️；E4c 手动分解技能卡（1211）实机✅、1022/1023 仅协议+单测未实机；E4d 自动进阶当时 ❌ 未做（**Round 131 已实机接入，见 §127/清单 E4d+D10，原记录作废**）。剩余项：1022/1023 真实请求、连续招募自动停止、多卡 index 逐卡核对、E4d 卡→信物等价/rewardId=0 自建与官方对照⚠️。
 - 全部放入实机（19:50–19:51）：7 件信物（22008×1、22001×2、19003×1、22054×1、22048×2）一次帝国币分解；可获得 290/双倍→580/成本 35；1211 `coin=15 count=7 cost=35 gain=580`，技能点 650→1230、帝国币 1000002079→1000002044、信物背包 0/800；高品+货币双确认（图 373–376）。
 - D17 调查（mem22 base 0x3b51a000000）：协议 1333/1334、1900/1899、1040/1041、1948/1949、2936/2937；Reset_Hero_Des/Reset_Skill_Des 规则；入口 PopupBox_HeroHistoryN_UGUI（m_BtnReset→OnClickResetBtn→PopupBox_Hero_Reset，依赖培养消耗记录）、Menu_HeroSkillDetail m_BtnRefresh、PopupBox_HeroSkillLevelUp m_BtnReset；实机曹操“尚未消耗任何信物”无重置按钮（图 377–378）；仍 ❌ 未实现，下轮补培养消耗记录/resetInfo/GetResetCdTime/1333/1900 返还与冷却。
 - 测试 138 项全绿（本轮无逻辑/测试变更）；证据 analysis/e4_status_split_and_batch_resolve_evidence.md；图 373–378；README §80；清单 §CB。
@@ -1729,7 +1729,7 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 复验：孙武巨石冲击 200002 1350→1290→1170→810→210（费用 60/120/360/600 与界面一致），210<840 跳兑换技能点不发 1024；重登后 Lv5▶6/210/840 保持。
 - D5：_hero_entry 补 proto_Hero.heroSkillSlot(21)（extras）+ 空时 2021；1018 曹操持久战/孙武巨石冲击实机第三槽显示；1020 oneKey 后回 + 且重连保持。
 - D17：一键拆卸弹窗（返还100%技能点=1140）→ 1020 oneKey（body=1801100e2800）→ 服务端 refund=1140、技能点 210→1350、200002 Lv5→1；hero_skill_spent_points + unequip oneKey 实现；单卸不返还。
-- 新发现：5999 ExchangeHeroEquipSkillLocation（teamType=0，generic-empty 未实现）。
+- 新发现：5999 ExchangeHeroEquipSkillLocation（teamType=0，当时 generic-empty 未实现；**R132 已实机实现，见 §128**）。
 - 测试 154 项 OK：test_hero_equip_skill_protocol（21/2021、返还/重置）、1024 用例费用修正。
 - 证据：analysis/r130_d12_d5_d17_evidence.md、analysis/r130_skill_evidence_server_log.txt、图 491–504、README §101、清单 §CS。
 
@@ -1749,3 +1749,4 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 5999：交换 `heroSkillSlot(21)` ↔ `heroSkillSlotBackup(75)`；实机孙武第三槽 顺德明辉→蛮勇侵袭（`080e1000` → equipped=[200080] backup=[200263]），6000+552，重连保持。
 - 测试：155→162 项 OK（+test_skill_level_cost_by_quality_1024_1025、test_hero_skill_merge 5 项、test_exchange_hero_equip_skill_location_5999）。测试种子后恢复干净存档（14 技能/sp 1350/200034 Lv1/第三槽空/无备用槽），10:43:02 重连。
 - 证据：analysis/r132_skill_cost_merge_5999_evidence.md、analysis/r132_skill_cost_server_log.txt、analysis/r132_skill_merge_describe_log.txt、analysis/r132_skill_merge_battle_log.txt、analysis/r132_5999_server_log.txt、analysis/r132_merge_battle_*.json、图 511–544、README §103、清单 §CS Round 132。
+- 文档一致性修正（R131 验收）：清单 E4d 主行/§CB 表、E4 总行、README §80 的 E4d 记录统一为“功能实机✅/官方对照⚠️（492 field9/10 → 493 field12）”，与 D10 一致；收尾全库 grep 校验。
