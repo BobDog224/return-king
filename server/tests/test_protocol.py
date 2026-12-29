@@ -19,6 +19,7 @@ if SERVER_DIR not in sys.path:
 
 import game_logic  # noqa: E402
 import game_protocol  # noqa: E402
+import equip_forge  # noqa: E402
 import gcloud  # noqa: E402
 import hero_recruit  # noqa: E402
 import hero_talent  # noqa: E402
@@ -8715,14 +8716,17 @@ class Round147HeroTalentTests(unittest.TestCase):
 
 
 class Round148WeaponEquipPoolTests(unittest.TestCase):
-    """Round 148（D16 勘查/基础）：武器/装备锻造奖池数据链路。
+    """Round 148/149（D16）：武器/装备锻造奖池数据链路。
 
     实机定位：铁匠铺「装备锻造」Menu_EquipageMakeLottery 开页前发 1287 拉取奖池；缺武器池数据时
     报“拉取奖池 服务器下发数据为空”并自关。官方 65535 HeroRecruitGeneralPool 含 10001–10019
     （type20 常驻锻造 / type21 限时锻造），但 1379 热更表原 119 行缺这些行。本类验证：
     - hotfix 表已并入 10001–10019（138 行；119 原行 + 19 武器行；26 心愿池/row500 仍在）；
     - 1288 field 9（常驻：10001/10002 isNeverEnd=1）与 field 10（限时：10003–10019）；
-    - 1288 field 1 仍为原 46 条英雄池（未混入武器池）；
+      R149 实机修正：openTimeSpePoint(3) 为**秒**、durationTime(4) 为**小时**（与 TimeLimitRecruitInfo
+      同口径），否则客户端把所有锻造池判未开放 → 仍报奖池为空；field9 也补 3/4；
+    - 1288 field 1 仍为原 46 条英雄池：R149 实测把 10001–10019 混入 field1 会污染英雄招募页
+      （页签全变“坐钓龙泉”、副标题错乱、背景空白）→ 已回退，装备锻造不需要 field1 含武器池；
     - 552 heroRecruit.rookieWeaponPoolInfo(44) 19 条 + totalWeaponRecruitCnt(45) + weaponRecruitGiftCount(48)，
       并随 hero_recruit.weaponRecruit 状态更新。
     """
@@ -8766,10 +8770,14 @@ class Round148WeaponEquipPoolTests(unittest.TestCase):
             f9 = [proto.as_dict(bytes(x)) for x in m.get(9, [])]
             self.assertEqual([int(proto.first_varint(x, 1, 0) or 0) for x in f9], [10001, 10002])
             self.assertTrue(all(int(proto.first_varint(x, 5, 0) or 0) == 1 for x in f9))
+            # R149：field9 也带开放时间(秒)/时长(小时)，与 field10 同口径
+            self.assertTrue(all(int(proto.first_varint(x, 3, 0) or 0) == now - 3600 for x in f9))
+            self.assertTrue(all(int(proto.first_varint(x, 4, 0) or 0) == 720 for x in f9))
             f10 = [proto.as_dict(bytes(x)) for x in m.get(10, [])]
             self.assertEqual([int(proto.first_varint(x, 1, 0) or 0) for x in f10], list(range(10003, 10020)))
-            self.assertTrue(all(int(proto.first_varint(x, 3, 0) or 0) == now * 1000 for x in f10))
-            self.assertTrue(all(int(proto.first_varint(x, 4, 0) or 0) == 30 * 24 * 3600 for x in f10))
+            # R149 实机修正：秒/小时（旧实现 now*1000 毫秒 / 30 天秒数 → 客户端判“未开放”）
+            self.assertTrue(all(int(proto.first_varint(x, 3, 0) or 0) == now - 3600 for x in f10))
+            self.assertTrue(all(int(proto.first_varint(x, 4, 0) or 0) == 720 for x in f10))
             self.assertTrue(all(int(proto.first_varint(x, 5, 0) or 0) == 0 for x in f10))
 
             # 552 heroRecruit(2)：field44 19 条、field45/48 存在
@@ -8800,6 +8808,172 @@ class Round148WeaponEquipPoolTests(unittest.TestCase):
             # 1287→1288 回复仍是 1287 的 1288（含 field9/10）
             r = game_logic.handle_message(state, make_frame(1287, 2, b""))
             self.assertIn(1288, [x.msg_type for x in r])
+
+
+class Round149EquipForgeTests(unittest.TestCase):
+    """Round 149（D16）：铁匠铺「装备锻造」闭环（492 武器池 → 扣材料 → 官方装备集 → 552 heroArmsInfo(190)）。
+
+    实机：装备锻造 Menu_EquipageMakeLottery 填满 10 材料后点「锻造」→ 客户端发 492
+    (pool=10001, field12 weaponCostInfo={25032:5, 25031:5}) → 打铁动画 → 锻造台（Menu_EquipageMakeSucc）
+    → 顶栏材料扣除 → 铁匠铺「装备列表」显示已获得；跨客户端冷启动保留。
+    规则：材料只允许 25031 秘银/25032 白云母（总 10，单种 <=50）；奖励从官方 f78 装备集随机；
+    限时池 10003–10019（官方装备集 AOEPBIN 未还原）拒绝且不扣材料。
+    """
+
+    POOL_EQUIPS = (200050, 200051, 200052, 200053, 200055, 200056)
+
+    @staticmethod
+    def _login(tmp):
+        store = player_data.PlayerStore(tmp)
+        state = game_logic.PeerState(store=store)
+        game_logic.handle_message(
+            state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+        )
+        return store, state, state.player
+
+    @staticmethod
+    def _cost(pairs):
+        body = b""
+        for iid, num in pairs:
+            body += proto.message(1, proto.vint(1, int(iid)) + proto.vint(2, int(num)))
+        return body
+
+    def _forge(self, state, pool_id, pairs, pay_mode=4):
+        body = (
+            proto.vint(1, int(pool_id))
+            + proto.vint(2, 1)
+            + proto.vint(3, 20)
+            + proto.vint(7, 0)
+            + proto.vint(8, int(pay_mode))
+            + proto.message(12, self._cost(pairs))
+        )
+        return game_logic.handle_message(state, make_frame(492, 2, body))
+
+    @staticmethod
+    def _user_attr(reply):
+        root = proto.as_dict(reply.body)
+        ra = proto.as_dict(proto.first_bytes(root, 1))
+        return proto.as_dict(proto.first_bytes(ra, 1))
+
+    def test_pool_config_round149(self):
+        data = equip_forge.load_pools()
+        pools = data["pools"]
+        self.assertEqual(sorted(int(k) for k in pools), list(range(10001, 10020)))
+        for pid in (10001, 10002):
+            p = pools[str(pid)]
+            self.assertEqual(p["type"], 20)
+            self.assertEqual(p["mats"], [25031, 25032])
+            self.assertEqual((p["total"], p["maxPerMat"]), (10, 50))
+            self.assertEqual(p["equips"], list(self.POOL_EQUIPS))
+        self.assertEqual(pools["10001"]["name"], "善工利器")
+        self.assertEqual(pools["10002"]["name"], "大匠用材")
+        # 10003 起为限时池（f78 空 → 官方装备集在 AOEPBIN，R149 明确拒绝不扣材料）
+        self.assertEqual(pools["10003"]["type"], 21)
+        self.assertEqual(pools["10003"]["equips"], [])
+        self.assertEqual(pools["10003"]["name"], "断玉熔金")
+        # 官方装备集名称（HeroArmsConf）
+        self.assertEqual(data["arms"]["200052"]["name"], "凌天凤冠")
+        self.assertEqual(data["arms"]["200050"]["name"], "百里剑")
+
+    def test_forge_success_consumes_materials_adds_arm_and_552(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            p.items = {"25031": 5, "25032": 5, "7003": 150}
+            before_silver = int(p.coins.get(str(player_data.COIN_SILVER), 0))
+            r = self._forge(state, 10001, [(25032, 5), (25031, 5)])
+            self.assertEqual([x.msg_type for x in r], [493, 552], [x.note for x in r])
+            self.assertEqual(r[0].error_code, 0)
+            self.assertEqual(proto.first_varint(proto.as_dict(r[0].body), 10, -1), 4)  # payMode
+            # 材料扣除：仅 25031/25032 各 5；不扣银币/其它道具
+            self.assertEqual(p.items.get("7003"), 150)
+            self.assertNotIn("25031", p.items)
+            self.assertNotIn("25032", p.items)
+            self.assertEqual(int(p.coins.get(str(player_data.COIN_SILVER), 0)), before_silver)
+            # 装备实例：uniqueId=1，confId ∈ 官方 f78 六件
+            self.assertEqual(len(p.hero_arms), 1)
+            arm = p.hero_arms[0]
+            self.assertEqual((arm["uniqueId"], arm["equippedHeroId"]), (1, 0))
+            self.assertIn(arm["confId"], self.POOL_EQUIPS)
+            self.assertEqual(p.arms_next_uid, 1)
+            # 552：userAttr.heroArmsInfo(190) = cleared + arm {1:1, 2:confId}；heroWeaponInfo(152) 空
+            ua = self._user_attr(r[1])
+            arms = proto.as_dict(proto.first_bytes(ua, 190))
+            self.assertEqual(int(proto.first_varint(arms, 4001, 0) or 0), 1)
+            entries = [proto.as_dict(bytes(x)) for x in arms.get(1, [])]
+            self.assertEqual(len(entries), 1)
+            self.assertEqual(
+                (int(proto.first_varint(entries[0], 1)), int(proto.first_varint(entries[0], 2))),
+                (1, arm["confId"]),
+            )
+            self.assertIn(152, ua)
+            # 552 heroRecruit：44 pool=10001 recruitCnt=1；45=1；48=1
+            hr = proto.as_dict(proto.first_bytes(proto.as_dict(proto.first_bytes(ua, 25)), 2))
+            f44 = [proto.as_dict(bytes(x)) for x in hr.get(44, [])]
+            first = f44[0]
+            self.assertEqual(
+                (int(proto.first_varint(first, 1)), int(proto.first_varint(first, 3))), (10001, 1)
+            )
+            self.assertEqual(int(proto.first_varint(hr, 45, -1)), 1)
+            self.assertEqual(int(proto.first_varint(hr, 48, -1)), 1)
+            # 存档：重新加载后 hero_arms/状态保留；重登 552 仍带装备
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            self.assertEqual(saved["hero_arms"][0]["confId"], arm["confId"])
+            store2 = player_data.PlayerStore(tmp)
+            p2 = store2.get_or_create(p.uid, p.openid)
+            ua2 = proto.as_dict(player_data.build_user_attr(p2))
+            arms2 = proto.as_dict(proto.first_bytes(ua2, 190))
+            self.assertEqual(len(arms2.get(1, [])), 1)
+            self.assertEqual(int(proto.first_varint(proto.as_dict(bytes(arms2[1][0])), 2)), arm["confId"])
+
+    def test_forge_second_arm_and_ratios(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            p.items = {"25031": 30, "25032": 30}
+            # 第一次 5+5（10001）
+            self.assertEqual(
+                [x.msg_type for x in self._forge(state, 10001, [(25031, 5), (25032, 5)])], [493, 552]
+            )
+            # 第二次 10+0（单种 10 个合法，<=50）走 10002；uniqueId 递增
+            r2 = self._forge(state, 10002, [(25031, 10)])
+            self.assertEqual([x.msg_type for x in r2], [493, 552], [x.note for x in r2])
+            self.assertEqual(p.items.get("25031"), 15)
+            self.assertEqual(p.items.get("25032"), 25)
+            self.assertEqual([a["uniqueId"] for a in p.hero_arms], [1, 2])
+            self.assertTrue(all(a["confId"] in self.POOL_EQUIPS for a in p.hero_arms))
+            # 552 field44：10001=1, 10002=1；45=2；48=2
+            ua = self._user_attr(r2[1])
+            hr = proto.as_dict(proto.first_bytes(proto.as_dict(proto.first_bytes(ua, 25)), 2))
+            f44 = [proto.as_dict(bytes(x)) for x in hr.get(44, [])]
+            self.assertEqual(int(proto.first_varint(f44[0], 3)), 1)
+            self.assertEqual(int(proto.first_varint(f44[1], 3)), 1)
+            self.assertEqual(int(proto.first_varint(hr, 45, -1)), 2)
+            self.assertEqual(int(proto.first_varint(hr, 48, -1)), 2)
+            # 552 heroArmsInfo(190)：两条实例
+            arms = proto.as_dict(proto.first_bytes(ua, 190))
+            self.assertEqual(len(arms.get(1, [])), 2)
+
+    def test_forge_rejections_do_not_deduct(self):
+        cases = [
+            ("ITEM_NOT_ENOUGH", 10001, [(25031, 6), (25032, 4)], {"25031": 5, "25032": 4}),
+            ("MATERIAL_TOTAL_MISMATCH", 10001, [(25031, 4), (25032, 4)], {"25031": 4, "25032": 4}),
+            ("BAD_MATERIAL", 10001, [(25031, 5), (25033, 5)], {"25031": 5, "25033": 5}),
+            ("MATERIAL_OVER_LIMIT", 10001, [(25031, 51)], {"25031": 55}),
+            ("LIMITED_POOL_NOT_RESTORED", 10003, [(25031, 5), (25032, 5)], {"25031": 5, "25032": 5}),
+            ("UNKNOWN_POOL", 10020, [(25031, 5), (25032, 5)], {"25031": 5, "25032": 5}),
+            ("NO_MATERIAL", 10001, [], {"25031": 5, "25032": 5}),
+        ]
+        for err, pool, pairs, items in cases:
+            with self.subTest(err=err, pool=pool):
+                with tempfile.TemporaryDirectory() as tmp:
+                    store, state, p = self._login(tmp)
+                    p.items = dict(items)
+                    r = self._forge(state, pool, pairs)
+                    self.assertEqual(r[0].msg_type, 493)
+                    self.assertEqual((r[0].error_code, r[0].note), (1, err))
+                    self.assertEqual(len(r), 1)
+                    self.assertEqual(p.items, items)  # 不扣材料
+                    self.assertEqual(p.hero_arms, [])
+                    self.assertEqual(p.arms_next_uid, 0)
 
 
 if __name__ == "__main__":

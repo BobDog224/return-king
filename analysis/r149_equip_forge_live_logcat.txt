@@ -1,0 +1,6 @@
+12-29 14:39:42.216 W/Unity   (59102): [T:470.5][f:13431]LUA: Open stack UI, UIName: Menu_EquipageIronShop 
+12-29 14:39:51.599 W/Unity   (59102): [CFDG_HOME] ROOT_ATTR_552 
+12-29 14:39:56.268 W/Unity   (59102): [T:484.6][f:13846]LUA: Open stack UI, UIName: Menu_EquipageMakeLottery 
+12-29 14:40:21.633 W/Unity   (59102): [CFDG_HOME] ROOT_ATTR_552 
+12-29 14:40:51.701 W/Unity   (59102): [CFDG_HOME] ROOT_ATTR_552 
+12-29 14:41:21.733 W/Unity   (59102): [CFDG_HOME] ROOT_ATTR_552 

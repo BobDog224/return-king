@@ -1642,21 +1642,30 @@ def build_time_limit_pool_s2c(now: int | None = None, player: Any = None) -> byt
     # WeaponRookiePoolInfo{1:recruitPoolId, 3:openTimeSpePoint, 4:durationTime, 5:isNeverEnd}。
     # 铁匠铺「装备锻造」Menu_EquipageMakeLottery 开页前发 1287 拉取奖池；缺 field9/10 时会报
     # “拉取奖池 服务器下发数据为空” 并自动关闭界面（实机 R148 定位）。
+    # openTimeSpePoint/durationTime 与 TimeLimitRecruitInfo 同口径（秒/小时）；R148 曾给 field10 填
+    # 毫秒/秒且 field9 缺时间 → 客户端可能判定全部池“未开放” → 仍报奖池为空。R149 统一为秒/小时。
+    _open_sec = int(now) - 3600
     for pid in (10001, 10002):
-        out += proto.message(9, proto.vint(1, int(pid)) + proto.vint(5, 1))  # 常驻（永不结束）
+        out += proto.message(
+            9,
+            proto.vint(1, int(pid))
+            + proto.vint(3, _open_sec)
+            + proto.vint(4, 720)
+            + proto.vint(5, 1),
+        )  # 常驻（永不结束）
     # field 10：限时锻造池 10003–10019（断玉熔金/踏天割云/焰霄星河/天火临渊/天定无双/坐钓龙泉×12）。
     # 开放时间按“当前起 30 天”自建（官方开放时间来自活动热更，未取得 → ⚠️）。
-    open_ms = int(now) * 1000
     for pid in range(10003, 10020):
         out += proto.message(
             10,
             proto.vint(1, int(pid))
-            + proto.vint(3, open_ms)
-            + proto.vint(4, 30 * 24 * 3600)
+            + proto.vint(3, _open_sec)
+            + proto.vint(4, 720)
             + proto.vint(5, 0),
         )
-    # 注：R148 曾把 10001–10019 也放入 field1（招募页奖池列表），实测装备锻造仍报数据为空，
-    # 且会改变招募页奖池数量（46→65）；已回退 field1，仅保留 field9/10 武器奖池元信息。
+    # 注：R149 实机确认 10001–10019 不能放进 field1（英雄招募页会按 field1 渲染页签 → 被武器池
+    # 污染成“坐钓龙泉”且副标题错乱）。装备锻造 Menu_EquipageMakeLottery 的奖池来自 field9/10
+    # （WeaponRookiePoolInfo，openTimeSpePoint 秒 / durationTime 小时）；field1 保持 46 条英雄池。
     return bytes(out)
 
 

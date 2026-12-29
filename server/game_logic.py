@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 import game_protocol
+import equip_forge
 import hero_hunt
 import hero_recruit
 import hero_talent
@@ -2476,6 +2477,30 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
     if t == 492:  # RecruitHero_C2S: {1:poolId, 2:recruitType, 6:continueNum, 8:payMode, 9:blueAutoStageUp, 10:purpleAutoStageUp, ...}
         fields = proto.as_dict(body)
         player = _ensure_player(state)
+        # Round 149（D16）：铁匠铺「装备锻造」复用 492（poolId 10001–10019 / field12 weaponCostInfo）。
+        # 与普通英雄招募分支隔离：扣材料（25031/25032 共 10 个）→ 官方装备集随机 → heroArmsInfo(190)。
+        _pool_id = int(proto.first_varint(fields, 1, 0) or 0)
+        if equip_forge.is_weapon_pool(_pool_id) or fields.get(12):
+            _info = equip_forge.forge(player, fields)
+            if _info.get("error"):
+                log.info(
+                    "EquipForge rejected pool=%s cost=%s: %s",
+                    _info.get("pool_id"), _info.get("cost"), _info["error"],
+                )
+                return [Reply(493, b"", note=_info["error"], error_code=1, error_msg=_info["error"])]
+            state.store.save(player)
+            _arm = _info["new_arm"]
+            log.info(
+                "EquipForge pool=%d(%s) spent=%s -> arm uniqueId=%d confId=%d(%s) "
+                "totalWeaponRecruitCnt=%d giftCount=%d",
+                _info["pool_id"], _info.get("pool_name", ""), _info.get("spent"),
+                _arm["uniqueId"], _arm["confId"], _info.get("conf_name", ""),
+                _info.get("total_weapon_cnt", 0), _info.get("gift_count", 0),
+            )
+            return [
+                Reply(493, _info["body"], note=f"equip-forge pool={_info['pool_id']} conf={_arm['confId']}"),
+                Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf"),
+            ]
         info = hero_recruit.recruit_hero(player, fields)
         if info.get("error"):
             log.info(

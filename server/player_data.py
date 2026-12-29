@@ -571,6 +571,12 @@ class Player:
     teams: list[dict[str, Any]] = field(default_factory=list)
     # 招募状态（heroInfo.heroRecruit）：totalRecruitCnt/dailyRecruitCnt/... 与免费次数
     hero_recruit: dict[str, Any] = field(default_factory=dict)
+    # Round 149（D16）：装备背包（userAttr.heroArmsInfo(190).arms 的 proto_HeroArms 列表）。
+    # 每条 {uniqueId, confId, equippedHeroId, createdAt, ...}；由铁匠铺「装备锻造」写入
+    # （server/equip_forge.py），552 下发。
+    hero_arms: list[dict[str, Any]] = field(default_factory=list)
+    # 装备实例自增 uniqueId 游标（写入时同步 max(已有 uniqueId) 防冲突）
+    arms_next_uid: int = 0
     # 领主设置（userAttr.settingInfo(45)）：key(str LordSettingType) -> value(int)。
     # Round 107：招募自动分解设置 78=LST_LotteryDecomposition1（1 铜币/2 帝国币/0 无）、
     # 79=LST_LotteryDecomposition2；128/129=LST_LotteryAutoLvStage3/4（0/1）。
@@ -5424,6 +5430,37 @@ def build_user_attr(p: Player) -> bytes:
         + proto.vint(4, 6003)  # storyId
         + proto.vint(13, 10087),  # showSeasonId
     )
+    # Round 149（D16）：userAttr.heroArmsInfo(190 proto_HeroArmsInfo) 与 heroWeaponInfo(152
+    # proto_HeroWeaponInfo)。实机：铁匠铺「装备锻造」Menu_EquipageMakeLottery 在开页时同步读取
+    # 武器/装备数据，缺失时 30ms 内打印“[mmmyyliu] 拉取奖池 服务器下发数据为空”并自关。
+    # 190：装备背包（arms_is_cleared + 实际装备实例，见 _hero_arms_info）；152：神兵空列表。
+    out += proto.message(190, _hero_arms_info(p))  # heroArmsInfo
+    out += proto.message(152, proto.boolean(4001, True))  # heroWeaponInfo: weapons=[]
+    return bytes(out)
+
+
+def _hero_arms_info(p: Player) -> bytes:
+    """proto_HeroArmsInfo（userAttr field 190）：装备背包（proto_HeroArms 列表）。
+
+    与 marchInfo 相同：先 arms_is_cleared(4001)=true 清客户端旧缓存，再逐条写 field1。
+    字段：1 uniqueId, 2 confId, 3 equippedHeroId, 9 characterId, 10 bagCharacterId。
+    由铁匠铺「装备锻造」（server/equip_forge.py）写入 p.hero_arms。
+    """
+    out = bytearray()
+    out += proto.boolean(4001, True)  # arms_is_cleared
+    arms = p.hero_arms if isinstance(getattr(p, "hero_arms", None), list) else []
+    for a in arms:
+        if not isinstance(a, dict):
+            continue
+        uid = int(a.get("uniqueId", 0) or 0)
+        cid = int(a.get("confId", 0) or 0)
+        if uid <= 0 or cid <= 0:
+            continue
+        entry = proto.vint(1, uid) + proto.vint(2, cid)
+        eq = int(a.get("equippedHeroId", 0) or 0)
+        if eq > 0:
+            entry += proto.vint(3, eq)
+        out += proto.message(1, entry)
     return bytes(out)
 
 

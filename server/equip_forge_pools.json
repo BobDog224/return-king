@@ -1,0 +1,592 @@
+{
+ "_meta": {
+  "round": "R149",
+  "source": [
+   "server/hotfix/HeroRecruitGeneralPool_replace.pbin (10001-10019, type20/21)",
+   "analysis/decrypted_pbin/HeroArmsConf.pbin"
+  ],
+  "rules": "消耗=492 weaponCostInfo 的 25031 秘银/25032 白云母（总材料数=10，单种<=50；HeroArmsMiscConf f43/f76）；奖励=池 f78 官方装备集等概率随机（官方逐件概率在 GeneralLotteryPoolConf AOEPBIN 不可读 → 自建等概率 ⚠️）；10003-10019 限时池官方装备集在 AOEPBIN 未还原 → 服务端拒绝（不扣材料）⚠️。"
+ },
+ "pools": {
+  "10001": {
+   "id": 10001,
+   "type": 20,
+   "name": "善工利器",
+   "subtitle": "随机获得各种装备",
+   "desc": "锻造时<color=#ffc766>随机</color>获得以下装备",
+   "mats": [
+    25031,
+    25032
+   ],
+   "extraMats": [],
+   "total": 10,
+   "maxPerMat": 50,
+   "extraMin": 0,
+   "extraMax": 0,
+   "equips": [
+    200050,
+    200051,
+    200052,
+    200053,
+    200055,
+    200056
+   ],
+   "nextPool": 0,
+   "flag77": 0,
+   "raw9": "04050519",
+   "rawCost": {
+    "1": 15,
+    "3": 198,
+    "4": 928
+   },
+   "frame": "frame_make_01e"
+  },
+  "10002": {
+   "id": 10002,
+   "type": 20,
+   "name": "大匠用材",
+   "subtitle": "30次必得随机命定",
+   "desc": "<color=#ffc766>30次</color>锻造必得<color=#ffc766>随机命定装备</color>，获得后将关闭该方案 ",
+   "mats": [
+    25031,
+    25032
+   ],
+   "extraMats": [],
+   "total": 10,
+   "maxPerMat": 50,
+   "extraMin": 0,
+   "extraMax": 0,
+   "equips": [
+    200050,
+    200051,
+    200052,
+    200053,
+    200055,
+    200056
+   ],
+   "nextPool": 0,
+   "flag77": 0,
+   "raw9": "0a0a0a0a",
+   "rawCost": {
+    "1": 15,
+    "3": 198,
+    "4": 928
+   },
+   "frame": "frame_make_01c"
+  },
+  "10003": {
+   "id": 10003,
+   "type": 21,
+   "name": "断玉熔金",
+   "subtitle": "必得指定意向命定",
+   "desc": "  可选择<color=#ffc766>1件</color>命定装备为<color=#ffc766>意向装备</color>，<color=#ffc766>50次</color>锻造必定获得<color=#ffc766>意向装备</color> ，获得后将关闭该方案 ",
+   "mats": [
+    25031,
+    25032
+   ],
+   "extraMats": [
+    25033
+   ],
+   "total": 10,
+   "maxPerMat": 50,
+   "extraMin": 5,
+   "extraMax": 25,
+   "equips": [],
+   "nextPool": 10004,
+   "flag77": 1,
+   "raw9": "0a0f1419",
+   "rawCost": {
+    "1": 15,
+    "3": 198,
+    "4": 928
+   },
+   "frame": "frame_make_01d"
+  },
+  "10004": {
+   "id": 10004,
+   "type": 21,
+   "name": "踏天割云",
+   "subtitle": "必得意向命定之一",
+   "desc": "  可选择<color=#ffc766>2件</color>命定装备为<color=#ffc766>意向装备</color>，每次获得<color=#ffc766>命定装备</color>时必为<color=#ffc766>2件意向装备之一</color>  ",
+   "mats": [
+    25031,
+    25032
+   ],
+   "extraMats": [],
+   "total": 10,
+   "maxPerMat": 50,
+   "extraMin": 0,
+   "extraMax": 0,
+   "equips": [],
+   "nextPool": 0,
+   "flag77": 0,
+   "raw9": "0a0f1419",
+   "rawCost": {
+    "1": 15,
+    "3": 198,
+    "4": 928
+   },
+   "frame": "frame_make_01d"
+  },
+  "10005": {
+   "id": 10005,
+   "type": 21,
+   "name": "焰霄星河",
+   "subtitle": "必得意向命定之一",
+   "desc": "  可选择<color=#ffc766>2件</color>命定装备为<color=#ffc766>意向装备</color>，每次获得<color=#ffc766>命定装备</color>时必为<color=#ffc766>2件意向装备之一</color>  ",
+   "mats": [
+    25031,
+    25032
+   ],
+   "extraMats": [],
+   "total": 10,
+   "maxPerMat": 50,
+   "extraMin": 0,
+   "extraMax": 0,
+   "equips": [],
+   "nextPool": 0,
+   "flag77": 0,
+   "raw9": "0a0f1419",
+   "rawCost": {
+    "1": 15,
+    "3": 198,
+    "4": 928
+   },
+   "frame": "frame_make_01f"
+  },
+  "10006": {
+   "id": 10006,
+   "type": 21,
+   "name": "天火临渊",
+   "subtitle": "必得指定意向命定",
+   "desc": "  可选择<color=#ffc766>1件</color>命定装备为<color=#ffc766>意向装备</color>，<color=#ffc766>50次</color>锻造必定获得<color=#ffc766>意向装备</color> ，获得后将关闭该方案 ",
+   "mats": [
+    25031,
+    25032
+   ],
+   "extraMats": [
+    25033
+   ],
+   "total": 10,
+   "maxPerMat": 50,
+   "extraMin": 5,
+   "extraMax": 25,
+   "equips": [],
+   "nextPool": 10006,
+   "flag77": 1,
+   "raw9": "0a0f1419",
+   "rawCost": {
+    "1": 15,
+    "3": 198,
+    "4": 928
+   },
+   "frame": "frame_make_01f"
+  },
+  "10007": {
+   "id": 10007,
+   "type": 21,
+   "name": "天定无双",
+   "subtitle": "必得意向命定之一",
+   "desc": "  可选择<color=#ffc766>2件</color>命定装备为<color=#ffc766>意向装备</color>，每次获得<color=#ffc766>命定装备</color>时必为<color=#ffc766>2件意向装备之一</color>  ",
+   "mats": [
+    25031,
+    25032
+   ],
+   "extraMats": [],
+   "total": 10,
+   "maxPerMat": 50,
+   "extraMin": 0,
+   "extraMax": 0,
+   "equips": [],
+   "nextPool": 0,
+   "flag77": 0,
+   "raw9": "0a0f1419",
+   "rawCost": {
+    "1": 15,
+    "3": 198,
+    "4": 928
+   },
+   "frame": "frame_make_01m"
+  },
+  "10008": {
+   "id": 10008,
+   "type": 21,
+   "name": "坐钓龙泉",
+   "subtitle": "必得指定意向命定",
+   "desc": "  可选择<color=#ffc766>1件</color>命定装备为<color=#ffc766>意向装备</color>，<color=#ffc766>50次</color>锻造必定获得<color=#ffc766>意向装备</color> ，获得后将关闭该方案 ",
+   "mats": [
+    25031,
+    25032
+   ],
+   "extraMats": [
+    25033
+   ],
+   "total": 10,
+   "maxPerMat": 50,
+   "extraMin": 5,
+   "extraMax": 25,
+   "equips": [],
+   "nextPool": 10008,
+   "flag77": 1,
+   "raw9": "0a0f1419",
+   "rawCost": {
+    "1": 15,
+    "3": 198,
+    "4": 928
+   },
+   "frame": "frame_make_01i"
+  },
+  "10009": {
+   "id": 10009,
+   "type": 21,
+   "name": "坐钓龙泉",
+   "subtitle": "必得指定意向命定",
+   "desc": "  可选择<color=#ffc766>1件</color>命定装备为<color=#ffc766>意向装备</color>，<color=#ffc766>50次</color>锻造必定获得<color=#ffc766>意向装备</color> ，获得后将关闭该方案 ",
+   "mats": [
+    25031,
+    25032
+   ],
+   "extraMats": [
+    25033
+   ],
+   "total": 10,
+   "maxPerMat": 50,
+   "extraMin": 5,
+   "extraMax": 25,
+   "equips": [],
+   "nextPool": 10009,
+   "flag77": 1,
+   "raw9": "0a0f1419",
+   "rawCost": {
+    "1": 15,
+    "3": 198,
+    "4": 928
+   },
+   "frame": "frame_make_01i"
+  },
+  "10010": {
+   "id": 10010,
+   "type": 21,
+   "name": "坐钓龙泉",
+   "subtitle": "必得指定意向命定",
+   "desc": "  可选择<color=#ffc766>1件</color>命定装备为<color=#ffc766>意向装备</color>，<color=#ffc766>50次</color>锻造必定获得<color=#ffc766>意向装备</color> ，获得后将关闭该方案 ",
+   "mats": [
+    25031,
+    25032
+   ],
+   "extraMats": [
+    25033
+   ],
+   "total": 10,
+   "maxPerMat": 50,
+   "extraMin": 5,
+   "extraMax": 25,
+   "equips": [],
+   "nextPool": 10010,
+   "flag77": 1,
+   "raw9": "0a0f1419",
+   "rawCost": {
+    "1": 15,
+    "3": 198,
+    "4": 928
+   },
+   "frame": "frame_make_01i"
+  },
+  "10011": {
+   "id": 10011,
+   "type": 21,
+   "name": "坐钓龙泉",
+   "subtitle": "必得指定意向命定",
+   "desc": "  可选择<color=#ffc766>1件</color>命定装备为<color=#ffc766>意向装备</color>，<color=#ffc766>50次</color>锻造必定获得<color=#ffc766>意向装备</color> ，获得后将关闭该方案 ",
+   "mats": [
+    25031,
+    25032
+   ],
+   "extraMats": [
+    25033
+   ],
+   "total": 10,
+   "maxPerMat": 50,
+   "extraMin": 5,
+   "extraMax": 25,
+   "equips": [],
+   "nextPool": 10011,
+   "flag77": 1,
+   "raw9": "0a0f1419",
+   "rawCost": {
+    "1": 15,
+    "3": 198,
+    "4": 928
+   },
+   "frame": "frame_make_01i"
+  },
+  "10012": {
+   "id": 10012,
+   "type": 21,
+   "name": "坐钓龙泉",
+   "subtitle": "必得指定意向命定",
+   "desc": "  可选择<color=#ffc766>1件</color>命定装备为<color=#ffc766>意向装备</color>，<color=#ffc766>50次</color>锻造必定获得<color=#ffc766>意向装备</color> ，获得后将关闭该方案 ",
+   "mats": [
+    25031,
+    25032
+   ],
+   "extraMats": [
+    25033
+   ],
+   "total": 10,
+   "maxPerMat": 50,
+   "extraMin": 5,
+   "extraMax": 25,
+   "equips": [],
+   "nextPool": 10012,
+   "flag77": 1,
+   "raw9": "0a0f1419",
+   "rawCost": {
+    "1": 15,
+    "3": 198,
+    "4": 928
+   },
+   "frame": "frame_make_01i"
+  },
+  "10013": {
+   "id": 10013,
+   "type": 21,
+   "name": "坐钓龙泉",
+   "subtitle": "必得指定意向命定",
+   "desc": "  可选择<color=#ffc766>1件</color>命定装备为<color=#ffc766>意向装备</color>，<color=#ffc766>50次</color>锻造必定获得<color=#ffc766>意向装备</color> ，获得后将关闭该方案 ",
+   "mats": [
+    25031,
+    25032
+   ],
+   "extraMats": [
+    25033
+   ],
+   "total": 10,
+   "maxPerMat": 50,
+   "extraMin": 5,
+   "extraMax": 25,
+   "equips": [],
+   "nextPool": 10013,
+   "flag77": 1,
+   "raw9": "0a0f1419",
+   "rawCost": {
+    "1": 15,
+    "3": 198,
+    "4": 928
+   },
+   "frame": "frame_make_01i"
+  },
+  "10014": {
+   "id": 10014,
+   "type": 21,
+   "name": "坐钓龙泉",
+   "subtitle": "必得指定意向命定",
+   "desc": "  可选择<color=#ffc766>1件</color>命定装备为<color=#ffc766>意向装备</color>，<color=#ffc766>50次</color>锻造必定获得<color=#ffc766>意向装备</color> ，获得后将关闭该方案 ",
+   "mats": [
+    25031,
+    25032
+   ],
+   "extraMats": [
+    25033
+   ],
+   "total": 10,
+   "maxPerMat": 50,
+   "extraMin": 5,
+   "extraMax": 25,
+   "equips": [],
+   "nextPool": 10014,
+   "flag77": 1,
+   "raw9": "0a0f1419",
+   "rawCost": {
+    "1": 15,
+    "3": 198,
+    "4": 928
+   },
+   "frame": "frame_make_01i"
+  },
+  "10015": {
+   "id": 10015,
+   "type": 21,
+   "name": "坐钓龙泉",
+   "subtitle": "必得指定意向命定",
+   "desc": "  可选择<color=#ffc766>1件</color>命定装备为<color=#ffc766>意向装备</color>，<color=#ffc766>50次</color>锻造必定获得<color=#ffc766>意向装备</color> ，获得后将关闭该方案 ",
+   "mats": [
+    25031,
+    25032
+   ],
+   "extraMats": [
+    25033
+   ],
+   "total": 10,
+   "maxPerMat": 50,
+   "extraMin": 5,
+   "extraMax": 25,
+   "equips": [],
+   "nextPool": 10015,
+   "flag77": 1,
+   "raw9": "0a0f1419",
+   "rawCost": {
+    "1": 15,
+    "3": 198,
+    "4": 928
+   },
+   "frame": "frame_make_01i"
+  },
+  "10016": {
+   "id": 10016,
+   "type": 21,
+   "name": "坐钓龙泉",
+   "subtitle": "必得指定意向命定",
+   "desc": "  可选择<color=#ffc766>1件</color>命定装备为<color=#ffc766>意向装备</color>，<color=#ffc766>50次</color>锻造必定获得<color=#ffc766>意向装备</color> ，获得后将关闭该方案 ",
+   "mats": [
+    25031,
+    25032
+   ],
+   "extraMats": [
+    25033
+   ],
+   "total": 10,
+   "maxPerMat": 50,
+   "extraMin": 5,
+   "extraMax": 25,
+   "equips": [],
+   "nextPool": 10016,
+   "flag77": 1,
+   "raw9": "0a0f1419",
+   "rawCost": {
+    "1": 15,
+    "3": 198,
+    "4": 928
+   },
+   "frame": "frame_make_01i"
+  },
+  "10017": {
+   "id": 10017,
+   "type": 21,
+   "name": "坐钓龙泉",
+   "subtitle": "必得指定意向命定",
+   "desc": "  可选择<color=#ffc766>1件</color>命定装备为<color=#ffc766>意向装备</color>，<color=#ffc766>50次</color>锻造必定获得<color=#ffc766>意向装备</color> ，获得后将关闭该方案 ",
+   "mats": [
+    25031,
+    25032
+   ],
+   "extraMats": [
+    25033
+   ],
+   "total": 10,
+   "maxPerMat": 50,
+   "extraMin": 5,
+   "extraMax": 25,
+   "equips": [],
+   "nextPool": 10017,
+   "flag77": 1,
+   "raw9": "0a0f1419",
+   "rawCost": {
+    "1": 15,
+    "3": 198,
+    "4": 928
+   },
+   "frame": "frame_make_01i"
+  },
+  "10018": {
+   "id": 10018,
+   "type": 21,
+   "name": "坐钓龙泉",
+   "subtitle": "必得指定意向命定",
+   "desc": "  可选择<color=#ffc766>1件</color>命定装备为<color=#ffc766>意向装备</color>，<color=#ffc766>50次</color>锻造必定获得<color=#ffc766>意向装备</color> ，获得后将关闭该方案 ",
+   "mats": [
+    25031,
+    25032
+   ],
+   "extraMats": [
+    25033
+   ],
+   "total": 10,
+   "maxPerMat": 50,
+   "extraMin": 5,
+   "extraMax": 25,
+   "equips": [],
+   "nextPool": 10018,
+   "flag77": 1,
+   "raw9": "0a0f1419",
+   "rawCost": {
+    "1": 15,
+    "3": 198,
+    "4": 928
+   },
+   "frame": "frame_make_01i"
+  },
+  "10019": {
+   "id": 10019,
+   "type": 21,
+   "name": "坐钓龙泉",
+   "subtitle": "必得指定意向命定",
+   "desc": "  可选择<color=#ffc766>1件</color>命定装备为<color=#ffc766>意向装备</color>，<color=#ffc766>50次</color>锻造必定获得<color=#ffc766>意向装备</color> ，获得后将关闭该方案 ",
+   "mats": [
+    25031,
+    25032
+   ],
+   "extraMats": [
+    25033
+   ],
+   "total": 10,
+   "maxPerMat": 50,
+   "extraMin": 5,
+   "extraMax": 25,
+   "equips": [],
+   "nextPool": 10019,
+   "flag77": 1,
+   "raw9": "0a0f1419",
+   "rawCost": {
+    "1": 15,
+    "3": 198,
+    "4": 928
+   },
+   "frame": "frame_make_01i"
+  }
+ },
+ "arms": {
+  "200050": {
+   "name": "百里剑",
+   "desc": "此剑由深海寒铁所铸，剑身如夜空星辰，闪烁神秘之光。剑锋锐利，划破长空之际，就宛如",
+   "quality": 4,
+   "soldierType": 4,
+   "refineGroup": 211050
+  },
+  "200051": {
+   "name": "太阿剑",
+   "desc": "此乃欧冶子与干将两位铸剑巨匠合力打造之珍品，曾被小国之主珍藏。然而，乱世降临，国",
+   "quality": 4,
+   "soldierType": 4,
+   "refineGroup": 211051
+  },
+  "200052": {
+   "name": "凌天凤冠",
+   "desc": "此冠重九斤九两，通体赤金，饰以朱雀翎毛，垂十二旒之各色珠玉，宛若凤凰展翅，遨游天",
+   "quality": 4,
+   "soldierType": 4,
+   "refineGroup": 211052
+  },
+  "200053": {
+   "name": "六韬讲义",
+   "desc": "此竹简，乃张良毕生研习《六韬》之菁华所在。简身以紫竹编织，首尾镶嵌萤石，夜间亦可",
+   "quality": 4,
+   "soldierType": 4,
+   "refineGroup": 211053
+  },
+  "200055": {
+   "name": "徐氏残虹",
+   "desc": "昔燕太子为寻天下神兵，以百金换得铸剑名家徐夫人之匕首，只为刺秦。\n然徐氏另有一把",
+   "quality": 4,
+   "soldierType": 4,
+   "refineGroup": 211055
+  },
+  "200056": {
+   "name": "丈八蛇矛辟岳",
+   "desc": "此矛以螣蛇为形，金银相交，望之骇人。需千钧之力方可一挥，非内功精湛、天生神力者莫",
+   "quality": 4,
+   "soldierType": 4,
+   "refineGroup": 211056
+  }
+ }
+}
