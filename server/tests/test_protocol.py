@@ -8749,7 +8749,8 @@ class Round148WeaponEquipPoolTests(unittest.TestCase):
         hot = os.path.join(SERVER_DIR, "hotfix", "HeroRecruitGeneralPool_replace.pbin")
         _, rows = _R.load(hot)
         ids = {int(r.get(1, 0) or 0): r for r in rows}
-        self.assertEqual(len(rows), 138)
+        # R148: 119 原行 + 19 武器池(10001–10019) = 138；R152: + 4 复刻日历池(411/413/511/513) = 142
+        self.assertEqual(len(rows), 142)
         self.assertEqual([i for i in sorted(ids) if 10001 <= i <= 10019], list(range(10001, 10020)))
         self.assertEqual({int(ids[i].get(2, 0) or 0) for i in range(10001, 10020)}, {20, 21})
         # 原 119 行（26 心愿池 + row500 英杰池 + 原英雄池）仍全部保留
@@ -9147,6 +9148,50 @@ class Round151ShowTimeArmsTests(unittest.TestCase):
             ua = proto.as_dict(player_data.build_user_attr(p))
             arms = proto.as_dict(proto.first_bytes(ua, 190))
             self.assertEqual(len(arms.get(1, [])), 4)
+
+
+class Round152ReplicaCalendarPoolTests(unittest.TestCase):
+    """Round 152（D10 复刻日历/奖池推荐）：热更表补齐复刻日历时间线引用的 4 个缺失官方池行。
+
+    复刻日历 PopupBox_ReplicaCalendar 由官方 RecruitTimeLinePreview 驱动：
+      row1（绝对档期）f3 = [511,512,513] → 争锋集结2 / 决胜千里 / 照夜明玉
+      row2（相对档期）f3 = [411,412,413] → 争锋集结1 / 四海月明 / 机算无遗
+    1379 热更表（R148 后 138 行）原只含 412/512；缺 411/413/511/513 时点「奖池推荐」
+    （Menu_HeroLotteryReward）报 `lotteryCfg nil`。R152 追加官方 65535 原始 4 行 → 142 行。
+    """
+
+    REPLICA = {
+        411: "争锋集结1",
+        412: "四海月明",
+        413: "机算无遗",
+        511: "争锋集结2",
+        512: "决胜千里",
+        513: "照夜明玉",
+    }
+
+    def test_hotfix_contains_replica_calendar_pools_round152(self):
+        import sys as _sys
+
+        _sys.path.insert(0, os.path.join(os.path.dirname(SERVER_DIR), "analysis"))
+        import pbin_rows as _R
+
+        hot = os.path.join(SERVER_DIR, "hotfix", "HeroRecruitGeneralPool_replace.pbin")
+        _, rows = _R.load(hot)
+        ids = {int(r.get(1, 0) or 0): r for r in rows}
+        # 142 = R148 的 138（119 原行 + 19 武器池）+ R152 的 4 复刻池
+        self.assertEqual(len(rows), 142)
+        for pid, name in self.REPLICA.items():
+            self.assertIn(pid, ids, f"复刻日历池 {pid} 缺失")
+            self.assertEqual(int(ids[pid].get(2, 0) or 0), 4)  # type 4 复刻/自选类
+            raw = ids[pid].get(12)
+            nm = raw.decode("utf-8") if isinstance(raw, bytes) else raw
+            self.assertEqual(nm, name, f"池 {pid} 名称不符")
+        # R148 的 10001–10019 武器池、500 英杰池、26 心愿池代表行仍保留
+        self.assertEqual([i for i in sorted(ids) if 10001 <= i <= 10019], list(range(10001, 10020)))
+        for keep in (500, 351, 361, 367, 373, 385, 539, 376, 330, 600, 201, 202, 203):
+            self.assertIn(keep, ids)
+        # 复刻池 6 个 id 全部在表内（复刻日历两档 3+3）
+        self.assertTrue(all(pid in ids for pid in self.REPLICA))
 
 
 if __name__ == "__main__":

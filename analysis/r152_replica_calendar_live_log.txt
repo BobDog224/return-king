@@ -1,0 +1,10 @@
+2026-12-29 15:16:41,861 INFO cfdg.game: client #1 CSHeader type=1287(cmd1287) seq=51 err=0 body=0 
+2026-12-29 15:16:41,863 INFO cfdg.game: client #1 sent ? S2C type=1288 (983 bytes) note=time-limit-recruit-pools
+2026-12-29 15:17:39,630 INFO cfdg.game: client #1 CSHeader type=1287(cmd1287) seq=61 err=0 body=0 
+2026-12-29 15:17:39,632 INFO cfdg.game: client #1 sent ? S2C type=1288 (983 bytes) note=time-limit-recruit-pools
+2026-12-29 15:17:39,691 INFO cfdg.game: client #1 CSHeader type=1338(cmd1338) seq=62 err=0 body=3 08ff03
+2026-12-29 15:17:39,692 INFO cfdg.game: client #1 sent ? S2C type=1337 (461 bytes) note=pool-preview 511
+2026-12-29 15:20:35,578 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 15:20:35,596 INFO cfdg.game: client #3 sent ? S2C type=1379 (79914 bytes) note=ActivityConfigureUpdateNtf(hotfix HeroRecruitGeneralPool_replace.pbin)
+2026-12-29 15:45:39,241 INFO cfdg.game: client #3 CSHeader type=1287(cmd1287) seq=298 err=0 body=0 
+2026-12-29 15:45:39,243 INFO cfdg.game: client #3 sent ? S2C type=1288 (984 bytes) note=time-limit-recruit-pools

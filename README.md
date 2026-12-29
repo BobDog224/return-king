@@ -1692,3 +1692,22 @@ python -m unittest discover -s server\tests -v
 - **证据/文档**：`analysis/r151_arms_protocol_evidence.md`、`r151_arms_showtime_live_log.txt`（6 行）、`r151_arms_showtime_live_logcat.txt`（4 行）、图 694–697；清单 D16/§CS Round 151、README §122、update-record §147。
 - **下一批**：D16 续（3620 EquipArms 入口定位与实现、3618/3659/3655/Curve、礼盒/进度字段、puffer0 q4 武器模型资源、结果卡片）→ 奖池推荐/复刻日历 → D17 剩余 → D13 入口 → D15 后续。
 
+## 123. Round 152（2026-12-29）：D10 复刻日历/奖池推荐——热更表补齐复刻时间线 4 池（411/413/511/513）→ 奖池推荐 `PopupBox_LotteryPoster` 打开（188 项测试）
+
+- **目标**：按监督批次转 D10 抽卡线剩余——奖池推荐/复刻日历（D16 收住，本轮不续做）。
+- **配置链查明**：复刻日历 `PopupBox_ReplicaCalendar`（招募页左下「复刻日历」）由官方 **`RecruitTimeLinePreview.pbin`** 驱动：
+  - row1 绝对档期 2023-5-6 11:00~5-18 23:59（UI 显示 05月06日~05月18日）f3 packed `ff0380048104` = **[511,512,513]**；
+  - row2 相对档期 f6=12h/f7=48h（UI 12月30日 02:14~01月01日 02:14）f3 packed `9b039c039d03` = **[411,412,413]**；
+  - 对应官方 `HeroRecruitGeneralPool`（65535）行：**411 争锋集结1、412 四海月明、413 机算无遗、511 争锋集结2、512 决胜千里、513 照夜明玉**（均 type4）。
+- **根因与修复**：1379 热更表（R148 后 138 行）只含 412/512，缺 411/413/511/513 → 点这些卡「奖池推荐」（`Menu_HeroLotteryReward`）按 poolId 查配置为空 → `Menu_HeroLotteryReward.lua:229 lotteryCfg nil`（15:17:40 实测）。`analysis/r152_build_hotfix_pool.py` 把官方 65535 原始 4 行并入热更表（138→**142 行**；原行不动；备份 `analysis/r152_HeroRecruitGeneralPool_replace.r151.bak`）；登录 1379 推 **79,914B**；冷启动后设备覆盖表 md5 `99a5b0dcad0a355ff99f5505d3d7756d`=本地。
+- **实机（图 698–701）**：
+  - 复刻日历打开（r2416）：两档日期；每档 3 张复刻卡（每卡「奖池预览」「奖池推荐」）；关闭顺序 `PopupBox_LotteryPoster`→`PopupBox_ReplicaCalendar`→`Menu_HeroLotteryMain_UGUI`（15:58:43/45/48）。
+  - 「奖池预览」：客户端发 **1338 GetHeroRecruitPoolPreview {1:511}** → 服务端 1337 `pool-preview 511`（461B）→ 界面正常（英雄/技能页签、概率详情、显示传奇秘宝激活状态、筛选、凯撒/项楚/贞德/花木兰/康斯坦丁/弗里德里希…，r2419；15:17:39 服务端日志）。
+  - 修复后「奖池推荐」（卡1≈(490,800)）→ **`PopupBox_LotteryPoster` 打开**（15:45:55；r2424/2425/2426）：3 页海报轮播（左右箭头、底部 3 页码点、分享/全屏图标、X），无 nil 报错；当前画面整体偏暗/模糊（疑海报图资源缺失或未加载，logcat 未捕获资源缺失日志，**待核实** ⚠️）。
+- **单测（187→188 OK）**：`Round152ReplicaCalendarPoolTests`（热更表 142 行；6 个复刻池 id 均在表内、type=4、名称正确；R148 的 10001–10019/500/26 心愿池代表行保留）；`Round148WeaponEquipPoolTests` 行数 138→142。
+- **边界/未完成 ⚠️**：海报内容偏暗/模糊待核实；复刻卡选池/复刻抽卡流程未做（本轮仅验证奖池预览+奖池推荐入口）；`RecruitTimeLineControl` 官方仅 24 条（含 512/414，不含 511/413/411）；复刻池 511/513 实际可招募性待确认（1288 仍 46 条英雄池；复刻卡点击本身未触发 C2S）；`RecruitTimeLinePreview` 为本地静态表（未经热更）。
+- **存档**：本轮未注入/未改玩家存档（保持干净：15 英雄/22 道具/7003=150/coins15=1000013746/无 talents/无 weaponRecruit/无 hero_arms；wish_season=10087）；客户端关闭弹窗回主城（r2427）。后台 adb，未触碰官方包；资源仅模拟器 IFS。
+- **证据/文档**：`analysis/r152_replica_calendar_evidence.md`、`r152_replica_calendar_live_log.txt`（10 行）、`r152_replica_calendar_live_logcat.txt`（10 行；15:45 打开行被 logcat 冲刷，以服务端日志+截图+当时观察为准）、`r152_build_hotfix_pool.py`、`r152_HeroRecruitGeneralPool_replace.r151.bak`、图 698–701；清单 D10/复刻日历行/§CS Round 152、README §123、update-record §148。
+- **D16 状态列口径修正（监督指正）**：清单 D16 第 3 列由单个「⚠️」改为「⚠️（R148–150 已实机：铁匠铺入口+3D 场景、装备锻造+装备列表、锻造工艺 x5；R151 协议族+3989；锻造结果卡空白、穿戴入口/精炼/符文石/分解/限时池/武器未做）」。
+- **下一批**：D10 剩余（海报内容/复刻选池抽卡、奖池推荐文案核对）→ D17 剩余（1948/2936/1219/1905/1346、5999 teamType）→ D13 1031/244/490 入口 → D15 后续（天赋核心 841/843、重置 839、觉醒 5294+、第二装配槽）→ D16 仅入口线索明确时续做。
+

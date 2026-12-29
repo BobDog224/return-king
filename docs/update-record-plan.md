@@ -1940,3 +1940,12 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 干净态：恢复 `_save_before_r151_showtime.json`（15 英雄/22 道具/7003=150/coins15=1000013746/无 hero_arms/无 weaponRecruit），r2414 主城。
 - 下一批：D16 续（3620 入口/穿戴/分解/重置/拓印/Curve、礼盒字段、模型资源、结果卡片）→ 奖池推荐/复刻日历 → D17 剩余 → D13 入口 → D15 后续。
 
+## 148. Round 152（2026-12-29）：D10 复刻日历/奖池推荐——热更表补齐复刻时间线 4 池（411/413/511/513）→ PopupBox_LotteryPoster 打开（188 项测试）
+
+- 配置链：复刻日历 PopupBox_ReplicaCalendar ← 官方 RecruitTimeLinePreview：row1 绝对档期 f3=[511,512,513]、row2 相对(+12h~+48h) f3=[411,412,413]；官方池名 411 争锋集结1/412 四海月明/413 机算无遗/511 争锋集结2/512 决胜千里/513 照夜明玉。
+- 根因：138 行热更表只含 412/512 → 缺失卡「奖池推荐」Menu_HeroLotteryReward 报 `lotteryCfg nil`（15:17:40）；修复：`analysis/r152_build_hotfix_pool.py` 并入官方 65535 原始 4 行 → 142 行（备份 .r151.bak；1379 79,914B；设备 md5 99a5b0dc…）。
+- 实机：复刻日历两档 3 卡（r2416）；「奖池预览」1338 {1:511}→1337 pool-preview 511（461B）正常（r2419）；冷启动后「奖池推荐」→ PopupBox_LotteryPoster 打开（r2424/2426，3 页轮播，无 nil；画面偏暗/模糊待核实）；关闭顺序 LotteryPoster→ReplicaCalendar→HeroLotteryMain。
+- 单测 187→188 OK（Round152ReplicaCalendarPoolTests；Round148 行数 138→142）；证据 `analysis/r152_replica_calendar_evidence.md`、`r152_replica_calendar_live_log.txt`（10 行）、`r152_replica_calendar_live_logcat.txt`（10 行）、图 698–701；文档 清单 D10/复刻日历/§CS Round 152、README §123、本 §148。
+- D16 状态列口径修正（监督指正）：第 3 列由单个「⚠️」改为明示 R148–150/151 进展与未做项；本轮不续做 D16。
+- 干净态：未改存档；r2427 主城干净。下一批：D10 剩余（海报/复刻选池）→ D17 剩余 → D13 入口 → D15 后续 → D16 仅线索明确时。
+
