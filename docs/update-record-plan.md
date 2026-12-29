@@ -2118,3 +2118,13 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 证据：analysis/r170_decompose_arms_evidence.md、r170_decompose_arms_live_log.txt（16 行）、图 782–796；文档 清单 D16/§CS Round 170、README §141、本 §166。
 - 下一批：D10 复刻池 5/10 连抽查（6 池）→ D16 仅入口明确且一轮可闭环时做 → D15 判定源。
 
+## 167. Round 171（2026-12-29）：D10 复刻池 5 连实机（6 池）+ R169 口径修正（212 项测试）
+
+- R169 口径修正（监督验收）：连续招募 = “诊断展示精锐池下连续招募实机 ✅ / 默认展示入口不可达、自动停止实机与官方预扣规则 ⚠️”，不称闭环；D10/README §140/plan §165/CS169/E4/HEADER/证据已统一（`r171_fix_r169_wording.py`，1fb8677）。
+- 默认 51 池展示下 6 池 5 连实机（20:13–20:24，图 798–805）：高级招募 928 → 确认弹窗「是否消耗 928帝国币」→ 492 `recruitType=2`：513（`seq=198`，新英雄42）、413（`seq=214`，38）、411（`seq=240`，36）、511（`seq=254`，41）、412（`seq=282`，37；结果 5 卡含吕布）、512（`seq=311`，44 左慈）；各 `RecruitHero pool=<pid> x5 spentSilver=928 skillPoint+50`。
+- 存档：coins15 1000013746→1000008178（−5568）、sp 1350→1650（+300）、heroes 15→21（36/37/38/41/42/44）、items 22→39、poolTotal 六池各=5、total 42→72；重连后 HUD 1000008178、poolTotal/total/sp 保持（r2686/r2687）。
+- 10 连：客户端仅 HRT_Single/Five/Continue、无 HRT_Ten；HeroMainRecruit_TenMore=「高级招募」；看板无 10 连按钮 → 不可达 ⚠️（未实机；recruitType=3 仅既有单测）。
+- 单测：Round171ReplicaPoolsFivePullTests +2（210→212 OK）；干净存档恢复（15 英雄/22 道具/coins15 1000013746/total 42），主城 r2688。
+- 证据：analysis/r171_replica_pools_five_pull_evidence.md、r171_replica_pools_five_pull_live_log.txt（20 行）、图 798–805；文档 清单 D10/§CS Round 171、README §142、本 §167。
+- 下一批：D16 仅入口明确且一轮可闭环时做 → D15 判定源 → D10 剩余（连续招募常态入口待用户决策；10 连无入口）。
+

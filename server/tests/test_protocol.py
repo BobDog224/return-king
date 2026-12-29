@@ -9404,6 +9404,84 @@ class Round152ReplicaCalendarPoolTests(unittest.TestCase):
         self.assertTrue(all(pid in ids for pid in self.REPLICA))
 
 
+class Round171ReplicaPoolsFivePullTests(unittest.TestCase):
+    """Round 171（D10 复刻池 5 连实机）：6 个复刻池「高级招募 928 帝国币」→ 492 recruitType=2（HRT_Five）→ 5 抽。
+
+    实抓（20:13:32，pool 513 照夜明玉）：`492 seq=198 body=17 4800180438005000400110020881042000`
+      = {1:poolId=513, 2:recruitType=2(HRT_Five), 3:poolType=4, 4:0, 7:0, 8:1, 9:0, 10:0}
+    6 池逐一（513/413/411/511/412/512）：spentSilver=928、x5、skillPoint+50、poolTotal[pid]=5、
+    各出新英雄（42/38/36/41/37/44）；10 连无按钮/无 HRT_Ten 常量（见 R171 证据）。
+    """
+
+    REPLICA = (411, 412, 413, 511, 512, 513)
+
+    @staticmethod
+    def _login(tmp):
+        store = player_data.PlayerStore(tmp)
+        state = game_logic.PeerState(store=store)
+        game_logic.handle_message(
+            state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+        )
+        return store, state, state.player
+
+    def test_five_pull_captured_body_round171(self):
+        body = bytes.fromhex("4800180438005000400110020881042000")
+        fields = proto.as_dict(body)
+        self.assertEqual(int(proto.first_varint(fields, 1)), 513)
+        self.assertEqual(int(proto.first_varint(fields, 2)), 2)  # HRT_Five
+        self.assertEqual(int(proto.first_varint(fields, 3)), 4)
+        self.assertEqual(int(proto.first_varint(fields, 8)), 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            before15 = int(p.coins.get("15", 0) or 0)
+            before_sp = int(p.skill_points or 0)
+            before_total = int((p.hero_recruit or {}).get("totalRecruitCnt", 0) or 0)
+            replies = game_logic.handle_message(state, make_frame(492, 198, body))
+            self.assertEqual([r.msg_type for r in replies], [493, 552], [r.note for r in replies])
+            self.assertEqual(replies[0].error_code, 0)
+            self.assertIn("pool=513 x5", replies[0].note)
+            s = proto.as_dict(replies[0].body)
+            self.assertEqual(len(s.get(1, [])), 5)
+            self.assertNotIn(6, s)  # 非连续招募不写 realRecruitNumInContinue
+            self.assertEqual(int(p.coins.get("15", 0) or 0), before15 - 928)
+            self.assertEqual(int(p.skill_points or 0), before_sp + 50)
+            hr = p.hero_recruit or {}
+            self.assertEqual(int((hr.get("poolTotal") or {}).get("513", 0) or 0), 5)
+            self.assertEqual(int(hr.get("totalRecruitCnt", 0) or 0), before_total + 5)
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            self.assertEqual(int(saved["coins"].get("15", 0) or 0), before15 - 928)
+            self.assertEqual(
+                int(((saved.get("hero_recruit") or {}).get("poolTotal") or {}).get("513", 0) or 0), 5
+            )
+
+    def test_six_replica_pools_five_pull_round171(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _, state, p = self._login(tmp)
+            before15 = int(p.coins.get("15", 0) or 0)
+            before_sp = int(p.skill_points or 0)
+            before_total = int((p.hero_recruit or {}).get("totalRecruitCnt", 0) or 0)
+            for i, pid in enumerate(self.REPLICA):
+                body = (
+                    proto.vint(1, pid)
+                    + proto.vint(2, 2)
+                    + proto.vint(3, 4)
+                    + proto.vint(7, 0)
+                    + proto.vint(8, 1)
+                    + proto.vint(9, 0)
+                    + proto.vint(10, 0)
+                )
+                replies = game_logic.handle_message(state, make_frame(492, 300 + i, body))
+                self.assertEqual([r.msg_type for r in replies], [493, 552], f"pool {pid}: {[r.note for r in replies]}")
+                self.assertEqual(replies[0].error_code, 0, f"pool {pid}: {replies[0].note}")
+                s = proto.as_dict(replies[0].body)
+                self.assertEqual(len(s.get(1, [])), 5, f"pool {pid}")
+                hr = p.hero_recruit or {}
+                self.assertEqual(int((hr.get("poolTotal") or {}).get(str(pid), 0) or 0), 5, f"pool {pid}")
+            self.assertEqual(int(p.coins.get("15", 0) or 0), before15 - 6 * 928)
+            self.assertEqual(int(p.skill_points or 0), before_sp + 6 * 50)
+            self.assertEqual(int((p.hero_recruit or {}).get("totalRecruitCnt", 0) or 0), before_total + 30)
+
+
 class Round170DecomposeArmsTests(unittest.TestCase):
     """Round 170（D16 装备碎片分解实机）：背包→装备碎片页签→「分解」→ PopupBox_EquipageRefineResolve → 3618。
 
