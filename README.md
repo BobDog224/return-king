@@ -1745,3 +1745,18 @@ python -m unittest discover -s server\tests -v
 - **证据/文档**：`analysis/r154_talent_core_evidence.md`、`server/hero_talent_core.py`、`Round154TalentCoreTests`；清单 D15/§CS Round 154、README §125、update-record §150。
 - **下一批**：D13 1031/244/490 入口核对（如确无入口保持单测+⚠️）→ D10 剩余（`PopupBox_LotteryPoster` 海报内容核实、复刻选池/抽卡）→ D15 剩余（839/觉醒 schema 若能从运行时内存/新包补全；第二装配槽口径）→ D17 实机入口 → D16 仅入口线索明确时。
 
+## 126. Round 155（2026-12-29）：D10 复刻日历/奖池海报 + D13 入口核对（实机勘查；无新实现，193 项测试保持）
+
+- **目标**：按监督批次核对 D13 1031/244/490 入口（如确无入口保持单测+⚠️），并核实 D10 复刻日历的选池/抽卡入口与奖池海报内容。
+- **D10 实机（图 702–703）**：
+  - 复刻日历 `PopupBox_ReplicaCalendar`（r2430）：两档日期 + 6 卡（411 争锋集结1/412 四海月明/413 机算无遗；511 争锋集结2/512 决胜千里/513 照夜明玉），每卡仅「奖池预览」「奖池推荐」。**点卡片本体（≈(500,450)）无任何反应**（无新 stack UI、无 C2S；17:17–17:19 server.log 无业务请求）→ **复刻日历不提供复刻选池/复刻抽卡入口**。
+  - 「奖池推荐」`PopupBox_LotteryPoster`（r2431）：再次打开正常（无 `lotteryCfg nil`、无资源缺失日志；3 页轮播：左右箭头/3 页码点/分享全屏/X）；**画面仍深色模糊、无可辨识文案**（等待/切页后相同，非加载中）。APK 内 87 个 `pan_lotterypostercell*_ugui.prefab.k` 海报格（引用 `effectanim/a_fx_ui_1_bg`、`tex/_fanrongdu_*.dp.art.k` 等混淆资源名）、`popupbox_lotteryposter_ugui.prefab.k` 仅见 `ListBox/Item_LotteryPoster`；未捕获资源缺失报错 → 原因（素材缺失或推荐数据）**未定位** ⚠️。
+  - 「奖池预览」1338→1337 仍正常（R152 r2419）。
+- **D13 入口核对（图 704–705，仍未定位 → 保持单测+⚠️）**：
+  - 背包 `Menu_Package`→「信物」页（r2436）：顶部有「**一键进阶**」按钮（此前被横幅遮挡；R128 已实机=**4739 OneClickLevelUp**）；英雄信物（半月信物）显示“英雄半月已进阶至最高级5阶”，仅「转换技能点」；无升红/一键升星/合成按钮。左侧页签：全部/活动/增益/其他/加速/信物 9/800/挂饰 0/300/装备碎片 0/1000。
+  - 英雄页→满阶/进阶（`Menu_HeroUpStarN`）：曹操 5★（r2438）“已进阶”、属性点 +0；孙武未满阶（r2440）“进阶需求 孙武信物 1/2 + 「进阶」”（=246）→ 均无 1031/244/490 按钮。
+  - `server/logs/server.log`（约 12:41 起）CSHeader 计数：244/490/1004/1031/4739/837/841/843/839/1948/2936/1219/1905/5294/5377 全为 0；246 仅 2 次（12:41，R145 实机）。注：R128 的 4739 实机早于当前日志窗口，不据此否定。
+- **本轮无代码改动、无存档改动**（干净：15 英雄/22 道具/7003=150/coins15=1000013746/无 talents/无 weaponRecruit/无 hero_arms/talent_cores=[]；wish_season=10087）；全量测试保持 **193 OK**（无新功能故未新增单测，如实）。
+- **证据/文档**：`analysis/r155_d10_d13_entry_probe_evidence.md`、`r155_probe_live_log.txt`（115 行）、`r155_probe_live_logcat.txt`（2 行；17:17–17:25 Open stack 行被 logcat 缓冲冲刷，以当时工具输出+截图为准）、图 702–706；清单 D13/复刻日历/§CS Round 155、README §126、update-record §151。
+- **下一批**：D10 `PopupBox_LotteryPoster` 内容定位（素材/推荐数据）→ D15 剩余（839/觉醒 schema 若可从运行时内存补全；第二装配槽客户端口径复核）→ D17 实机入口 → D16 仅入口线索明确时。
+

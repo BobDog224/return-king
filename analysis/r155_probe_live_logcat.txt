@@ -1,0 +1,2 @@
+12-29 17:25:59.972 W/Unity   (64689): [T:7529.3][f:122027]LUA: Close stack UI, UIName: Menu_HeroUpStarN 
+12-29 17:26:02.847 W/Unity   (64689): [T:7532.2][f:122112]LUA: Close stack UI, UIName: Menu_HeroListN 

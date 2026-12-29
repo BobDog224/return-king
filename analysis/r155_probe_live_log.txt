@@ -1,0 +1,115 @@
+2026-12-29 17:17:08,319 INFO cfdg.game: client #1 CSHeader type=108(Login) seq=1 err=0 body=595 8801c6265a044e6f6e65aa04060a0408011001880304620477696669b80400221061633666633766323364363732623561521553494d554c41544f525f4e6574656173
+2026-12-29 17:17:08,319 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 17:17:08,331 INFO cfdg.game: client #1 sent ? S2C type=552 (10842 bytes) note=RootAttrNtf
+2026-12-29 17:17:08,332 INFO cfdg.game: client #1 sent ? S2C type=682 (570 bytes) note=MilestoneNtf(id=14, timeline=16, state=1, heroInitLevel=44)
+2026-12-29 17:17:08,332 INFO cfdg.game: client #1 sent ? S2C type=551 (117 bytes) note=MarqueeNtf(GM marquee, simpleText welcome, repeat=3, interval=6s) hex=000c08a704100030eca6db88ac340a6508011894aad9e1981a20e0cde288ac342a42e6aca
+2026-12-29 17:17:08,333 INFO cfdg.game: client #1 sent Login S2C type=109 (211 bytes) hex=0012086d100128f5a5db88ac3430eca6db88ac341801200128143014381e408b8da7c11a48b106520fe69cace59cb0e6b58be8af95e69c8d5a08627573696e6573736884d9cd
+2026-12-29 17:17:08,333 INFO cfdg.game: client #1 sent ? S2C type=182 (635 bytes) note=SyncMailListNtf(unread=0)
+2026-12-29 17:17:08,335 INFO cfdg.game: client #1 sent ? S2C type=1379 (79914 bytes) note=ActivityConfigureUpdateNtf(hotfix HeroRecruitGeneralPool_replace.pbin)
+2026-12-29 17:17:08,521 INFO cfdg.game: client #1 sent ClientLogReport S2C type=1898 (21 bytes) hex=001308ea0e10022881a7db88ac3430a9a8db88ac34
+2026-12-29 17:17:08,523 INFO cfdg.game: client #1 sent ReportSceneOrientation S2C type=1336 (21 bytes) hex=001308b80a10032881a7db88ac3430aba8db88ac34
+2026-12-29 17:17:08,524 INFO cfdg.game: client #1 CSHeader type=1501(NewbieClientFlow) seq=4 err=0 body=23 0a155be7bd91e7bb9c5d20e9878de8bf9ee68890e58a9f
+2026-12-29 17:17:08,524 INFO cfdg.game: client #1 sent NewbieClientFlow S2C type=1502 (44 bytes) note=echo hex=001308de0b10042881a7db88ac3430aca8db88ac340a155be7bd91e7bb9c5d20e9878de8bf9ee68890e58a9f
+2026-12-29 17:17:08,525 INFO cfdg.game: client #1 sent CheckWhiteList S2C type=1617 (54 bytes) hex=001308d10c10052881a7db88ac3430ada8db88ac340a1d636664675f3933373465653437393965613063383539323036636430361001
+2026-12-29 17:17:08,526 INFO cfdg.game: client #1 CSHeader type=431(LoginChatStateSync) seq=6 err=0 body=0 
+2026-12-29 17:17:08,527 INFO cfdg.game: client #1 sent LoginChatStateSync S2C type=432 (21 bytes) note=empty hex=001308b00310062881a7db88ac3430aea8db88ac34
+2026-12-29 17:17:08,528 INFO cfdg.game: client #1 sent SyncActivityConfigureFiles S2C type=1691 (21 bytes) note=anyUpdated=false hex=0013089b0d10072881a7db88ac3430b0a8db88ac34
+2026-12-29 17:17:08,530 INFO cfdg.game: client #1 sent ClientLogReport S2C type=1898 (21 bytes) hex=001308ea0e10082881a7db88ac3430b1a8db88ac34
+2026-12-29 17:17:08,531 INFO cfdg.game: client #1 sent ? S2C type=2132 (21 bytes) note=generic-empty hex=001308d41010092881a7db88ac3430b3a8db88ac34
+2026-12-29 17:17:08,854 INFO cfdg.game: client #1 sent ClientLogReport S2C type=1898 (21 bytes) hex=001308ea0e100a28ffa9db88ac3430f6aadb88ac34
+2026-12-29 17:17:08,856 INFO cfdg.game: client #1 sent ClientLogReport S2C type=1898 (21 bytes) hex=001308ea0e100b28ffa9db88ac3430f8aadb88ac34
+2026-12-29 17:17:08,858 INFO cfdg.game: client #1 sent ClientLogReport S2C type=1898 (21 bytes) hex=001308ea0e100c28ffa9db88ac3430faaadb88ac34
+2026-12-29 17:17:08,877 INFO cfdg.game: client #1 sent ? S2C type=292 (25 bytes) hex=001308a402100e28b3a8db88ac34308cabdb88ac340a020803
+2026-12-29 17:17:08,879 INFO cfdg.game: client #1 sent ? S2C type=292 (25 bytes) hex=001308a402101028b3a8db88ac34308fabdb88ac340a020809
+2026-12-29 17:17:08,882 INFO cfdg.game: client #1 sent ? S2C type=292 (25 bytes) hex=001308a402101228b3a8db88ac343092abdb88ac340a02080a
+2026-12-29 17:17:08,885 INFO cfdg.game: client #1 sent ? S2C type=292 (25 bytes) hex=001308a402101428b3a8db88ac343095abdb88ac340a020808
+2026-12-29 17:17:22,147 INFO cfdg.game: client #1 CSHeader type=1287(cmd1287) seq=21 err=0 body=0 
+2026-12-29 17:17:22,148 INFO cfdg.game: client #1 sent ? S2C type=682 (570 bytes) note=MilestoneNtf(recruit refresh)
+2026-12-29 17:17:22,149 INFO cfdg.game: client #1 sent ? S2C type=1288 (983 bytes) note=time-limit-recruit-pools
+2026-12-29 17:17:26,457 INFO cfdg.game: client #1 sent ? S2C type=306 (21 bytes) note=generic-empty hex=001308b202101828f6b2dc88ac3430b8b4dc88ac34
+2026-12-29 17:17:26,460 INFO cfdg.game: client #1 sent ? S2C type=292 (25 bytes) hex=001308a402101a28f6b2dc88ac3430bcb4dc88ac340a020808
+2026-12-29 17:17:53,792 INFO cfdg.game: client #1 sent ? S2C type=551 (117 bytes) note=MarqueeNtf(periodic GM marquee) hex=000c08a704100030808ade88ac340a65080118c1aad9e1981a20a8ade588ac342a42e6aca2e8bf8ee69da5e588b0e9878de8bf94e5b
+2026-12-29 17:17:56,495 INFO cfdg.game: client #1 sent ? S2C type=306 (21 bytes) note=generic-empty hex=001308b202101e28da9dde88ac34308f9fde88ac34
+2026-12-29 17:17:56,499 INFO cfdg.game: client #1 sent ? S2C type=292 (25 bytes) hex=001308a402102028da9dde88ac3430929fde88ac340a020808
+2026-12-29 17:18:26,531 INFO cfdg.game: client #1 sent ? S2C type=306 (21 bytes) note=generic-empty hex=001308b202102328bd88e088ac3430e289e088ac34
+2026-12-29 17:18:26,534 INFO cfdg.game: client #1 sent ? S2C type=292 (25 bytes) hex=001308a402102528bd88e088ac3430e589e088ac340a020808
+2026-12-29 17:18:53,806 INFO cfdg.game: client #1 sent ? S2C type=551 (117 bytes) note=MarqueeNtf(periodic GM marquee) hex=000c08a704100030eddee188ac340a65080118fdaad9e1981a208882e988ac342a42e6aca2e8bf8ee69da5e588b0e9878de8bf94e5b
+2026-12-29 17:18:56,558 INFO cfdg.game: client #1 sent ? S2C type=306 (21 bytes) note=generic-empty hex=001308b202102828a0f3e188ac3430aef4e188ac34
+2026-12-29 17:18:56,561 INFO cfdg.game: client #1 sent ? S2C type=292 (25 bytes) hex=001308a402102a28a0f3e188ac3430b1f4e188ac340a020808
+2026-12-29 17:19:26,661 INFO cfdg.game: client #1 sent ? S2C type=306 (21 bytes) note=generic-empty hex=001308b202102d28fddde388ac3430c5dfe388ac34
+2026-12-29 17:19:26,665 INFO cfdg.game: client #1 sent ? S2C type=292 (25 bytes) hex=001308a402102f28fddde388ac3430c8dfe388ac340a020808
+2026-12-29 17:19:54,060 INFO cfdg.game: client #1 sent ? S2C type=551 (117 bytes) note=MarqueeNtf(periodic GM marquee) hex=000c08a704100030ccb5e588ac340a65080118baabd9e1981a20d0deec88ac342a42e6aca2e8bf8ee69da5e588b0e9878de8bf94e5b
+2026-12-29 17:19:56,681 INFO cfdg.game: client #1 sent ? S2C type=306 (21 bytes) note=generic-empty hex=001308b202103228e0c8e588ac343089cae588ac34
+2026-12-29 17:19:56,685 INFO cfdg.game: client #1 sent ? S2C type=292 (25 bytes) hex=001308a402103428e0c8e588ac34308ccae588ac340a020808
+2026-12-29 17:20:26,759 INFO cfdg.game: client #1 sent ? S2C type=306 (21 bytes) note=generic-empty hex=001308b202103728c4b3e788ac343086b5e788ac34
+2026-12-29 17:20:26,762 INFO cfdg.game: client #1 sent ? S2C type=292 (25 bytes) hex=001308a402103928c4b3e788ac34308ab5e788ac340a020808
+2026-12-29 17:20:54,195 INFO cfdg.game: client #1 sent ? S2C type=551 (117 bytes) note=MarqueeNtf(periodic GM marquee) hex=000c08a704100030b28be988ac340a65080118f6abd9e1981a20b0b3f088ac342a42e6aca2e8bf8ee69da5e588b0e9878de8bf94e5b
+2026-12-29 17:20:56,796 INFO cfdg.game: client #1 sent ? S2C type=306 (21 bytes) note=generic-empty hex=001308b202103c28a79ee988ac3430dc9fe988ac34
+2026-12-29 17:20:56,800 INFO cfdg.game: client #1 sent ? S2C type=292 (25 bytes) hex=001308a402103e28a79ee988ac3430e09fe988ac340a020808
+2026-12-29 17:21:26,829 INFO cfdg.game: client #1 sent ? S2C type=306 (21 bytes) note=generic-empty hex=001308b2021041288a89eb88ac3430ad8aeb88ac34
+2026-12-29 17:21:26,833 INFO cfdg.game: client #1 sent ? S2C type=292 (25 bytes) hex=001308a4021043288a89eb88ac3430b08aeb88ac340a020808
+2026-12-29 17:21:54,194 INFO cfdg.game: client #1 sent ? S2C type=551 (117 bytes) note=MarqueeNtf(periodic GM marquee) hex=000c08a70410003092e0ec88ac340a65080118b2acd9e1981a209088f488ac342a42e6aca2e8bf8ee69da5e588b0e9878de8bf94e5b
+2026-12-29 17:21:56,879 INFO cfdg.game: client #1 sent ? S2C type=306 (21 bytes) note=generic-empty hex=001308b202104728eff3ec88ac34308ef5ec88ac34
+2026-12-29 17:21:56,883 INFO cfdg.game: client #1 sent ? S2C type=292 (25 bytes) hex=001308a402104928eff3ec88ac343092f5ec88ac340a020808
+2026-12-29 17:22:26,927 INFO cfdg.game: client #1 sent ? S2C type=306 (21 bytes) note=generic-empty hex=001308b202104c28cedeee88ac3430efdfee88ac34
+2026-12-29 17:22:26,930 INFO cfdg.game: client #1 sent ? S2C type=292 (25 bytes) hex=001308a402104e28cedeee88ac3430f2dfee88ac340a020808
+2026-12-29 17:22:54,226 INFO cfdg.game: client #1 sent ? S2C type=551 (117 bytes) note=MarqueeNtf(periodic GM marquee) hex=000c08a70410003092b5f088ac340a65080118eeacd9e1981a20f0dcf788ac342a42e6aca2e8bf8ee69da5e588b0e9878de8bf94e5b
+2026-12-29 17:22:56,981 INFO cfdg.game: client #1 sent ? S2C type=306 (21 bytes) note=generic-empty hex=001308b202105128afc9f088ac3430d5caf088ac34
+2026-12-29 17:22:56,985 INFO cfdg.game: client #1 sent ? S2C type=292 (25 bytes) hex=001308a402105328afc9f088ac3430d8caf088ac340a020808
+2026-12-29 17:23:05,573 INFO cfdg.game: client #1 CSHeader type=502(cmd502) seq=84 err=0 body=4 084e1000
+2026-12-29 17:23:05,581 INFO cfdg.game: client #1 sent ? S2C type=503 (25 bytes) note=lord-setting-78=0 hex=001308f703105428ea8cf188ac3430ed8df188ac34084e1000
+2026-12-29 17:23:05,582 INFO cfdg.game: client #1 sent ? S2C type=552 (10842 bytes) note=RootAttrNtf
+2026-12-29 17:23:05,734 INFO cfdg.game: client #1 CSHeader type=502(cmd502) seq=85 err=0 body=4 084f1000
+2026-12-29 17:23:05,742 INFO cfdg.game: client #1 sent ? S2C type=503 (25 bytes) note=lord-setting-79=0 hex=001308f703105528ee8df188ac34308e8ff188ac34084f1000
+2026-12-29 17:23:05,743 INFO cfdg.game: client #1 sent ? S2C type=552 (10842 bytes) note=RootAttrNtf
+2026-12-29 17:23:05,745 INFO cfdg.game: client #1 sent ? S2C type=306 (21 bytes) note=generic-empty hex=001308b202105628ee8df188ac3430908ff188ac34
+2026-12-29 17:23:05,748 INFO cfdg.game: client #1 sent ? S2C type=292 (25 bytes) hex=001308a402105828ee8df188ac3430948ff188ac340a020808
+2026-12-29 17:23:05,875 INFO cfdg.game: client #1 CSHeader type=502(cmd502) seq=89 err=0 body=5 0880011000
+2026-12-29 17:23:05,883 INFO cfdg.game: client #1 sent ? S2C type=503 (26 bytes) note=lord-setting-128=0 hex=001308f703105928948ff188ac34309b90f188ac340880011000
+2026-12-29 17:23:05,884 INFO cfdg.game: client #1 sent ? S2C type=552 (10842 bytes) note=RootAttrNtf
+2026-12-29 17:23:05,886 INFO cfdg.game: client #1 sent ? S2C type=306 (21 bytes) note=generic-empty hex=001308b202105a28948ff188ac34309e90f188ac34
+2026-12-29 17:23:05,889 INFO cfdg.game: client #1 sent ? S2C type=292 (25 bytes) hex=001308a402105c28948ff188ac3430a190f188ac340a020808
+2026-12-29 17:23:06,026 INFO cfdg.game: client #1 CSHeader type=502(cmd502) seq=93 err=0 body=5 0881011000
+2026-12-29 17:23:06,034 INFO cfdg.game: client #1 sent ? S2C type=503 (26 bytes) note=lord-setting-129=0 hex=001308f703105d28a190f188ac3430b191f188ac340881011000
+2026-12-29 17:23:06,034 INFO cfdg.game: client #1 sent ? S2C type=552 (10842 bytes) note=RootAttrNtf
+2026-12-29 17:23:06,036 INFO cfdg.game: client #1 sent ? S2C type=306 (21 bytes) note=generic-empty hex=001308b202105e28a190f188ac3430b391f188ac34
+2026-12-29 17:23:06,038 INFO cfdg.game: client #1 sent ? S2C type=292 (25 bytes) hex=001308a402106028a190f188ac3430b691f188ac340a020808
+2026-12-29 17:23:06,188 INFO cfdg.game: client #1 sent ? S2C type=306 (21 bytes) note=generic-empty hex=001308b202106128b691f188ac3430cb92f188ac34
+2026-12-29 17:23:06,191 INFO cfdg.game: client #1 sent ? S2C type=292 (25 bytes) hex=001308a402106328b691f188ac3430ce92f188ac340a020808
+2026-12-29 17:23:26,990 INFO cfdg.game: client #1 sent ? S2C type=306 (21 bytes) note=generic-empty hex=001308b20210662891b4f288ac34308db5f288ac34
+2026-12-29 17:23:26,993 INFO cfdg.game: client #1 sent ? S2C type=292 (25 bytes) hex=001308a40210682891b4f288ac343090b5f288ac340a020808
+2026-12-29 17:23:27,010 INFO cfdg.game: client #1 sent ? S2C type=2132 (21 bytes) note=generic-empty hex=001308d410106928a4b4f288ac3430a2b5f288ac34
+2026-12-29 17:23:30,892 INFO cfdg.game: client #1 CSHeader type=1663(cmd1663) seq=106 err=0 body=0 
+2026-12-29 17:23:30,894 INFO cfdg.game: client #1 sent ? S2C type=1664 (21 bytes) note=generic-empty hex=001308800d106a28efd0f288ac3430cdd3f288ac34
+2026-12-29 17:23:54,589 INFO cfdg.game: client #1 sent ? S2C type=551 (117 bytes) note=MarqueeNtf(periodic GM marquee) hex=000c08a704100030dd8cf488ac340a65080118aaadd9e1981a20d0b1fb88ac342a42e6aca2e8bf8ee69da5e588b0e9878de8bf94e5b
+2026-12-29 17:23:57,090 INFO cfdg.game: client #1 sent ? S2C type=306 (21 bytes) note=generic-empty hex=001308b202106e28ef9ef488ac3430a2a0f488ac34
+2026-12-29 17:23:57,094 INFO cfdg.game: client #1 sent ? S2C type=292 (25 bytes) hex=001308a402107028ef9ef488ac3430a5a0f488ac340a020808
+2026-12-29 17:24:27,116 INFO cfdg.game: client #1 sent ? S2C type=306 (21 bytes) note=generic-empty hex=001308b202107328d389f688ac3430eb8af688ac34
+2026-12-29 17:24:27,119 INFO cfdg.game: client #1 sent ? S2C type=292 (25 bytes) hex=001308a402107528d389f688ac3430ee8af688ac340a020808
+2026-12-29 17:24:53,839 INFO cfdg.game: client #1 sent ? S2C type=2132 (21 bytes) note=generic-empty hex=001308d41010762883dbf788ac3430cedbf788ac34
+2026-12-29 17:24:54,586 INFO cfdg.game: client #1 sent ? S2C type=551 (117 bytes) note=MarqueeNtf(periodic GM marquee) hex=000c08a704100030bae1f788ac340a65080118e6add9e1981a20b086ff88ac342a42e6aca2e8bf8ee69da5e588b0e9878de8bf94e5b
+2026-12-29 17:24:57,177 INFO cfdg.game: client #1 sent ? S2C type=306 (21 bytes) note=generic-empty hex=001308b202107928b4f4f788ac3430d8f5f788ac34
+2026-12-29 17:24:57,181 INFO cfdg.game: client #1 sent ? S2C type=292 (25 bytes) hex=001308a402107b28b4f4f788ac3430dcf5f788ac340a020808
+2026-12-29 17:24:58,125 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=124 err=0 body=8 08d50810001a0112
+2026-12-29 17:24:58,126 INFO cfdg.game: client #1 sent ? S2C type=328 (21 bytes) note=generic-empty hex=001308c802107c28e7faf788ac34308dfdf788ac34
+2026-12-29 17:24:58,127 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=125 err=0 body=4 30000812
+2026-12-29 17:24:58,128 INFO cfdg.game: client #1 sent ? S2C type=1479 (73 bytes) note=hero-property hex=001308c70b107d28e7faf788ac34308ffdf788ac340a0b0801110000000000406a400a0b0802110000000000e06c400a0b0803110000000000a067400a0b0
+2026-12-29 17:25:27,216 INFO cfdg.game: client #1 sent ? S2C type=306 (22 bytes) note=generic-empty hex=001408b2021080012897dff988ac3430afe0f988ac34
+2026-12-29 17:25:27,220 INFO cfdg.game: client #1 sent ? S2C type=292 (26 bytes) hex=001408a4021082012897dff988ac3430b4e0f988ac340a020808
+2026-12-29 17:25:31,239 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=131 err=0 body=8 08d50810001a0112
+2026-12-29 17:25:31,240 INFO cfdg.game: client #1 sent ? S2C type=328 (22 bytes) note=generic-empty hex=001408c80210830128cefef988ac3430e8fff988ac34
+2026-12-29 17:25:31,242 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=132 err=0 body=4 30000812
+2026-12-29 17:25:31,242 INFO cfdg.game: client #1 sent ? S2C type=1479 (74 bytes) note=hero-property hex=001408c70b10840128cefef988ac3430eafff988ac340a0b0801110000000000406a400a0b0802110000000000e06c400a0b0803110000000000a067400a0
+2026-12-29 17:25:35,083 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=133 err=0 body=8 08d50810001a010e
+2026-12-29 17:25:35,084 INFO cfdg.game: client #1 sent ? S2C type=328 (22 bytes) note=generic-empty hex=001408c80210850128ff9cfa88ac3430eb9dfa88ac34
+2026-12-29 17:25:35,085 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=134 err=0 body=4 3000080e
+2026-12-29 17:25:35,086 INFO cfdg.game: client #1 sent ? S2C type=1479 (74 bytes) note=hero-property hex=001408c70b10860128ff9cfa88ac3430ee9dfa88ac340a0b0801110000000000c069400a0b0802113333333333536c400a0b080311cdcccccccc2c67400a0
+2026-12-29 17:25:54,778 INFO cfdg.game: client #1 sent ? S2C type=551 (117 bytes) note=MarqueeNtf(periodic GM marquee) hex=000c08a704100030dab7fb88ac340a65080118a2aed9e1981a2090db8289ac342a42e6aca2e8bf8ee69da5e588b0e9878de8bf94e5b
+2026-12-29 17:25:57,269 INFO cfdg.game: client #1 sent ? S2C type=306 (22 bytes) note=generic-empty hex=001408b202108a0128fbc9fb88ac343095cbfb88ac34
+2026-12-29 17:25:57,272 INFO cfdg.game: client #1 sent ? S2C type=292 (26 bytes) hex=001408a402108c0128fbc9fb88ac343097cbfb88ac340a020808
+2026-12-29 17:25:59,557 INFO cfdg.game: client #1 CSHeader type=327(cmd327) seq=141 err=0 body=8 08d50810001a010e
+2026-12-29 17:25:59,558 INFO cfdg.game: client #1 sent ? S2C type=328 (22 bytes) note=generic-empty hex=001408c802108d01288ddcfb88ac343086ddfb88ac34
+2026-12-29 17:25:59,560 INFO cfdg.game: client #1 CSHeader type=1478(cmd1478) seq=142 err=0 body=4 3000080e
+2026-12-29 17:25:59,560 INFO cfdg.game: client #1 sent ? S2C type=1479 (74 bytes) note=hero-property hex=001408c70b108e01288ddcfb88ac343088ddfb88ac340a0b0801110000000000c069400a0b0802113333333333536c400a0b080311cdcccccccc2c67400a0
+2026-12-29 17:26:02,474 INFO cfdg.game: client #1 sent ? S2C type=2132 (22 bytes) note=generic-empty hex=001408d410108f012891f3fb88ac3430e9f3fb88ac34
+2026-12-29 17:26:08,224 INFO cfdg.game: client #1 sent ? S2C type=2132 (22 bytes) note=generic-empty hex=001408d41010900128b7a0fc88ac3430e0a0fc88ac34
