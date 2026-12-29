@@ -2158,7 +2158,7 @@
   - 重置联动：ResetRight 培养消耗 **六韬讲义×1/凌天凤冠×1/太阿剑×1/百里剑×2**（r2754）→ 确认（r2756）→ `3659 seq=28 body=0801` → `ResetArms ok itemRetRefining={211050:2,211051:1,211052:1,211053:1}` → 3660(55B)+552；存档 arm1 基础字段、碎片恢复 10×6；重置成功 r2757、列表/重连后“寻常” r2758/r2759。
 - **单测**：`Round173RefiningTests` +4（实抓 body 原样；连续/拒绝/混搭/落盘；错误路径+全 15 节点神兵 isFullRefining+REFINING_FULL+3659 返还；品质池）→ **214→218 OK**；修 R149 固定随机、R161 str 键。
 - **边界 ⚠️**：① 装备/碎片与重置前 attrGroup 为测试前置注入（未同会话串“锻造→精炼”）；② 属性 attrId 战斗数值表 AOEPBIN 未还原，未计入英雄/部队属性（仅 refiningInfo+客户端文案展示）；③ 实机 4/15 节点（神兵满精炼/3–5 个多材料仅单测）；实机仅 q4 百里剑品质池（q1/q2/q3/命定 q5 单测；NFUE_HeroArmsQualityChange 自建未解锁）；④ 无雕纹时客户端 ResetRight.lua:188 attrGroup nil（R161 遗留；4006 is_cleared 实机无效已回退）；ResetSucc.lua:161 config nil 返还明细 ⚠️ 遗留；⑤ 3655 拓印/3607 ForgeArms/Curve/符文石/雕纹未做；⑥ 客户端本地成功文案沿用图谱选中节点（第 2 次显示“寻常一”，服务端已推进 102；重开/图谱刷新正确）。
-- **干净态**：恢复 `_save_before_r173.json` → 默认重启（21:32:15 重连）→ 主城 r2760/r2764；核对 15 英雄/22 道具/7003=150/coins15=1000013746/coins1=1000000019/sp=1350/poolTotal={'2':5,'600':13,'203':6,'7':5,'700':1,'201':6}/total=42/hero_arms=[]/无 talents；无 25031/25032/25034/25035/211xxx；服务端运行中。**218 OK**。
+- **干净态**：恢复 `_save_before_r173.json` → 默认重启（21:32:15 重连）→ 主城 r2760/r2765；核对 15 英雄/22 道具/7003=150/coins15=1000013746/coins1=1000000019/sp=1350/poolTotal={'2':5,'600':13,'203':6,'7':5,'700':1,'201':6}/total=42/hero_arms=[]/无 talents；无 25031/25032/25034/25035/211xxx；服务端运行中。**218 OK**。
 - **证据/文档**：`analysis/r173_refining_evidence.md`、`r173_refining_live_log.txt`（31 行）、`r173_build_refining_config.py`、图 816–835；清单 D16/本 §CS Round 173、README §144、update-record §169。
 - **下一批**：D16 3655 拓印 或 3607 ForgeArms（入口明确且一轮可闭环时）→ D15 判定源 → D10 剩余。
 
