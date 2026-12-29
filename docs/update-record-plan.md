@@ -2128,3 +2128,13 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 证据：analysis/r171_replica_pools_five_pull_evidence.md、r171_replica_pools_five_pull_live_log.txt（20 行）、图 798–805；文档 清单 D10/§CS Round 171、README §142、本 §167。
 - 下一批：D16 仅入口明确且一轮可闭环时做 → D15 判定源 → D10 剩余（连续招募常态入口待用户决策；10 连无入口）。
 
+## 168. Round 172（2026-12-29）：D16 装备碎片来源闭环——锻造重复→碎片→分解 180/180（214 项测试）
+
+- `equip_forge.py`：+`ARM_TO_FRAGMENT`（61 项 200000–200087→211000–211972）；`forge()` 重复 confId（含本批内）不再新增实例，改+1 碎片入包，返回 fragments/fragment_confs/fragment_names；`game_logic` 锻造日志/note 加 fragments；空 arms 容错。
+- 单测：`Round172ForgeDuplicateFragmentsTests` +2；R150 两项同步为“新装备+碎片=次数/无重复 confId”→ **214 OK**。
+- 实机（材料注入 25031/25032=200）：3 批锻造五次（492 `seq=45/57/64` body 33B）：批1 `arms=[1:200050,2:200056,3:200053] fragments={211050:1,211053:1}`；批2 `arms=[4:200051,5:200055,6:200052] fragments={211053:1,211050:1}`；批3 `arms=[] fragments={211050:2,211055:1,211052:2}` → 6 件唯一装备+9 碎片。
+- 背包装备碎片 9/1000（r2701）→ 分解弹窗→全部装备碎片→全部放入（预计 180/180，r2703）→ `3618 seq=105 body=34 0a200a06100208ecf00c…` → `DecomposeArms ok consume={211052:2,211053:2,211055:1,211050:4} ret={25034:180,25035:180}` → 3619(41B)+552（HUD 180/180，r2704）；存档 mats 125/125、arms 6、frags {}、25034=180/25035=180；重连（20:37:17）后背包全部 180/180、碎片 0/1000（r2706/r2707）。
+- 边界：材料注入；结果页卡片仍空白/未看到 EquipTransformDone 文案（以背包/日志/分解为准）；仅池10001；coreTotalCnt/满仓/精炼/3655 未做。
+- 干净存档恢复（15 英雄/22 道具/无材料碎片熔火石），默认重启主城 r2708；证据 `analysis/r172_forge_duplicate_fragments_evidence.md`、`r172_forge_duplicate_fragments_live_log.txt`（15 行）、图 806–815；文档 清单 D16/§CS Round 172、README §143、本 §168。
+- 下一批：D16 精炼消耗碎片 或 3655 拓印 → D15 判定源 → D10 剩余。
+

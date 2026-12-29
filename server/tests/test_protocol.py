@@ -9036,16 +9036,24 @@ class Round150EquipForgeCraftTests(unittest.TestCase):
             self.assertEqual(r[0].error_code, 0)
             # 一次扣 50 材料（25+25），剩 35+35
             self.assertEqual((p.items.get("25031"), p.items.get("25032")), (35, 35))
-            # 5 件装备：uniqueId 1..5，confId 均 ∈ 官方六件
-            self.assertEqual(len(p.hero_arms), 5)
-            self.assertEqual([a["uniqueId"] for a in p.hero_arms], [1, 2, 3, 4, 5])
-            self.assertTrue(all(a["confId"] in self.POOL_EQUIPS for a in p.hero_arms))
-            self.assertEqual(p.arms_next_uid, 5)
-            # 552：190 五条；44 recruitCnt=5；45=5；48=5
+            # Round 172（官方碎片转化）：本批 5 次锻造中，首次获得的 confId 生成新装备，重复的转为
+            # 对应装备碎片 → 新装备数 + 碎片数 == 5，且装备 confId 不重复、∈ 官方六件。
+            armed = len(p.hero_arms)
+            frags_total = sum(
+                int(v or 0) for k, v in p.items.items() if str(k) not in ("25031", "25032") and int(k) >= 211000
+            )
+            self.assertEqual(armed + frags_total, 5)
+            self.assertGreaterEqual(armed, 1)
+            confs = [a["confId"] for a in p.hero_arms]
+            self.assertEqual(len(confs), len(set(confs)))  # 无重复实例
+            self.assertEqual([a["uniqueId"] for a in p.hero_arms], list(range(1, armed + 1)))
+            self.assertTrue(all(c in self.POOL_EQUIPS for c in confs))
+            self.assertEqual(p.arms_next_uid, armed)
+            # 552：190 与新装备数一致；44 recruitCnt=5；45=5；48=5（进度按锻造次数）
             ua = self._user_attr(r[1])
             arms = proto.as_dict(proto.first_bytes(ua, 190))
             entries = [proto.as_dict(bytes(x)) for x in arms.get(1, [])]
-            self.assertEqual(len(entries), 5)
+            self.assertEqual(len(entries), armed)
             self.assertEqual(
                 [(int(proto.first_varint(e, 1)), int(proto.first_varint(e, 2))) for e in entries],
                 [(a["uniqueId"], a["confId"]) for a in p.hero_arms],
@@ -9055,10 +9063,13 @@ class Round150EquipForgeCraftTests(unittest.TestCase):
             self.assertEqual(int(proto.first_varint(f44[0], 3)), 5)
             self.assertEqual(int(proto.first_varint(hr, 45, -1)), 5)
             self.assertEqual(int(proto.first_varint(hr, 48, -1)), 5)
-            # 存档持久化（5 件）
+            # 存档持久化（新装备 + 碎片）
             saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
-            self.assertEqual(len(saved["hero_arms"]), 5)
-            self.assertEqual(saved["hero_arms"][-1]["uniqueId"], 5)
+            self.assertEqual(len(saved["hero_arms"]), armed)
+            self.assertEqual(saved["hero_arms"][-1]["uniqueId"], armed)
+            self.assertEqual(
+                sum(int(v or 0) for k, v in saved["items"].items() if int(k) >= 211000), frags_total
+            )
 
     def test_forge_five_times_rejects_and_single_still_works_round150(self):
         # x5：材料总数须 50；不足不扣
@@ -9093,7 +9104,16 @@ class Round150EquipForgeCraftTests(unittest.TestCase):
             p.items = {"25031": 100, "25032": 100}
             r = self._forge(state, 10001, [(25031, 50), (25032, 50)], recruit_type=3)
             self.assertEqual([x.msg_type for x in r], [493, 552], [x.note for x in r])
-            self.assertEqual(len(p.hero_arms), 10)
+            # Round 172（官方碎片转化）：池 10001 仅 6 件装备，重复获取转为对应装备碎片
+            # → 新增装备实例 ≤6，其余次数为碎片（装备数 + 碎片数 == 10）。
+            frags_total = sum(
+                int(v or 0)
+                for k, v in p.items.items()
+                if str(k) not in ("25031", "25032") and int(k) >= 211000
+            )
+            self.assertEqual(len(p.hero_arms) + frags_total, 10)
+            self.assertLessEqual(len(p.hero_arms), 6)
+            self.assertGreaterEqual(len(p.hero_arms), 1)
             self.assertEqual((p.items.get("25031"), p.items.get("25032")), (50, 50))
 
 
@@ -9402,6 +9422,123 @@ class Round152ReplicaCalendarPoolTests(unittest.TestCase):
             self.assertIn(keep, ids)
         # 复刻池 6 个 id 全部在表内（复刻日历两档 3+3）
         self.assertTrue(all(pid in ids for pid in self.REPLICA))
+
+
+class Round172ForgeDuplicateFragmentsTests(unittest.TestCase):
+    """Round 172（D16 装备碎片来源）：锻造重复装备 → 转化为对应装备碎片（不再新增重复实例）。
+
+    官方依据：ItemConfData type=196 装备碎片描述“重复获取装备<X>时，将转化为<X>碎片，可用于
+    装备精炼”；HeroArmsMiscConf f45 精炼消耗“同品阶同名装备碎片”。常驻池 10001 f78 六件
+    （200050/200051/200052/200053/200055/200056）→ 碎片 211050/211051/211052/211053/211055/211056。
+    """
+
+    @staticmethod
+    def _login(tmp):
+        store = player_data.PlayerStore(tmp)
+        state = game_logic.PeerState(store=store)
+        game_logic.handle_message(
+            state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+        )
+        return store, state, state.player
+
+    @staticmethod
+    def _body(pool_id: int = 10001) -> dict:
+        return {
+            1: [pool_id],
+            2: [2],   # 锻造五次
+            3: [20],
+            7: [0],
+            8: [4],
+            11: [0],
+            13: [1],  # 快速锻造
+            12: [
+                proto.message(1, proto.vint(1, 25032) + proto.vint(2, 25))
+                + proto.message(1, proto.vint(1, 25031) + proto.vint(2, 25))
+            ],
+        }
+
+    class _Rng:
+        def __init__(self, seq):
+            self.seq = list(seq)
+            self.i = 0
+
+        def choice(self, _seq):
+            v = self.seq[self.i]
+            self.i += 1
+            return v
+
+    def test_forge_duplicates_convert_to_fragments_round172(self):
+        import equip_forge
+
+        with tempfile.TemporaryDirectory() as tmp:
+            _, _, p = self._login(tmp)
+            p.items = {"25031": 200, "25032": 200}
+            f = self._body()
+            # 第一批 5 件均新获得（池内 6 件中的 5 件）
+            i1 = equip_forge.forge(p, f, rng=self._Rng([200050, 200051, 200052, 200053, 200055]))
+            self.assertIsNone(i1["error"], i1["error"])
+            self.assertEqual(len(i1["arms"]), 5)
+            self.assertEqual(i1["fragments"], {})
+            # 第二批：200050/200051/200052 已拥有 → 碎片；200050 再重复 → 碎片+1；200056 首次获得 → 新装备
+            i2 = equip_forge.forge(p, f, rng=self._Rng([200050, 200051, 200050, 200052, 200056]))
+            self.assertIsNone(i2["error"], i2["error"])
+            self.assertEqual([a["confId"] for a in i2["arms"]], [200056])
+            self.assertEqual(i2["fragments"], {211050: 2, 211051: 1, 211052: 1})
+            self.assertEqual(i2["fragment_confs"], [200050, 200051, 200050, 200052])
+            confs = [a["confId"] for a in p.hero_arms]
+            self.assertEqual(len(confs), 6)
+            self.assertEqual(len(set(confs)), 6)  # 无重复实例
+            for fid, n in ((211050, 2), (211051, 1), (211052, 1)):
+                self.assertEqual(int(p.items.get(str(fid), 0) or 0), n)
+            # 两次 x5 各扣 25+25 → 200→150
+            self.assertEqual((int(p.items["25031"]), int(p.items["25032"])), (150, 150))
+
+    def test_forge_handler_and_persist_round172(self):
+        from unittest import mock
+
+        def _forge_body() -> bytes:
+            cost = proto.message(1, proto.vint(1, 25032) + proto.vint(2, 25)) + proto.message(
+                1, proto.vint(1, 25031) + proto.vint(2, 25)
+            )
+            return (
+                proto.vint(1, 10001)
+                + proto.vint(2, 2)
+                + proto.vint(3, 20)
+                + proto.vint(7, 0)
+                + proto.vint(8, 4)
+                + proto.vint(11, 0)
+                + proto.vint(13, 1)
+                + proto.message(12, cost)
+            )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            p.items = {"25031": 200, "25032": 200}
+            # 第一批 5 件新获得（含本批内 200050/200051/200052/200053/200055 各 1）；
+            # 第二批 [200050,200050,200051,200052,200055] 全为已拥有 → 5 个碎片、无新装备。
+            seq = [
+                200050, 200051, 200052, 200053, 200055,
+                200050, 200050, 200051, 200052, 200055,
+            ]
+            with mock.patch.object(equip_forge.random, "choice", side_effect=seq):
+                r1 = game_logic.handle_message(state, make_frame(492, 10, _forge_body()))
+                r2 = game_logic.handle_message(state, make_frame(492, 11, _forge_body()))
+            self.assertEqual([x.msg_type for x in r1], [493, 552], [x.note for x in r1])
+            self.assertEqual([x.msg_type for x in r2], [493, 552], [x.note for x in r2])
+            self.assertEqual(r1[0].error_code, 0)
+            self.assertEqual(r2[0].error_code, 0)
+            self.assertIn("fragments=", r2[0].note)
+            self.assertEqual(len(p.hero_arms), 5)
+            self.assertEqual(
+                {k: int(p.items.get(str(k), 0) or 0) for k in (211050, 211051, 211052, 211055)},
+                {211050: 2, 211051: 1, 211052: 1, 211055: 1},
+            )
+            self.assertEqual((int(p.items["25031"]), int(p.items["25032"])), (150, 150))
+            self.assertEqual(int((p.hero_recruit or {}).get("totalWeaponRecruitCnt", 0) or 0), 10)
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            self.assertEqual(len(saved["hero_arms"]), 5)
+            self.assertEqual(int(saved["items"].get("211050", 0) or 0), 2)
+            self.assertEqual(int(saved["items"].get("211055", 0) or 0), 1)
 
 
 class Round171ReplicaPoolsFivePullTests(unittest.TestCase):

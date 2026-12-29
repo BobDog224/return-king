@@ -49,6 +49,26 @@ WEAPON_POOL_IDS: tuple[int, ...] = tuple(range(10001, 10020))
 #: 打铁学徒礼盒计数周期（WeaponRecruitGiftData 行 1：{1:1, 2:20, 3:3000116}）
 GIFT_CYCLE = 20
 
+#: Round 172（D16 装备碎片来源）：装备 confId（HeroArmsConf 200000–200087）→ 对应装备碎片
+#: itemId（ItemConfData type=196 `IT_HeroArmsCore`，211000–211972；f5=装备 confId）。
+#: 官方 ItemConfData 描述：“<装备名>碎片，重复获取装备<X>时，将转化为<X>碎片，可用于装备精炼”。
+#: HeroArmsMiscConf f45 也确认精炼消耗“同品阶同名的装备碎片”。重复获取装备时应转为碎片而非新实例。
+ARM_TO_FRAGMENT: dict[int, int] = {
+    200000: 211000, 200001: 211001, 200002: 211002, 200003: 211003, 200004: 211004,
+    200005: 211005, 200006: 211006, 200007: 211007, 200008: 211008, 200009: 211009,
+    200010: 211010, 200011: 211011, 200012: 211012, 200013: 211013, 200014: 211014,
+    200015: 211015, 200016: 211016, 200017: 211017, 200018: 211018, 200019: 211019,
+    200020: 211020, 200021: 211021, 200022: 211022, 200050: 211050, 200051: 211051,
+    200052: 211052, 200053: 211053, 200054: 211054, 200055: 211055, 200056: 211056,
+    200057: 211057, 200058: 211058, 200059: 211059, 200060: 211060, 200061: 211061,
+    200062: 211062, 200063: 211063, 200064: 211064, 200065: 211065, 200066: 211066,
+    200067: 211067, 200068: 211068, 200069: 211969, 200070: 211970, 200071: 211971,
+    200072: 211972, 200073: 211073, 200074: 211074, 200075: 211075, 200076: 211076,
+    200077: 211077, 200078: 211078, 200079: 211079, 200080: 211080, 200081: 211081,
+    200082: 211082, 200083: 211083, 200084: 211084, 200085: 211085, 200086: 211086,
+    200087: 211087,
+}
+
 
 def load_pools() -> dict[str, Any]:
     global _CACHE
@@ -150,6 +170,16 @@ def forge(p: Any, fields: dict[int, list[Any]], rng: random.Random | None = None
     equips = [int(x) for x in pool["equips"]]
     conf_ids = [int(rng.choice(equips)) for _ in range(count)]
     arms: list[dict[str, Any]] = p.hero_arms if isinstance(getattr(p, "hero_arms", None), list) else []
+    # Round 172（D16 装备碎片来源）：已拥有的装备 confId（含本批前面新获得）→ 再次获得时转为对应
+    # 装备碎片（ARM_TO_FRAGMENT）入包，不再新增重复实例（官方 ItemConfData 描述“重复获取装备<X>时，
+    # 将转化为<X>碎片”；EquipTransformDone 已转为装备碎片/已转化）。本批内重复同样转化。
+    owned_confs: set[int] = set()
+    for a in arms:
+        if isinstance(a, dict):
+            try:
+                owned_confs.add(int(a.get("confId", 0) or 0))
+            except Exception:
+                pass
     max_uid = 0
     for a in arms:
         try:
@@ -158,8 +188,22 @@ def forge(p: Any, fields: dict[int, list[Any]], rng: random.Random | None = None
             pass
     uid = max(max_uid, int(getattr(p, "arms_next_uid", 0) or 0))
     new_arms: list[dict[str, Any]] = []
+    fragments: dict[int, int] = {}
+    fragment_confs: list[int] = []
+    fragment_names: list[str] = []
+    arms_meta_all = load_pools().get("arms", {})
     now_sec = int(time.time())
     for cid in conf_ids:
+        if int(cid) in owned_confs:
+            frag_id = int(ARM_TO_FRAGMENT.get(int(cid), 0) or 0)
+            if frag_id > 0:
+                player_data.add_item(p, frag_id, 1)
+                fragments[frag_id] = fragments.get(frag_id, 0) + 1
+                fragment_confs.append(int(cid))
+                fragment_names.append(
+                    str((arms_meta_all.get(str(cid)) or {}).get("name", ""))
+                )
+            continue
         uid += 1
         arm = {
             "uniqueId": int(uid),
@@ -169,6 +213,7 @@ def forge(p: Any, fields: dict[int, list[Any]], rng: random.Random | None = None
         }
         arms.append(arm)
         new_arms.append(arm)
+        owned_confs.add(int(cid))
     p.hero_arms = arms
     p.arms_next_uid = int(uid)
 
@@ -192,8 +237,8 @@ def forge(p: Any, fields: dict[int, list[Any]], rng: random.Random | None = None
     # 自动分解稀有碎片：常驻池 f78 全为 q4，无稀有蓝装可分解 → 不产生分解返还（见模块说明 ⚠️）。
     out = bytearray()
     out += proto.vint(10, pay_mode)
-    arms_meta = load_pools().get("arms", {})
-    arm_names = [str((arms_meta.get(str(cid)) or {}).get("name", "")) for cid in conf_ids]
+    arms_meta = arms_meta_all
+    arm_names = [str((arms_meta.get(str(int(a["confId"]))) or {}).get("name", "")) for a in new_arms]
     return {
         "error": None,
         "pool_id": pool_id,
@@ -201,7 +246,10 @@ def forge(p: Any, fields: dict[int, list[Any]], rng: random.Random | None = None
         "spent": {int(k): int(v) for k, v in cost.items()},
         "body": bytes(out),
         "arms": new_arms,
-        "new_arm": new_arms[0],
+        "new_arm": new_arms[0] if new_arms else None,
+        "fragments": fragments,
+        "fragment_confs": fragment_confs,
+        "fragment_names": fragment_names,
         "count": count,
         "recruit_type": recruit_type,
         "is_fast": is_fast,

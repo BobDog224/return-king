@@ -1,0 +1,15 @@
+﻿2026-12-29 20:30:06,379 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 20:32:04,130 INFO cfdg.game: client #1 CSHeader type=492(cmd492) seq=45 err=0 body=33 6801100208914e580062100a06101908c8c3010a06101908c7c301380018144004
+2026-12-29 20:32:04,132 INFO cfdg.logic: EquipForge pool=10001(善工利器) x5 fast=True autoDecomp=False spent={25032: 25, 25031: 25} -> arms=[1:200050,2:200056,3:200053] names=['百里剑', '丈八蛇矛辟岳', '六韬讲义'] fragments={211050: 1, 211053: 1} fragmentNames=['百里剑', '六韬讲义'] totalWeaponRecruitCnt=5 giftCount=5
+2026-12-29 20:32:04,138 INFO cfdg.game: client #1 sent ? S2C type=493 (23 bytes) note=equip-forge pool=10001 x5 confs=[200050, 200056, 200053] fragments={211050: 1, 211053: 1} hex=001308ed03102d28d393a58eac3430aa94a58eac345004
+2026-12-29 20:32:47,852 INFO cfdg.game: client #1 CSHeader type=492(cmd492) seq=57 err=0 body=33 6801100208914e580062100a06101908c8c3010a06101908c7c301380018144004
+2026-12-29 20:32:47,854 INFO cfdg.logic: EquipForge pool=10001(善工利器) x5 fast=True autoDecomp=False spent={25032: 25, 25031: 25} -> arms=[4:200051,5:200055,6:200052] names=['太阿剑', '徐氏残虹', '凌天凤冠'] fragments={211053: 1, 211050: 1} fragmentNames=['六韬讲义', '百里剑'] totalWeaponRecruitCnt=10 giftCount=10
+2026-12-29 20:32:47,860 INFO cfdg.game: client #1 sent ? S2C type=493 (23 bytes) note=equip-forge pool=10001 x5 confs=[200051, 200055, 200052] fragments={211053: 1, 211050: 1} hex=001308ed031039289ee9a78eac3430f3e9a78eac345004
+2026-12-29 20:33:00,238 INFO cfdg.game: client #1 CSHeader type=492(cmd492) seq=64 err=0 body=33 6801100208914e580062100a06101908c8c3010a06101908c7c301380018144004
+2026-12-29 20:33:00,240 INFO cfdg.logic: EquipForge pool=10001(善工利器) x5 fast=True autoDecomp=False spent={25032: 25, 25031: 25} -> arms=[] names=[] fragments={211050: 2, 211055: 1, 211052: 2} fragmentNames=['百里剑', '徐氏残虹', '凌天凤冠', '百里剑', '凌天凤冠'] totalWeaponRecruitCnt=15 giftCount=15
+2026-12-29 20:33:00,247 INFO cfdg.game: client #1 sent ? S2C type=493 (23 bytes) note=equip-forge pool=10001 x5 confs=[] fragments={211050: 2, 211055: 1, 211052: 2} hex=001308ed03104028fac9a88eac3430d6caa88eac345004
+2026-12-29 20:36:21,997 INFO cfdg.game: client #1 CSHeader type=3618(cmd3618) seq=105 err=0 body=34 0a200a06100208ecf00c0a06100208edf00c0a06100108eff00c0a06100408eaf00c
+2026-12-29 20:36:22,000 INFO cfdg.logic: DecomposeArms ok consume={211052: 2, 211053: 2, 211055: 1, 211050: 4} ret={25034: 180, 25035: 180}
+2026-12-29 20:36:22,006 INFO cfdg.game: client #1 sent ? S2C type=3619 (41 bytes) note=decompose-arms consume={211052: 2, 211053: 2, 211055: 1, 211050: 4} ret={25034: 180, 25035: 180} hex=001308a31c1069289df2b48eac3430f5f2b48eac340a120a0708cac30110b4010a0708cbc30110b401
+2026-12-29 20:37:16,478 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2026-12-29 20:38:17,260 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
