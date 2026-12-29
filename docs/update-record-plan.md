@@ -2052,3 +2052,10 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 无代码/单测改动（199 OK）；证据 `analysis/r163_supervision_and_slot2_probe_evidence.md`、`r163_wording_fix.py`；文档 清单 D16/D15/§CS Round 163、README §134、本 §159。
 - 下一批：D15 判定源继续（GetSkillLevelInMax 实现→552→实机）→ 觉醒 5294+（schema 可补时）→ D10 复刻/抽卡；D16 仅入口明确一轮闭环时做 3618/3655。
 
+## 160. Round 164（2026-12-29）：D15 第二装配槽判定源——Title2 finish=GetSkillLevelInMax(slotId,heroId) 语义定位（仅勘查；199 项测试保持）
+
+- `HeroMgr.lua:590–820`：Title2 条目 `slotId=Data:GetHeroSKillSlotId(heroId, Data.inherentIndex)` → `R27=mgr.hero.Data:GetSkillLevelInMax(slotId, heroId)` → `item.finish=R27`（直接取返回值，真值即达成）；Title1 为 `unlockLv<=level` 布尔；Title3 由天赋解锁+GetTalantActive。
+- `slotId`=该槽技能 id（HeroDataCtrl:3166–3191 与 HeroSkillData:1187 互证）；`GetSkillLevelInMax` 无全局定义，6 个引用 proto（HeroDataCtrl:3534/3535 转发包装等），表项→closure→转发包装→实现为 upval0.GetSkillLevelInMax；实现体数据源待 R165。
+- 仅勘查无代码改动（199 OK）；证据 `analysis/r164_slot2_condition_flow_evidence.md`；文档 清单 D15/§CS Round 164、README §135、本 §160。
+- 下一批：R165 D15 判定源（upval0 表/实现→552→实机）→ 觉醒 5294+（schema 可补时）→ D10 复刻/抽卡；D16 仅入口明确一轮闭环时做 3618/3655。
+

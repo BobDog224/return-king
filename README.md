@@ -1880,3 +1880,13 @@ python -m unittest discover -s server\tests -v
 - **测试**：无代码改动，保持 **199 OK**（工作区与镜像）。
 - **下一批（按监督优先级）**：**D15 第二装配槽判定源**（GetSkillLevelInMax 实现→552 字段→实机“兵者诡道技能达到10级 已达成”+1018 slot=1 装配）→ 觉醒 5294+（schema 可补时）→ D10 复刻/抽卡剩余项；D16 仅在入口明确且一轮可闭环时做 3618 分解/3655 拓印，成功弹窗返还明细留待结构对齐后再称闭环。
 
+## 135. Round 164（2026-12-29）：D15 第二装配槽判定源——Title2 `finish = GetSkillLevelInMax(slotId, heroId)` 语义与调用链定位（仅勘查；199 项测试保持）
+
+- **判定语义（`HeroMgr.lua` proto line 590–820 反汇编，`r162mem`）**：
+  - 三条工具提示：Title1 `{0}达到{1}级`（英雄等级：`GetHeroSkillSlotUnlockLv`→`level`，disasm 187–212 比较 `unlockLv<=level` 得布尔 finish）；Title2 `{0}技能达到{1}级`；Title3 `激活天赋{0}阶`（`GetHeroTalentFirstOnType(HTET_SkillUnlock)`+`GetTalantActive`；R156 注入天赋 I–IV 后 Title3 已达成，一致）。
+  - **Title2（224–268）**：`slotId=Data:GetHeroSKillSlotId(heroId, Data.inherentIndex)` → **`R27=mgr.hero.Data:GetSkillLevelInMax(slotId, heroId)`** → `skillId=Data:GetHeroSkillSlot(heroId, Data.inherentIndex, …)` → `cfg:GetCombatHeroSkillConfById(skillId).skillName` 组标题 → **`268 SETFIELD item.finish = R27`**：finish **直接取返回值**（Lua 真值即已达成）→ R156 实机“兵者诡道技能达到10级 前往” ⇔ `GetSkillLevelInMax` 返回 nil/false（非阈值 10 比较、非 category 问题）。
+- **`slotId` 含义**：`HeroDataCtrl:3166–3191`（slotId→槽位索引：`GetHeroSKillSlotId(heroId, generaIndex/inherentIndex)==arg`）与 `HeroSkillData:1187`（`GetSkillLevelInMax(slotData.id, heroId)`，`slotData=GetHeroSkillNetDataBySlotId(heroId, inherentIndex)`）互证 → `GetHeroSKillSlotId(heroId,index)` 返回该槽技能 id（孙武固有=200063），`GetSkillLevelInMax(技能id, heroId)`。
+- **`GetSkillLevelInMax` 实现仍未拿到**（指针分析 `r162mem`）：仅 6 个 proto 引用：`HeroMgr:590`、`HeroDataCtrl:3534`（`GETTABUP upval0.GetSkillLevelInMax(a,b,c,d)` 转发）、`HeroDataCtrl:3535`（`…NewData`）、`HeroDataCtrl:3061`（`GetSkillLevelInMax(slotId, heroData, inhData, true)`）、`HeroSkillData:1187`、`Menu_HeroSkillDetail:241` → 无全局定义；表项 key="GetSkillLevelInMax" → closure `0x28760e93680`（proto=HeroDataCtrl:3534 转发包装）→ 真正实现为 `upval0.GetSkillLevelInMax`（附近常量见 `HeroSkillUtil`/`GetSkillLevelInMaxNewData`）；`HeroSkillUtil.lua` 27 proto 未见其定义。**R165 继续**：定位 upval0 表/实现体 → 看读取源（`heroInfo.skill(13)`/`hero.skill(7)` 还是 `heroSkillSlot`/`GetHeroSkillNetDataBySlotId`/缓存）→ 补 552 实机验证“已达成”+1018 slot=1。
+- **测试/干净态**：仅勘查，无代码改动，**199 OK**；存档未改（15 英雄/22 道具/7003=150/coins15=1000013746）；证据 `analysis/r164_slot2_condition_flow_evidence.md`；文档 清单 D15/§CS Round 164、README §135、update-record §160。
+- **下一批**：R165 继续 D15 判定源（实现体→552→实机）；若 D15 仍受阻则按监督优先级转觉醒 5294+（schema 可补时）或 D10 复刻/抽卡剩余项；D16 仅入口明确且一轮可闭环时做 3618/3655，重置口径维持“主流程实机 ✅ / 成功弹窗返还明细 ⚠️”。
+
