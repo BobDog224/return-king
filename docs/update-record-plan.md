@@ -2138,3 +2138,13 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 干净存档恢复（15 英雄/22 道具/无材料碎片熔火石），默认重启主城 r2708；证据 `analysis/r172_forge_duplicate_fragments_evidence.md`、`r172_forge_duplicate_fragments_live_log.txt`（15 行）、图 806–815；文档 清单 D16/§CS Round 172、README §143、本 §168。
 - 下一批：D16 精炼消耗碎片 或 3655 拓印 → D15 判定源 → D10 剩余。
 
+## 169. Round 173（2026-12-29）：D16 装备精炼 Refining 实机——3674→3675+552、同名/同品阶碎片、节点链、重置返还（218 项测试）
+
+- 协议/配置：`3674 Refining_C2S {1: armsId, 2: repeated ItemInfo coreItem}` → `3675` 空 + 552；`ArmsRefiningConfig` 59 武器线性链（百里剑 15 节点 101 寻常一→…→1001 神兵）；costType1 同名（HeroArmsConf f22）、2 同品阶（按武器品质 f2 池 {1}/{2}/{3}/{3,4}/空）；costNum 数量；prev 前置。
+- 服务端：`equip_arms.py` +`load_refining_config()`/`REFINING_SAME_LEVEL_POOL`/`refining()`（校验→扣碎片→写 refiningInfo curNodeId/unlockedNodeId/usingCoreInfo/isFullRefining；错误码 10 种；先校验后扣减）；`reset_arm` 返还键 str；`arms_refining.json` 由 `analysis/r173_build_refining_config.py` 生成；`game_logic.py` +3674 分支（日志/3675/552）。
+- 单测：`Round173RefiningTests` +4（实抓 body→101；连续 101/102/201/301+拒绝+落盘；错误路径+全 15 节点神兵 isFullRefining+REFINING_FULL+3659 返还；品质池）→ **214→218 OK**；修 R149 随机偶发、R161 str 键。
+- 实机（21:17–21:23，注入 6 装备+6×10 碎片）：`3674 seq=32 08011206100108eaf00c`→`node=101(寻常一) costType=2 consume={211050:1}`；`seq=61`（211051×1 太阿剑碎片）→`node=102(寻常二)`；`seq=37`（211050×1）→`node=201(初锻) costType=1`；`seq=52 08011206100108ecf00c1206100108edf00c`（211052+211053）→`node=301(初锻一) costType=2 costNum=2 consume={211052:1,211053:1}`；每步 3675(21B)+552；存档 curNodeId 101→102→201→301、unlocked [101,102,201,301]、usingCoreInfo 4 项、碎片 60→55；重开详情“寻常二”（r2745）、图谱初锻解锁（r2746）、初锻弹窗仅同名碎片（r2747）、初锻一 57/2 混搭 2/2（r2750/r2752）、成功界面（r2749/r2753）。
+- 重置：ResetRight 培养消耗列出 六韬讲义×1/凌天凤冠×1/太阿剑×1/百里剑×2（r2754）；注入 attrGroup（测试前置）→ 确认（r2756）→ `3659 seq=28 body=0801` → `ResetArms ok itemRetRefining={211050:2,211051:1,211052:1,211053:1}` → 3660(55B)+552；碎片恢复 10/10、refiningInfo/attrGroup 清空；重置成功 r2757、重置后/重连列表“寻常” r2758/r2759。边界：无 attrGroup 时 ResetRight.lua:188 nil（4006 is_cleared 实机无效已回退）；ResetSucc config nil 遗留；属性 attrId 数值未计入战斗；实机 4/15 节点；品质池仅 q4 实机、q1/q3/命定 q5 单测；3655 拓印/3607/Curve/符文石/雕纹未做。
+- 干净存档恢复（15 英雄/22 道具/无材料碎片熔火石），默认重启主城 r2760/r2764；证据 `analysis/r173_refining_evidence.md`、`r173_refining_live_log.txt`（31 行）、图 816–835；文档 清单 D16/§CS Round 173、README §144、本 §169。
+- 下一批：D16 3655 拓印 或 3607 ForgeArms → D15 判定源 → D10 剩余。
+

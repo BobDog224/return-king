@@ -3320,6 +3320,35 @@ def handle_message(state: PeerState, msg: game_protocol.GameFrame) -> list[Reply
             Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf(reset arms)"),
         ]
 
+    if t == 3674:  # Refining_C2S {1: armsId, 2: repeated ItemInfo coreItem} -> 3675(空) + 552
+        # Round 173（D16）：装备详情「精炼」→ Menu_EquipageRefine 节点图 → 点节点 →「精炼」→
+        # PopupBox_EquipageRefineWeapon（装备碎片背包/精炼消耗/一键放入）→ 选择碎片 →
+        # 实抓 21:03:08 3674 body `08011206100108eaf00c`
+        # = {1: armsId=1(百里剑), 2: [{1: itemId=211050(百里剑碎片), 2: num=1}]}。
+        # 规则见 server/equip_arms.py::refining（ArmsRefiningConfig 线性节点链；costType1 同名碎片、
+        # costType2 同品阶碎片；写 refiningInfo(curNodeId/unlockedNodeId/usingCoreInfo/isFullRefining)
+        # → 3675 空 ack + 552；3659 重置按 usingCoreInfo 原样返还）。
+        player = _ensure_player(state)
+        info = equip_arms.refining(player, proto.as_dict(body))
+        if not info.get("ok"):
+            log.info(
+                "Refining rejected armsId=%s node=%s: %s",
+                info.get("arms_id"), info.get("node_id"), info.get("error"),
+            )
+            return [Reply(3675, b"", note=str(info.get("error") or "refining-rejected"), error_code=1, error_msg=str(info.get("error") or ""))]
+        state.store.save(player)
+        log.info(
+            "Refining ok armsId=%d(%s) confId=%d node=%d(%s) costType=%d costNum=%d consume=%s left=%s curNode=%d full=%s",
+            info.get("arms_id"), info.get("arm_name", ""), info.get("confId", 0),
+            info.get("node_id", 0), info.get("node_name", ""),
+            info.get("cost_type", 0), info.get("cost_num", 0),
+            info.get("consume"), info.get("left"), info.get("cur_node", 0), info.get("is_full"),
+        )
+        return [
+            Reply(3675, b"", note=f"refining-u{info.get('arms_id')}-n{info.get('node_id')}"),
+            Reply(ROOT_ATTR_NTF, player_data.build_root_attr_ntf(player), ntf=True, note="RootAttrNtf(refining arms)"),
+        ]
+
     if t == 3989:  # GetShowTimeArms_C2S (空) -> 3990 {1: repeated int32 armsId}
         # Round 151（D16）：装备列表/详情/锻造场景的 3D 展示轮询 GetShowTimeArms。
         # 实机：R150 窗口客户端发 3989 共 180 次（每次开装备列表/详情/锻造台时轮询），服务端原回

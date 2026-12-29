@@ -204,7 +204,9 @@ def reset_arm(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
     items = getattr(p, "items", None)
     if isinstance(items, dict):
         for iid, num in list(ret_general.items()) + list(ret_refining.items()):
-            items[iid] = int(items.get(iid, 0) or 0) + num
+            # 与 player_data 口径一致：p.items 键为 str（R173 修正此前写入 int 键导致同会话内
+            # 按 str 读取归还道具为 0 的问题；重载后 JSON 会统一成 str）。
+            items[str(iid)] = int(items.get(str(iid), 0) or 0) + num
     body = b""
     if ret_general:
         body += proto.message(1, _item_array(ret_general))
@@ -312,4 +314,197 @@ def decompose_arms(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
         "body": body,
         "consume": requested,
         "ret": ret,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Round 173（D16）：装备精炼 Refining（3674 → 3675 + 552）
+# ---------------------------------------------------------------------------
+#: 精炼节点配置（analysis/r173_build_refining_config.py 由官方 ArmsRefiningConfig.pbin
+#: 生成，59 把武器；节点字段：nodeId/kind/tier/index/name/desc/prev/attrId/costType/costNum/stage）。
+#: 每把武器一条线性节点链（prev=0 起，如百里剑 200050：101 寻常一 → 102 寻常二 → 201 初锻 →
+#: 301 初锻一 → 302 初锻二 → 401 定型 → 501 定型一 → 502 定型二 → 601 砺锋 → 701/702 →
+#: 801 赋灵 → 901/902 → 1001 神兵，共 15 个节点）。
+_REFINING_CONFIG: dict[str, Any] | None = None
+_FRAGMENT_ARM_QUALITY: dict[int, int] | None = None
+#: costType=2（同品阶）可用碎片池：武器品质（HeroArmsConf f2：1 稀有/2 史诗/3 传说/4 专属传说/
+#: 5 命定）→ 可接受的碎片所属武器品质集合。依据客户端 `WeaponDataCtrl.GetRefineMaterialByQuality`
+#: 反汇编（R173 调研）：q1→{1}、q2→{2}、q3→{3}、q4 专属传说（未解锁特性 NFUE_HeroArmsQualityChange）
+#: →{3,4}（已解锁→{3,4,5}）、q5 命定（未解锁→无可选材料；已解锁→{3,5}）。特性解锁状态自建为“未解锁”⚠️。
+REFINING_SAME_LEVEL_POOL: dict[int, frozenset[int]] = {
+    1: frozenset({1}),
+    2: frozenset({2}),
+    3: frozenset({3}),
+    4: frozenset({3, 4}),
+    5: frozenset(),
+}
+
+
+def _fragment_arm_quality() -> dict[int, int]:
+    """装备碎片 itemId → 所属武器品质（HeroArmsConf f2），用于 costType=2 同品阶池校验。"""
+    global _FRAGMENT_ARM_QUALITY
+    if _FRAGMENT_ARM_QUALITY is None:
+        _FRAGMENT_ARM_QUALITY = {
+            int(v.get("refineGroup", 0) or 0): int(v.get("quality", 0) or 0)
+            for v in load_refining_config().values()
+            if isinstance(v, dict) and int(v.get("refineGroup", 0) or 0) > 0
+        }
+    return _FRAGMENT_ARM_QUALITY
+
+
+def load_refining_config() -> dict[str, Any]:
+    global _REFINING_CONFIG
+    if _REFINING_CONFIG is None:
+        import json
+        import os
+
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "arms_refining.json")
+        with open(path, encoding="utf-8") as f:
+            _REFINING_CONFIG = json.load(f)
+    return _REFINING_CONFIG
+
+
+def refining(p: Any, fields: dict[int, list[Any]]) -> dict[str, Any]:
+    """处理 3674 Refining_C2S → 3675（空 ack）+ 552。
+
+    实抓（R173，21:03:08 精炼页→寻常一→选择百里剑碎片×1→「精炼」）：
+      `body=10 08011206100108eaf00c`
+      = `{1: armsId=1, 2: coreItem repeated ItemInfo [{1: itemId=211050, 2: num=1}]}`。
+    客户端：装备详情「精炼」→ Menu_EquipageRefine（节点图）→ 点节点 → 「精炼」→
+    PopupBox_EquipageRefineWeapon（装备碎片背包/精炼消耗 0/N/一键放入）→ 选择碎片 →「精炼」→
+    3674 → 3675 ack → 「精炼成功」界面 → 552 刷新 refiningInfo（详情页精炼阶段名/节点点亮）。
+
+    规则（官方 ArmsRefiningConfig + 实机 UI 文案；无法还原处标 ⚠️）：
+      - 每次精炼解锁当前 `curNodeId` 的后继节点（`prev == curNodeId`，线性链，不可跳级）→
+        `curNodeId` 前移，`unlockedNodeId` 追加，`usingCoreInfo` 追加本节点消耗的碎片明细
+        （3659 重置返还依据，见 reset_arm）；最后节点「神兵」后 `isFullRefining=True`。
+      - `costType=1`（Self）：TextClient `EquipRefine_NeedSelfCoreItem`“消耗同名装备碎片”，
+        只接受本武器对应碎片（HeroArmsConf f22 refineGroup，如百里剑 200050 → 211050），共 costNum 个。
+      - `costType=2`（Rank）：TextClient `EquipRefine_NeedSameLevelCoreItem_Rank_0X`“消耗同品阶装备碎片”。
+        依据 `WeaponDataCtrl.GetRefineMaterialByQuality`：按武器品质（HeroArmsConf f2：1 稀有/2 史诗/
+        3 传说/4 专属传说/5 命定）决定可用碎片池（`REFINING_SAME_LEVEL_POOL`）：q1→{1}、q2→{2}、
+        q3→{3}、q4（未解锁特性）→{3,4}，如百里剑 q4（专属传说）可用武器品质 3/4 的碎片（实机弹窗
+        列出 6 件 q4 武器碎片）；q5 命定（未解锁特性）→ 无可选材料（自建为未解锁 ⚠️）。共 costNum 个，
+        可混搭多种碎片。
+      - 节点属性数值（attrId 2999015 / 2000501…）所在战斗属性表为 AOEPBIN 未还原：服务端仅记录
+        refiningInfo（客户端据配置显示“英雄全属性 +N”/专属效果文案），未自建英雄属性加成 ⚠️。
+      - 校验顺序：装备存在 → 配置存在 → 节点未满 → 材料列表非空/合法 → 数量与类型/品质 →
+        背包库存；全部通过后才扣减，失败不修改存档。
+    """
+    arms_id = int(proto.first_varint(fields, 1, 0) or 0)
+    arm = _arm_by_uid(p, arms_id)
+    if arm is None:
+        return _fail("ARM_NOT_FOUND", arms_id=arms_id)
+    cid = int(arm.get("confId", 0) or 0)
+    conf = load_refining_config().get(str(cid))
+    if not isinstance(conf, dict) or not conf.get("nodes"):
+        return _fail("NO_REFINING_CONFIG", arms_id=arms_id, confId=cid)
+    nodes = conf["nodes"]
+    ri = arm.get("refiningInfo") if isinstance(arm.get("refiningInfo"), dict) else {}
+    cur = int(ri.get("curNodeId", 0) or 0)
+    unlocked: list[int] = []
+    for x in ri.get("unlockedNodeId") or []:
+        try:
+            n = int(x)
+        except Exception:
+            continue
+        if n > 0:
+            unlocked.append(n)
+    using: list[dict[str, Any]] = [
+        u for u in (ri.get("usingCoreInfo") or []) if isinstance(u, dict)
+    ]
+    next_node = None
+    for n in nodes:
+        if int(n.get("prev", 0) or 0) == cur and int(n.get("nodeId", 0) or 0) not in unlocked:
+            next_node = n
+            break
+    if next_node is None:
+        return _fail("REFINING_FULL", arms_id=arms_id, confId=cid, curNodeId=cur)
+    node_id = int(next_node.get("nodeId", 0) or 0)
+    node_name = str(next_node.get("name", "") or "")
+    cost_type = int(next_node.get("costType", 0) or 0)
+    cost_num = int(next_node.get("costNum", 0) or 0)
+    if node_id <= 0 or cost_num <= 0 or cost_type not in (1, 2):
+        return _fail("BAD_REFINING_CONFIG", arms_id=arms_id, confId=cid, nodeId=node_id)
+    # 解析 coreItem repeated ItemInfo{1:itemId, 2:num}
+    requested: dict[int, int] = {}
+    for raw in fields.get(2) or []:
+        if not isinstance(raw, (bytes, bytearray)):
+            continue
+        try:
+            d = proto.as_dict(bytes(raw))
+        except Exception:
+            return _fail("BAD_CORE_ITEM")
+        iid = int(proto.first_varint(d, 1, 0) or 0)
+        num = int(proto.first_varint(d, 2, 0) or 0)
+        if iid <= 0 or num <= 0:
+            return _fail("BAD_CORE_ITEM")
+        requested[iid] = requested.get(iid, 0) + num
+    if not requested:
+        return _fail("EMPTY_CORE_ITEM", arms_id=arms_id, nodeId=node_id)
+    items = getattr(p, "items", None)
+    if not isinstance(items, dict):
+        return _fail("NO_ITEM_BAG")
+    arm_q = int(conf.get("quality", 0) or 0)
+    pool = REFINING_SAME_LEVEL_POOL.get(arm_q, frozenset())
+    frag_arm_q = _fragment_arm_quality()
+    self_frag = int(conf.get("refineGroup", 0) or 0)
+    for iid, num in requested.items():
+        if iid not in FRAGMENT_QUALITY:
+            return _fail("NOT_FRAGMENT", item_id=iid)
+        if cost_type == 1 and iid != self_frag:
+            return _fail("CORE_ITEM_NOT_SELF", item_id=iid, need=self_frag)
+        if cost_type == 2 and frag_arm_q.get(iid) not in pool:
+            return _fail(
+                "CORE_ITEM_QUALITY", item_id=iid,
+                arm_quality=arm_q, frag_arm_quality=frag_arm_q.get(iid),
+                allowed_arm_qualities=sorted(pool),
+            )
+        have = int(items.get(str(iid), 0) or 0)
+        if have < num:
+            return _fail("ITEM_NOT_ENOUGH", item_id=iid, need=num, have=have)
+    total = sum(requested.values())
+    if total != cost_num:
+        return _fail(
+            "CORE_ITEM_COUNT_MISMATCH", arms_id=arms_id, nodeId=node_id, need=cost_num, got=total
+        )
+    # 扣减碎片（先校验后修改，失败不留痕）
+    left: dict[int, int] = {}
+    for iid, num in requested.items():
+        remain = int(items.get(str(iid), 0) or 0) - num
+        if remain > 0:
+            items[str(iid)] = remain
+        else:
+            items.pop(str(iid), None)
+        left[iid] = max(remain, 0)
+    new_unlocked = list(unlocked) + [node_id]
+    new_using = list(using) + [{
+        "nodeId": node_id,
+        "coreItemInfo": [
+            {"itemId": int(iid), "num": int(num)} for iid, num in requested.items()
+        ],
+    }]
+    last_node = int(nodes[-1].get("nodeId", 0) or 0)
+    is_full = node_id == last_node
+    arm["refiningInfo"] = {
+        "curNodeId": node_id,
+        "unlockedNodeId": new_unlocked,
+        "usingCoreInfo": new_using,
+        "isFullRefining": bool(is_full),
+    }
+    return {
+        "ok": True,
+        "error": "",
+        "body": b"",
+        "arms_id": arms_id,
+        "confId": cid,
+        "arm_name": str(conf.get("name", "") or ""),
+        "node_id": node_id,
+        "node_name": node_name,
+        "cost_type": cost_type,
+        "cost_num": cost_num,
+        "consume": requested,
+        "left": left,
+        "cur_node": node_id,
+        "is_full": bool(is_full),
     }

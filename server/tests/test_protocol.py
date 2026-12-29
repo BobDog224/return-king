@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import logging
@@ -19,6 +20,7 @@ if SERVER_DIR not in sys.path:
 
 import game_logic  # noqa: E402
 import game_protocol  # noqa: E402
+import equip_arms  # noqa: E402
 import equip_forge  # noqa: E402
 import gcloud  # noqa: E402
 import hero_recruit  # noqa: E402
@@ -8930,12 +8932,15 @@ class Round149EquipForgeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             store, state, p = self._login(tmp)
             p.items = {"25031": 30, "25032": 30}
-            # 第一次 5+5（10001）
-            self.assertEqual(
-                [x.msg_type for x in self._forge(state, 10001, [(25031, 5), (25032, 5)])], [493, 552]
-            )
-            # 第二次 10+0（单种 10 个合法，<=50）走 10002；uniqueId 递增
-            r2 = self._forge(state, 10002, [(25031, 10)])
+            # Round 172 起重复装备会转为碎片：固定两次不同装备（200050/200051）避免随机重复导致
+            # 第二次不新增实例（原测试未固定随机数，R173 回归时命中过偶发失败）。
+            with mock.patch.object(equip_forge.random, "choice", side_effect=[200050, 200051]):
+                # 第一次 5+5（10001）
+                self.assertEqual(
+                    [x.msg_type for x in self._forge(state, 10001, [(25031, 5), (25032, 5)])], [493, 552]
+                )
+                # 第二次 10+0（单种 10 个合法，<=50）走 10002；uniqueId 递增
+                r2 = self._forge(state, 10002, [(25031, 10)])
             self.assertEqual([x.msg_type for x in r2], [493, 552], [x.note for x in r2])
             self.assertEqual(p.items.get("25031"), 15)
             self.assertEqual(p.items.get("25032"), 25)
@@ -9320,8 +9325,8 @@ class Round159EquipArmsTests(unittest.TestCase):
             }
             p.hero_arms[1]["curveInfo"] = {"totalCurveCosts": [{"itemId": 25035, "num": 2}]}
             p.hero_arms[1]["attrGroup"] = [{"attGroupId": 1, "attId": 1}]
-            before34 = int(p.items.get(25034, 0) or 0)
-            before35 = int(p.items.get(25035, 0) or 0)
+            before34 = int(p.items.get("25034", 0) or 0)
+            before35 = int(p.items.get("25035", 0) or 0)
             r = game_logic.handle_message(state, make_frame(3659, 30, proto.vint(1, 2)))
             self.assertEqual([x.msg_type for x in r], [3660, 552])
             self.assertEqual(r[0].error_code, 0)
@@ -9341,8 +9346,8 @@ class Round159EquipArmsTests(unittest.TestCase):
             arm = p.hero_arms[1]
             for k in ("refiningInfo", "curveInfo", "attrGroup", "stoneInfo"):
                 self.assertNotIn(k, arm, k)
-            self.assertEqual(int(p.items.get(25034, 0) or 0), before34 + 1)
-            self.assertEqual(int(p.items.get(25035, 0) or 0), before35 + 2)
+            self.assertEqual(int(p.items.get("25034", 0) or 0), before34 + 1)
+            self.assertEqual(int(p.items.get("25035", 0) or 0), before35 + 2)
             # 552 下发：uid2 不再带 refiningInfo(7)/attrGroup(6)
             am = self._arm_map(p)
             self.assertNotIn(7, am[2])
@@ -9422,6 +9427,315 @@ class Round152ReplicaCalendarPoolTests(unittest.TestCase):
             self.assertIn(keep, ids)
         # 复刻池 6 个 id 全部在表内（复刻日历两档 3+3）
         self.assertTrue(all(pid in ids for pid in self.REPLICA))
+
+
+class Round173RefiningTests(unittest.TestCase):
+    """Round 173（D16 精炼 Refining）：3674 → 3675 + 552。
+
+    实抓 3674（21:03:08，百里剑 200050 详情→精炼→节点「寻常一」→
+    PopupBox_EquipageRefineWeapon 选择百里剑碎片×1→精炼）：
+      `body=10 08011206100108eaf00c` = {1: armsId=1, 2: [{1: itemId=211050, 2: num=1}]}。
+    官方 ArmsRefiningConfig（server/arms_refining.json）200050 节点链（15 个）：
+      101 寻常一(同品阶 q5×1) → 102 寻常二(q5×1) → 201 初锻(同名 211050×1) →
+      301 初锻一(q5×2) → 302 初锻二(q5×2) → 401 定型(同名×2) → 501 定型一(q5×3) →
+      502 定型二(q5×3) → 601 砺锋(同名×3) → 701 砺锋一(q5×4) → 702 砺锋二(q5×4) →
+      801 赋灵(同名×4) → 901 赋灵一(q5×5) → 902 赋灵二(q5×5) → 1001 神兵(同名×5)。
+    规则：costType=1 同名（HeroArmsConf f22 refineGroup）、costType=2 同品阶（武器品质 f9 →
+    碎片品质 1→q3/2→q4/3,4→q5）；写 refiningInfo(curNodeId/unlockedNodeId/usingCoreInfo/
+    isFullRefining) → 3675 空 ack + 552；3659 重置按 usingCoreInfo 原样返还。
+    """
+
+    FRAG = {211050: 5, 211051: 5, 211052: 5, 211053: 5, 211055: 5, 211056: 5}
+
+    @staticmethod
+    def _login(tmp):
+        store = player_data.PlayerStore(tmp)
+        state = game_logic.PeerState(store=store)
+        game_logic.handle_message(
+            state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+        )
+        return store, state, state.player
+
+    @staticmethod
+    def _arm_map(p):
+        ua = proto.as_dict(player_data.build_user_attr(p))
+        arms = proto.as_dict(proto.first_bytes(ua, 190))
+        out = {}
+        for raw in arms.get(1, []):
+            m = proto.as_dict(bytes(raw))
+            out[int(proto.first_varint(m, 1))] = m
+        return out
+
+    def _prep(self, p, frags=None):
+        p.hero_arms = [{"uniqueId": 1, "confId": 200050, "equippedHeroId": 0, "createdAt": 1798549137}]
+        p.arms_next_uid = 2
+        p.items = {str(k): int(v) for k, v in (frags or self.FRAG).items()}
+
+    @staticmethod
+    def _core(pairs):
+        out = b""
+        for iid, num in pairs:
+            out += proto.message(2, proto.vint(1, int(iid)) + proto.vint(2, int(num)))
+        return out
+
+    def _refine(self, state, pairs, arms_id=1, seq=10):
+        body = proto.vint(1, int(arms_id)) + self._core(pairs)
+        return game_logic.handle_message(state, make_frame(3674, seq, body))
+
+    @staticmethod
+    def _ri_of(arm_map, uid):
+        ri = proto.as_dict(proto.first_bytes(arm_map[uid], 7))
+        using = []
+        for raw in ri.get(3, []):
+            u = proto.as_dict(bytes(raw))
+            items = []
+            for craw in u.get(2, []):
+                c = proto.as_dict(bytes(craw))
+                items.append((int(proto.first_varint(c, 1)), int(proto.first_varint(c, 2))))
+            using.append((int(proto.first_varint(u, 1)), items))
+        return {
+            "cur": int(proto.first_varint(ri, 1, 0) or 0),
+            "unlocked": [int(x) for x in ri.get(2, [])],
+            "using": using,
+            "full": bool(ri.get(4)),
+        }
+
+    def test_refine_first_node_matches_live_body_round173(self):
+        """实抓 body `08011206100108eaf00c` 原样（armsId=1, 211050×1）→ 寻常一成功、3675+552、落盘。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            self._prep(p)
+            body = bytes.fromhex("08011206100108eaf00c")
+            r = game_logic.handle_message(state, make_frame(3674, 66, body))
+            self.assertEqual([x.msg_type for x in r], [3675, 552], [x.note for x in r])
+            self.assertEqual(r[0].error_code, 0)
+            self.assertEqual(r[0].body, b"")
+            ri = p.hero_arms[0]["refiningInfo"]
+            self.assertEqual(ri["curNodeId"], 101)
+            self.assertEqual(ri["unlockedNodeId"], [101])
+            self.assertEqual(
+                ri["usingCoreInfo"],
+                [{"nodeId": 101, "coreItemInfo": [{"itemId": 211050, "num": 1}]}],
+            )
+            self.assertFalse(ri["isFullRefining"])
+            self.assertEqual(int(p.items.get("211050", 0)), 4)
+            # 552 下发：heroArmsInfo(190) uid1 带 refiningInfo(7) = cur 101/unlocked [101]/usingCoreInfo
+            am = self._arm_map(p)
+            info = self._ri_of(am, 1)
+            self.assertEqual(info["cur"], 101)
+            self.assertEqual(info["unlocked"], [101])
+            self.assertEqual(info["using"], [(101, [(211050, 1)])])
+            self.assertFalse(info["full"])
+            # 落盘重读
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            self.assertEqual(saved["hero_arms"][0]["refiningInfo"]["curNodeId"], 101)
+            self.assertEqual(int(saved["items"]["211050"]), 4)
+
+    def test_refine_chain_rules_and_persist_round173(self):
+        """连续精炼：同品阶（q5 任意/可混搭）→ 同名（costType1 只收本武器碎片）→ 数量校验 → 落盘。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            self._prep(p)
+            # 101 寻常一：同品阶 q5 ×1（用太阿剑碎片 211051，验证“同品阶任意”而非只收同名）
+            r = self._refine(state, [(211051, 1)], seq=20)
+            self.assertEqual([x.msg_type for x in r], [3675, 552], [x.note for x in r])
+            self.assertEqual(r[0].error_code, 0)
+            self.assertEqual(r[0].note, "refining-u1-n101")
+            ri = p.hero_arms[0]["refiningInfo"]
+            self.assertEqual(ri["curNodeId"], 101)
+            self.assertEqual(ri["unlockedNodeId"], [101])
+            self.assertEqual(int(p.items["211051"]), 4)
+            self.assertEqual(int(p.items["211050"]), 5)
+            # 102 寻常二：同品阶 q5 ×1（再次用 211051）→ cur 102
+            r = self._refine(state, [(211051, 1)], seq=19)
+            self.assertEqual([x.msg_type for x in r], [3675, 552], [x.note for x in r])
+            self.assertEqual(r[0].note, "refining-u1-n102")
+            ri = p.hero_arms[0]["refiningInfo"]
+            self.assertEqual(ri["curNodeId"], 102)
+            self.assertEqual(ri["unlockedNodeId"], [101, 102])
+            self.assertEqual(int(p.items["211051"]), 3)
+            self.assertEqual(int(p.items["211050"]), 5)
+            # 201 初锻：costType=1 同名 → 太阿剑碎片被拒（不改档），百里剑碎片通过
+            r = self._refine(state, [(211051, 1)], seq=21)
+            self.assertEqual([x.msg_type for x in r], [3675])
+            self.assertEqual(r[0].error_code, 1)
+            self.assertEqual(r[0].body, b"")
+            self.assertEqual(p.hero_arms[0]["refiningInfo"]["curNodeId"], 102)
+            self.assertEqual(int(p.items["211051"]), 3)
+            r = self._refine(state, [(211050, 1)], seq=22)
+            self.assertEqual([x.msg_type for x in r], [3675, 552], [x.note for x in r])
+            self.assertEqual(r[0].error_code, 0)
+            self.assertEqual(p.hero_arms[0]["refiningInfo"]["curNodeId"], 201)
+            self.assertEqual(int(p.items["211050"]), 4)
+            self.assertEqual(int(p.items["211051"]), 3)
+            # 301 初锻一：同品阶 ×2，可混搭两种碎片（211052×1 + 211051×1）
+            r = self._refine(state, [(211052, 1), (211051, 1)], seq=23)
+            self.assertEqual([x.msg_type for x in r], [3675, 552], [x.note for x in r])
+            self.assertEqual(r[0].error_code, 0)
+            ri = p.hero_arms[0]["refiningInfo"]
+            self.assertEqual(ri["curNodeId"], 301)
+            self.assertEqual(ri["unlockedNodeId"], [101, 102, 201, 301])
+            self.assertEqual(
+                ri["usingCoreInfo"][-1],
+                {"nodeId": 301, "coreItemInfo": [{"itemId": 211052, "num": 1}, {"itemId": 211051, "num": 1}]},
+            )
+            self.assertEqual((int(p.items["211052"]), int(p.items["211051"])), (4, 2))
+            # 302 初锻二：同品阶 ×2 → 只给 1 个/给低品质 → 拒绝且不扣
+            before_items = dict(p.items)
+            for pairs, code in (
+                ([(211052, 1)], "CORE_ITEM_COUNT_MISMATCH"),
+                ([(211000, 2)], "CORE_ITEM_QUALITY"),
+            ):
+                r = self._refine(state, pairs, seq=24)
+                self.assertEqual([x.msg_type for x in r], [3675])
+                self.assertEqual(r[0].error_code, 1)
+                self.assertEqual(r[0].note, code)
+            self.assertEqual(p.items, before_items)
+            self.assertEqual(p.hero_arms[0]["refiningInfo"]["curNodeId"], 301)
+            # 552 下发的链式状态
+            am = self._arm_map(p)
+            info = self._ri_of(am, 1)
+            self.assertEqual(info["cur"], 301)
+            self.assertEqual(info["unlocked"], [101, 102, 201, 301])
+            self.assertEqual(
+                info["using"],
+                [
+                    (101, [(211051, 1)]),
+                    (102, [(211051, 1)]),
+                    (201, [(211050, 1)]),
+                    (301, [(211052, 1), (211051, 1)]),
+                ],
+            )
+            # 落盘重读
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            self.assertEqual(saved["hero_arms"][0]["refiningInfo"]["curNodeId"], 301)
+            self.assertEqual(saved["hero_arms"][0]["refiningInfo"]["unlockedNodeId"], [101, 102, 201, 301])
+            self.assertEqual(
+                [int(v) for k, v in saved["items"].items() if k.startswith("211")],
+                [4, 2, 4, 5, 5, 5],
+            )
+
+    def test_refine_rejections_full_and_reset_round173(self):
+        """错误路径（ARM_NOT_FOUND/EMPTY/NOT_FRAGMENT/ITEM_NOT_ENOUGH/计数/品质/同名）；
+        全链 15 节点至「神兵」→ isFullRefining=True → REFINING_FULL；3659 重置返还碎片。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            self._prep(p)
+            # 初始态：无 refiningInfo、无节点 → 逐项拒绝均不改档
+            snapshot = (copy.deepcopy(p.items), copy.deepcopy(p.hero_arms))
+            cases = (
+                (999, [(211050, 1)], "ARM_NOT_FOUND"),
+                (1, [], "EMPTY_CORE_ITEM"),
+                (1, [(25034, 1)], "NOT_FRAGMENT"),
+                (1, [(211054, 1)], "CORE_ITEM_QUALITY"),  # 命定(武器品质5)碎片不在专属传说(q4)池 {3,4}
+                (1, [(211056, 6)], "ITEM_NOT_ENOUGH"),  # 同品阶池内但库存 5 < 6
+                (1, [(211050, 2)], "CORE_ITEM_COUNT_MISMATCH"),
+                (1, [(211000, 1)], "CORE_ITEM_QUALITY"),
+            )
+            for arms_id, pairs, code in cases:
+                r = self._refine(state, pairs, arms_id=arms_id, seq=30)
+                self.assertEqual([x.msg_type for x in r], [3675], (code, [x.note for x in r]))
+                self.assertEqual(r[0].error_code, 1, code)
+                self.assertEqual(r[0].note, code, code)
+                self.assertEqual(r[0].body, b"")
+            self.assertEqual((p.items, p.hero_arms), snapshot)
+            self.assertNotIn("refiningInfo", p.hero_arms[0])
+            # 全链：211050 共需同名 1+2+3+4+5=15；其余 q5 碎片共需 1+1+2+2+3+3+4+4+5+5=30
+            self._prep(p, {211050: 15, 211051: 10, 211052: 10, 211053: 10, 211055: 0, 211056: 0})
+            steps = [
+                (101, [(211051, 1)]), (102, [(211052, 1)]), (201, [(211050, 1)]),
+                (301, [(211053, 2)]), (302, [(211051, 2)]),
+                (401, [(211050, 2)]), (501, [(211052, 3)]),
+                (502, [(211053, 3)]), (601, [(211050, 3)]),
+                (701, [(211051, 4)]), (702, [(211052, 4)]),
+                (801, [(211050, 4)]), (901, [(211053, 5)]),
+                (902, [(211051, 3), (211052, 2)]), (1001, [(211050, 5)]),
+            ]
+            nodes = equip_arms.load_refining_config()["200050"]["nodes"]
+            self.assertEqual([n["nodeId"] for n in nodes], [s[0] for s in steps])
+            for idx, (node_id, pairs) in enumerate(steps):
+                r = self._refine(state, pairs, seq=40 + idx)
+                self.assertEqual([x.msg_type for x in r], [3675, 552], (node_id, [x.note for x in r]))
+                self.assertEqual(r[0].error_code, 0, node_id)
+                self.assertEqual(r[0].note, f"refining-u1-n{node_id}")
+            ri = p.hero_arms[0]["refiningInfo"]
+            self.assertEqual(ri["curNodeId"], 1001)
+            self.assertEqual(len(ri["unlockedNodeId"]), 15)
+            self.assertEqual(len(ri["usingCoreInfo"]), 15)
+            self.assertTrue(ri["isFullRefining"])
+            self.assertEqual((int(p.items.get("211050", 0)), int(p.items.get("211051", 0)),
+                              int(p.items.get("211052", 0)), int(p.items.get("211053", 0))), (0, 0, 0, 0))
+            self.assertNotIn("211050", p.items)
+            info = self._ri_of(self._arm_map(p), 1)
+            self.assertTrue(info["full"])
+            self.assertEqual(info["cur"], 1001)
+            # 满精炼后再请求 → REFINING_FULL，不改档
+            snapshot = (copy.deepcopy(p.items), copy.deepcopy(p.hero_arms))
+            r = self._refine(state, [(211050, 1)], seq=60)
+            self.assertEqual([x.msg_type for x in r], [3675])
+            self.assertEqual(r[0].note, "REFINING_FULL")
+            self.assertEqual((p.items, p.hero_arms), snapshot)
+            # 3659 重置：itemRetRefining 原样返还全部 15 个节点消耗（211050:15, 211051:10, 211052:10, 211053:10）
+            r = game_logic.handle_message(state, make_frame(3659, 61, proto.vint(1, 1)))
+            self.assertEqual([x.msg_type for x in r], [3660, 552], [x.note for x in r])
+            self.assertEqual(r[0].error_code, 0)
+            b = proto.as_dict(r[0].body)
+            ref = proto.as_dict(proto.first_bytes(b, 2))
+            ret = {}
+            for raw in ref.get(1, []):
+                m = proto.as_dict(bytes(raw))
+                ret[int(proto.first_varint(m, 1))] = int(proto.first_varint(m, 2))
+            self.assertEqual(ret, {211050: 15, 211051: 10, 211052: 10, 211053: 10})
+            self.assertEqual(
+                {k: int(p.items[k]) for k in ("211050", "211051", "211052", "211053")},
+                {"211050": 15, "211051": 10, "211052": 10, "211053": 10},
+            )
+            self.assertNotIn("refiningInfo", p.hero_arms[0])
+            am = self._arm_map(p)
+            self.assertNotIn(7, am[1])
+
+    def test_refine_same_level_pool_by_arm_quality_round173(self):
+        """costType=2 材料池按武器品质（HeroArmsConf f2）分档：
+        q4 专属传说→{3,4}（收 q3 传说武碎片，拒 q5 命定武碎片）；q1→{1}；q5 命定（未解锁特性）→空。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            p.hero_arms = [
+                {"uniqueId": 1, "confId": 200050, "equippedHeroId": 0},  # 百里剑 q4 专属传说
+                {"uniqueId": 2, "confId": 200054, "equippedHeroId": 0},  # 点梅毫 q5 命定
+                {"uniqueId": 3, "confId": 200000, "equippedHeroId": 0},  # 竹节弓 q1 稀有
+            ]
+            p.arms_next_uid = 4
+            p.items = {
+                "211050": 5, "211016": 3, "211054": 3, "211055": 3, "211000": 2, "211004": 2,
+            }
+            # q4：211016（九域司南 q3 传说武碎片）可用；211054（点梅毫 q5 命定武碎片）被拒
+            r = self._refine(state, [(211054, 1)], seq=70)
+            self.assertEqual([x.msg_type for x in r], [3675])
+            self.assertEqual(r[0].note, "CORE_ITEM_QUALITY")
+            r = self._refine(state, [(211016, 1)], seq=71)
+            self.assertEqual([x.msg_type for x in r], [3675, 552], [x.note for x in r])
+            self.assertEqual(r[0].error_code, 0)
+            self.assertEqual(p.hero_arms[0]["refiningInfo"]["curNodeId"], 101)
+            self.assertEqual(int(p.items["211016"]), 2)
+            # q4：211055（徐氏残虹 q4）可用
+            r = self._refine(state, [(211055, 1)], seq=72)
+            self.assertEqual([x.msg_type for x in r], [3675, 552], [x.note for x in r])
+            self.assertEqual(p.hero_arms[0]["refiningInfo"]["curNodeId"], 102)
+            # q5 命定武器：同品阶池为空 → 任何碎片都被拒（特性 NFUE_HeroArmsQualityChange 未解锁⚠️）
+            for pairs in ([(211050, 1)], [(211054, 1)]):
+                r = self._refine(state, pairs, arms_id=2, seq=73)
+                self.assertEqual([x.msg_type for x in r], [3675])
+                self.assertEqual(r[0].note, "CORE_ITEM_QUALITY")
+            self.assertNotIn("refiningInfo", p.hero_arms[1])
+            self.assertEqual(int(p.items["211054"]), 3)
+            # q1 竹节弓：同品阶池 {1} → 只收 q1 武碎片 211000；q2 武碎片 211004 被拒
+            r = self._refine(state, [(211004, 1)], arms_id=3, seq=74)
+            self.assertEqual([x.msg_type for x in r], [3675])
+            self.assertEqual(r[0].note, "CORE_ITEM_QUALITY")
+            r = self._refine(state, [(211000, 1)], arms_id=3, seq=75)
+            self.assertEqual([x.msg_type for x in r], [3675, 552], [x.note for x in r])
+            self.assertEqual(p.hero_arms[2]["refiningInfo"]["curNodeId"], 101)
+            self.assertEqual(int(p.items["211000"]), 1)
 
 
 class Round172ForgeDuplicateFragmentsTests(unittest.TestCase):
