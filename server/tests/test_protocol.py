@@ -3822,6 +3822,94 @@ class EconomyTests(unittest.TestCase):
             self.assertEqual(int(saved["castle_tech"].get("101", 0)), 2)
             self.assertAlmostEqual(float(saved["resources"]["1"]["stock"]), 21000.0, places=1)
 
+    def test_use_item_178_reward_boxes_round184(self):
+        """Round 184（E3 宝箱/补给 type=18 useType=1，15 种）：178 → 按 RewardConfData 奖励组发放。
+
+        配置：`server/item_boxes.json`（analysis/r184_build_box_config.py 由 ItemConfData(type=18,
+        useType=1)+RewardConfData_*.pbin 生成）：201=1级资源宝箱 → 101(木材)×50000+102(食物)×50000；
+        100506=10万资源宝箱 → 141(10万木材)×1+143(10万石头)×1+144(10万黄金)×1；208=初级战斗补给 →
+        木/石/金各 2000000。自建规则 ⚠️：资源类 itemId（101–154）入 p.resources[1..4].stock（cap clamp），
+        其它 itemId 入背包；奖励组缺失的 11 种宝箱（25041 等）未收录 → ITEM_USE_UNSUPPORTED。
+        """
+        import tempfile
+
+        cfg = player_data.load_box_config()
+        boxes = cfg.get("boxes") or {}
+        self.assertEqual(len(boxes), 15)
+        self.assertEqual(boxes["201"]["rewards"], [{"id": 101, "num": 50000}, {"id": 102, "num": 50000}])
+        self.assertEqual(boxes["100506"]["rewards"], [{"id": 141, "num": 1}, {"id": 143, "num": 1}, {"id": 144, "num": 1}])
+        self.assertEqual([(r["id"], r["num"]) for r in boxes["208"]["rewards"]], [(101, 2000000), (103, 2000000), (104, 2000000)])
+        missing_ids = [m["id"] for m in cfg["meta"]["missing_groups"]]
+        self.assertIn(25041, missing_ids)  # 随机符文石箱奖励组缺失 → 未收录 ⚠️
+        self.assertIn(25038, missing_ids)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = player_data.PlayerStore(tmp)
+            state = game_logic.PeerState(store=store)
+            game_logic.handle_message(
+                state, make_frame(108, 1, proto.string(1, "cfdg_x") + proto.vint(3, 7116277387))
+            )
+            p = state.player
+            cap = float(player_data.resource_cap(p))
+            for k, v in (("1", 1000.0), ("2", 2000.0), ("3", 3000.0), ("4", 4000.0)):
+                p.resources[k]["stock"] = v
+            p.items.update({"201": 2, "202": 1, "100506": 1, "208": 1, "205": 1, "7201": 1})
+
+            def send(t, iid, num, seq=20):
+                return game_logic.handle_message(state, make_frame(t, seq, proto.vint(1, iid) + proto.vint(2, num)))
+
+            def stock(k):
+                return float(p.resources[k]["stock"])
+
+            # 201×2：木材 +100000、食物 +100000
+            r = send(178, 201, 2)
+            self.assertEqual([x.msg_type for x in r], [552, 179], [x.note for x in r])
+            self.assertEqual(r[1].note, "use-item-reward-box")
+            self.assertEqual(int(p.items["201"]), 0)
+            self.assertAlmostEqual(stock("1"), min(cap, 1000.0 + 100000.0), places=3)
+            self.assertAlmostEqual(stock("2"), min(cap, 2000.0 + 100000.0), places=3)
+            self.assertAlmostEqual(stock("3"), 3000.0, places=3)
+            self.assertAlmostEqual(stock("4"), 4000.0, places=3)
+            # 202×1：木材/食物/石头各 +50000
+            r = send(178, 202, 1)
+            self.assertEqual(r[1].note, "use-item-reward-box")
+            self.assertAlmostEqual(stock("1"), min(cap, 101000.0 + 50000.0), places=3)
+            self.assertAlmostEqual(stock("2"), min(cap, 102000.0 + 50000.0), places=3)
+            self.assertAlmostEqual(stock("3"), min(cap, 3000.0 + 50000.0), places=3)
+            # 100506×1：141(10万木材)/143(10万石头)/144(10万黄金) 各 1 → 各 +100000
+            r = send(178, 100506, 1)
+            self.assertEqual(r[1].note, "use-item-reward-box")
+            self.assertAlmostEqual(stock("1"), min(cap, 151000.0 + 100000.0), places=3)
+            self.assertAlmostEqual(stock("3"), min(cap, 53000.0 + 100000.0), places=3)
+            self.assertAlmostEqual(stock("4"), min(cap, 4000.0 + 100000.0), places=3)
+            w1, s1, g1 = stock("1"), stock("3"), stock("4")
+            # 205×1：木/石/金各 +700000；208×1：木/石/金各 +2000000（均受 cap clamp）
+            r = send(178, 205, 1)
+            self.assertEqual(r[1].note, "use-item-reward-box")
+            self.assertAlmostEqual(stock("1"), min(cap, w1 + 700000.0), places=3)
+            self.assertAlmostEqual(stock("3"), min(cap, s1 + 700000.0), places=3)
+            self.assertAlmostEqual(stock("4"), min(cap, g1 + 700000.0), places=3)
+            w2, s2, g2 = stock("1"), stock("3"), stock("4")
+            r = send(178, 208, 1)
+            self.assertEqual(r[1].note, "use-item-reward-box")
+            self.assertAlmostEqual(stock("1"), min(cap, w2 + 2000000.0), places=3)
+            self.assertAlmostEqual(stock("3"), min(cap, s2 + 2000000.0), places=3)
+            self.assertAlmostEqual(stock("4"), min(cap, g2 + 2000000.0), places=3)
+            self.assertEqual(int(p.items["205"]), 0)
+            self.assertEqual(int(p.items["208"]), 0)
+            # 非 useType=1 的 type=18 道具（7201 生铁X30 useType=4）不在宝箱配置 → 不支持
+            r = send(178, 7201, 1)
+            self.assertEqual((r[0].note, r[0].error_code), ("ITEM_USE_UNSUPPORTED", 1))
+            self.assertEqual(int(p.items["7201"]), 1)
+            # 数量不足 → ITEM_NOT_ENOUGH 不改库存
+            r = send(178, 201, 1)
+            self.assertEqual((r[0].note, r[0].error_code), ("ITEM_NOT_ENOUGH", 1))
+            self.assertAlmostEqual(stock("1"), min(cap, w2 + 2000000.0), places=3)
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            self.assertEqual(int(saved["items"].get("201", 0) or 0), 0)
+            self.assertEqual(int(saved["items"].get("100506", 0) or 0), 0)
+            self.assertAlmostEqual(float(saved["resources"]["4"]["stock"]), min(cap, g2 + 2000000.0), places=1)
+
     def test_yingjie_pool_700_recruit_uses_ticket_and_activates_collector(self):
         """Round 99（D18）：自建英杰招募池 700（type=8 HRPT_YingJieRecruit）。
         单抽消耗传奇英杰招募券 2055×1，招募首位未拥有传奇英杰（女帝 id=15，5★），

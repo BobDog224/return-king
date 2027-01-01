@@ -2251,3 +2251,13 @@ maxGoalRounds=9007199254740991）。本轮先建权威清单，再推进最高�
 - 证据 `analysis/r183_stability_evidence.md`、`r183_stability_live_log.txt`（24 行）、`r183_recovery_stdout.log`、图 953–956；文档 清单 I5/§CS Round 183、README §154、本 §179。
 - 下一批：D16 剩余（3651 入口再探/官方合成词条语义、获取途径、词条联动）→ D15 判定源 → H7 其余榜 → D10 剩余；I5 可补小时级长稳。
 
+## 180. Round 184（2027-01-01）：E3 宝箱/补给道具（type=18 useType=1，15 种）实机 ✅；随机符文石箱等 11 种缺奖励组 ⚠️——`item_boxes.json` + `use_item` 宝箱分支（239 项测试）
+
+- 配置：`analysis/r184_build_box_config.py` → `server/item_boxes.json`（ItemConfData type=18/useType=1/f5=奖励组 + RewardConfData_*.pbin 组→奖励）：15 种宝箱（201–210/30001/30002/100506–100509）；缺失组 11 种（25005–25008、25038–25040、25041/25042/25043/25046 随机符文石箱）记 meta.missing_groups。
+- 服务端：`server/player_data.py` +`_BOX_CONFIG`/`load_box_config()` 与 `use_item` 宝箱分支（奖励 itemId∈RESOURCE_ITEM_REWARDS → resources stock += 每份×数量（clamp）；其它→背包）；`test_protocol.py` +`EconomyTests.test_use_item_178_reward_boxes_round184` → **238→239 OK**。
+- 实机（2027-01-01 21:06–21:11，r3018–r3028；图 957–966；测试档 `_save_r184_box_test.json`）：202 → `178 seq=50 100108ca01` → 木220→225万/食288→293万/石295→300万；205 → `178 seq=56 100108cd01` → 木/石/金各+70万（295/370/289万）；25041 → `178 seq=65 100108d1c301` → `ITEM_USE_UNSUPPORTED` + 客户端「protoId: 178 errorCode: 1」（r3024）⚠️；201×2 → `178 seq=72 100208c901` → 木305万/食303万；100506 → `178 seq=81 1001089a9106` → 木315/石380/金299万；items 201/202/205/100506=0、25041=1。
+- 环境注记：R183 收尾后环境挂起约 2 天 20 小时（2027-01-01 21:06 恢复）；服务端常驻 RSS 16.4/42.9MB、客户端 21:06:55 自动重连成功；离线产出按 7200/h 结算（木 168→220万，r3019）。
+- 边界 ⚠️：11 种缺奖励组宝箱未实现（含随机符文石箱=符文石获取途径）；资源类奖励直接入资源为自建；useType=4 的 type=18 不支持；无「恭喜获得」明细弹窗；测试注入。收尾恢复干净档（主档/`.bak` 15222B、15 英雄/22 道具/coins2=375085）→ r3029 干净主城。
+- 证据 `analysis/r184_box_evidence.md`、`r184_box_live_log.txt`（12 行）、图 957–967；文档 清单 E3/D16/§CS Round 184、README §155、本 §180。
+- 下一批：D16 剩余（3651 入口再探/官方合成词条语义、随机符文石箱奖励组补全、词条联动）→ D15 判定源 → H7 其余榜 → D10 剩余。
+

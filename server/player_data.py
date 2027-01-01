@@ -318,6 +318,28 @@ RESOURCE_ITEM_REWARDS: dict[int, tuple[str, int]] = {
     104: ("4", 1), 114: ("4", 1000), 124: ("4", 10000), 134: ("4", 50000), 144: ("4", 100000), 154: ("4", 200000),
 }
 
+# 通用道具使用（E3 / UseItem 178，Round 184）：ItemConfData type=18 且 field22(useType)=1 的
+# 「宝箱/补给」类道具（1/2/3 级资源宝箱 201–203、高级战功补给 205–207、战斗补给 208–210、
+# 30001/30002、10/20/30/50 万资源宝箱 100506–100509 等 15 种）。field5 = 奖励组 id；
+# 奖励组来自 `RewardConfData_*.pbin`（field1=组 id，field5=repeated {1:itemId, 2:num}），
+# 由 `analysis/r184_build_box_config.py` 固化到 `server/item_boxes.json`。
+# 自建规则：扣宝箱；对每份奖励×数量：itemId 属于资源类道具（101–154，见 RESOURCE_ITEM_REWARDS）
+# → 直接累加到 p.resources[资源 key].stock（resource_cap clamp）；其它 itemId → 入背包 p.items。
+# 奖励组缺失的宝箱（25005–25008、25038–25043、25046 共 11 种）未收录 → ITEM_USE_UNSUPPORTED ⚠️。
+_BOX_CONFIG: dict[str, Any] | None = None
+
+
+def load_box_config() -> dict[str, Any]:
+    global _BOX_CONFIG
+    if _BOX_CONFIG is None:
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "item_boxes.json")
+        try:
+            with open(path, encoding="utf-8") as fh:
+                _BOX_CONFIG = json.load(fh)
+        except Exception:
+            _BOX_CONFIG = {"boxes": {}}
+    return _BOX_CONFIG
+
 # 英雄进阶（HeroStarUp 246）信物：进阶面板实机读数 —— 艳后 2★→3★ 需 1 个艳后信物、
 # 腓力四世 3★→4★ 需 2 个、曹操 4★→5★ 需 2 个；五阶为满阶（孙武面板“满阶”）。
 HERO_STAR_MAX = 5
@@ -4727,6 +4749,8 @@ def use_item(p: Player, item_id: int, number: int) -> tuple[bool, str]:
       不扣道具）；把所选队列的每人训练时钟提前 ``秒数*number`` 并立即结算到期士兵；
     - 资源道具（``RESOURCE_ITEM_REWARDS``，Round 182）：扣道具，向对应 ``p.resources[id].stock``
       加每份×数量（resource_cap 上限 clamp）；
+    - 宝箱/补给（``server/item_boxes.json``，Round 184）：扣宝箱，按奖励组逐项发放——资源类
+      itemId（101–154）入资源 stock（clamp），其它 itemId 入背包；
     - 建造加速（``BUILD_SPEEDUP_ITEMS``，Round 182）：必须存在活动建造升级（否则 ``NO_BUILD_QUEUE``，
       不扣道具）；对剩余时间最早者累加 ``speed_up_ms`` 并 ``finish_due_queues`` 结算到期升级；
     - 科技加速（``TECH_SPEEDUP_ITEMS``，Round 182）：必须存在活动城堡科技研究（否则
@@ -4771,6 +4795,41 @@ def use_item(p: Player, item_id: int, number: int) -> tuple[bool, str]:
         p.lord_skill_points = lsp
         p.items[str(item_id)] = have - number
         return True, "lord-skill-point"
+    box = (load_box_config().get("boxes") or {}).get(str(int(item_id)))
+    if box is not None:
+        if have < number:
+            return False, "ITEM_NOT_ENOUGH"
+        try:
+            cap = float(resource_cap(p))
+        except Exception:
+            cap = 0.0
+        for rw in box.get("rewards") or []:
+            if not isinstance(rw, dict):
+                continue
+            try:
+                rid = int(rw.get("id", 0) or 0)
+                rn = int(rw.get("num", 0) or 0)
+            except Exception:
+                continue
+            if rid <= 0 or rn <= 0:
+                continue
+            total = rn * int(number)
+            rule = RESOURCE_ITEM_REWARDS.get(rid)
+            if rule is not None:
+                res_key, per = rule
+                res = p.resources.get(str(res_key))
+                if res is None:
+                    res = {"stock": 0.0, "rate": 0.0}
+                    p.resources[str(res_key)] = res
+                old = float(res.get("stock", 0.0) or 0.0)
+                new = old + float(per * total)
+                if cap > 0:
+                    new = min(cap, new)
+                res["stock"] = new
+            else:
+                p.items[str(rid)] = int(p.items.get(str(rid), 0) or 0) + total
+        p.items[str(item_id)] = have - number
+        return True, "reward-box"
     res_rule = RESOURCE_ITEM_REWARDS.get(int(item_id))
     if res_rule is not None:
         if have < number:
