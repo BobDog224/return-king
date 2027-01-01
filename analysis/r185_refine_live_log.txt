@@ -1,0 +1,52 @@
+2027-01-01 21:15:29,257 INFO cfdg.logic: Login_C2S openid=cfdg_9374ee4799ea0c859206cd06 uid=7116277387
+2027-01-01 21:17:45,285 INFO cfdg.game: client #1 CSHeader type=3674(cmd3674) seq=47 err=0 body=10 08011206100208eaf00c
+2027-01-01 21:17:45,296 INFO cfdg.logic: Refining ok armsId=1(百里剑) confId=200050 node=302(初锻二) costType=2 costNum=2 consume={211050: 2} left={211050: 58} curNode=302 full=False
+2027-01-01 21:17:45,304 INFO cfdg.game: client #1 sent ? S2C type=3675 (21 bytes) note=refining-u1-n302 hex=001308db1c102f28fbe2988bad3430d8e3988bad34
+2027-01-01 21:17:45,305 INFO cfdg.game: client #1 sent ? S2C type=552 (11925 bytes) note=RootAttrNtf(refining arms)
+2027-01-01 21:18:42,241 INFO cfdg.game: client #1 CSHeader type=3674(cmd3674) seq=62 err=0 body=10 08011206100208eaf00c
+2027-01-01 21:18:42,246 INFO cfdg.logic: Refining ok armsId=1(百里剑) confId=200050 node=401(定型) costType=1 costNum=2 consume={211050: 2} left={211050: 56} curNode=401 full=False
+2027-01-01 21:18:42,253 INFO cfdg.game: client #1 sent ? S2C type=3675 (21 bytes) note=refining-u1-n401 hex=001308db1c103e28f69f9c8bad3430cda09c8bad34
+2027-01-01 21:18:42,254 INFO cfdg.game: client #1 sent ? S2C type=552 (11941 bytes) note=RootAttrNtf(refining arms)
+2027-01-01 21:19:06,837 INFO cfdg.game: client #1 CSHeader type=3674(cmd3674) seq=71 err=0 body=10 08011206100308eaf00c
+2027-01-01 21:19:06,841 INFO cfdg.logic: Refining ok armsId=1(百里剑) confId=200050 node=501(定型一) costType=2 costNum=3 consume={211050: 3} left={211050: 53} curNode=501 full=False
+2027-01-01 21:19:06,848 INFO cfdg.game: client #1 sent ? S2C type=3675 (21 bytes) note=refining-u1-n501 hex=001308db1c1047289ae09d8bad3430dfe09d8bad34
+2027-01-01 21:19:06,849 INFO cfdg.game: client #1 sent ? S2C type=552 (11957 bytes) note=RootAttrNtf(refining arms)
+2027-01-01 21:19:31,460 INFO cfdg.game: client #1 CSHeader type=3674(cmd3674) seq=80 err=0 body=10 08011206100308eaf00c
+2027-01-01 21:19:31,467 INFO cfdg.logic: Refining ok armsId=1(百里剑) confId=200050 node=502(定型二) costType=2 costNum=3 consume={211050: 3} left={211050: 50} curNode=502 full=False
+2027-01-01 21:19:31,473 INFO cfdg.game: client #1 sent ? S2C type=3675 (21 bytes) note=refining-u1-n502 hex=001308db1c105028d3a09f8bad343091a19f8bad34
+2027-01-01 21:19:31,474 INFO cfdg.game: client #1 sent ? S2C type=552 (11974 bytes) note=RootAttrNtf(refining arms)
+2027-01-01 21:19:56,070 INFO cfdg.game: client #1 CSHeader type=3674(cmd3674) seq=90 err=0 body=10 08011206100308eaf00c
+2027-01-01 21:19:56,076 INFO cfdg.logic: Refining ok armsId=1(百里剑) confId=200050 node=601(砺锋) costType=1 costNum=3 consume={211050: 3} left={211050: 47} curNode=601 full=False
+2027-01-01 21:19:56,082 INFO cfdg.game: client #1 sent ? S2C type=3675 (21 bytes) note=refining-u1-n601 hex=001308db1c105a28f0e0a08bad3430b2e1a08bad34
+2027-01-01 21:19:56,083 INFO cfdg.game: client #1 sent ? S2C type=552 (11990 bytes) note=RootAttrNtf(refining arms)
+2027-01-01 21:20:20,736 INFO cfdg.game: client #1 CSHeader type=3674(cmd3674) seq=99 err=0 body=10 08011206100408eaf00c
+2027-01-01 21:20:20,741 INFO cfdg.logic: Refining ok armsId=1(百里剑) confId=200050 node=701(砺锋一) costType=2 costNum=4 consume={211050: 4} left={211050: 43} curNode=701 full=False
+2027-01-01 21:20:20,747 INFO cfdg.game: client #1 sent ? S2C type=3675 (21 bytes) note=refining-u1-n701 hex=001308db1c106328c6a1a28bad34308ba2a28bad34
+2027-01-01 21:20:20,748 INFO cfdg.game: client #1 sent ? S2C type=552 (12006 bytes) note=RootAttrNtf(refining arms)
+2027-01-01 21:20:45,378 INFO cfdg.game: client #1 CSHeader type=3674(cmd3674) seq=104 err=0 body=10 08011206100408eaf00c
+2027-01-01 21:20:45,384 INFO cfdg.logic: Refining ok armsId=1(百里剑) confId=200050 node=702(砺锋二) costType=2 costNum=4 consume={211050: 4} left={211050: 39} curNode=702 full=False
+2027-01-01 21:20:45,392 INFO cfdg.game: client #1 sent ? S2C type=3675 (21 bytes) note=refining-u1-n702 hex=001308db1c10682882e2a38bad3430d0e2a38bad34
+2027-01-01 21:20:45,393 INFO cfdg.game: client #1 sent ? S2C type=552 (12022 bytes) note=RootAttrNtf(refining arms)
+2027-01-01 21:21:09,990 INFO cfdg.game: client #1 CSHeader type=3674(cmd3674) seq=113 err=0 body=10 08011206100408eaf00c
+2027-01-01 21:21:09,995 INFO cfdg.logic: Refining ok armsId=1(百里剑) confId=200050 node=801(赋灵) costType=1 costNum=4 consume={211050: 4} left={211050: 35} curNode=801 full=False
+2027-01-01 21:21:10,001 INFO cfdg.game: client #1 sent ? S2C type=3675 (21 bytes) note=refining-u1-n801 hex=001308db1c107128aaa2a58bad3430f1a2a58bad34
+2027-01-01 21:21:10,002 INFO cfdg.game: client #1 sent ? S2C type=552 (12038 bytes) note=RootAttrNtf(refining arms)
+2027-01-01 21:21:34,652 INFO cfdg.game: client #1 CSHeader type=3674(cmd3674) seq=123 err=0 body=10 08011206100508eaf00c
+2027-01-01 21:21:34,656 INFO cfdg.logic: Refining ok armsId=1(百里剑) confId=200050 node=901(赋灵一) costType=2 costNum=5 consume={211050: 5} left={211050: 30} curNode=901 full=False
+2027-01-01 21:21:34,663 INFO cfdg.game: client #1 sent ? S2C type=3675 (21 bytes) note=refining-u1-n901 hex=001308db1c107b28efe2a68bad3430c7e3a68bad34
+2027-01-01 21:21:34,664 INFO cfdg.game: client #1 sent ? S2C type=552 (12054 bytes) note=RootAttrNtf(refining arms)
+2027-01-01 21:21:59,284 INFO cfdg.game: client #1 CSHeader type=3674(cmd3674) seq=132 err=0 body=10 08011206100508eaf00c
+2027-01-01 21:21:59,290 INFO cfdg.logic: Refining ok armsId=1(百里剑) confId=200050 node=902(赋灵二) costType=2 costNum=5 consume={211050: 5} left={211050: 25} curNode=902 full=False
+2027-01-01 21:21:59,298 INFO cfdg.game: client #1 sent ? S2C type=3675 (22 bytes) note=refining-u1-n902 hex=001408db1c10840128bea3a88bad343081a4a88bad34
+2027-01-01 21:21:59,299 INFO cfdg.game: client #1 sent ? S2C type=552 (12070 bytes) note=RootAttrNtf(refining arms)
+2027-01-01 21:22:24,374 INFO cfdg.game: client #1 CSHeader type=3674(cmd3674) seq=141 err=0 body=10 08011206100508eaf00c
+2027-01-01 21:22:24,379 INFO cfdg.logic: Refining ok armsId=1(百里剑) confId=200050 node=1001(神兵) costType=1 costNum=5 consume={211050: 5} left={211050: 20} curNode=1001 full=True
+2027-01-01 21:22:24,388 INFO cfdg.game: client #1 sent ? S2C type=3675 (22 bytes) note=refining-u1-n1001 hex=001408db1c108d0128b5e7a98bad343083e8a98bad34
+2027-01-01 21:22:24,389 INFO cfdg.game: client #1 sent ? S2C type=552 (12088 bytes) note=RootAttrNtf(refining arms)
+2027-01-01 21:23:02,550 INFO cfdg.game: client #1 CSHeader type=3674(cmd3674) seq=151 err=0 body=10 08011206100508eaf00c
+2027-01-01 21:23:02,551 INFO cfdg.game: client #1 sent ? S2C type=3675 (39 bytes) note=REFINING_FULL hex=002508db1c1097011801220d524546494e494e475f46554c4c28df91ac8bad34309792ac8bad34
+2027-01-01 21:23:02,551 INFO cfdg.logic: Refining rejected armsId=1 node=None: REFINING_FULL
+2027-01-01 21:25:41,753 INFO cfdg.game: client #1 CSHeader type=3659(cmd3659) seq=179 err=0 body=2 0801
+2027-01-01 21:25:41,759 INFO cfdg.logic: ResetArms ok armsId=1 confId=200050 itemRet={25034: 100, 25035: 20} itemRetRefining={211050: 42, 211051: 1, 211052: 1, 211053: 1}
+2027-01-01 21:25:41,765 INFO cfdg.game: client #1 sent ? S2C type=3660 (74 bytes) note=reset-arms uid=1 hex=001408cc1c10b30128b3edb58bad343085eeb58bad340a100a0608cac30110640a0608cbc301101412200a0608eaf00c102a0a0608ebf00c10010a0608ecf00c10010a0608edf00c1001
+2027-01-01 21:25:41,766 INFO cfdg.game: client #1 sent ? S2C type=552 (11727 bytes) note=RootAttrNtf(reset arms)

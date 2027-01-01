@@ -10666,6 +10666,107 @@ class Round173RefiningTests(unittest.TestCase):
             self.assertEqual(p.hero_arms[2]["refiningInfo"]["curNodeId"], 101)
             self.assertEqual(int(p.items["211000"]), 1)
 
+    def test_refine_live_full_chain_all_211050_and_reset_round185(self):
+        """Round 185 实机回归（2027-01-01，精炼满链至神兵/满精炼 + 满精炼拒绝 + 重置返还）。
+
+        实机（r3033–r3060）：arm1 从 curNode=301（已精炼 101/102/201/301）起，余下 11 节点
+        （302→1001 神兵）全部用百里剑碎片 211050（q4 专属传说 → 同品阶池 {3,4}，且 211050 即同名）
+        逐节点 3674 → 3675+552，推进到 curNode=1001 / isFullRefining=True / 15 节点；之后客户端
+        图谱仍可点精炼，实抓 `seq=151 body=10 08011206100508eaf00c` → 3675 errorCode=1
+        note=REFINING_FULL 且不改档；3659 重置（实抓 `body=2 0801`）→ 3660+552：
+        itemRetRefining={211050:42,211051:1,211052:1,211053:1}（15 节点全部消耗）、
+        itemRet={25034:100,25035:20}（雕纹曲线 totalCurveCosts）；arm1 清空
+        refiningInfo/curveInfo/attrGroup，碎片/材料加回背包并落盘。
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            store, state, p = self._login(tmp)
+            self._prep(p, {211050: 60, 211051: 60, 211052: 60, 211053: 60, 211055: 60, 211056: 60})
+            p.items.update({"25034": 2000, "25035": 500})
+            arm = p.hero_arms[0]
+            arm["attrGroup"] = [
+                {"attGroupId": 1, "attId": 40101},
+                {"attGroupId": 2, "attId": 40102},
+                {"attGroupId": 3, "attId": 40201},
+                {"attGroupId": 4, "attId": 40301},
+            ]
+            arm["curveInfo"] = {
+                "curveTimes": 1,
+                "unlockedTimes": 0,
+                "totalCurveCosts": [{"itemId": 25034, "num": 100}, {"itemId": 25035, "num": 20}],
+            }
+            arm["refiningInfo"] = {
+                "curNodeId": 301,
+                "unlockedNodeId": [101, 102, 201, 301],
+                "usingCoreInfo": [
+                    {"nodeId": 101, "coreItemInfo": [{"itemId": 211050, "num": 1}]},
+                    {"nodeId": 102, "coreItemInfo": [{"itemId": 211051, "num": 1}]},
+                    {"nodeId": 201, "coreItemInfo": [{"itemId": 211050, "num": 1}]},
+                    {"nodeId": 301, "coreItemInfo": [{"itemId": 211052, "num": 1}, {"itemId": 211053, "num": 1}]},
+                ],
+                "isFullRefining": False,
+            }
+            # 余下 11 节点：302→1001，实机每次均用 211050×costNum（2,2,3,3,3,4,4,4,5,5,5），共 40 枚
+            # （15 节点合计 42 枚 = 本段 40 + 已注入的前 4 节点中 101/201 各 1 枚）
+            steps = [
+                (302, 2), (401, 2), (501, 3), (502, 3), (601, 3), (701, 4),
+                (702, 4), (801, 4), (901, 5), (902, 5), (1001, 5),
+            ]
+            self.assertEqual(sum(c for _, c in steps), 40)
+            for idx, (node_id, num) in enumerate(steps):
+                r = self._refine(state, [(211050, num)], seq=150 + idx)
+                self.assertEqual([x.msg_type for x in r], [3675, 552], (node_id, [x.note for x in r]))
+                self.assertEqual(r[0].error_code, 0, node_id)
+                self.assertEqual(r[0].note, f"refining-u1-n{node_id}")
+                ri = arm["refiningInfo"]
+                self.assertEqual(ri["curNodeId"], node_id)
+                self.assertEqual(ri["isFullRefining"], node_id == 1001)
+            ri = arm["refiningInfo"]
+            self.assertEqual(ri["curNodeId"], 1001)
+            self.assertTrue(ri["isFullRefining"])
+            self.assertEqual(len(ri["unlockedNodeId"]), 15)
+            self.assertEqual(len(ri["usingCoreInfo"]), 15)
+            self.assertEqual(int(p.items["211050"]), 20)  # 60 - 40，与实机存档 211050=20 一致
+            self.assertEqual((int(p.items["211051"]), int(p.items["211052"]), int(p.items["211053"])), (60, 60, 60))
+            info = self._ri_of(self._arm_map(p), 1)
+            self.assertTrue(info["full"])
+            self.assertEqual(info["cur"], 1001)
+            self.assertEqual(len(info["unlocked"]), 15)
+            # 满精炼后再精炼（实抓 08011206100508eaf00c）→ REFINING_FULL，不改档
+            snapshot = (copy.deepcopy(p.items), copy.deepcopy(p.hero_arms))
+            r = game_logic.handle_message(state, make_frame(3674, 151, bytes.fromhex("08011206100508eaf00c")))
+            self.assertEqual([x.msg_type for x in r], [3675])
+            self.assertEqual(r[0].error_code, 1)
+            self.assertEqual(r[0].note, "REFINING_FULL")
+            self.assertEqual((p.items, p.hero_arms), snapshot)
+            # 3659 重置（实抓 body=2 0801）：返还 15 节点碎片 + 雕纹材料，arm1 培养字段清空
+            r = game_logic.handle_message(state, make_frame(3659, 179, bytes.fromhex("0801")))
+            self.assertEqual([x.msg_type for x in r], [3660, 552], [x.note for x in r])
+            self.assertEqual(r[0].error_code, 0)
+            b = proto.as_dict(r[0].body)
+
+            def _arr(field):
+                arr = proto.as_dict(proto.first_bytes(b, field))
+                out = {}
+                for raw in arr.get(1, []):
+                    m = proto.as_dict(bytes(raw))
+                    out[int(proto.first_varint(m, 1))] = int(proto.first_varint(m, 2))
+                return out
+
+            self.assertEqual(_arr(1), {25034: 100, 25035: 20})
+            self.assertEqual(_arr(2), {211050: 42, 211051: 1, 211052: 1, 211053: 1})
+            self.assertEqual(
+                {k: int(p.items[k]) for k in ("211050", "211051", "211052", "211053", "25034", "25035")},
+                {"211050": 62, "211051": 61, "211052": 61, "211053": 61, "25034": 2100, "25035": 520},
+            )
+            for key in ("refiningInfo", "curveInfo", "attrGroup", "stoneInfo"):
+                self.assertNotIn(key, arm)
+            self.assertNotIn(7, self._arm_map(p)[1])
+            saved = json.loads((store.dir / f"player-{p.uid}.json").read_text("utf-8"))
+            self.assertNotIn("refiningInfo", saved["hero_arms"][0])
+            self.assertNotIn("attrGroup", saved["hero_arms"][0])
+            self.assertEqual(int(saved["items"]["211050"]), 62)
+            self.assertEqual(int(saved["items"]["25034"]), 2100)
+
 
 class Round172ForgeDuplicateFragmentsTests(unittest.TestCase):
     """Round 172（D16 装备碎片来源）：锻造重复装备 → 转化为对应装备碎片（不再新增重复实例）。
